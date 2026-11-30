@@ -246,4 +246,31 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(container.querySelector(".fixed.inset-0.z-40.bg-black\\/40")).not.toBeInTheDocument();
   });
+
+  it("provides ChatGPT-style Chats | Projects tabs in the sidebar with chat history integrated into Chats and removes header History", async () => {
+    executeAgenticQuery.mockResolvedValueOnce({ ok: true, text: "Synthesized answer.", mode: "chat" });
+    const { container } = renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
+    const aside = container.querySelector("aside")!;
+
+    const chatsTab = within(aside).getByRole("tab", { name: "Chats" });
+    const projectsTab = within(aside).getByRole("tab", { name: "Projects" });
+    expect(projectsTab).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(chatsTab);
+    expect(chatsTab).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("heading", { name: "Ask Scholar" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Recent Chats/i })).not.toBeInTheDocument();
+
+    const input = screen.getByPlaceholderText("Ask a research question…");
+    fireEvent.change(input, { target: { value: "Cardiac GLP-1 outcomes" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send question" }));
+    expect(await screen.findByText(/Synthesized answer/i)).toBeInTheDocument();
+
+    expect(await within(aside).findByText("Cardiac GLP-1 outcomes")).toBeInTheDocument();
+    expect(within(aside).getByRole("button", { name: "New Chat" })).toBeInTheDocument();
+
+    fireEvent.click(projectsTab);
+    expect(projectsTab).toHaveAttribute("aria-selected", "true");
+    expect(within(aside).getByRole("button", { name: "New Project" })).toBeInTheDocument();
+  });
 });

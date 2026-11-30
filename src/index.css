@@ -95,7 +95,7 @@
 
   /* DAY MODE (Sand & Snow) */
   --bg-sidebar: #F7F5F0;      /* Warm sand */
-  --focus-ring: #0369A1;      /* Keyboard focus: blue, at least 3:1 on both themes */
+  --focus-ring: #52525B;      /* Keyboard focus: slate-zinc, neutral and high contrast */
   --bg-canvas: #F7F5F0;       /* Warm sand */
   --bg-card: #FFFFFF;         /* Pure white for elevated elements */
   --bg-button-primary: #171717; 
@@ -148,12 +148,12 @@
   --state-danger-subtle:  #FEF2F2;
   --state-info:           #111111;
   --state-info-subtle:    #F4F4F5;
-  /* Deep Research: one restrained indigo, used for its plan, progress and report only. */
-  --research:            #4338CA; /* accent text and icons on any surface */
-  --research-solid:      #4338CA; /* filled button */
+  /* Deep Research: Scholar Core warm paper & soft charcoal monochrome. */
+  --research:            #27272A; /* accent text and icons on any surface */
+  --research-solid:      #27272A; /* filled button and progress bars */
   --research-on-solid:   #FFFFFF; /* label on the filled button */
-  --research-subtle:     #EEF0FB; /* tinted callout and pill */
-  --research-border:     #C9CDF2; /* decorative edge of a research panel */
+  --research-subtle:     #EFECE6; /* tinted callout and pill */
+  --research-border:     #D6CFC2; /* decorative edge of a research panel */
 
   /* Elevation — soft diffuse ambient elevation */
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
@@ -231,12 +231,12 @@
   --state-danger-subtle:  #FEF2F2;
   --state-info:           #111111;
   --state-info-subtle:    #F4F4F5;
-  /* Deep Research: one restrained indigo, used for its plan, progress and report only. */
-  --research:            #4338CA; /* accent text and icons on any surface */
-  --research-solid:      #4338CA; /* filled button */
+  /* Deep Research: Scholar Core warm paper & soft charcoal monochrome. */
+  --research:            #27272A; /* accent text and icons on any surface */
+  --research-solid:      #27272A; /* filled button and progress bars */
   --research-on-solid:   #FFFFFF; /* label on the filled button */
-  --research-subtle:     #EEF0FB; /* tinted callout and pill */
-  --research-border:     #C9CDF2; /* decorative edge of a research panel */
+  --research-subtle:     #EFECE6; /* tinted callout and pill */
+  --research-border:     #D6CFC2; /* decorative edge of a research panel */
 
   /* Elevation */
   --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
@@ -259,7 +259,7 @@
 
     /* NIGHT MODE (ChatGPT Style) */
     --bg-sidebar: #141414;      /* Elevated soft charcoal gray */
-    --focus-ring: #38BDF8;
+    --focus-ring: #A1A1AA;
   --bg-canvas: #171717;       /* Deep neutral gray */
     --bg-card: #212121;         /* Slightly lighter gray for elevated elements */
     --bg-button-primary: #FFFFFF; 
@@ -308,12 +308,12 @@
     --state-danger-subtle:  #2D1515;
     --state-info:           #ECECEC;
     --state-info-subtle:    #262626;
-    /* Deep Research: one restrained indigo, used for its plan, progress and report only. */
-    --research:            #A5B4FC;
-    --research-solid:      #4F46E5;
+    /* Deep Research: warm charcoal-sand monochrome. */
+    --research:            #E4E4E7;
+    --research-solid:      #3F3F46;
     --research-on-solid:   #FFFFFF;
-    --research-subtle:     #1F1E36;
-    --research-border:     #3A3870;
+    --research-subtle:     #2B2925;
+    --research-border:     #444038;
 
     --shadow-sm: none;
     --shadow-md: none;
@@ -332,7 +332,7 @@
 
   /* NIGHT MODE (ChatGPT Style) */
   --bg-sidebar: #141414;      /* Elevated soft charcoal gray */
-  --focus-ring: #38BDF8;
+  --focus-ring: #A1A1AA;
   --bg-canvas: #171717;       /* Deep neutral gray */
   --bg-card: #212121;         /* Slightly lighter gray for elevated elements */
   --bg-button-primary: #FFFFFF; 
@@ -381,12 +381,12 @@
   --state-danger-subtle:  #2D1515;
   --state-info:           #ECECEC;
   --state-info-subtle:    #262626;
-  /* Deep Research: one restrained indigo, used for its plan, progress and report only. */
-  --research:            #A5B4FC;
-  --research-solid:      #4F46E5;
+  /* Deep Research: warm charcoal-sand monochrome. */
+  --research:            #E4E4E7;
+  --research-solid:      #3F3F46;
   --research-on-solid:   #FFFFFF;
-  --research-subtle:     #1F1E36;
-  --research-border:     #3A3870;
+  --research-subtle:     #2B2925;
+  --research-border:     #444038;
 
   --shadow-sm: none;
   --shadow-md: none;
@@ -402,12 +402,12 @@
 [data-theme="dark"],
 .dark {
   color-scheme: dark;
-  /* Deep Research: one restrained indigo, used for its plan, progress and report only. */
-  --research:            #A5B4FC;
-  --research-solid:      #4F46E5;
+  /* Deep Research: warm charcoal-sand monochrome. */
+  --research:            #E4E4E7;
+  --research-solid:      #3F3F46;
   --research-on-solid:   #FFFFFF;
-  --research-subtle:     #1F1E36;
-  --research-border:     #3A3870;
+  --research-subtle:     #2B2925;
+  --research-border:     #444038;
   --bg-sidebar: #1C1C1E;
   --focus-ring: #38BDF8;
   --bg-canvas: #171717;

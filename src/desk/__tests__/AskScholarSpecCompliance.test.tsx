@@ -240,9 +240,11 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
     // Close preferences
     fireEvent.click(within(popover).getByRole("button", { name: /Close preferences/i }));
 
-    // Section 12: Switch to Deep Research with the one mode toggle and click "Propose Plan"
+    // Section 12: Switch to Deep Research with the mode toggle and submit to propose the editable plan (no redundant Propose Plan button)
     const modeGroups = screen.getAllByRole("group", { name: /Answer mode/i });
     fireEvent.click(within(modeGroups[modeGroups.length - 1]).getByRole("button", { name: "Deep Research" }));
+    expect(screen.queryByTestId("propose-deep-research-plan-btn")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Vault Grounding" })).toBeNull();
 
     const boxes = screen
       .getAllByRole("textbox")
@@ -252,8 +254,7 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
       target: { value: "Systematic review of CRISPR base editing off-target effects in clinical trials" },
     });
 
-    const proposePlanBtn = await screen.findByTestId("propose-deep-research-plan-btn");
-    fireEvent.click(proposePlanBtn);
+    fireEvent.click(screen.getByRole("button", { name: "Send question" }));
 
     // Verify DeepResearchWorkflowCard appears in `plan_proposed` state with editable sub-questions
     const workflowCard = await screen.findByTestId("deep-research-workflow-card");

@@ -1,27 +1,35 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Calendar, Check, ChevronDown, ListFilter } from "lucide-react";
+import { Calendar, Check, ChevronDown, Database, ListFilter } from "lucide-react";
 import { DEFAULT_SCHOLAR_FILTERS, type ScholarFilters, type SourceScope } from "../../domain/ask/scholarFilters";
 import type { PromptMode } from "../PromptBarActionMenu";
 import { PHONE_SHEET_CLASSES, useIsPhoneSheet } from "../components/usePhoneSheet";
+
+export interface ScholarVaultGroundingOption {
+  enabled: boolean;
+  itemCount: number;
+  signedIn: boolean;
+  onToggle: () => void;
+}
 
 interface ScholarFilterBarProps {
   mode: PromptMode;
   onModeChange: (mode: PromptMode) => void;
   filters: ScholarFilters;
   onFiltersChange: (filters: ScholarFilters) => void;
+  /** Optional Knowledge Vault grounding toggle hosted cleanly inside the Sources popover. */
+  vaultGrounding?: ScholarVaultGroundingOption;
   /** Which controls to render: all (one toolbar row), only the answer-mode toggle, or only the filter menus (a phone's options tray). */
   part?: "all" | "mode" | "filters";
 }
 
-const SCOPES: Array<{ id: SourceScope; label: string }> = [
+const LITERATURE_SCOPES: Array<{ id: SourceScope; label: string }> = [
   { id: "peer_reviewed", label: "Peer-reviewed only" },
   { id: "full_text_oa", label: "Full-text open access" },
-  { id: "vault_only", label: "My Vault only" },
 ];
 
 const trigger = (on: boolean, deep = false) =>
-  `inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--research)] sm:min-h-8 ${
+  `inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] sm:min-h-8 ${
     on
       ? deep
         ? "bg-[color:var(--research-subtle)] text-[color:var(--research)] ring-1 ring-[color:var(--research-border)]"
@@ -131,7 +139,7 @@ const yearText = ({ yearPreset, yearFrom, yearTo }: ScholarFilters) => {
  * The composer's answer-mode toggle (Quick Scholar | Deep Research) and its two filter menus, Year and
  * Sources. Renders a fragment so the controls sit in the prompt box's one toolbar row.
  */
-export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, part = "all" }: ScholarFilterBarProps) {
+export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all" }: ScholarFilterBarProps) {
   const deep = mode === "deep_research";
   const inverted = filters.yearFrom !== undefined && filters.yearTo !== undefined && filters.yearFrom > filters.yearTo;
   // Checked when the person leaves a year box, not while they are still typing it.
@@ -139,6 +147,13 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
   const set = (patch: Partial<ScholarFilters>) => onFiltersChange({ ...filters, ...patch });
   const toggleScope = (id: SourceScope) =>
     set({ scopes: filters.scopes.includes(id) ? filters.scopes.filter((s) => s !== id) : [...filters.scopes, id] });
+  const sourceTriggerText =
+    filters.scopes.length > 0
+      ? `Sources · ${filters.scopes.length}`
+      : vaultGrounding?.enabled
+        ? "Sources · Vault"
+        : "Sources";
+  const sourceActive = filters.scopes.length > 0 || Boolean(vaultGrounding?.enabled);
 
   const yearInput = (key: "yearFrom" | "yearTo", label: string) => (
     <input
@@ -227,14 +242,43 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
         )}
       </FilterMenu>
 
-      <FilterMenu showText={part === "filters"} label="Source filters" testId="scholar-source-filter" text={filters.scopes.length ? `Sources · ${filters.scopes.length}` : "Sources"} active={filters.scopes.length > 0} deep={deep} icon={<ListFilter className="h-3.5 w-3.5" aria-hidden="true" />}>
-        {() =>
-          SCOPES.map((s) => (
-            <Option key={s.id} selected={filters.scopes.includes(s.id)} onClick={() => toggleScope(s.id)}>
-              {s.label}
+      <FilterMenu showText={part === "filters"} label="Source filters" testId="scholar-source-filter" text={sourceTriggerText} active={sourceActive} deep={deep} icon={<ListFilter className="h-3.5 w-3.5" aria-hidden="true" />}>
+        {() => (
+          <div className="space-y-0.5">
+            <div className="px-2 py-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Literature</div>
+            {LITERATURE_SCOPES.map((s) => (
+              <Option key={s.id} selected={filters.scopes.includes(s.id)} onClick={() => toggleScope(s.id)}>
+                {s.label}
+              </Option>
+            ))}
+            <div className="my-1 border-t border-neutral-200/80 dark:border-white/10" />
+            <div className="px-2 py-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Knowledge Vault</div>
+            {vaultGrounding && (
+              <button
+                type="button"
+                aria-pressed={vaultGrounding.enabled}
+                aria-label="Ground in my Vault"
+                data-testid="sources-vault-grounding-toggle"
+                onClick={vaultGrounding.onToggle}
+                className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-left text-xs font-medium text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/5 sm:min-h-8"
+              >
+                <span className="flex items-center gap-2">
+                  <Check className={`h-3.5 w-3.5 shrink-0 ${vaultGrounding.enabled ? "text-[color:var(--research)]" : "opacity-0"}`} aria-hidden="true" />
+                  <Database className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
+                  <span>Ground in my Vault</span>
+                </span>
+                {vaultGrounding.signedIn && vaultGrounding.itemCount > 0 && (
+                  <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
+                    {vaultGrounding.itemCount}
+                  </span>
+                )}
+              </button>
+            )}
+            <Option selected={filters.scopes.includes("vault_only")} onClick={() => toggleScope("vault_only")}>
+              My Vault only
             </Option>
-          ))
-        }
+          </div>
+        )}
       </FilterMenu>
 
       {(filters.yearPreset !== "any" || filters.scopes.length > 0) && (

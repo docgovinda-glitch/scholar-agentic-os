@@ -187,10 +187,10 @@ export function scrollToReferenceEntry(num: string | number, messageId?: string)
     if (typeof targetEl.scrollIntoView === "function") {
       targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
     }
-    targetEl.classList.add("ring-2", "ring-blue-500", "bg-blue-50/60", "dark:bg-blue-950/40");
+    targetEl.classList.add("ring-2", "ring-neutral-400", "bg-neutral-100/80", "dark:bg-white/10");
     const elRef = targetEl;
     setTimeout(() => {
-      elRef.classList.remove("ring-2", "ring-blue-500", "bg-blue-50/60", "dark:bg-blue-950/40");
+      elRef.classList.remove("ring-2", "ring-neutral-400", "bg-neutral-100/80", "dark:bg-white/10");
     }, 2200);
   }
 }
@@ -396,10 +396,10 @@ export function InlineCitationBadge({
                     e.stopPropagation();
                     onFocusInGraph(citation);
                   }}
-                  className="px-2 py-0.5 rounded-md font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/20 border border-indigo-500/30 transition-colors flex items-center gap-1 cursor-pointer"
+                  className="px-2 py-0.5 rounded-md font-semibold bg-[color:var(--research-subtle)] text-[color:var(--research)] hover:brightness-95 border border-[color:var(--research-border)] transition-colors flex items-center gap-1 cursor-pointer"
                   title="Explore paper in Literature Discovery citation graph"
                 >
-                  <Network className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                  <Network className="w-3 h-3 text-[color:var(--research)]" />
                   <span>Graph ↗</span>
                 </button>
               )}

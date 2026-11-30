@@ -55,14 +55,14 @@ export function SessionBoundaryFallback({ status }: { status: "loading" | "uncon
         <div className="mt-5 flex items-center justify-center gap-3">
           <a
             href="/"
-            className="inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+            className="inline-flex items-center justify-center min-h-11 px-5 rounded-full bg-neutral-900 text-white text-sm font-semibold hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
           >
             Back to home
           </a>
           <button
             type="button"
             onClick={() => window.location.reload()}
-            className="inline-flex items-center justify-center min-h-11 px-5 rounded-full border border-neutral-300 text-sm font-medium text-[color:var(--text-primary)] hover:bg-neutral-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+            className="inline-flex items-center justify-center min-h-11 px-5 rounded-full border border-neutral-300 text-sm font-medium text-[color:var(--text-primary)] hover:bg-neutral-100 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
           >
             Try again
           </button>

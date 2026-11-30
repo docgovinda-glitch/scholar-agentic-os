@@ -53,4 +53,26 @@ describe("ScholarFilterBar — filter menus", () => {
     fireEvent.blur(screen.getByLabelText("From year"));
     expect(screen.getByRole("alert")).toHaveTextContent("is after");
   });
+
+  it("hosts Ground in my Vault inside Sources and indicates active Vault grounding", () => {
+    const onToggle = vi.fn();
+    render(
+      <ScholarFilterBar
+        mode="auto"
+        onModeChange={() => undefined}
+        filters={DEFAULT_SCHOLAR_FILTERS}
+        onFiltersChange={() => undefined}
+        vaultGrounding={{ enabled: true, itemCount: 5, signedIn: true, onToggle }}
+      />
+    );
+    const trigger = screen.getByTestId("scholar-source-filter");
+    expect(trigger).toHaveTextContent("Sources · Vault");
+    fireEvent.click(trigger);
+    const toggle = screen.getByTestId("sources-vault-grounding-toggle");
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveTextContent("Ground in my Vault");
+    expect(toggle).toHaveTextContent("5");
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });

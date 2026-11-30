@@ -56,7 +56,7 @@ export default function PhoneProjectsList({
               placeholder="Search projects..."
               value={searchQuery}
               onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full min-h-11 rounded-full border border-neutral-200 dark:border-white/10 bg-white dark:bg-ink-750 pl-4 pr-12 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-600"
+              className="w-full min-h-11 rounded-full border border-neutral-200 dark:border-white/10 bg-white dark:bg-ink-750 pl-4 pr-12 text-sm text-neutral-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-neutral-400 dark:focus:ring-neutral-500"
             />
             {searchQuery && (
               <button type="button" onClick={() => onSearchChange("")} aria-label="Clear project search" className="absolute right-0 top-0 w-11 h-11 flex items-center justify-center text-neutral-600 dark:text-neutral-300 cursor-pointer">
