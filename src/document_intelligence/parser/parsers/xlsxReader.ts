@@ -13,6 +13,8 @@
  * - error cells as their error text ("#DIV/0!").
  */
 
+import type JSZip from "jszip";
+
 export interface XlsxSheet {
   name: string;
   /** Non-empty cell texts per non-empty row, in column order. */
@@ -65,7 +67,10 @@ async function loadZip(data: Uint8Array): Promise<import("jszip")> {
   const JSZip = ((mod as unknown as { default?: typeof import("jszip") }).default ?? mod) as unknown as {
     loadAsync(d: Uint8Array): Promise<import("jszip")>;
   };
-  return JSZip.loadAsync(data);
+  const zip = await JSZip.loadAsync(data);
+  const { assertZipWithinLimits } = await import("../zipLimits");
+  assertZipWithinLimits(zip as unknown as JSZip);
+  return zip;
 }
 
 export async function readXlsx(data: Uint8Array): Promise<XlsxSheet[]> {

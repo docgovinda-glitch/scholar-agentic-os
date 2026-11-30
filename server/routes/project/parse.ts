@@ -2,7 +2,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import { parseDocument, cleanHtmlToText, normalizeUnicodeNFC } from "../../../src/document_intelligence/index.ts";
 import { getProjectStore } from "../../../src/services/store/projectStore.ts";
 import { loadOwnedProject } from "./core/projectHelpers.ts";
-import { createUploadInstance } from "../../src/middleware/uploadGuard.ts";
+import { createUploadInstance, withUploadProcessing } from "../../src/middleware/uploadGuard.ts";
 import { safeFetchHtml } from "../../utils/ssrfGuard.ts";
 
 const parseRouter = Router({ mergeParams: true });
@@ -26,7 +26,7 @@ const upload = createUploadInstance({ enforceHeavyParseLimit: true });
  * Multipart file upload handler for all document types (PDF, Word, PPTX, Excel, CSV, Images, Text)
  * Uses the unified src/document_intelligence parser registry with lossless NFC Unicode preservation.
  */
-parseRouter.post("/", upload.single("file"), async (req: Request, res: Response) => {
+parseRouter.post("/", upload.single("file"), withUploadProcessing(async (req: Request, res: Response) => {
   const file = req.file;
   if (!file) {
     return res.status(400).json({ error: "No file provided" });
@@ -104,7 +104,7 @@ parseRouter.post("/", upload.single("file"), async (req: Request, res: Response)
     sourceType,
     metadata,
   });
-});
+}));
 
 /**
  * POST /api/projects/:id/parse-file/url

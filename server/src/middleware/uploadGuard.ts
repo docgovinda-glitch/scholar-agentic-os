@@ -60,6 +60,41 @@ export function isHeavyParseFile(file?: Express.Multer.File): boolean {
 
 let activeHeavyParses = 0;
 const MAX_CONCURRENT_HEAVY_PARSES = 1;
+let activeUploadBuffers = 0;
+const MAX_CONCURRENT_UPLOAD_BUFFERS = 4;
+
+interface UploadGuardState {
+  release?: () => void;
+}
+
+type GuardedRequest = Request & { uploadGuardState?: UploadGuardState };
+
+class HeavyParseBusyError extends Error {
+  code = "HEAVY_PARSE_BUSY";
+  constructor() {
+    super("A document is already being processed.");
+    this.name = "HeavyParseBusyError";
+  }
+}
+
+class UploadBufferBusyError extends Error {
+  code = "UPLOAD_BUFFER_BUSY";
+  constructor() {
+    super("The server is currently handling other uploads.");
+    this.name = "UploadBufferBusyError";
+  }
+}
+
+function tryAcquireUploadBufferSlot(): (() => void) | null {
+  if (activeUploadBuffers >= MAX_CONCURRENT_UPLOAD_BUFFERS) return null;
+  activeUploadBuffers += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    activeUploadBuffers = Math.max(0, activeUploadBuffers - 1);
+  };
+}
 
 export function tryAcquireHeavyParseSlot(): (() => void) | null {
   if (activeHeavyParses >= MAX_CONCURRENT_HEAVY_PARSES) {
@@ -77,42 +112,13 @@ export function tryAcquireHeavyParseSlot(): (() => void) | null {
 
 export function __resetHeavyParseGuardForTests(): void {
   activeHeavyParses = 0;
+  activeUploadBuffers = 0;
 }
 
 /**
- * Express middleware that enforces at most 1 heavy document parse (PDF/XLSX/DOCX/PPTX)
- * across the entire server at a time. Extra concurrent requests receive HTTP 503 with Retry-After.
- */
-export const heavyParseConcurrencyGuard: RequestHandler = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-): void => {
-  const file = (req as Request & { file?: Express.Multer.File }).file;
-  if (!isHeavyParseFile(file)) {
-    next();
-    return;
-  }
-
-  const release = tryAcquireHeavyParseSlot();
-  if (!release) {
-    res.setHeader("Retry-After", String(HEAVY_PARSE_RETRY_AFTER_SECONDS));
-    res.status(503).json({
-      error: "Server is currently processing another document. Please retry in a few seconds.",
-      retryAfterSeconds: HEAVY_PARSE_RETRY_AFTER_SECONDS,
-    });
-    return;
-  }
-
-  res.once("finish", release);
-  res.once("close", release);
-  next();
-};
-
-/**
  * Creates a single-file Multer memoryStorage middleware that reads MAX_UPLOAD_MB (default 10 MB)
- * and translates LIMIT_FILE_SIZE errors into a clear HTTP 413 response.
- * When `enforceHeavyParseLimit` is true, also applies `heavyParseConcurrencyGuard`.
+ * and limits multipart fields. When `enforceHeavyParseLimit` is true, the parse
+ * slot is reserved in Multer's file filter, before memoryStorage buffers bytes.
  */
 export function createSingleFileUploadMiddleware(
   fieldName = "file",
@@ -121,22 +127,77 @@ export function createSingleFileUploadMiddleware(
   return (req: Request, res: Response, next: NextFunction): void => {
     const maxMb = getMaxUploadMb();
     const maxBytes = getMaxUploadBytes();
+    const guardedReq = req as GuardedRequest;
+    const state: UploadGuardState = {};
+    guardedReq.uploadGuardState = state;
+    const release = () => {
+      state.release?.();
+      state.release = undefined;
+    };
+
     const uploader = multer({
       storage: multer.memoryStorage(),
       limits: {
         fileSize: maxBytes,
+        fieldSize: 64 * 1024,
+        fields: 8,
+        files: 1,
+        parts: 9,
+      },
+      fileFilter: (_req, file, callback) => {
+        const bufferSlot = tryAcquireUploadBufferSlot();
+        if (!bufferSlot) {
+          callback(new UploadBufferBusyError());
+          return;
+        }
+        state.release = bufferSlot;
+
+        if (options.enforceHeavyParseLimit && isHeavyParseFile(file)) {
+          const slot = tryAcquireHeavyParseSlot();
+          if (!slot) {
+            callback(new HeavyParseBusyError());
+            return;
+          }
+          const releaseBuffer = state.release;
+          state.release = () => {
+            slot();
+            releaseBuffer?.();
+          };
+        }
+        callback(null, true);
       },
     }).single(fieldName);
 
     uploader(req, res, (err: unknown) => {
       if (err) {
+        if ((err as { code?: string })?.code === "HEAVY_PARSE_BUSY") {
+          release();
+          res.setHeader("Retry-After", String(HEAVY_PARSE_RETRY_AFTER_SECONDS));
+          res.status(503).json({
+            error: "Server is currently processing another document. Please retry in a few seconds.",
+            retryAfterSeconds: HEAVY_PARSE_RETRY_AFTER_SECONDS,
+          });
+          return;
+        }
+        if ((err as { code?: string })?.code === "UPLOAD_BUFFER_BUSY") {
+          release();
+          res.setHeader("Retry-After", String(HEAVY_PARSE_RETRY_AFTER_SECONDS));
+          res.status(503).json({
+            error: "Server is currently handling other uploads. Please retry in a few seconds.",
+            retryAfterSeconds: HEAVY_PARSE_RETRY_AFTER_SECONDS,
+          });
+          return;
+        }
         if (
           err instanceof multer.MulterError &&
-          err.code === "LIMIT_FILE_SIZE"
+          ["LIMIT_FILE_SIZE", "LIMIT_FIELD_VALUE", "LIMIT_FIELD_COUNT", "LIMIT_PART_COUNT", "LIMIT_FILE_COUNT"].includes(err.code)
         ) {
+          release();
           res.status(413).json({
-            error: `File exceeds the ${maxMb} MB upload limit. Please upload a file smaller than ${maxMb} MB.`,
-            code: "LIMIT_FILE_SIZE",
+            error: err.code === "LIMIT_FILE_SIZE"
+              ? `File exceeds the ${maxMb} MB upload limit. Please upload a file smaller than ${maxMb} MB.`
+              : "The upload form exceeds its size or part limits.",
+            code: err.code,
             maxUploadMb: maxMb,
           });
           return;
@@ -146,6 +207,7 @@ export function createSingleFileUploadMiddleware(
           err !== null &&
           (err as { code?: string }).code === "LIMIT_FILE_SIZE"
         ) {
+          release();
           res.status(413).json({
             error: `File exceeds the ${maxMb} MB upload limit. Please upload a file smaller than ${maxMb} MB.`,
             code: "LIMIT_FILE_SIZE",
@@ -153,17 +215,34 @@ export function createSingleFileUploadMiddleware(
           });
           return;
         }
+        release();
         next(err);
         return;
       }
-
-      if (options.enforceHeavyParseLimit) {
-        heavyParseConcurrencyGuard(req, res, next);
-        return;
-      }
-
       next();
     });
+  };
+}
+
+/**
+ * Keeps upload buffer and heavy-parse slots until the route's processing settles.
+ * A client disconnect must not release them while a parser or storage operation
+ * is still consuming memory or CPU.
+ */
+export function withUploadProcessing(handler: RequestHandler): RequestHandler {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const state = (req as GuardedRequest).uploadGuardState;
+    if (!state?.release) {
+      void Promise.resolve().then(() => handler(req, res, next)).catch(next);
+      return;
+    }
+    void Promise.resolve()
+      .then(() => handler(req, res, next))
+      .catch(next)
+      .finally(() => {
+        state.release?.();
+        state.release = undefined;
+      });
   };
 }
 

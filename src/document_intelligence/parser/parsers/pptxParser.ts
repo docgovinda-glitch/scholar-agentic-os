@@ -7,6 +7,7 @@
 
 import JSZip from "jszip";
 import type { Parser, ParserMetadata, DocumentInput, ParserOperationResult, ParserResult } from "../types";
+import { assertZipWithinLimits } from "../zipLimits";
 
 export class PPTXParser implements Parser {
   metadata: ParserMetadata = {
@@ -32,6 +33,7 @@ export class PPTXParser implements Parser {
 
     try {
       const zip = await JSZip.loadAsync(buffer);
+      assertZipWithinLimits(zip);
       const slideFiles = Object.keys(zip.files).filter((name) =>
         /^ppt\/slides\/slide\d+\.xml$/i.test(name)
       );

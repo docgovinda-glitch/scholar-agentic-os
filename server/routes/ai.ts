@@ -34,7 +34,7 @@ import { buildConversationContext, normalizeAskHistory } from "../../src/shared/
 import { applyScholarGuardrails } from "../../src/shared/scholarGuardrails.ts";
 import { ASK_BASE_IDENTITY, askStyleDescription, platformFactsFor } from "../../src/shared/askPrompts.ts";
 import { ASK_QUICK_MAX_SOURCES, budgetSourcesForPrompt } from "../../src/shared/askBudget.ts";
-import { deleteThread, listThreads, parseThreads, saveThreads } from "../src/askThreads/threadStore.ts";
+import { deleteThread, listDeletedThreadIds, listThreads, parseThreads, saveThreads } from "../src/askThreads/threadStore.ts";
 
 /** Deep research runs each of its AI steps through the request's router chain. */
 const researchLlm = (req: Request): ResearchLlm => (systemPrompt, userPrompt, _format, images, live) =>
@@ -75,6 +75,34 @@ function cachedAskScholarWebSearch(query: string, maxResults?: number): Promise<
 }
 
 const fullTextPassageCache = new Map<string, { at: number; snippet: string }>();
+const MAX_FULLTEXT_CACHE_ENTRIES = 500;
+
+function getFullTextPassage(cacheKey: string): string | undefined {
+  const cached = fullTextPassageCache.get(cacheKey);
+  if (!cached) return undefined;
+  if (Date.now() - cached.at >= ASK_SEARCH_TTL_MS) {
+    fullTextPassageCache.delete(cacheKey);
+    return undefined;
+  }
+  // Refresh insertion order so the eviction policy is least-recently-used.
+  fullTextPassageCache.delete(cacheKey);
+  fullTextPassageCache.set(cacheKey, cached);
+  return cached.snippet;
+}
+
+function setFullTextPassage(cacheKey: string, snippet: string): void {
+  const now = Date.now();
+  for (const [key, value] of fullTextPassageCache) {
+    if (now - value.at >= ASK_SEARCH_TTL_MS) fullTextPassageCache.delete(key);
+  }
+  fullTextPassageCache.delete(cacheKey);
+  while (fullTextPassageCache.size >= MAX_FULLTEXT_CACHE_ENTRIES) {
+    const oldest = fullTextPassageCache.keys().next().value;
+    if (oldest === undefined) break;
+    fullTextPassageCache.delete(oldest);
+  }
+  fullTextPassageCache.set(cacheKey, { at: now, snippet });
+}
 
 function extractPlainTextFromHtml(html: string, maxLength = 7500): string {
   if (!html) return "";
@@ -125,6 +153,9 @@ function normalizePreRetrievedSources(raw: unknown): SearchResultItem[] {
       (typeof rec.url === "string" && rec.url.trim()) ||
       (doi ? (doi.startsWith("http") ? doi : `https://doi.org/${doi}`) : "");
     if (!url) continue;
+    // URLs are used as cache keys and fetched server-side; reject pathological
+    // values before they are retained or sent through URL parsing.
+    if (url.length > 2048) continue;
     let domain = "scholarly.source";
     try {
       domain = new URL(url).hostname.replace(/^www\./, "");
@@ -173,9 +204,9 @@ async function enrichTopSourcesWithFullText(
     candidateIndices.map(async (idx) => {
       const src = enriched[idx];
       const cacheKey = `${src.url}::${query.trim().toLowerCase().slice(0, 80)}`;
-      const cached = fullTextPassageCache.get(cacheKey);
-      if (cached && Date.now() - cached.at < ASK_SEARCH_TTL_MS) {
-        enriched[idx] = { ...src, snippet: cached.snippet };
+      const cachedSnippet = getFullTextPassage(cacheKey);
+      if (cachedSnippet) {
+        enriched[idx] = { ...src, snippet: cachedSnippet };
         return;
       }
       try {
@@ -189,7 +220,7 @@ async function enrichTopSourcesWithFullText(
             ? rag.chunks.map((c) => c.text).join(" … ").slice(0, 1800)
             : plain.slice(0, 1800);
         if (bestPassage.length > (src.snippet || "").length) {
-          fullTextPassageCache.set(cacheKey, { at: Date.now(), snippet: bestPassage });
+          setFullTextPassage(cacheKey, bestPassage);
           enriched[idx] = { ...src, snippet: bestPassage };
         }
       } catch {
@@ -977,7 +1008,8 @@ export function registerAIRoutes(
     const userId = threadUser(req, res);
     if (!userId) return;
     try {
-      res.json({ ok: true, threads: await listThreads(userId) });
+      const [threads, deletedThreadIds] = await Promise.all([listThreads(userId), listDeletedThreadIds(userId)]);
+      res.json({ ok: true, threads, deletedThreadIds });
     } catch (err) {
       console.error("Thread list failed:", err);
       res.status(502).json({ ok: false, error: "Could not load conversations." });

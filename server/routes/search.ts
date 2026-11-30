@@ -1,9 +1,14 @@
-import express, { type Response } from "express";
+import express, { type Request, type Response } from "express";
 import { z } from "zod";
 import { getProjectStore } from "../../src/services/store/projectStore.ts";
 import { currentUserId, asyncRoute } from "./project/core/projectHelpers.ts";
 import { requireAuth } from "../src/middleware/auth.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
+import { rateLimit } from "../src/middleware/rateLimit.ts";
+
+const liveSearchLimiter = rateLimit({ windowMs: 60_000, max: 12, limitBy: "ip" });
+const MAX_CONCURRENT_LIVE_SEARCHES = 4;
+let activeLiveSearches = 0;
 
 interface ClaimRow {
   claim_id: string;
@@ -71,14 +76,27 @@ export function registerSearchRoutes(app: express.Application) {
     mode: z.enum(["all", "scholarly", "web", "deep_research"]).optional(),
   });
 
-  const runLiveSearch = async (input: unknown, res: Response) => {
+  const runLiveSearch = async (input: unknown, req: Request, res: Response) => {
     const parsed = liveSearchBody.safeParse(input);
     if (!parsed.success) {
       return res.status(400).json({ error: "A non-empty query is required." });
     }
+    if (activeLiveSearches >= MAX_CONCURRENT_LIVE_SEARCHES) {
+      res.setHeader("Retry-After", "5");
+      return res.status(503).json({ error: "Live search is busy. Retry in a few seconds." });
+    }
+
+    activeLiveSearches++;
+    const controller = new AbortController();
+    const abortIfDisconnected = () => {
+      if (!res.writableEnded) controller.abort();
+    };
+    req.once("aborted", abortIfDisconnected);
+    res.once("close", abortIfDisconnected);
+
     try {
       const { retrieveSources } = await import("../src/retrieval/retrievalService.ts");
-      const out = await retrieveSources(parsed.data);
+      const out = await retrieveSources({ ...parsed.data, signal: controller.signal });
       res.json({
         success: true,
         count: out.results.length,
@@ -91,13 +109,18 @@ export function registerSearchRoutes(app: express.Application) {
         retrievedAt: out.retrievedAt,
       });
     } catch (err) {
+      if (controller.signal.aborted) return;
       res.status(502).json({ error: `Live search failed: ${err instanceof Error ? err.message : String(err)}` });
+    } finally {
+      req.off("aborted", abortIfDisconnected);
+      res.off("close", abortIfDisconnected);
+      activeLiveSearches = Math.max(0, activeLiveSearches - 1);
     }
   };
 
-  router.post("/live", asyncRoute(async (req, res) => runLiveSearch(req.body, res)));
-  router.get("/live", asyncRoute(async (req, res) =>
-    runLiveSearch({ query: req.query.q, limit: req.query.limit, mode: req.query.mode, discipline: req.query.discipline }, res)
+  router.post("/live", liveSearchLimiter, asyncRoute(async (req, res) => runLiveSearch(req.body, req, res)));
+  router.get("/live", liveSearchLimiter, asyncRoute(async (req, res) =>
+    runLiveSearch({ query: req.query.q, limit: req.query.limit, mode: req.query.mode, discipline: req.query.discipline }, req, res)
   ));
 
   app.use("/api/search", router);

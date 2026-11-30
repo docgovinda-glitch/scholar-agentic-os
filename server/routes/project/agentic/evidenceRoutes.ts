@@ -4,6 +4,7 @@ import { normalizeUnicodeNFC } from "../../../src/utils/scholarlyVoiceGuard.ts";
 import { safeParseAnswerField } from "../../../../src/shared/projectStateSchema.ts";
 import { parseDocument } from "../../../../src/document_intelligence/index.ts";
 import { getProjectSafe, patchProjectAnswers, userUpload } from "./helpers.ts";
+import { withUploadProcessing } from "../../../src/middleware/uploadGuard.ts";
 import type { UserDatasetRecord } from "./types.ts";
 
 export const evidenceRoutes = express.Router({ mergeParams: true });
@@ -17,7 +18,7 @@ evidenceRoutes.post(
     next();
   },
   userUpload.single("file"),
-  async (req: express.Request<{ id: string }>, res: express.Response) => {
+  withUploadProcessing(async (req: express.Request<{ id: string }>, res: express.Response) => {
     const project = await getProjectSafe(req, res);
     if (!project) return;
 
@@ -161,7 +162,7 @@ evidenceRoutes.post(
       const message = err instanceof Error ? err.message : String(err);
       res.status(500).json({ error: message });
     }
-  }
+  })
 );
 
 // PUT /api/projects/:id/agentic/user-data/:dataId

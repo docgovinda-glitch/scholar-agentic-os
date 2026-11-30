@@ -31,6 +31,7 @@ upload,
 abortOnClose,getProjectSafe,safeParseObject,saveChangedAnswers,deriveHeuristicTitle,
 autoUpdateProjectTitleIfUntitled
 } from "./helpers.ts";
+import { withUploadProcessing } from "../../../src/middleware/uploadGuard.ts";
 
 const router = express.Router({ mergeParams: true });
 
@@ -45,7 +46,7 @@ router.post(
     next();
   },
   upload.single("file"),
-  async (req: express.Request<{ id: string }>, res: express.Response) => {
+  withUploadProcessing(async (req: express.Request<{ id: string }>, res: express.Response) => {
   const project = res.locals.project as NonNullable<Awaited<ReturnType<typeof getProjectSafe>>>;
 
   const file = req.file;
@@ -192,7 +193,8 @@ router.post(
     console.error("Error parsing brief in assignment router:", err);
     return res.status(500).json({ error: errorText(err) || "Failed to extract text from brief" });
   }
-});
+  })
+);
 
 /**
  * POST /api/projects/:id/assignment/outline  { instruction? }

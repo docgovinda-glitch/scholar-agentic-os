@@ -13,7 +13,7 @@ import { parseDocument, normalizeUnicodeNFC } from "../../src/document_intellige
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
 import { requireAuth } from "../src/middleware/auth.ts";
 import { z } from "zod";
-import { createUploadInstance } from "../src/middleware/uploadGuard.ts";
+import { createUploadInstance, withUploadProcessing } from "../src/middleware/uploadGuard.ts";
 
 const upload = createUploadInstance({ enforceHeavyParseLimit: true });
 
@@ -263,7 +263,7 @@ router.get("/:id", async (req: Request, res: Response) => {
  * Ingests a brief, coursework draft, or research paper (.pdf, .docx, .txt, .md)
  * and extracts raw text, word count, and detected thesis/topic title.
  */
-router.post("/parse-document", upload.single("file"), async (req: Request, res: Response) => {
+router.post("/parse-document", upload.single("file"), withUploadProcessing(async (req: Request, res: Response) => {
   const file = (req as any).file;
   if (!file) {
     return res.status(400).json({ error: "No document file provided." });
@@ -343,7 +343,7 @@ router.post("/parse-document", upload.single("file"), async (req: Request, res: 
     console.error("[presentations.ts] Document parsing error:", err);
     res.status(500).json({ error: `Failed to parse document: ${err.message}` });
   }
-});
+}));
 
 /**
  * POST /api/presentations

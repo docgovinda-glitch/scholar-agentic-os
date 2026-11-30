@@ -6,6 +6,8 @@
  */
 
 import type { Parser, ParserMetadata, DocumentInput, ParserOperationResult, ParserResult } from "../types";
+import JSZip from "jszip";
+import { assertZipWithinLimits } from "../zipLimits";
 
 function safeInflateRaw(compressed: Buffer): string | undefined {
   try {
@@ -62,6 +64,8 @@ export class DOCXParser implements Parser {
       const mammoth = await import("mammoth");
       
       const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data);
+      const archive = await JSZip.loadAsync(buffer);
+      assertZipWithinLimits(archive);
       const result = await mammoth.extractRawText({ buffer });
 
       const normalizedText = (result.value || "").normalize("NFC");

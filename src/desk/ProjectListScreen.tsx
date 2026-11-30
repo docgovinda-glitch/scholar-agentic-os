@@ -23,7 +23,7 @@ import {
   loadLocalAskScholarThreads,
   saveLocalAskScholarThreads,
   mergeAskScholarThreads,
-  fetchAskScholarThreadsFromServer,
+  fetchAskScholarThreadSyncFromServer,
   syncAskScholarThreadsToServer,
   deleteAskScholarThreadOnServer,
   mergeThreadFiles,
@@ -711,10 +711,10 @@ export default function ProjectListScreen({
     let active = true;
     (async () => {
       if (!userEmail) return;
-      const remote = await fetchAskScholarThreadsFromServer(userEmail);
-      if (active && remote.length > 0) {
+      const remote = await fetchAskScholarThreadSyncFromServer(userEmail);
+      if (active && (remote.threads.length > 0 || remote.deletedThreadIds.length > 0)) {
         setAskThreads((prev) => {
-          const merged = mergeAskScholarThreads(prev, remote);
+          const merged = mergeAskScholarThreads(prev, remote.threads, remote.deletedThreadIds);
           saveLocalAskScholarThreads(merged, userEmail);
           return merged;
         });

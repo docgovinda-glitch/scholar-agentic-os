@@ -2,7 +2,7 @@ import express from "express";
 import { createClient } from "@supabase/supabase-js";
 import { getProjectStore } from "../../../src/services/store/projectStore.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../../src/supabaseRest.ts";
-import { createUploadInstance } from "../../src/middleware/uploadGuard.ts";
+import { createUploadInstance, withUploadProcessing } from "../../src/middleware/uploadGuard.ts";
 import { loadOwnedProject } from "./core/projectHelpers.ts";
 
 export const filesRouter = express.Router({ mergeParams: true });
@@ -38,7 +38,7 @@ filesRouter.post(
     next();
   },
   upload.single("file"),
-  async (req: express.Request<{ id: string }>, res) => {
+  withUploadProcessing(async (req: express.Request<{ id: string }>, res) => {
     const projectId = req.params.id;
 
     const file = req.file;
@@ -95,7 +95,8 @@ filesRouter.post(
     console.error("Failed to process file upload:", err);
     return res.status(500).json({ error: "Internal server error" });
   }
-});
+  })
+);
 
 /**
  * GET /api/projects/:id/files/:fileId/signed-url

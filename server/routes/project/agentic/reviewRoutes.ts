@@ -1,4 +1,5 @@
 import express from "express";
+import { z } from "zod";
 import { openSse } from "../../../src/utils/sse.ts";
 import { parseAndRepairLLMJson } from "../../../../src/shared/llmJsonParser.ts";
 import { readVerifiedBrowserResult } from "../../../src/ai/handoff.ts";
@@ -34,6 +35,19 @@ import { citationLockTokens, withCitationTokensMasked } from "../../../src/utils
 
 export const reviewRoutes = express.Router({ mergeParams: true });
 
+const refereeRoles = ["Methodologist", "Domain Specialist", "Biostatistician", "Synthesizer", "Formal Editor"] as const;
+const peerReviewResponseSchema = z.object({
+  data: z.array(z.object({
+    id: z.string().trim().min(1).max(80),
+    referee: z.enum(refereeRoles),
+    lens: z.string().trim().min(1).max(240),
+    section: z.string().trim().min(1).max(240),
+    severity: z.enum(["Critical", "Major", "Moderate", "Minor"]),
+    feedback: z.string().trim().min(20).max(10_000),
+    revisionDirective: z.string().trim().min(10).max(5_000),
+  }).strict()).length(refereeRoles.length),
+}).strict();
+
 // POST /api/projects/:id/agentic/peer-review
 reviewRoutes.post("/peer-review", async (req: express.Request<{ id: string }>, res) => {
   const project = await getProjectSafe(req, res);
@@ -52,49 +66,31 @@ reviewRoutes.post("/peer-review", async (req: express.Request<{ id: string }>, r
     const send = (event: string, data: unknown) => sse.send(data, event);
     const text = await brainRun(req, { task: "long-context", systemPrompt, userPrompt, oneCall: true, handOff: false, signal: sse.signal, onEvent: routerEventLog(send) });
     send("log", { message: "> Parsing final JSON..." });
-    const result = parseAndRepairLLMJson(text) as { data?: Array<Record<string, unknown>> } | null;
-    if (!result) {
+    const result = parseAndRepairLLMJson(text);
+    const validated = peerReviewResponseSchema.safeParse(result);
+    const roles = validated.success ? validated.data.data.map((crit) => crit.referee) : [];
+    const ids = validated.success ? validated.data.data.map((crit) => crit.id) : [];
+    if (
+      !validated.success ||
+      new Set(roles).size !== refereeRoles.length ||
+      refereeRoles.some((role) => !roles.includes(role)) ||
+      new Set(ids).size !== refereeRoles.length
+    ) {
       send("error", { message: "The AI's answer could not be read. Nothing was saved. Try again." });
       sse.close();
       return;
     }
 
-    let critiquesData: AcademicCritiqueItem[] = [];
-    if (result && Array.isArray(result.data) && result.data.length > 0) {
-      const defaultReferees: RefereeRole[] = [
-        "Methodologist",
-        "Domain Specialist",
-        "Biostatistician",
-        "Synthesizer",
-        "Formal Editor",
-      ];
-      critiquesData = result.data.map((crit: Record<string, unknown>, idx: number) => {
-        const refRole = (crit.referee || defaultReferees[idx % defaultReferees.length]) as RefereeRole;
-        const sev = String(crit.severity || "Moderate");
-        return {
-          id: String(crit.id || `crit-ref-0${idx + 1}`),
-          refereeRole: refRole,
-          critiqueLens: String(crit.lens || crit.category || "Methodological Rigor").trim(),
-          section: String(
-            crit.section ||
-            (idx === 0
-              ? "Section 2: Methodology"
-              : idx === 1
-              ? "Section 1: Introduction"
-              : "Section 3: Results")
-          ).trim(),
-          severity: (["Critical", "Major", "Moderate", "Minor"].includes(sev) ? sev : "Moderate") as "Critical" | "Major" | "Moderate" | "Minor",
-          critique: String(crit.feedback || "Detailed feedback pending reviewer expansion.").trim(),
-          recommendation: String(crit.revisionDirective || "Revise manuscript section accordingly.").trim(),
-          waived: false,
-        };
-      });
-    } else {
-      // No stand-in critiques: nothing is saved and the user sees why.
-      res.write(`event: error\ndata: ${JSON.stringify({ message: "The AI returned no usable reviewer critiques. Nothing was saved. Try again." })}\n\n`);
-      res.end();
-      return;
-    }
+    const critiquesData: AcademicCritiqueItem[] = validated.data.data.map((crit) => ({
+      id: crit.id,
+      refereeRole: crit.referee as RefereeRole,
+      critiqueLens: crit.lens,
+      section: crit.section,
+      severity: crit.severity,
+      critique: crit.feedback,
+      recommendation: crit.revisionDirective,
+      waived: false,
+    }));
 
     // Insert into Supabase peer_review_critiques with strict lens and feedback validation
     const config = getSupabaseRestConfig();

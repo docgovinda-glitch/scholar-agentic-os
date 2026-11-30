@@ -2,7 +2,7 @@ import express, { Router, Request, Response } from "express";
 import crypto from "node:crypto";
 import { parseDocument, normalizeUnicodeNFC } from "../../src/document_intelligence/index.ts";
 import { requireAuth } from "../src/middleware/auth.ts";
-import { createUploadInstance } from "../src/middleware/uploadGuard.ts";
+import { createUploadInstance, withUploadProcessing } from "../src/middleware/uploadGuard.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
 import type { CanonicalReference } from "../../src/citation_compliance/model/reference.ts";
 import type { RawSourceInput } from "../../src/citation_compliance/cslEngine.ts";
@@ -126,7 +126,7 @@ function extractCleanStringsFromBuffer(buffer: Buffer): string {
  * POST /api/vault/parse-file
  * Multi-format universal document parser for Vault (PDF, DOCX, XLSX, CSV, TXT, MD)
  */
-router.post("/parse-file", upload.single("file"), async (req: Request, res: Response) => {
+router.post("/parse-file", upload.single("file"), withUploadProcessing(async (req: Request, res: Response) => {
   const file = req.file;
   if (!file) {
     return res.status(400).json({ error: "No file uploaded" });
@@ -230,7 +230,7 @@ router.post("/parse-file", upload.single("file"), async (req: Request, res: Resp
       metadata,
     });
   }
-});
+}));
 
 /**
  * POST /api/vault/parse-url

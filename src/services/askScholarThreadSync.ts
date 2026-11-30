@@ -28,6 +28,11 @@ export interface AskScholarConversationThread {
   files?: AskScholarAttachedFile[];
 }
 
+export interface AskScholarThreadSyncSnapshot {
+  threads: AskScholarConversationThread[];
+  deletedThreadIds: string[];
+}
+
 const BASE_STORAGE_KEY = "scholar_ask_threads_v1";
 const MAX_THREADS = 30;
 // Long enough for a cold server and a large thread; a short limit aborted requests that would have succeeded.
@@ -70,12 +75,14 @@ export function saveLocalAskScholarThreads(
 
 export function mergeAskScholarThreads(
   localThreads: AskScholarConversationThread[],
-  remoteThreads: AskScholarConversationThread[]
+  remoteThreads: AskScholarConversationThread[],
+  deletedThreadIds: string[] = []
 ): AskScholarConversationThread[] {
+  const deleted = new Set(deletedThreadIds);
   const byId = new Map<string, AskScholarConversationThread>();
 
   for (const t of [...remoteThreads, ...localThreads]) {
-    if (!t || !t.id || !Array.isArray(t.messages)) continue;
+    if (!t || !t.id || deleted.has(t.id) || !Array.isArray(t.messages)) continue;
     const existing = byId.get(t.id);
     if (!existing) {
       byId.set(t.id, t);
@@ -106,34 +113,45 @@ async function buildAuthHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
-export async function fetchAskScholarThreadsFromServer(
+export async function fetchAskScholarThreadSyncFromServer(
   userEmail?: string | null,
   options: { allowInTest?: boolean } = {}
-): Promise<AskScholarConversationThread[]> {
-  if (!userEmail) return [];
+): Promise<AskScholarThreadSyncSnapshot> {
+  if (!userEmail) return { threads: [], deletedThreadIds: [] };
   if (
     typeof import.meta !== "undefined" &&
     import.meta.env?.MODE === "test" &&
     !options.allowInTest
   ) {
-    return [];
+    return { threads: [], deletedThreadIds: [] };
   }
 
   try {
     const headers = await buildAuthHeaders();
     // No session token means the server would answer 401 (a console error and a wasted round trip).
-    if (!headers["Authorization"]) return [];
+    if (!headers["Authorization"]) return { threads: [], deletedThreadIds: [] };
     const res = await fetch("/api/ai/threads", {
       method: "GET",
       headers,
       signal: AbortSignal.timeout(THREAD_TIMEOUT_MS),
     });
-    if (!res.ok) return [];
-    const data = (await res.json()) as { threads?: AskScholarConversationThread[] };
-    return Array.isArray(data.threads) ? data.threads.slice(0, MAX_THREADS) : [];
+    if (!res.ok) return { threads: [], deletedThreadIds: [] };
+    const data = (await res.json()) as { threads?: AskScholarConversationThread[]; deletedThreadIds?: string[] };
+    return {
+      threads: Array.isArray(data.threads) ? data.threads.slice(0, MAX_THREADS) : [],
+      deletedThreadIds: Array.isArray(data.deletedThreadIds) ? data.deletedThreadIds.filter((id) => typeof id === "string") : [],
+    };
   } catch {
-    return [];
+    return { threads: [], deletedThreadIds: [] };
   }
+}
+
+/** Backwards-compatible thread-only fetch for call sites that do not need tombstones. */
+export async function fetchAskScholarThreadsFromServer(
+  userEmail?: string | null,
+  options: { allowInTest?: boolean } = {}
+): Promise<AskScholarConversationThread[]> {
+  return (await fetchAskScholarThreadSyncFromServer(userEmail, options)).threads;
 }
 
 export async function syncAskScholarThreadsToServer(

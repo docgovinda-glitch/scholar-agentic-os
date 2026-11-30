@@ -39,9 +39,11 @@ interface ThreadRow extends Record<string, unknown> {
   messages: unknown[];
   files: unknown[];
   updated_at: string;
+  deleted_at: string | null;
 }
 
 const memory = new Map<string, Map<string, AskThread>>();
+const memoryDeleted = new Map<string, Set<string>>();
 
 function table(): SupabaseTable<ThreadRow> | null {
   const config = getSupabaseRestConfig();
@@ -80,16 +82,25 @@ export async function listThreads(userId: string): Promise<AskThread[]> {
   if (!t) {
     return [...(memory.get(userId)?.values() ?? [])].sort((a, b) => (b.updatedAtIso ?? "").localeCompare(a.updatedAtIso ?? ""));
   }
-  const rows = await t.select(`user_id=eq.${encodeURIComponent(userId)}&order=updated_at.desc&limit=${MAX_THREADS_PER_USER}`);
+  const rows = await t.select(`user_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null&order=updated_at.desc&limit=${MAX_THREADS_PER_USER}`);
   return rows.map(rowToThread);
+}
+
+export async function listDeletedThreadIds(userId: string): Promise<string[]> {
+  const t = table();
+  if (!t) return [...(memoryDeleted.get(userId) ?? [])];
+  const rows = await t.select(`user_id=eq.${encodeURIComponent(userId)}&deleted_at=not.is.null&select=id`);
+  return rows.map((row) => row.id);
 }
 
 /** Saves threads, keeping the stored copy when it is newer than the incoming one. */
 export async function saveThreads(userId: string, incoming: AskThread[]): Promise<AskThread[]> {
   const existing = await listThreads(userId);
   const stored = new Map(existing.map((t) => [t.id, t]));
+  const deleted = new Set(await listDeletedThreadIds(userId));
   const toWrite: AskThread[] = [];
   for (const thread of incoming) {
+    if (deleted.has(thread.id)) continue;
     const prior = stored.get(thread.id);
     const when = thread.updatedAtIso ?? new Date().toISOString();
     if (prior && (prior.updatedAtIso ?? "") > when) continue;
@@ -114,6 +125,7 @@ export async function saveThreads(userId: string, incoming: AskThread[]): Promis
         messages: th.messages,
         files: th.files,
         updated_at: th.updatedAtIso,
+        deleted_at: null,
       })),
       "user_id,id"
     );
@@ -130,7 +142,20 @@ export async function deleteThread(userId: string, threadId: string): Promise<vo
   const t = table();
   if (!t) {
     memory.get(userId)?.delete(threadId);
+    const deleted = memoryDeleted.get(userId) ?? new Set<string>();
+    deleted.add(threadId);
+    memoryDeleted.set(userId, deleted);
     return;
   }
-  await t.delete(`user_id=eq.${encodeURIComponent(userId)}&id=eq.${encodeURIComponent(threadId)}`);
+  const now = new Date().toISOString();
+  await t.upsert({
+    user_id: userId,
+    id: threadId,
+    title: "",
+    citation_style: null,
+    messages: [],
+    files: [],
+    updated_at: now,
+    deleted_at: now,
+  }, "user_id,id");
 }
