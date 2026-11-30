@@ -209,7 +209,7 @@ describe("Per-provider configuration", () => {
 
 
 
-  it("lists the models the provider reports for the key, with Advanced as an opt-in escape hatch", async () => {
+  it("handles model selection automatically without showing a model picker on key entry", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
     fireEvent.click(await screen.findByText("Groq"));
@@ -217,12 +217,8 @@ describe("Per-provider configuration", () => {
     fireEvent.change(key, { target: { value: "gsk_test_key" } });
     fireEvent.blur(key);
 
-    const select = (await screen.findByRole("combobox")) as HTMLSelectElement;
-    expect(Array.from(select.options).map((o) => o.value)).toContain("live-model-a");
-    const advanced = screen.getByRole("checkbox", { name: /Advanced: use a custom model ID/i });
-    expect(advanced).not.toBeChecked();
-    fireEvent.click(advanced);
-    expect((screen.getByPlaceholderText(/Exact model id/i) as HTMLInputElement).value).toBe("live-model-a");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getByText(/Models are chosen automatically per task/i)).toBeInTheDocument();
   });
 
 
@@ -236,7 +232,6 @@ describe("Per-provider configuration", () => {
     const keyInput = screen.getByPlaceholderText(/Paste your key/i);
     fireEvent.change(keyInput, { target: { value: "gsk_test_key" } });
     fireEvent.blur(keyInput);
-    await screen.findByRole("combobox");
     fireEvent.click(screen.getByRole("button", { name: /Test and connect/i }));
 
     await waitFor(() => expect(api.verifyProviderKey).toHaveBeenCalled());
@@ -260,7 +255,6 @@ describe("Per-provider configuration", () => {
     const badKey = screen.getByPlaceholderText(/Paste your key/i);
     fireEvent.change(badKey, { target: { value: "bad" } });
     fireEvent.blur(badKey);
-    await screen.findByRole("combobox");
     fireEvent.click(screen.getByRole("button", { name: /Test and connect/i }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/rejected by the provider/i);

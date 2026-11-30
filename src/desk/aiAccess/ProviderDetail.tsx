@@ -1,12 +1,8 @@
 import { XCircle, Zap } from "lucide-react";
 import { useState } from "react";
 import { providerAccessFacts, type CloudProviderSpec } from "../../config/providerCatalog";
-import ModelSelectField from "./ModelSelectField";
-import { curateModels } from "../../platform/router/modelCuration";
 import BackupKeys from "./BackupKeys";
 import type { ConnectionTier, ProviderView } from "./useAiAccess";
-import type { CuratedModel } from "../../platform/router/modelCuration";
-import { fetchModelsForKey } from "../ai/modelChoices";
 import { readProviderKey } from "../../services/userAiSettings";
 import { verifyProviderKey } from "./aiAccessApi";
 import type { ConnectCloudResult } from "./useAiAccess";
@@ -64,10 +60,6 @@ export default function ProviderDetail({
   const [makeDefault, setMakeDefault] = useState(!view.connected);
 
   const [found, setFound] = useState<ConnectCloudResult | null>(null);
-  const [liveModels, setLiveModels] = useState<CuratedModel[]>([]);
-  const [discovering, setDiscovering] = useState(false);
-  const [discoveryMsg, setDiscoveryMsg] = useState<string | null>(null);
-
 
   const [pingRunning, setPingRunning] = useState(false);
   const [pingResult, setPingResult] = useState<{ ok: boolean; latencyMs?: number; message?: string } | null>(null);
@@ -103,47 +95,6 @@ export default function ProviderDetail({
       setPingRunning(false);
     }
   }
-
-  // With a live list, show only the best of it (router curation rules); the
-  // full list and a custom id stay one click away.
-  async function handleRefreshModels() {
-    setDiscovering(true);
-    setDiscoveryMsg(null);
-    try {
-      const key = apiKey.trim() || (await readProviderKey(spec.id));
-      if (!key) {
-        if (view.connected) {
-          const check = await verifyProviderKey(spec.id, "", baseUrl.trim() || undefined);
-          if (check.ok && check.options?.length) {
-            const curated = curateModels(spec.id, check.options.map((o) => ({ id: o.id, displayName: o.displayName, contextWindow: o.contextWindow })));
-            setLiveModels(curated);
-            setDiscoveryMsg(`${curated.length} model(s) available on your account.`);
-            return;
-          }
-          if (!check.ok && check.error) {
-            setDiscoveryMsg(check.error);
-            return;
-          }
-        }
-        setDiscoveryMsg("Please enter an API key to discover models for this account.");
-        return;
-      }
-      const found = await fetchModelsForKey(spec.id, key, baseUrl.trim() || undefined);
-      setLiveModels(found.models);
-      if (found.models.length > 0) {
-        setDiscoveryMsg(`${found.models.length} model(s) available on your account.`);
-        if (!model || !found.models.some((m) => m.id === model)) setModel(found.models[0].id);
-      } else {
-        setDiscoveryMsg(found.error || "The provider returned no models. You can type a model id under Advanced.");
-      }
-    } catch (e: any) {
-      setDiscoveryMsg(`Discovery notice: ${e.message}`);
-    } finally {
-      setDiscovering(false);
-    }
-  }
-
-
 
   async function handleConnect() {
     setBusy(true);
@@ -253,21 +204,43 @@ export default function ProviderDetail({
         </section>
       ) : null}
 
-      <ol className="space-y-4">
-        <Step n={1} title={`Get a key from ${spec.name}`}>
-          <p className="text-sm text-[color:var(--text-secondary)]">{facts.costNote}</p>
-          {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
-          <a
-            href={spec.getKeyUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="mt-2 inline-block text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
-          >
-            Open {spec.name}'s API key page →
-          </a>
-        </Step>
+      <ol className="space-y-3">
+        {view.connected ? (
+          <li>
+            <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3">
+              <summary className="cursor-pointer text-xs font-medium text-[color:var(--text-primary)]">
+                Need a new key? Get one from {spec.name}
+              </summary>
+              <div className="mt-2">
+                <p className="text-xs text-[color:var(--text-secondary)]">{facts.costNote}</p>
+                {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
+                <a
+                  href={spec.getKeyUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="mt-2 inline-block text-xs font-medium text-[color:var(--accent-solid)] hover:underline"
+                >
+                  Open {spec.name}'s API key page →
+                </a>
+              </div>
+            </details>
+          </li>
+        ) : (
+          <Step n={1} title={`Get a key from ${spec.name}`}>
+            <p className="text-sm text-[color:var(--text-secondary)]">{facts.costNote}</p>
+            {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
+            <a
+              href={spec.getKeyUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="mt-2 inline-block text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
+            >
+              Open {spec.name}'s API key page →
+            </a>
+          </Step>
+        )}
 
-        <Step n={2} title="Paste your key">
+        <Step n={view.connected ? 1 : 2} title="Paste your key">
           <label htmlFor={`apikey-${spec.id}`} className="sr-only">
             {spec.name} API key
           </label>
@@ -276,18 +249,13 @@ export default function ProviderDetail({
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            onBlur={() => {
-              if (apiKey.trim() && liveModels.length === 0) {
-                void handleRefreshModels();
-              }
-            }}
             placeholder={view.hasKeyOnDevice ? "Key saved — paste a new one to replace" : "Paste your key"}
             autoComplete="off"
             spellCheck={false}
             className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
           />
           <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-            Encrypted and saved to your account.
+            Encrypted and saved to your account. Models are chosen automatically per task.
           </p>
           {spec.requiresCustomBaseUrl && (
             <div className="mt-3">
@@ -308,58 +276,34 @@ export default function ProviderDetail({
               })()}
             </div>
           )}
+          {found?.needsModel && (
+            <div className="mt-3">
+              <label className="text-xs font-medium text-[color:var(--text-primary)]" htmlFor={`model-${spec.id}`}>
+                Model ID (this provider does not publish a model list)
+              </label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  id={`model-${spec.id}`}
+                  value={model}
+                  onChange={(e) => setModel(e.target.value)}
+                  placeholder="Exact model id from provider docs"
+                  className="flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-1.5 text-sm text-[color:var(--text-primary)]"
+                />
+                {view.connected && (
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveModel()}
+                    className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)]"
+                  >
+                    Save model
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
         </Step>
 
-        <Step n={3} title="Model (optional)">
-          <p className="mb-2 text-xs text-[color:var(--text-secondary)]">
-            Scholar picks the best model per task automatically and switches if one hits a limit.
-          </p>
-          <details open={Boolean(model) || Boolean(found?.needsModel)}>
-          <summary className="cursor-pointer text-xs font-medium text-[color:var(--text-primary)] mb-1.5">Advanced: pin a specific model</summary>
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-xs text-[color:var(--text-muted)]">
-              {liveModels.length > 0 ? `${liveModels.length} models, listed by ${spec.name} for your key` : "Models are listed by the provider once your key is entered."}
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleRefreshModels()}
-              disabled={discovering}
-              className="text-xs font-semibold text-[color:var(--accent-solid)] hover:underline disabled:opacity-50 cursor-pointer"
-            >
-              {discovering ? "Loading models…" : "↻ Refresh models"}
-            </button>
-          </div>
-          {discoveryMsg && (
-            <p className="mb-2 text-xs text-[color:var(--text-secondary)] bg-[color:var(--surface-sunken)] p-2 rounded border border-[color:var(--border-subtle)]">
-              {discoveryMsg}
-            </p>
-          )}
-          {found && (found.options?.length || found.needsModel) ? (
-            <RecommendationPanel
-              found={found}
-              selected={model}
-              onPick={(id) => {
-                setModel(id);
-                if (view.connected) void onSetModel(id);
-              }}
-              providerName={spec.name}
-            />
-          ) : null}
-          <p className="mb-2 text-xs text-[color:var(--text-secondary)]">{modelTierLine(spec)}</p>
-          <ModelSelectField id={`model-${spec.id}`} models={liveModels} value={model} onChange={setModel} />
-          {view.connected && (
-            <button
-              type="button"
-              onClick={() => void handleSaveModel()}
-              className="mt-2 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)]"
-            >
-              Save model
-            </button>
-          )}
-          </details>
-        </Step>
-
-        <Step n={4} title="Test the connection and save">
+        <Step n={view.connected ? 2 : 3} title="Test the connection and save">
           <label className="flex items-center gap-2 text-sm text-[color:var(--text-secondary)]">
             <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
             Make this my default provider
@@ -416,7 +360,16 @@ export default function ProviderDetail({
         </p>
       )}
 
-      {view.connected && <BackupKeys providerId={spec.id} providerName={spec.name} baseUrl={baseUrl.trim() || undefined} quotaScopeNote={spec.quotaScopeNote} />}
+      {view.connected && (
+        <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3">
+          <summary className="cursor-pointer text-xs font-semibold text-[color:var(--text-primary)]">
+            Backup keys
+          </summary>
+          <div className="mt-3">
+            <BackupKeys providerId={spec.id} providerName={spec.name} baseUrl={baseUrl.trim() || undefined} quotaScopeNote={spec.quotaScopeNote} />
+          </div>
+        </details>
+      )}
 
       {view.connected && (
         <div className="flex flex-wrap gap-2 border-t border-[color:var(--border-subtle)] pt-4">
@@ -440,14 +393,6 @@ export default function ProviderDetail({
       )}
     </div>
   );
-}
-
-/** Says whether the models offered here are free or billed. */
-function modelTierLine(spec: CloudProviderSpec): string {
-  if (spec.freeTier === "paid") return `Paid: ${spec.name} has no free tier, so every model is billed to your account.`;
-  if (spec.freeTier === "trial-credits") return `Paid after trial: ${spec.name} has no ongoing free tier. Models use trial credit, then are billed.`;
-  if (spec.freeModels) return `Only ${spec.name}'s free-tier models are listed and used. A paid model id is replaced with a free one.`;
-  return `These models run on ${spec.name}'s free allowance; use beyond it may be billed.`;
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
@@ -514,47 +459,4 @@ export function Chip({ tone, children }: { tone: "good" | "warn" | "neutral"; ch
         ? "border-[color:var(--state-warning)] bg-[color:var(--state-warning-subtle)] text-[color:var(--state-warning)]"
         : "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]";
   return <span className={`inline-block rounded-full border px-2 py-0.5 text-xs font-medium ${cls}`}>{children}</span>;
-}
-
-const ROLE_LABEL: Record<string, string> = { recommended: "Recommended", most_capable: "Most capable", fastest: "Fastest", option: "Also good" };
-
-/** After connecting: the model that answered, and the best live alternatives, each with why. */
-function RecommendationPanel({ found, selected, onPick, providerName }: { found: ConnectCloudResult; selected: string; onPick: (id: string) => void; providerName: string }) {
-  const options = found.options ?? [];
-  return (
-    <div className="mb-3 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3" aria-live="polite">
-      {options.length > 0 ? (
-        <>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-secondary)]">Best models on your {providerName} account (fetched live)</p>
-          <ul className="mt-2 space-y-1.5">
-            {options.map((o) => (
-              <li key={o.id} className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm text-[color:var(--text-primary)]">
-                    <span className="font-medium">{o.displayName || o.id}</span>{" "}
-                    <span className="rounded bg-[color:var(--surface-sunken)] px-1.5 py-0.5 text-xs font-semibold text-[color:var(--text-secondary)]">{ROLE_LABEL[o.role]}</span>
-                    {found.tested?.model === o.id && <span className="ml-1.5 text-xs text-[color:var(--state-success)]">answered a test request</span>}
-                  </p>
-                  <p className="text-xs text-[color:var(--text-muted)]">{o.why}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onPick(o.id)}
-                  disabled={selected === o.id}
-                  className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-60"
-                >
-                  {selected === o.id ? "In use" : "Use this"}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p className="text-sm text-[color:var(--text-secondary)]">
-          {providerName} does not publish a list of its models, so none can be recommended. Type the model name from its documentation below (Advanced), then press Save model.
-        </p>
-      )}
-      {found.note && <p className="mt-2 text-xs text-[color:var(--text-muted)]">{found.note}</p>}
-    </div>
-  );
 }

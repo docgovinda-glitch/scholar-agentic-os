@@ -171,6 +171,10 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
     if (!apiKey && typeof body.providerId === "string" && userId !== "anon") {
       const saved = (await accountKeyring(userId)).find((e) => (e.via ?? e.provider) === body.providerId);
       if (saved?.apiKey) apiKey = saved.apiKey;
+      else {
+        res.status(400).json({ ok: false, error: "No saved key found in your account. Paste your key above to test and sync it." });
+        return;
+      }
     }
     if (typeof body.providerId !== "string" || !apiKey) { res.status(400).json({ ok: false, error: "A provider and an API key are required." }); return; }
     const made = entryFromCatalog(body.providerId, { apiKey, model: typeof body.model === "string" ? body.model : undefined, baseUrl: typeof body.baseUrl === "string" ? body.baseUrl : undefined });
