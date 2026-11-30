@@ -139,10 +139,6 @@ export default function ProviderDetail({
     }
   }
 
-  async function handleSaveModel() {
-    await onSetModel(model.trim());
-  }
-
   async function handleMakeDefault() {
     await onMakeDefault();
   }
@@ -175,221 +171,256 @@ export default function ProviderDetail({
 
       <FactRow facts={facts} tier={tier} connected={view.connected} />
 
-      <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
-
+      {/* Connected view: compact summary card — data policy, status, replace key, and actions in one place */}
       {view.connected ? (
-        <section className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] p-3.5 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm font-medium text-[color:var(--state-success)]">
-              Connected{view.selectedModel && view.selectedModel !== "auto" ? ` · ${view.selectedModel}` : " · automatic per task"}
-            </p>
-            <p className="mt-0.5 text-xs text-[color:var(--text-secondary)]">
-              {view.hasKeyOnDevice
-                ? "Encrypted and synced to your account."
-                : "Not on this device yet — paste below if needed."}
-            </p>
-          </div>
-          {view.selectedModel && view.selectedModel !== "auto" && (
-            <button
-              type="button"
-              onClick={() => {
-                setModel("");
-                void onSetModel("");
-              }}
-              className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
-            >
-              Use automatic
-            </button>
-          )}
-        </section>
-      ) : null}
+        <div className="space-y-3">
+          <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
 
-      <ol className="space-y-3">
-        {view.connected ? (
-          <li>
-            <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3">
-              <summary className="cursor-pointer text-xs font-medium text-[color:var(--text-primary)]">
-                Need a new key? Get one from {spec.name}
-              </summary>
-              <div className="mt-2">
+          {/* Status + key replacement in one card */}
+          <section className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-[color:var(--state-success)]">
+                  Connected · automatic per task
+                </p>
+                <p className="mt-0.5 text-xs text-[color:var(--text-secondary)]">
+                  {view.hasKeyOnDevice
+                    ? "Encrypted and synced to your account."
+                    : "Not on this device yet — paste a key below."}
+                </p>
+              </div>
+              {!view.isDefault && (
+                <button
+                  type="button"
+                  onClick={() => void handleMakeDefault()}
+                  className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+                >
+                  Make default
+                </button>
+              )}
+            </div>
+
+            {/* Inline key replacement — no separate step needed when already connected */}
+            <div>
+              <label htmlFor={`apikey-${spec.id}`} className="text-xs font-medium text-[color:var(--text-primary)]">
+                Replace key (optional)
+              </label>
+              <div className="mt-1 flex gap-2">
+                <input
+                  id={`apikey-${spec.id}`}
+                  type="password"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder="Paste a new key to replace"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleConnect()}
+                  disabled={busy || !apiKey.trim()}
+                  className="shrink-0 rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] px-3 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-60 cursor-pointer"
+                >
+                  {busy ? "Saving…" : "Save"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleTestPing()}
+                  disabled={pingRunning}
+                  className="shrink-0 rounded-[var(--radius-md)] border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer transition-colors"
+                >
+                  {pingRunning ? "Testing…" : "Test"}
+                </button>
+              </div>
+              {pingResult && (
+                <div className={`mt-2 rounded-[var(--radius-sm)] border p-2 text-xs font-mono flex items-center justify-between gap-2 ${
+                  pingResult.ok
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                    : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                }`}>
+                  <div className="flex items-center gap-2">
+                    <span>{pingResult.ok ? <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}</span>
+                    <span>{pingResult.message}</span>
+                  </div>
+                  {pingResult.latencyMs !== undefined && pingResult.latencyMs > 0 && (
+                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">{pingResult.latencyMs}ms</span>
+                  )}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {error && (
+            <p role="alert" className="rounded-[var(--radius-md)] border border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
+              {error}
+            </p>
+          )}
+          {result && (
+            <p className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] px-3 py-2 text-sm text-[color:var(--state-success)]">
+              {result}
+            </p>
+          )}
+
+          {/* Backup keys + get-new-key link + disconnect collapsed to keep the page short */}
+          <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3">
+            <summary className="cursor-pointer text-xs font-semibold text-[color:var(--text-primary)]">
+              Backup keys &amp; advanced
+            </summary>
+            <div className="mt-3 space-y-3">
+              <div>
                 <p className="text-xs text-[color:var(--text-secondary)]">{facts.costNote}</p>
                 {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
                 <a
                   href={spec.getKeyUrl}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="mt-2 inline-block text-xs font-medium text-[color:var(--accent-solid)] hover:underline"
+                  className="mt-1 inline-block text-xs font-medium text-[color:var(--accent-solid)] hover:underline"
                 >
                   Open {spec.name}'s API key page →
                 </a>
               </div>
-            </details>
-          </li>
-        ) : (
-          <Step n={1} title={`Get a key from ${spec.name}`}>
-            <p className="text-sm text-[color:var(--text-secondary)]">{facts.costNote}</p>
-            {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
-            <a
-              href={spec.getKeyUrl}
-              target="_blank"
-              rel="noreferrer noopener"
-              className="mt-2 inline-block text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
-            >
-              Open {spec.name}'s API key page →
-            </a>
-          </Step>
-        )}
+              <BackupKeys providerId={spec.id} providerName={spec.name} baseUrl={baseUrl.trim() || undefined} quotaScopeNote={spec.quotaScopeNote} />
+              <div className="pt-2 border-t border-[color:var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={() => void handleDisconnect()}
+                  className="rounded-[var(--radius-sm)] border border-[color:var(--state-danger)] px-3 py-1.5 text-xs font-medium text-[color:var(--state-danger)] hover:bg-[color:var(--state-danger-subtle)]"
+                >
+                  Disconnect and forget key
+                </button>
+              </div>
+            </div>
+          </details>
+        </div>
+      ) : (
+        /* Not-connected view: numbered steps */
+        <>
+          <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
 
-        <Step n={view.connected ? 1 : 2} title="Paste your key">
-          <label htmlFor={`apikey-${spec.id}`} className="sr-only">
-            {spec.name} API key
-          </label>
-          <input
-            id={`apikey-${spec.id}`}
-            type="password"
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder={view.hasKeyOnDevice ? "Key saved — paste a new one to replace" : "Paste your key"}
-            autoComplete="off"
-            spellCheck={false}
-            className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
-          />
-          <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-            Encrypted and saved to your account. Models are chosen automatically per task.
-          </p>
-          {spec.requiresCustomBaseUrl && (
-            <div className="mt-3">
-              <label className="text-xs font-medium text-[color:var(--text-primary)]" htmlFor={`baseurl-${spec.id}`}>
-                Address for your account
+          <ol className="space-y-3">
+            <Step n={1} title={`Get a key from ${spec.name}`}>
+              <p className="text-sm text-[color:var(--text-secondary)]">{facts.costNote}</p>
+              {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
+              <a
+                href={spec.getKeyUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="mt-2 inline-block text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
+              >
+                Open {spec.name}'s API key page →
+              </a>
+            </Step>
+
+            <Step n={2} title="Paste your key">
+              <label htmlFor={`apikey-${spec.id}`} className="sr-only">
+                {spec.name} API key
               </label>
               <input
-                id={`baseurl-${spec.id}`}
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-                placeholder="https://…"
-                className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
+                id={`apikey-${spec.id}`}
+                type="password"
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                placeholder="Paste your key"
+                autoComplete="off"
+                spellCheck={false}
+                className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
               />
-              <p className="mt-1 text-xs text-[color:var(--text-muted)]">{spec.customBaseUrlHint}</p>
-              {(() => {
-                const c = baseUrl.trim() ? normalizeBaseUrl(baseUrl) : null;
-                return c && c.ok ? <p className="mt-1 text-xs text-[color:var(--text-secondary)]">Your key will be sent only to <span className="font-mono">{c.host}</span>.</p> : null;
-              })()}
-            </div>
-          )}
-          {found?.needsModel && (
-            <div className="mt-3">
-              <label className="text-xs font-medium text-[color:var(--text-primary)]" htmlFor={`model-${spec.id}`}>
-                Model ID (this provider does not publish a model list)
-              </label>
-              <div className="mt-1 flex gap-2">
-                <input
-                  id={`model-${spec.id}`}
-                  value={model}
-                  onChange={(e) => setModel(e.target.value)}
-                  placeholder="Exact model id from provider docs"
-                  className="flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-1.5 text-sm text-[color:var(--text-primary)]"
-                />
-                {view.connected && (
-                  <button
-                    type="button"
-                    onClick={() => void handleSaveModel()}
-                    className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)]"
-                  >
-                    Save model
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </Step>
-
-        <Step n={view.connected ? 2 : 3} title="Test the connection and save">
-          <label className="flex items-center gap-2 text-sm text-[color:var(--text-secondary)]">
-            <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
-            Make this my default provider
-          </label>
-          <div className="flex flex-wrap items-center gap-3 mt-3">
-            <button
-              type="button"
-              onClick={() => void handleConnect()}
-              disabled={busy || !apiKey.trim()}
-              className="rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] px-4 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-60 cursor-pointer"
-            >
-              {busy ? "Testing…" : view.connected ? "Test and update" : "Test and connect"}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleTestPing()}
-              disabled={pingRunning || (!view.connected && !apiKey.trim())}
-              className="rounded-[var(--radius-md)] border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer flex items-center gap-1.5 transition-colors"
-            >
-              <span>{pingRunning ? "Testing…" : "Test connection"}</span>
-            </button>
-          </div>
-          {pingResult && (
-            <div className={`mt-3 rounded-[var(--radius-sm)] border p-2.5 text-xs font-mono flex items-center justify-between gap-2 ${
-              pingResult.ok
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-                : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
-            }`}>
-              <div className="flex items-center gap-2">
-                <span>{pingResult.ok ? <Zap className="w-4 h-4 shrink-0" aria-hidden="true" /> : <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}</span>
-                <span>{pingResult.message}</span>
-              </div>
-              {pingResult.latencyMs !== undefined && pingResult.latencyMs > 0 && (
-                <span className="shrink-0 px-2 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">
-                  {pingResult.latencyMs}ms
-                </span>
+              <p className="mt-1 text-xs text-[color:var(--text-muted)]">
+                Encrypted and saved to your account. Models are chosen automatically per task.
+              </p>
+              {spec.requiresCustomBaseUrl && (
+                <div className="mt-3">
+                  <label className="text-xs font-medium text-[color:var(--text-primary)]" htmlFor={`baseurl-${spec.id}`}>
+                    Address for your account
+                  </label>
+                  <input
+                    id={`baseurl-${spec.id}`}
+                    value={baseUrl}
+                    onChange={(e) => setBaseUrl(e.target.value)}
+                    placeholder="https://…"
+                    className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
+                  />
+                  <p className="mt-1 text-xs text-[color:var(--text-muted)]">{spec.customBaseUrlHint}</p>
+                  {(() => {
+                    const c = baseUrl.trim() ? normalizeBaseUrl(baseUrl) : null;
+                    return c && c.ok ? <p className="mt-1 text-xs text-[color:var(--text-secondary)]">Your key will be sent only to <span className="font-mono">{c.host}</span>.</p> : null;
+                  })()}
+                </div>
               )}
-            </div>
+              {found?.needsModel && (
+                <div className="mt-3">
+                  <label className="text-xs font-medium text-[color:var(--text-primary)]" htmlFor={`model-${spec.id}`}>
+                    Model ID (this provider does not publish a model list)
+                  </label>
+                  <input
+                    id={`model-${spec.id}`}
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    placeholder="Exact model id from provider docs"
+                    className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-1.5 text-sm text-[color:var(--text-primary)]"
+                  />
+                </div>
+              )}
+            </Step>
+
+            <Step n={3} title="Test the connection and save">
+              <label className="flex items-center gap-2 text-sm text-[color:var(--text-secondary)]">
+                <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
+                Make this my default provider
+              </label>
+              <div className="flex flex-wrap items-center gap-3 mt-3">
+                <button
+                  type="button"
+                  onClick={() => void handleConnect()}
+                  disabled={busy || !apiKey.trim()}
+                  className="rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] px-4 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-60 cursor-pointer"
+                >
+                  {busy ? "Testing…" : "Test and connect"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleTestPing()}
+                  disabled={pingRunning || !apiKey.trim()}
+                  className="rounded-[var(--radius-md)] border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer flex items-center gap-1.5 transition-colors"
+                >
+                  <span>{pingRunning ? "Testing…" : "Test connection"}</span>
+                </button>
+              </div>
+              {pingResult && (
+                <div className={`mt-3 rounded-[var(--radius-sm)] border p-2.5 text-xs font-mono flex items-center justify-between gap-2 ${
+                  pingResult.ok
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                    : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                }`}>
+                  <div className="flex items-center gap-2">
+                    <span>{pingResult.ok ? <Zap className="w-4 h-4 shrink-0" aria-hidden="true" /> : <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}</span>
+                    <span>{pingResult.message}</span>
+                  </div>
+                  {pingResult.latencyMs !== undefined && pingResult.latencyMs > 0 && (
+                    <span className="shrink-0 px-2 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">
+                      {pingResult.latencyMs}ms
+                    </span>
+                  )}
+                </div>
+              )}
+              <p className="mt-1.5 text-xs text-[color:var(--text-muted)]">
+                We send one request to {spec.name} to check the key works before saving it. Nothing is saved if it fails.
+              </p>
+            </Step>
+          </ol>
+
+          {error && (
+            <p role="alert" className="rounded-[var(--radius-md)] border border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
+              {error}
+            </p>
           )}
-          <p className="mt-1.5 text-xs text-[color:var(--text-muted)]">
-            We send one request to {spec.name} to check the key works before saving it. Nothing is saved if it fails.
-          </p>
-        </Step>
-      </ol>
-
-      {error && (
-        <p role="alert" className="rounded-[var(--radius-md)] border border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
-          {error}
-        </p>
-      )}
-      {result && (
-        <p className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] px-3 py-2 text-sm text-[color:var(--state-success)]">
-          {result}
-        </p>
-      )}
-
-      {view.connected && (
-        <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3">
-          <summary className="cursor-pointer text-xs font-semibold text-[color:var(--text-primary)]">
-            Backup keys
-          </summary>
-          <div className="mt-3">
-            <BackupKeys providerId={spec.id} providerName={spec.name} baseUrl={baseUrl.trim() || undefined} quotaScopeNote={spec.quotaScopeNote} />
-          </div>
-        </details>
-      )}
-
-      {view.connected && (
-        <div className="flex flex-wrap gap-2 border-t border-[color:var(--border-subtle)] pt-4">
-          {!view.isDefault && (
-            <button
-              type="button"
-              onClick={() => void handleMakeDefault()}
-              className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)]"
-            >
-              Make default
-            </button>
+          {result && (
+            <p className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] px-3 py-2 text-sm text-[color:var(--state-success)]">
+              {result}
+            </p>
           )}
-          <button
-            type="button"
-            onClick={() => void handleDisconnect()}
-            className="rounded-[var(--radius-sm)] border border-[color:var(--state-danger)] px-3 py-1.5 text-xs font-medium text-[color:var(--state-danger)] hover:bg-[color:var(--state-danger-subtle)]"
-          >
-            Disconnect and forget key
-          </button>
-        </div>
+        </>
       )}
     </div>
   );
