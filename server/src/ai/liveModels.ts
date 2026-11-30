@@ -196,7 +196,13 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
     const pool = roomy.length ? roomy : pausedRoomy.length ? pausedRoomy : curated;
     const rank = (t: ModelTier) => { const i = order.indexOf(t); return i === -1 ? order.length : i; };
     const recIds = rec.options.map((o) => o.id);
-    const ranked = [...pool].sort((a, b) => rank(a.tier) - rank(b.tier) || (recIds.includes(a.id) ? 0 : 1) - (recIds.includes(b.id) ? 0 : 1));
+    const ranked = [...pool].sort(
+      (a, b) =>
+        rank(a.tier) - rank(b.tier) ||
+        (recIds.includes(a.id) ? 0 : 1) - (recIds.includes(b.id) ? 0 : 1) ||
+        (b.contextWindow ?? 0) - (a.contextWindow ?? 0) ||
+        (b.maxOutputTokens ?? 0) - (a.maxOutputTokens ?? 0)
+    );
     const picked = ranked.map((m) => m.id).slice(0, 1 + maxAlternates);
     if (picked.length) {
       return {

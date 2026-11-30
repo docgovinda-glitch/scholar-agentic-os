@@ -317,6 +317,13 @@ export function useAiAccess() {
     [settings]
   );
 
+  const clearAllModels = useCallback(async () => {
+    const rest = Object.fromEntries(Object.entries(settings.preferences).filter(([k]) => !k.endsWith("Model")));
+    const next = { ...settings, preferences: rest };
+    await saveUserAiSettings(next);
+    setSettings(next);
+  }, [settings]);
+
   const setPreference = useCallback(
     async (key: string, value: string) => {
       const next = { ...settings, preferences: { ...settings.preferences, [key]: value } };
@@ -340,6 +347,7 @@ export function useAiAccess() {
     disconnect,
     setDefaultProvider,
     setModelFor,
+    clearAllModels,
     setPreference,
   };
 }

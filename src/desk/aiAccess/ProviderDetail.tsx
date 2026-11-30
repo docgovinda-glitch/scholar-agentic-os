@@ -2,6 +2,7 @@ import { XCircle, Zap } from "lucide-react";
 import { useState } from "react";
 import { providerAccessFacts, type CloudProviderSpec } from "../../config/providerCatalog";
 import ModelSelectField from "./ModelSelectField";
+import { curateModels } from "../../platform/router/modelCuration";
 import BackupKeys from "./BackupKeys";
 import type { ConnectionTier, ProviderView } from "./useAiAccess";
 import type { CuratedModel } from "../../platform/router/modelCuration";
@@ -77,7 +78,7 @@ export default function ProviderDetail({
     const start = Date.now();
     try {
       const key = apiKey.trim() || (await readProviderKey(spec.id));
-      if (!key) {
+      if (!key && !view.connected) {
         setPingResult({
           ok: false,
           latencyMs: 0,
@@ -85,7 +86,7 @@ export default function ProviderDetail({
         });
         return;
       }
-      const check = await verifyProviderKey(spec.id, key, baseUrl.trim() || undefined);
+      const check = await verifyProviderKey(spec.id, key || "", baseUrl.trim() || undefined);
       const latencyMs = Date.now() - start;
       setPingResult(
         check.ok
@@ -111,6 +112,19 @@ export default function ProviderDetail({
     try {
       const key = apiKey.trim() || (await readProviderKey(spec.id));
       if (!key) {
+        if (view.connected) {
+          const check = await verifyProviderKey(spec.id, "", baseUrl.trim() || undefined);
+          if (check.ok && check.options?.length) {
+            const curated = curateModels(spec.id, check.options.map((o) => ({ id: o.id, displayName: o.displayName, contextWindow: o.contextWindow })));
+            setLiveModels(curated);
+            setDiscoveryMsg(`${curated.length} model(s) available on your account.`);
+            return;
+          }
+          if (!check.ok && check.error) {
+            setDiscoveryMsg(check.error);
+            return;
+          }
+        }
         setDiscoveryMsg("Please enter an API key to discover models for this account.");
         return;
       }

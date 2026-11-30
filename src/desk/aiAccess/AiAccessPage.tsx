@@ -954,11 +954,22 @@ function PreferencesSection({
 
       {/* 2. Active Models Section */}
       <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
-        <div>
-          <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Active Models</h3>
-          <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
-            Map specific models to each connected provider.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Active Models</h3>
+            <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+              Map specific models to each connected provider.
+            </p>
+          </div>
+          {connected.some((p) => p.selectedModel && p.selectedModel !== "auto") && (
+            <button
+              type="button"
+              onClick={() => void access.clearAllModels()}
+              className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+            >
+              Let Scholar choose for all
+            </button>
+          )}
         </div>
 
         {connected.length === 0 ? (

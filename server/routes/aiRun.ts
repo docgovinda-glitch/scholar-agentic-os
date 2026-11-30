@@ -21,6 +21,7 @@ import { pipeToSse } from "../../src/platform/router/sseBridge.ts";
 import { CircuitBreaker, MemoryBreakerStore } from "../../src/platform/router/circuitBreaker.ts";
 import { KeyringError, keyringToCandidates, LOCAL, parseKeyring, type KeyringEntry } from "../src/ai/keyring.ts";
 import { buildChain, requestKeyring } from "../src/ai/routerBridge.ts";
+import { accountKeyring } from "../src/ai/accountAi.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "../src/ai/breaker.ts";
 import { assignBadges, curateModels, type MeasuredSpeed } from "../../src/platform/router/modelCuration.ts";
 import type { RouteRequest, RouterEvent } from "../../src/platform/router/types.ts";
@@ -166,7 +167,11 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
     verifyHits.set(userId, [...recent, Date.now()]);
 
     const body = (req.body ?? {}) as { providerId?: unknown; model?: unknown; baseUrl?: unknown };
-    const apiKey = typeof req.headers["x-ai-api-key"] === "string" ? req.headers["x-ai-api-key"].replace(/[^\x21-\x7E]/g, "").trim() : "";
+    let apiKey = typeof req.headers["x-ai-api-key"] === "string" ? req.headers["x-ai-api-key"].replace(/[^\x21-\x7E]/g, "").trim() : "";
+    if (!apiKey && typeof body.providerId === "string" && userId !== "anon") {
+      const saved = (await accountKeyring(userId)).find((e) => (e.via ?? e.provider) === body.providerId);
+      if (saved?.apiKey) apiKey = saved.apiKey;
+    }
     if (typeof body.providerId !== "string" || !apiKey) { res.status(400).json({ ok: false, error: "A provider and an API key are required." }); return; }
     const made = entryFromCatalog(body.providerId, { apiKey, model: typeof body.model === "string" ? body.model : undefined, baseUrl: typeof body.baseUrl === "string" ? body.baseUrl : undefined });
     if (!made.ok) { res.status(400).json({ ok: false, error: made.reason }); return; }
