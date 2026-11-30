@@ -333,14 +333,15 @@ export function classifySourceTypeAndCredibility(source: RawSourceInput): {
     return { cslType: "webpage", sourceTypeLabel: "news article", credibilityLevel: "moderate" };
   }
 
-  if (
-    urlOrDoi.includes("arxiv.org") ||
-    urlOrDoi.includes("biorxiv.org") ||
-    urlOrDoi.includes("medrxiv.org") ||
-    urlOrDoi.includes("chemrxiv.org") ||
-    urlOrDoi.includes("10.48550/arxiv") ||
-    rawType.includes("preprint")
-  ) {
+  const snippetLower = (source.snippet || "").toLowerCase();
+  const isPreprintSource =
+    /arxiv\.org|biorxiv\.org|medrxiv\.org|chemrxiv\.org|qeios\.com|researchsquare\.com|ssrn\.com|preprints\.org|osf\.io|psyarxiv|socarxiv/.test(urlOrDoi) ||
+    /10\.48550\/arxiv|10\.1101\/|10\.32388\/|10\.21203\/|10\.2139\/ssrn|10\.20944\/preprints|10\.58445\/rars/.test(urlOrDoi) ||
+    rawType.includes("preprint") ||
+    /\bpreprint\b/.test(titleLower) ||
+    /^preprint\s*[/:]|preprint\s*\/\s*version/.test(snippetLower);
+
+  if (isPreprintSource) {
     return {
       cslType: "manuscript",
       sourceTypeLabel: "preprint (not peer-reviewed)",

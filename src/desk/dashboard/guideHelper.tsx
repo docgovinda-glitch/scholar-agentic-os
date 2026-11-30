@@ -262,10 +262,12 @@ export function InlineCitationBadge({
         ? "government / institutional report"
         : citation?.sourceType || "verified source");
 
+  const preprintSignal = `${targetUrl || ""} ${citation?.doi || ""} ${citation?.venue || ""} ${citation?.publisher || ""}`.toLowerCase();
   const isPreprint =
     sourceTypeBadge.includes("preprint") ||
     citation?.credibilityLevel === "preprint - not peer-reviewed" ||
-    Boolean(targetUrl && /arxiv\.org|biorxiv\.org|medrxiv\.org/i.test(targetUrl));
+    /arxiv\.org|biorxiv\.org|medrxiv\.org|chemrxiv\.org|qeios\.com|researchsquare\.com|ssrn\.com|preprints\.org|osf\.io|psyarxiv|socarxiv|10\.1101\/|10\.32388\/|10\.21203\/|10\.2139\/ssrn|10\.20944\/preprints|10\.58445\/rars/.test(preprintSignal) ||
+    /^preprint\s*[/:]|preprint\s*\/\s*version/i.test((citation?.snippet || "").trim());
 
   // Only what the record says: a news item about a paper in a journal named "Nature" is not itself peer reviewed.
   const isPeerReviewed =
@@ -607,6 +609,23 @@ export function renderFormattedGuideText(
     citations
   );
 
+  // For numbered styles (IEEE, Vancouver, Chicago Notes), number cited sources sequentially
+  // [1], [2], [3] in order of first appearance in the answer rather than raw retrieval index.
+  const isNumberedStyle = citationStyle === "ieee" || citationStyle === "vancouver" || citationStyle === "chicago-notes";
+  const sequentialIndexByNum = new Map<number, number>();
+  if (isNumberedStyle && citations && citations.length > 0) {
+    const scanRegex = /\[(\d+(?:\s*,\s*\d+)*)\](?:\(https?:\/\/[^\s)]+\))?/g;
+    let scanMatch: RegExpExecArray | null;
+    while ((scanMatch = scanRegex.exec(sanitizedText)) !== null) {
+      for (const rawNum of scanMatch[1].split(",")) {
+        const n = parseInt(rawNum.trim(), 10);
+        if (!isNaN(n) && n > 0 && n <= citations.length && !sequentialIndexByNum.has(n)) {
+          sequentialIndexByNum.set(n, sequentialIndexByNum.size);
+        }
+      }
+    }
+  }
+
   const inlineRegex =
     /\\\(([\s\S]+?)\\\)|\$([^$\n]+?)\$|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[(\d+(?:\s*,\s*\d+)*)\]|`([^`]+)`|\*\*\*([^*]+)\*\*\*|___([^_]+)___|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*\n]+?)\*|\b_([^_]+)_\b|~~([^~]+)~~/g;
 
@@ -637,8 +656,9 @@ export function renderFormattedGuideText(
           const num = parseInt(linkTitle.trim(), 10);
           const matchedCite =
             citations && num > 0 && num <= citations.length ? citations[num - 1] : undefined;
+          const displayIdx = isNumberedStyle ? (sequentialIndexByNum.get(num) ?? num - 1) : num - 1;
           const formattedLabel = matchedCite
-            ? formatAskScholarInText(matchedCite, num - 1, citationStyle, citations) || `[${linkTitle}]`
+            ? formatAskScholarInText(matchedCite, displayIdx, citationStyle, citations) || `[${displayIdx + 1}]`
             : `[${linkTitle}]`;
 
           nodes.push(
@@ -680,8 +700,9 @@ export function renderFormattedGuideText(
               const num = parseInt(numStr, 10);
               const matchedCite =
                 citations && num > 0 && num <= citations.length ? citations[num - 1] : undefined;
+              const displayIdx = isNumberedStyle ? (sequentialIndexByNum.get(num) ?? num - 1) : num - 1;
               const formattedLabel = matchedCite
-                ? formatAskScholarInText(matchedCite, num - 1, citationStyle, citations) || `[${numStr}]`
+                ? formatAskScholarInText(matchedCite, displayIdx, citationStyle, citations) || `[${displayIdx + 1}]`
                 : `[${numStr}]`;
               return (
                 <InlineCitationBadge

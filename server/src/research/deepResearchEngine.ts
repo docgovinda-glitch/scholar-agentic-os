@@ -472,7 +472,7 @@ Return STRICT JSON: {"consensus": string[], "contradictions": string[], "gaps": 
 - contradictions: points where sources disagree, naming both sides with source numbers.
 - gaps: sub-questions or claims the sources do not adequately cover.
 - followUpSearches: up to 3 concrete search queries (4-8 words) that would fill those gaps.
-- followUpQuestions: up to 3 questions the user could ask next.
+- followUpQuestions: up to 3 plain-text questions the user could ask next (do NOT include [n] citation numbers).
 Do not invent facts, numbers or sources. Empty arrays are correct when nothing qualifies.`;
   try {
     const raw = await llm(system, `Research question: ${topic}\n\nSub-questions:\n${dimensions}\n\nSources:\n${registry}`, "json");
@@ -485,7 +485,10 @@ Do not invent facts, numbers or sources. Empty arrays are correct when nothing q
       contradictions: trim(parsed.data.contradictions, 6),
       gaps: trim(parsed.data.gaps, 6),
       followUpSearches: trim(parsed.data.followUpSearches, 3),
-      followUpQuestions: trim(parsed.data.followUpQuestions, 3),
+      followUpQuestions: trim(
+        parsed.data.followUpQuestions.map((q) => q.replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, "").replace(/\s+([?.!])/g, "$1")),
+        3
+      ),
     };
   } catch {
     return null;
