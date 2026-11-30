@@ -2,7 +2,7 @@ import { Globe } from "lucide-react";
 import { useMemo, useState, useEffect } from "react";
 import { isUndersizedForProse } from "../../platform/router/taskAffinity";
 import { routeDecision } from "./aiAccessApi";
-import { LiveRouting, QuickStart, providerLabel } from "./AiAccessExtras";
+import { QuickStart, providerLabel } from "./AiAccessExtras";
 import { getCloudProvider, providerAccessFacts, CLOUD_PROVIDERS } from "../../config/providerCatalog";
 import { getLocalRunner, LOCAL_RUNNERS } from "../../config/localRunnerCatalog";
 import {
@@ -356,8 +356,8 @@ function ConnectionBadge({ kind, reach }: { kind: "cloud" | "local"; reach: Runn
 function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
   return (
     <div className="mb-5 text-left">
-      <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">{title}</h2>
-      <p className="mt-1 text-xs text-slate-500 dark:text-neutral-400 max-w-2xl leading-relaxed">{blurb}</p>
+      <h2 className="text-xl font-semibold tracking-tight text-[color:var(--text-primary)]">{title}</h2>
+      <p className="mt-1 text-xs text-[color:var(--text-secondary)] max-w-2xl leading-relaxed">{blurb}</p>
     </div>
   );
 }
@@ -394,23 +394,23 @@ function OverviewSection({
         <button
           type="button"
           onClick={() => onGo("providers")}
-          className="group rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-4 sm:p-5 text-left transition-all hover:border-slate-300 dark:hover:border-neutral-700 hover:shadow-xs flex flex-col justify-between gap-3 shadow-2xs cursor-pointer h-full"
+          className="group rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 sm:p-5 text-left transition-all hover:border-[color:var(--border-strong)] flex flex-col justify-between gap-3 cursor-pointer h-full"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors">
+            <span className="text-sm font-semibold text-[color:var(--text-primary)]">
               Providers
             </span>
             <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border ${
+              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border ${
                 totalConnected > 0
-                  ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-400 border-emerald-200/80 dark:border-emerald-800/60"
-                  : "bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-400 border-slate-200 dark:border-neutral-700"
+                  ? "border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
+                  : "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]"
               }`}
             >
               {totalConnected > 0 ? `${totalConnected} connected` : "None yet"}
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-neutral-400 leading-normal">
+          <p className="text-xs text-[color:var(--text-secondary)] leading-normal">
             {counts.local} local, {counts.byok} cloud accounts
           </p>
         </button>
@@ -418,17 +418,17 @@ function OverviewSection({
         <button
           type="button"
           onClick={() => onGo("subscription")}
-          className="group rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-4 sm:p-5 text-left transition-all hover:border-slate-300 dark:hover:border-neutral-700 hover:shadow-xs flex flex-col justify-between gap-3 shadow-2xs cursor-pointer h-full"
+          className="group rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 sm:p-5 text-left transition-all hover:border-[color:var(--border-strong)] flex flex-col justify-between gap-3 cursor-pointer h-full"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors">
+            <span className="text-sm font-semibold text-[color:var(--text-primary)]">
               Premium
             </span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 border bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-400 border-slate-200 dark:border-neutral-700">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]">
               Coming soon
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-neutral-400 leading-normal">
+          <p className="text-xs text-[color:var(--text-secondary)] leading-normal">
             Platform-managed AI
           </p>
         </button>
@@ -436,17 +436,17 @@ function OverviewSection({
         <button
           type="button"
           onClick={() => onGo("preferences")}
-          className="group rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-4 sm:p-5 text-left transition-all hover:border-slate-300 dark:hover:border-neutral-700 hover:shadow-xs flex flex-col justify-between gap-3 shadow-2xs cursor-pointer h-full"
+          className="group rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 sm:p-5 text-left transition-all hover:border-[color:var(--border-strong)] flex flex-col justify-between gap-3 cursor-pointer h-full"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors">
+            <span className="text-sm font-semibold text-[color:var(--text-primary)]">
               Preferences
             </span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-neutral-800 text-slate-600 dark:text-neutral-400 border border-slate-200 dark:border-neutral-700 whitespace-nowrap shrink-0 capitalize">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)] whitespace-nowrap shrink-0 capitalize">
               {access.connected.some((p) => p.id === access.settings.provider) ? providerLabel(access.settings.provider) : "Not set"}
             </span>
           </div>
-          <p className="text-xs text-slate-500 dark:text-neutral-400 leading-normal">
+          <p className="text-xs text-[color:var(--text-secondary)] leading-normal">
             {access.connected.some((p) => p.id === access.settings.provider) ? "Preferred AI, models & privacy" : "Connect an AI to choose a preferred one"}
           </p>
         </button>
@@ -455,13 +455,13 @@ function OverviewSection({
       {access.connected.length > 0 ? (
         <section className="pt-2">
           <div className="mb-3.5 flex items-center justify-between">
-            <h3 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+            <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">
               Your connections
             </h3>
             <button
               type="button"
               onClick={() => onGo("providers")}
-              className="text-xs font-semibold text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition-colors cursor-pointer group"
+              className="text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer group"
             >
               <span>Browse all providers</span>
               <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
@@ -473,28 +473,28 @@ function OverviewSection({
                 key={p.id}
                 type="button"
                 onClick={() => onOpen(p.id)}
-                className="group flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-2xl border border-slate-200/90 dark:border-neutral-800 bg-white dark:bg-neutral-900/90 p-3.5 sm:p-4 text-left transition-all hover:border-slate-300 dark:hover:border-neutral-700 hover:shadow-xs focus:outline-hidden cursor-pointer shadow-2xs"
+                className="group flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3.5 sm:p-4 text-left transition-all hover:border-[color:var(--border-strong)] focus:outline-hidden cursor-pointer"
               >
                 <div className="flex items-center gap-3.5 min-w-0 flex-1">
                   <div
                     aria-hidden
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100/90 dark:bg-neutral-800 border border-slate-200/70 dark:border-neutral-700/70 text-lg shadow-2xs transition-transform group-hover:scale-105"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[color:var(--surface-inset)] border border-[color:var(--border-subtle)] text-lg"
                     style={p.spec?.color ? { color: p.spec.color } : undefined}
                   >
                     {p.icon}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="break-words text-sm font-bold text-slate-900 dark:text-white group-hover:text-slate-700 dark:group-hover:text-slate-200 transition-colors">
+                      <span className="break-words text-sm font-semibold text-[color:var(--text-primary)]">
                         {p.name}
                       </span>
                       {p.isDefault && (
-                        <span className="inline-flex items-center rounded-md px-1.5 py-0.25 text-xs font-bold uppercase tracking-wider bg-slate-100 dark:bg-neutral-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-neutral-700 shrink-0">
+                        <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)] border border-[color:var(--border-subtle)] shrink-0">
                           Default
                         </span>
                       )}
                     </div>
-                    <span className="block truncate text-xs text-slate-500 dark:text-neutral-400 mt-0.5">
+                    <span className="block truncate text-xs text-[color:var(--text-muted)] mt-0.5">
                       {p.selectedModel ? p.selectedModel : p.kind === "local" ? "Local Runner" : "Default model"}
                     </span>
                   </div>
@@ -505,17 +505,14 @@ function OverviewSection({
               </button>
             ))}
           </div>
-          <div className="mt-5">
-            <LiveRouting refreshKey={access.connected.map((p) => p.id).join(",")} privacy={access.settings.preferences.privacyPreference === "no-cloud" ? "no-cloud" : "any"} />
-          </div>
         </section>
       ) : (
         access.loading ? (
-          <p className="text-xs text-slate-500 dark:text-neutral-400" role="status">Checking your connections…</p>
+          <p className="text-xs text-[color:var(--text-muted)]" role="status">Checking your connections…</p>
         ) : (
         <>
           <QuickStart onOpen={onOpen} />
-          <p className="text-xs text-slate-500 dark:text-neutral-400">
+          <p className="text-xs text-[color:var(--text-secondary)]">
             <button type="button" onClick={() => onGo("providers")} className="underline cursor-pointer">
               Browse all providers
             </button>
@@ -657,18 +654,18 @@ function ProvidersSection({
           type="button"
           onClick={() => onOpen(localDetected.runnerId)}
           aria-label={`${localDetected.name} is running on this device. Configure local AI`}
-          className="group w-full text-left flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 p-3.5 text-xs text-emerald-800 dark:text-emerald-300 shadow-sm cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-emerald-600"
+          className="group w-full text-left flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] hover:border-[color:var(--border-strong)] p-3.5 text-xs text-[color:var(--text-primary)] cursor-pointer transition-colors"
         >
           <span className="flex items-center gap-2.5 min-w-0 flex-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
+            <span className="w-2 h-2 rounded-full bg-[color:var(--state-success)] shrink-0" aria-hidden="true" />
             <span className="min-w-0">
-              <span className="font-bold">{localDetected.name} is running on this device!</span>
-              <span className="ml-1.5 opacity-80">({localDetected.modelCount} local model{localDetected.modelCount === 1 ? "" : "s"} ready)</span>
+              <span className="font-semibold">{localDetected.name} is running on this device</span>
+              <span className="ml-1.5 text-[color:var(--text-secondary)]">({localDetected.modelCount} local model{localDetected.modelCount === 1 ? "" : "s"} ready)</span>
             </span>
           </span>
           <span
             aria-hidden="true"
-            className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-emerald-600 group-hover:bg-emerald-700 text-white font-semibold transition-colors shrink-0"
+            className="px-3 py-1.5 rounded-[var(--radius-sm)] bg-[color:var(--accent-solid)] group-hover:bg-[color:var(--accent-hover)] text-[color:var(--text-inverse)] font-semibold transition-colors shrink-0"
           >
             Configure Local AI →
           </span>
@@ -772,8 +769,8 @@ function ProvidersSection({
                 </div>
                 <div className="shrink-0 ml-auto flex items-center gap-1.5">
                   {isDefault && provider.connected && (provider.kind === "cloud" || runnerReach(provider.id) === "reachable") && (
-                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold border border-amber-400/40 bg-amber-500/10 text-amber-600 dark:text-amber-400 shadow-2xs">
-                      ★ Primary
+                    <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-primary)]">
+                      Default
                     </span>
                   )}
                   {provider.connected ? (
@@ -1015,9 +1012,6 @@ function PreferencesSection({
           </ul>
         )}
       </section>
-
-      {/* Live routing: the router's actual choice per kind of task, not a fixed table */}
-      <LiveRouting refreshKey={`${access.connected.map((p) => p.id).join(",")}|${access.settings.provider}|${fallback}`} privacy={privacy === "no-cloud" ? "no-cloud" : "any"} />
 
       {/* 3. Privacy & Security Section with Tooltip */}
       <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
