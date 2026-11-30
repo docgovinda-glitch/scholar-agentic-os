@@ -1,12 +1,10 @@
+import { browserCompleter } from "../ai/completer";
 import { readSse } from "../../shared/sseReader";
 import { authHeaders } from "./authHeaders";
 import { aiRequestParts } from "../ai/keyring";
 import { inspectAiResponse } from "../ai/aiRouteNotices";
 import { inspectAiFailure } from "../ai/aiUnavailableNotice";
 import { liveAiStatus } from "../ai/liveAiStatus";
-import { runAiText } from "../ai/aiRun";
-import type { TaskClass } from "../../platform/router/types";
-import type { RoutingTaskType } from "../aiAccess/aiAccessApi";
 import type { ProjectView } from "../types";
 import { originalFetch } from "../originalFetch";
 
@@ -21,7 +19,6 @@ import {
   getMigratedDraftRealId,
   recoverDraftProject,
 } from "../ephemeralProjectStore";
-import { applyScholarGuardrails } from "../../shared/scholarGuardrails";
 import { parseAndRepairLLMJson } from "../../shared/llmJsonParser";
 
 export class UnauthenticatedError extends Error {
@@ -251,7 +248,7 @@ export async function authedJsonFetch(
   if (res.status === 426 && !options?.skipLlmFallback) {
     const data = await res.json().catch(() => null);
     if (data && data.requireFrontendLLM) {
-      const llmResult = await executeAgenticLLM(data.systemPrompt, data.userPrompt, data.taskType || "reasoning");
+      const { text: llmResult } = await browserCompleter({ taskClass: data.taskType || "reasoning", systemPrompt: data.systemPrompt, userPrompt: data.userPrompt });
       res = await authedFetch(input, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -311,19 +308,14 @@ async function streamFetch(
     if (data && data.requireFrontendLLM) {
       onEvent("log", { message: "> Initiating local frontend agentic stream..." });
       try {
-        let fullContent = "";
-        const finalResult = await executeAgenticLLM(
-          data.systemPrompt,
-          data.userPrompt,
-          data.taskType || "reasoning",
-          (chunk) => {
-            fullContent += chunk;
-            onEvent("chunk", { token: chunk });
-          },
-          signal
-        );
-        const textResult = typeof finalResult === "string" ? finalResult : JSON.stringify(finalResult);
-        const parsed = parseAndRepairLLMJson<unknown>(textResult);
+        const { text } = await browserCompleter({
+          taskClass: data.taskType || "reasoning",
+          systemPrompt: data.systemPrompt,
+          userPrompt: data.userPrompt,
+          signal,
+          onToken: (chunk) => onEvent("chunk", { token: chunk }),
+        });
+        const parsed = parseAndRepairLLMJson<unknown>(text);
 
         const postRes = await authedFetch(input, {
           method,
@@ -384,36 +376,4 @@ async function streamFetch(
 
   // Named events only (the stream's format), through the shared reader.
   await readSse(res.body, (m) => (m.event && m.json ? onEvent(m.event, m.data) : undefined));
-}
-
-/**
- * Runs one prompt in the browser over the user's AI Access connections
- * (key rotation, fallback and local-model hand-off included) and returns the
- * text. Used for the 426 hand-off and for features that stream into the page.
- */
-export async function executeAgenticLLM(
-  systemPrompt: string,
-  userPrompt: string,
-  taskType: RoutingTaskType = "reasoning",
-  onChunk?: (chunk: string) => void,
-  signal?: AbortSignal
-): Promise<string> {
-  const task: TaskClass = taskType === "long-context" ? "long-context" : taskType === "simple" ? "fast" : taskType === "coding" ? "coding" : "reasoning";
-  const run = liveAiStatus.begin();
-  let text: string;
-  try {
-    text = await runAiText(
-      { task, messages: [...(systemPrompt ? [{ role: "system" as const, content: systemPrompt }] : []), { role: "user" as const, content: userPrompt }] },
-      signal ?? run.signal,
-      (ev) => {
-        run.publish(ev);
-        if (ev.type === "token") onChunk?.(ev.text);
-      }
-    );
-  } catch (err) {
-    run.end(err);
-    throw err;
-  }
-  run.end();
-  return applyScholarGuardrails(text).text;
 }

@@ -32,6 +32,8 @@ export interface LiveModel {
   supportsVision?: boolean;
   /** Provider says this model generates text (e.g. Gemini `generateContent`). */
   generatesText?: boolean;
+  /** The provider's own price list says input and output both cost nothing. Absent when it reports no price. */
+  free?: boolean;
 }
 
 export type BadgeId = "most_capable" | "fastest" | "largest_context" | "best_reasoning" | "best_coding" | "best_value";

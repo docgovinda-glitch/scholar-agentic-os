@@ -12,20 +12,18 @@ vi.mock("../../src/middleware/auth.ts", () => ({
   },
 }));
 
-vi.mock("../../utils/llm.ts", () => ({
-  callOpenRouterJSON: vi.fn(),
-  callOpenRouterText: vi.fn(),
+vi.mock("../../src/ai/routerBridge.ts", async (original) => ({
+  ...(await original<typeof import("../../src/ai/routerBridge.ts")>()),
+  routedCompletion: vi.fn(),
   handOffBeforeStream: vi.fn(async () => false),
-  getCandidates: () => [],
-  buildAuthorizedPolicy: () => ({}),
-  resolveRequestAiConfig: () => ({ candidates: [], isClientConfigured: false }),
 }));
 
 import request from "supertest";
+import { BrowserAiRequiredError } from "../../src/ai/aiRouteErrors.ts";
 import { app } from "../../../server.ts";
 import { __resetProjectStoreForTests } from "../../../src/app/conductor/projectStore.ts";
 import { getProjectStore } from "../../../src/services/store/projectStore.ts";
-import { callOpenRouterText } from "../../utils/llm.ts";
+import { routedCompletion } from "../../src/ai/routerBridge.ts";
 
 process.env.SUPABASE_URL = "https://test.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_coursework_test";
@@ -49,19 +47,19 @@ async function createProject() {
 describe("Coursework copilot-chat", () => {
   beforeEach(async () => {
     __resetProjectStoreForTests();
-    vi.mocked(callOpenRouterText).mockReset();
+    vi.mocked(routedCompletion).mockReset();
     await createProject();
   });
 
   it("returns the AI's reply", async () => {
-    vi.mocked(callOpenRouterText).mockResolvedValue("Start from the transmission channels the brief names.");
+    vi.mocked(routedCompletion).mockResolvedValue("Start from the transmission channels the brief names.");
     const res = await request(app).post(`/api/projects/${ID}/assignment/copilot-chat`).send({ phase: "understand", message: "What do the marking criteria mean?" });
     expect(res.status).toBe(200);
     expect(res.body.response).toContain("transmission channels");
   });
 
   it("reports a failure instead of canned advice when the AI does not answer", async () => {
-    vi.mocked(callOpenRouterText).mockRejectedValue(new Error("provider down"));
+    vi.mocked(routedCompletion).mockRejectedValue(new Error("provider down"));
     const res = await request(app).post(`/api/projects/${ID}/assignment/copilot-chat`).send({ phase: "understand", message: "What do the marking criteria mean?" });
     expect(res.status).toBe(503);
     expect(res.headers["retry-after"]).toBe("10");
@@ -70,10 +68,7 @@ describe("Coursework copilot-chat", () => {
   });
 
   it("hands off to the browser AI with a 426 when no server model is connected", async () => {
-    vi.mocked(callOpenRouterText).mockImplementation(async (_req: any, res: any) => {
-      res.status(426).json({ requireFrontendLLM: true, challengeToken: "t", systemPrompt: "s", userPrompt: "u" });
-      throw new Error("RequireFrontendLLMException");
-    });
+    vi.mocked(routedCompletion).mockRejectedValue(new BrowserAiRequiredError({ challengeToken: "t", systemPrompt: "s", userPrompt: "Introduction", taskType: "drafting" }));
     const res = await request(app).post(`/api/projects/${ID}/assignment/copilot-chat`).send({ phase: "sources", message: "Recommend literature" });
     expect(res.status).toBe(426);
     expect(res.body.requireFrontendLLM).toBe(true);
@@ -85,14 +80,14 @@ describe("Coursework copilot-chat", () => {
     expect(res.body.fields).toContain("message");
     const tooLong = await request(app).post(`/api/projects/${ID}/assignment/copilot-chat`).send({ message: "x".repeat(5000) });
     expect(tooLong.status).toBe(400);
-    expect(callOpenRouterText).not.toHaveBeenCalled();
+    expect(routedCompletion).not.toHaveBeenCalled();
   });
 
   it("/stream-section rejects wrong types and oversized prompt fields with a 400", async () => {
     const bad = await request(app).post(`/api/projects/${ID}/assignment/stream-section`).send({ sectionTitle: { x: 1 }, guidance: "g".repeat(9000) });
     expect(bad.status).toBe(400);
     expect(bad.body.fields).toEqual(expect.arrayContaining(["sectionTitle", "guidance"]));
-    expect(callOpenRouterText).not.toHaveBeenCalled();
+    expect(routedCompletion).not.toHaveBeenCalled();
   });
 });
 

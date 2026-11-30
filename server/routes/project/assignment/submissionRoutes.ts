@@ -1,4 +1,5 @@
-import { AI_RETRY_AFTER_SECONDS } from "../../../src/ai/aiRouteErrors.ts";
+import { CompletionInterrupted } from "../../../../src/platform/completion.ts";
+import { AI_RETRY_AFTER_SECONDS, InvalidLlmChallengeError, sendAiFailure } from "../../../src/ai/aiRouteErrors.ts";
 import { DEFAULT_CITATION_STYLE } from "../../../../src/domain/assignment/answerKeys.ts";
 import { parseBody, CopilotChatBody } from "./schemas.ts";
 import express from "express";
@@ -12,7 +13,7 @@ import {
 sanitizeScholarlyText,
 normalizeUnicodeNFC
 } from "../../../src/utils/scholarlyVoiceGuard.ts";
-import { callOpenRouterText } from "../../../src/services/scholarBrain.ts";
+import { brainRun } from "../../../src/services/scholarBrain.ts";
 import { scholarBrain } from "../../../src/services/scholarBrain.ts";
 import {
 getProjectSafe,safeParseObject
@@ -210,7 +211,7 @@ router.post("/copilot-chat", async (req: express.Request<{ id: string }>, res) =
   // The student's own AI answers (server-side, or in the browser through the
   // 426 hand-off). There is no canned fallback: a failure is reported as one.
   try {
-    const text = (await callOpenRouterText(req, res, systemPrompt, userPrompt, undefined, "chat"))?.trim();
+    const text = (await brainRun(req, { task: "fast", systemPrompt, userPrompt, oneCall: true }))?.trim();
     if (!text) throw new Error("empty");
     return res.json({
       ok: true,
@@ -218,7 +219,8 @@ router.post("/copilot-chat", async (req: express.Request<{ id: string }>, res) =
       persona: { name: personaName, role: personaRole },
     });
   } catch (err: unknown) {
-    if ((err as Error)?.message === "RequireFrontendLLMException") return;
+    // A hand-off, a bad browser result or no AI connected keeps its own answer.
+    if (err instanceof CompletionInterrupted || err instanceof InvalidLlmChallengeError) return sendAiFailure(res, err, "Coursework copilot");
     console.warn("Coursework copilot: the AI did not answer:", (err as Error)?.message);
     if (!res.headersSent) {
       return res.status(503).set("Retry-After", AI_RETRY_AFTER_SECONDS).json({

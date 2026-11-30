@@ -7,11 +7,11 @@ import type { Candidate } from "../types";
 
 const c = (group: string, extra: Partial<Candidate> = {}): Candidate => ({ id: `byok:${group}:m`, group, lane: "byok", provider: "custom", model: "m", label: group, contextWindow: 1, maxOutputTokens: 1, runsIn: "server", ...extra });
 const names = (l: Candidate[]) => l.map((x) => x.group);
-const userOrder = [c("openrouter"), c("gemini"), c("cerebras"), c("anthropic"), c("groq"), c("groq#2"), c("openai")];
+const userOrder = [c("openrouter"), c("gemini"), c("zhipu"), c("anthropic"), c("groq"), c("groq#2"), c("openai")];
 
 describe("task-aware order", () => {
   it("quick work tries the free workhorses first, keeping the person's order inside each group", () => {
-    expect(names(orderChain(userOrder, "fast"))).toEqual(["cerebras", "groq", "groq#2", "openrouter", "gemini", "anthropic", "openai"]);
+    expect(names(orderChain(userOrder, "fast"))).toEqual(["zhipu", "groq", "groq#2", "openrouter", "gemini", "anthropic", "openai"]);
   });
 
   it("reasoning, drafting, coding, long-context and vision keep the person's own order", () => {
@@ -30,14 +30,14 @@ describe("task-aware order", () => {
   it("a model that runs in the browser always stays last, so no cloud candidate is lost behind a hand-off", () => {
     const browserLocal = c("ollama", { lane: "local", runsIn: "browser", provider: "ollama" });
     const tunnel = c("vllm", { lane: "local", runsIn: "server", provider: "lmstudio" });
-    const chain = [browserLocal, c("openrouter"), c("cerebras"), tunnel];
-    expect(names(orderChain(chain, "fast"))).toEqual(["cerebras", "vllm", "openrouter", "ollama"]);
-    expect(names(orderChain(chain, "reasoning"))).toEqual(["openrouter", "cerebras", "vllm", "ollama"]);
+    const chain = [browserLocal, c("openrouter"), c("zhipu"), tunnel];
+    expect(names(orderChain(chain, "fast"))).toEqual(["zhipu", "vllm", "openrouter", "ollama"]);
+    expect(names(orderChain(chain, "reasoning"))).toEqual(["openrouter", "zhipu", "vllm", "ollama"]);
   });
 
-  it("the workhorses are the catalog's flagged providers: Cerebras, Groq, Zhipu, Cloudflare, OVHcloud; not the scarce reasoning ones", () => {
+  it("the workhorses are the catalog's flagged providers: Groq, Zhipu, Cloudflare, OVHcloud; not the scarce reasoning ones", () => {
     const flagged = CLOUD_PROVIDERS.filter((p) => isFreeWorkhorse(p.id)).map((p) => p.id).sort();
-    expect(flagged).toEqual(["cerebras", "cloudflare", "groq", "ovhcloud", "zhipu"]);
+    expect(flagged).toEqual(["cloudflare", "groq", "ovhcloud", "zhipu"]);
     for (const scarce of ["openrouter", "gemini", "claude", "openai"]) expect(isFreeWorkhorse(scarce)).toBe(false);
   });
 });

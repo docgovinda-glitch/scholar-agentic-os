@@ -50,7 +50,7 @@ For local work leave `VITE_CAPTCHA_SITE_KEY` empty: the placeholder value in `.e
 - Strict TypeScript: no `any` without a reason, no `@ts-ignore` to hide a real error. `@/*` maps to the repository root, not `src/`. Validate external input with zod.
 - Keep components small; put pure logic in `src/domain/` or services; add or update tests beside the code.
 - Server code imports shared modules from `src/` (formatters, `document_intelligence`, mesh agents, the platform router); keep them free of browser-only APIs.
-- AI: add capability as a method on `scholarBrain` only; never import `server/utils/llm.ts` elsewhere; never add subject templates, canned outlines or keyword-to-framework tables.
+- AI: add capability as a method on `scholarBrain` only; run a model only through `brainRun` or a `scholarBrain` method; never add subject templates, canned outlines or keyword-to-framework tables.
 - Any server-side fetch of a user-supplied URL goes through `server/utils/ssrfGuard.ts`.
 - Request bodies must never carry provider credentials; a user's key is a transient `x-ai-*` header on AI routes only.
 - UI: semantic tokens only ([`UI-UX.md`](UI-UX.md)); lazy-load heavy features; heavy libraries are split in `vite.config.ts`.

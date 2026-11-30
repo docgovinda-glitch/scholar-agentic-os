@@ -3,7 +3,9 @@ import { setLiveModelsFetch, clearLiveModelState } from "../liveModels";
 import express from "express";
 import request from "supertest";
 import { aiRouteDecorator, cloudFailureReason, configureRouterBridge, keyringFromRequest, RouterExhaustedError, serverCannotUseLocal } from "../routerBridge";
-import { callOpenRouterText, streamOpenRouterJSON } from "../../../utils/llm";
+import { brainRun, routerEventLog } from "../../services/scholarBrain";
+import { sendAiFailure } from "../aiRouteErrors";
+import { openSse } from "../../utils/sse";
 import { requestCompleter } from "../browserHandoff";
 import { CircuitBreaker, MemoryBreakerStore } from "../../../../src/platform/router/circuitBreaker";
 import { ProviderHttpError } from "../../../../src/platform/router/errors";
@@ -30,17 +32,17 @@ function app() {
   a.use(aiRouteDecorator);
   a.post("/step", async (req, res) => {
     try {
-      const text = await callOpenRouterText(req, res, "system", "user prompt", undefined, "drafting");
+      const text = await brainRun(req, { task: "drafting", systemPrompt: "system", userPrompt: "user prompt", oneCall: true });
       res.json({ text });
     } catch (e) {
-      if ((e as Error).message === "RequireFrontendLLMException") return;
-      res.status(502).json({ error: (e as Error).message });
+      sendAiFailure(res, e, "Step");
     }
   });
   a.post("/stream", async (req, res) => {
-    // The router stream (streamThroughRouter, via streamOpenRouterJSON): tokens, logs and routes as named events.
-    await streamOpenRouterJSON(req, res, "system", "user prompt", undefined, "drafting").catch((e) => { res.write(`event: error\ndata: ${JSON.stringify({ message: e.message })}\n\n`); return undefined; });
-    res.end();
+    const sse = openSse(res);
+    await brainRun(req, { task: "drafting", systemPrompt: "system", userPrompt: "user prompt", handOff: false, onEvent: routerEventLog((event, data) => sse.send(data, event)) })
+      .catch((e) => sse.send({ message: e.message }, "error"));
+    sse.close();
   });
   return a;
 }
@@ -82,16 +84,15 @@ describe("existing AI steps through the router", () => {
     expect(res.body.aiRoute.notices.map((n: { text: string }) => n.text).join(" ")).toMatch(/quota/);
   });
 
-  it("no AI connected keeps the browser hand-off (426 with a signed challenge)", async () => {
+  it("no AI connected says so, with nothing to hand to the browser", async () => {
     const res = await request(app()).post("/step").send({});
-    expect(res.status).toBe(426);
-    expect(res.body).toMatchObject({ requireFrontendLLM: true, systemPrompt: "system", userPrompt: "user prompt" });
-    expect(res.body.challengeToken).toBeTruthy();
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("ai_provider_required");
   });
 
   it("a provider failure is never silently handed to the browser: all keys failing is an error", async () => {
     const res = await request(app()).post("/step").set("x-ai-keyring", ring([{ provider: "openai", model: "bad-only", apiKey: SECRET }])).send({});
-    expect(res.status).toBe(502);
+    expect(res.status).toBe(503);
     expect(res.body.error).toMatch(/All connected AI models failed.*Overloaded/);
   });
 

@@ -230,20 +230,25 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
     // request. The server verifies the signed challenge, so the answer is only
     // accepted for exactly this prompt.
     if (result.handOff) {
-      const { executeAgenticLLM } = await import("../../api/client");
+      const { browserCompleter } = await import("../../ai/completer");
       const handOff = result.handOff;
       let local = "";
-      const llmResult = await executeAgenticLLM(
-        handOff.systemPrompt,
-        handOff.userPrompt,
-        "reasoning",
-        (chunk) => {
+      const { text: llmResult } = await browserCompleter({
+        taskClass: "drafting",
+        systemPrompt: handOff.systemPrompt,
+        userPrompt: handOff.userPrompt,
+        signal,
+        onToken: (chunk) => {
           local += chunk;
           shownSoFar = local;
           onChunk(chunk, local);
         },
-        signal
-      );
+        onReset: () => {
+          local = "";
+          shownSoFar = "";
+          onChunk("", "");
+        },
+      });
       result = await attempt({ llmResult, challengeToken: handOff.challengeToken });
       if (result.handOff) throw new Error("The section could not be drafted on your own AI model. Check AI Access and try again.");
     }

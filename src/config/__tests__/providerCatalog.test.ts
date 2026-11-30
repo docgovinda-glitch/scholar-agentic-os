@@ -223,7 +223,8 @@ describe("2026-11 catalog refresh", () => {
   });
 
   it("keeps the recurring allowances accurate", () => {
-    expect(p("cerebras").freeTierNote).toMatch(/1M tokens per day/);
+    expect(p("cerebras")).toMatchObject({ freeTier: "trial-credits" });
+    expect(p("cerebras").freeTierNote).toMatch(/\$5 trial/);
     expect(p("openrouter").freeTierNote).toMatch(/1,000 requests\/day/);
     expect(p("openrouter").freeTierNote).toMatch(/\$10/);
     expect(p("cloudflare").freeTierNote).toMatch(/10,000 Neurons/);

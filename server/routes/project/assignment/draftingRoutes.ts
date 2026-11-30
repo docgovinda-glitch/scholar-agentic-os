@@ -3,6 +3,7 @@ import { errorText } from "../../../../src/shared/errorText.ts";
 import { parseBody, StreamSectionBody } from "./schemas.ts";
 import express from "express";
 import { buildSectionScaffold,type ScaffoldSource } from "../../../src/utils/sectionScaffold.ts";
+import { handOffPayload } from "../../../src/ai/handoff.ts";
 import { BrowserAiRequiredError,InvalidLlmChallengeError,LocalModelUnreachableError,NoClientAiProviderError } from "../../../src/ai/aiRouteErrors.ts";
 import { repeatsDraft,sectionWordRange,trimToSentenceWithinWords } from "../../../src/utils/sectionBudget.ts";
 import { countProseWords } from "../../../../src/shared/proseBlocks.ts";
@@ -11,7 +12,7 @@ buildScholarlyVoiceSystemPrompt,
 sanitizeScholarlyText,
 normalizeUnicodeNFC,
 } from "../../../src/utils/scholarlyVoiceGuard.ts";
-import { callOpenRouterText,createChallengeTokenForRequest,handOffBeforeStream } from "../../../src/services/scholarBrain.ts";
+import { brainRun,handOffBeforeStream } from "../../../src/services/scholarBrain.ts";
 import type { Completer } from "../../../../src/platform/completion.ts";
 import { ensureParagraphBreaks } from "../../../../src/shared/proseParagraphs.ts";
 import { scaffoldReason, streamErrorMessage } from "../../../src/utils/sectionStream.ts";
@@ -211,7 +212,12 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
       try {
         return {
           text:
-            (await callOpenRouterText(req, res, call.systemPrompt ?? "", call.userPrompt, undefined, "drafting", {
+            (await brainRun(req, {
+              task: "drafting",
+              systemPrompt: call.systemPrompt ?? "",
+              userPrompt: call.userPrompt,
+              oneCall: true,
+              handOff: "always", // the stream is open: the prompt goes back as an event below
               onToken: call.onToken,
               onReset: call.onReset,
               signal: call.signal,
@@ -224,7 +230,7 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
       } catch (err) {
         // Which prompt the browser has to run: the hand-off (426) could not be
         // sent, because the stream is already open.
-        if (isFirstCall && (errorText(err) === "RequireFrontendLLMException" || err instanceof BrowserAiRequiredError)) {
+        if (isFirstCall && err instanceof BrowserAiRequiredError) {
           handOffCall = { systemPrompt: call.systemPrompt ?? "", userPrompt: call.userPrompt };
         }
         throw err;
@@ -268,31 +274,23 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
       sse?.close();
       return;
     }
-    const handedOff = errorText(err) === "RequireFrontendLLMException";
-    if (handedOff && !res.headersSent) return;
     if (!res.headersSent) return sendAiFailure(res, err, "Section draft");
     // The cloud models failed and the next model in the chain is the user's own
     // (Ollama, LM Studio), which this server cannot reach. The stream is open,
     // so the 426 hand-off could not be sent: the prompt goes back as an event
     // instead. The browser runs it and re-sends the request with the result,
-    // which `callOpenRouterText` then returns in place of a model call.
-    if ((handedOff || err instanceof BrowserAiRequiredError) && handOffCall && !res.writableEnded) {
+    // which `brainRun` then returns in place of a model call.
+    if (err instanceof BrowserAiRequiredError && handOffCall && !res.writableEnded) {
       // Without a signed challenge the browser's answer could not be verified,
       // so the student gets the plain error below instead of a dead stream.
-      let challengeToken = "";
+      let handOff: ReturnType<typeof handOffPayload> | undefined;
       try {
-        challengeToken = createChallengeTokenForRequest(req, handOffCall.systemPrompt, handOffCall.userPrompt);
+        handOff = handOffPayload(req, { ...handOffCall, taskType: "drafting" });
       } catch (signErr) {
         console.error("[stream-section] could not sign the browser hand-off:", errorText(signErr));
       }
-      if (challengeToken) {
-        sse?.send({
-          requireFrontendLLM: true,
-          challengeToken,
-          systemPrompt: handOffCall.systemPrompt,
-          userPrompt: handOffCall.userPrompt,
-          taskType: "drafting",
-        });
+      if (handOff) {
+        sse?.send(handOff);
         sse?.close({ done: true });
         return;
       }
@@ -302,7 +300,6 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
     // (credit/quota exhausted on every provider, 5xx, timeout) on a first draft
     // gets a clearly labelled offline scaffold.
     const keepsOwnStatus =
-      handedOff ||
       err instanceof BrowserAiRequiredError ||
       err instanceof InvalidLlmChallengeError ||
       err instanceof LocalModelUnreachableError ||
@@ -324,7 +321,7 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
       return;
     }
     console.error("Stream section error:", err instanceof Error ? errorText(err) : err);
-    sse?.send({ error: streamErrorMessage(err, handedOff), recoverable: true });
+    sse?.send({ error: streamErrorMessage(err), recoverable: true });
     sse?.close({ done: true });
   } finally {
     sse?.close();

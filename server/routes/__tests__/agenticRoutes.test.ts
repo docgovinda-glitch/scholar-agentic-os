@@ -12,7 +12,7 @@ import request from "supertest";
 import { app } from "../../../server.ts";
 import { __resetProjectStoreForTests } from "../../../src/app/conductor/projectStore.ts";
 import { getProjectStore } from "../../../src/services/store/projectStore.ts";
-import { signLlmChallenge } from "../../utils/llm.ts";
+import { signLlmChallenge } from "../../src/ai/handoff.ts";
 
 process.env.VITE_SUPABASE_URL = "https://test.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_test";
@@ -69,7 +69,7 @@ describe("Agentic Routes & Relational Table Persistence", () => {
       });
 
     expect(res.status).toBe(403);
-    expect(res.body).toEqual({ error: "Invalid or unsigned LLM challenge token" });
+    expect(res.body).toEqual({ error: "Invalid or unsigned LLM challenge token", code: "ai_challenge_invalid" });
   });
 
   it("the retired whole-manuscript routes (/draft, /draft-preview, /manuscript) are gone", async () => {

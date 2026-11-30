@@ -1,6 +1,6 @@
 import express from "express";
 import { z } from "zod";
-import { routedCompletion } from "../../../src/services/scholarBrain.ts";
+import { brainRun } from "../../../src/services/scholarBrain.ts";
 import { sendAiFailure } from "../../../src/ai/aiRouteErrors.ts";
 import { scoutJournals, scoutPapers } from "../../../src/discovery/blueprintScout.ts";
 import {
@@ -51,7 +51,7 @@ blueprintRoutes.post("/blueprint/gaps", async (req: express.Request<{ id: string
     return res.status(404).json({ error: `No recent papers since ${found.since} matched “${body.data.interest}”. Try broader words.`, code: "no_papers" });
   }
   try {
-    const aiText = await routedCompletion(req, { task: "reasoning", systemPrompt: gapPrompt(), userPrompt: gapUserPrompt(body.data.interest, papers) });
+    const aiText = await brainRun(req, { task: "reasoning", systemPrompt: gapPrompt(), userPrompt: gapUserPrompt(body.data.interest, papers) });
     const { gaps, dropped } = groundGaps(aiText ?? "", papers);
     return res.json({ papers, since: found.since, gaps, dropped });
   } catch (err) {
@@ -70,7 +70,7 @@ blueprintRoutes.post("/blueprint/questions", async (req: express.Request<{ id: s
   const body = questionsBody.safeParse(req.body);
   if (!body.success) return tooShort(res, "the gap");
   try {
-    const aiText = await routedCompletion(req, { task: "reasoning", systemPrompt: questionsPrompt(), userPrompt: questionsUserPrompt(body.data.interest, body.data.gap) });
+    const aiText = await brainRun(req, { task: "reasoning", systemPrompt: questionsPrompt(), userPrompt: questionsUserPrompt(body.data.interest, body.data.gap) });
     const out = parseQuestions(aiText ?? "");
     if (out.questions.length === 0 && out.titles.length === 0) {
       return res.status(502).json({ error: "The AI's answer had no usable questions or titles. Nothing was changed; try again or write your own.", code: "ai_unusable" });
@@ -155,7 +155,7 @@ blueprintRoutes.post("/blueprint/outline", async (req: express.Request<{ id: str
     current: instruction ? current : null,
   };
   try {
-    const aiText = await routedCompletion(req, { task: "reasoning", systemPrompt: outlinePrompt(), userPrompt: outlineUserPrompt(ctx) });
+    const aiText = await brainRun(req, { task: "reasoning", systemPrompt: outlinePrompt(), userPrompt: outlineUserPrompt(ctx) });
     const blueprint = outlineFromAi(aiText ?? "", project.projectId, ctx.targetWords, instruction);
     if (!blueprint) {
       return res.status(502).json({ error: "The AI's answer had no usable outline. Nothing was changed; try again.", code: "ai_unusable" });

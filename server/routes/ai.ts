@@ -1,9 +1,10 @@
 import { openSse, type SseStream } from "../src/utils/sse.ts";
 import express, { Request, Response } from "express";
 import { requireAuth } from "../src/middleware/auth.ts";
-import { readVerifiedBrowserResult, signLlmChallenge, computePromptHash, routedCompletion } from "../src/services/scholarBrain.ts";
+import { brainRun } from "../src/services/scholarBrain.ts";
 import { requestKeyring } from "../src/ai/routerBridge.ts";
 import { BrowserAiRequiredError, InvalidLlmChallengeError, LocalModelUnreachableError, NoClientAiProviderError, sendAiFailure } from "../src/ai/aiRouteErrors.ts";
+import { handOffPayload, readVerifiedBrowserResult } from "../src/ai/handoff.ts";
 import { aiAvailability, answeredByLabel } from "../src/ai/routerBridge.ts";
 import type { ResearchLlm } from "../src/research/deepResearchEngine.ts";
 import { executeWebSearch, formatSearchResultsForPrompt, type SearchResultItem } from "../src/research/webSearchEngine.ts";
@@ -30,13 +31,14 @@ import { chunkAndRerankEvidence } from "../src/services/semanticRagEngine.ts";
 import { z } from "zod";
 import { askNeedsSearchPlan, decideAskMode, isGreeting } from "../../src/shared/askRouting.ts";
 import { buildConversationContext, normalizeAskHistory } from "../../src/shared/askConversation.ts";
+import { applyScholarGuardrails } from "../../src/shared/scholarGuardrails.ts";
 import { ASK_BASE_IDENTITY, askStyleDescription, platformFactsFor } from "../../src/shared/askPrompts.ts";
 import { ASK_QUICK_MAX_SOURCES, budgetSourcesForPrompt } from "../../src/shared/askBudget.ts";
 import { deleteThread, listThreads, parseThreads, saveThreads } from "../src/askThreads/threadStore.ts";
 
 /** Deep research runs each of its AI steps through the request's router chain. */
 const researchLlm = (req: Request): ResearchLlm => (systemPrompt, userPrompt, _format, images, live) =>
-  routedCompletion(req, {
+  brainRun(req, {
     task: "reasoning",
     systemPrompt,
     userPrompt,
@@ -230,17 +232,6 @@ function normalizeAttachedImages(images: unknown): AttachedImage[] {
   });
 }
 
-/** A signed, 15-minute challenge binding a browser-run answer to this user, route and prompt. */
-function challengeTokenFor(req: Request, fallbackRoute: string, systemPrompt: string, userPrompt: string): string {
-  const userId = (req as Request & { user?: { id?: string } }).user?.id || "anonymous";
-  return signLlmChallenge({
-    userId: String(userId),
-    routeId: String(req.originalUrl || req.url || fallbackRoute),
-    promptHash: computePromptHash(systemPrompt, userPrompt),
-    expiresAt: Date.now() + 15 * 60 * 1000,
-  });
-}
-
 function determineExecutionMode(
   prompt: string,
   explicitMode?: string,
@@ -376,7 +367,6 @@ export function registerAIRoutes(
         return res.status(400).json({ error: "Empty prompt or query supplied." });
       }
 
-      const makeChallengeToken = (sysPrompt: string, uPrompt: string): string => challengeTokenFor(req, "/api/ai/chat", sysPrompt, uPrompt);
 
       // A browser-run answer (after a 426 hand-off) is verified only once this
       // request's prompt is rebuilt, so the challenge is checked against it.
@@ -497,6 +487,10 @@ export function registerAIRoutes(
 
       if (mode === "deep-research") {
         const where = await aiAvailability(req, "reasoning").catch(() => "server" as const);
+        // The browser hand-off carries text only: a model there would be asked about images it never saw.
+        if (where !== "server" && !hasBrowserResult && normalizedImages.length > 0) {
+          return sendAiFailure(res, where === "none" ? new NoClientAiProviderError() : new LocalModelUnreachableError(), "Deep research");
+        }
         const wantsSse =
           where === "server" &&
           !hasBrowserResult &&
@@ -571,11 +565,7 @@ export function registerAIRoutes(
           }
           if (deepErr instanceof DeepResearchBrowserHandOffError) {
             return res.status(426).json({
-              requireFrontendLLM: true,
-              challengeToken: makeChallengeToken(deepErr.systemPrompt, deepErr.userPrompt),
-              systemPrompt: deepErr.systemPrompt,
-              userPrompt: deepErr.userPrompt,
-              taskType: "reasoning",
+              ...handOffPayload(req, { systemPrompt: deepErr.systemPrompt, userPrompt: deepErr.userPrompt, taskType: "reasoning" }),
               mode: "deep-research",
               citations: deepErr.allCitations,
               plan: deepErr.plan,
@@ -735,19 +725,19 @@ export function registerAIRoutes(
       );
 
       // 6. Execute Agent with Multimodal & Model Failover Support
-      if (!incomingLlmResult && (await aiAvailability(req, normalizedImages.length > 0 ? "vision" : "drafting").catch(() => "server" as const)) !== "server") {
-        return res.status(426).json({
-          requireFrontendLLM: true,
-          challengeToken: makeChallengeToken(effectiveSystemPrompt, assembledUserPrompt),
-          systemPrompt: effectiveSystemPrompt,
-          userPrompt: assembledUserPrompt,
-          taskType: normalizedImages && normalizedImages.length > 0 ? "chat" : "reasoning",
-          mode,
-          canonicalSources,
-          deliverableIntent,
-          citationStyle: cleanStyle,
-        });
+      const availability = incomingLlmResult ? "server" : await aiAvailability(req, normalizedImages.length > 0 ? "vision" : "drafting").catch(() => "server" as const);
+      // The browser hand-off carries text only: a model there would be asked about images it never saw.
+      if (availability !== "server" && normalizedImages.length > 0) {
+        return sendAiFailure(res, availability === "none" ? new NoClientAiProviderError() : new LocalModelUnreachableError(), "The answer");
       }
+      const chatHandOff = () => res.status(426).json({
+        ...handOffPayload(req, { systemPrompt: effectiveSystemPrompt, userPrompt: assembledUserPrompt, taskType: normalizedImages.length > 0 ? "chat" : "reasoning" }),
+        mode,
+        canonicalSources,
+        deliverableIntent,
+        citationStyle: cleanStyle,
+      });
+      if (availability !== "server") return chatHandOff();
 
       const wantsStream = req.headers.accept?.includes("text/event-stream") || req.query.stream === "true";
       if (wantsStream && (!normalizedImages || normalizedImages.length === 0)) {
@@ -790,22 +780,11 @@ export function registerAIRoutes(
       let result: { text: string; provider: string; model: string };
       if (incomingLlmResult) {
         result = {
-          text: incomingLlmResult,
+          text: applyScholarGuardrails(incomingLlmResult).text,
           provider: "byok",
           model: "client-router",
         };
       } else {
-        const chatHandOff = () => res.status(426).json({
-          requireFrontendLLM: true,
-          challengeToken: makeChallengeToken(effectiveSystemPrompt, assembledUserPrompt),
-          systemPrompt: effectiveSystemPrompt,
-          userPrompt: assembledUserPrompt,
-          taskType: normalizedImages && normalizedImages.length > 0 ? "chat" : "reasoning",
-          mode,
-          canonicalSources,
-          deliverableIntent,
-          citationStyle: cleanStyle,
-        });
         try {
           if (normalizedImages.length === 0) {
             const brainRes = await scholarBrain.complete({
@@ -827,7 +806,7 @@ export function registerAIRoutes(
             });
             result = { text: brainRes.text, provider: brainRes.provider, model: brainRes.model };
           } else {
-            const text = await routedCompletion(req, {
+            const text = await brainRun(req, {
               task: "vision",
               systemPrompt: effectiveSystemPrompt,
               userPrompt: assembledUserPrompt,
@@ -844,7 +823,7 @@ export function registerAIRoutes(
             answerStream.sse.close();
             return;
           }
-          if (execErr instanceof NoClientAiProviderError || execErr instanceof LocalModelUnreachableError || execErr instanceof BrowserAiRequiredError) return chatHandOff();
+          if (!normalizedImages.length && (execErr instanceof NoClientAiProviderError || execErr instanceof LocalModelUnreachableError || execErr instanceof BrowserAiRequiredError)) return chatHandOff();
           return sendAiFailure(res, execErr, "The answer");
         }
       }

@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
-import { parseKeyring, keyringToCandidates, type KeyringEntry } from "../../../routes/aiRun";
+import { parseKeyring, keyringToCandidates, type KeyringEntry } from "../keyring";
 import { MAX_KEYRING_ENTRIES } from "../../../../src/platform/router/keyringAssemble";
 import { alternatesPerConnection, clearLiveModelState, expandKeyring, fitCandidateBudget, MAX_CHAIN_CANDIDATES, setLiveModelsFetch, type ExpandResult } from "../liveModels";
 import { screenCandidates, serverAdapters } from "../aiEndpointGuard";
@@ -13,7 +13,7 @@ import { browserHandOffSupport } from "../browserHandoff";
 import { sendAiFailure, BrowserAiRequiredError, LocalModelUnreachableError } from "../aiRouteErrors";
 import { serverBreakerKeys } from "../breaker";
 import { CircuitBreaker, MemoryBreakerStore } from "../../../../src/platform/router/circuitBreaker";
-import { computePromptHash, signLlmChallenge } from "../../../utils/llm";
+import { computePromptHash, signLlmChallenge } from "../handoff";
 import type { AdapterChunk, Candidate, ProviderAdapter } from "../../../../src/platform/router/types";
 
 process.env.LLM_CHALLENGE_SECRET = "test-challenge-secret";

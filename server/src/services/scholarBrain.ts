@@ -19,32 +19,13 @@ import * as presentationPrompts from "./prompts/presentationPrompts.ts";
 import { draftSection, priorSectionsContext, researchContextFromAnswers, runSectionDraft } from "./sectionDrafter.ts";
 import { openSse } from "../utils/sse.ts";
 import { ASK_SEARCH_PLAN_SYSTEM, askSearchPlanPrompt, buildAskGeneralPrompt, buildAskSearchPrompt, parseAskSearchPlan, type AskSearchPlan } from "../../../src/shared/askPrompts.ts";
-import { aiAvailability as rawAiAvailability, NoAiConnectedError, routedCompletion as rawRoutedCompletion, routedText, RouterHandoffError, serverCannotUseLocal, toRouterTask } from "../ai/routerBridge.ts";
-import { BrowserAiRequiredError, NoClientAiProviderError } from "../ai/aiRouteErrors.ts";
+import type { Request } from "express";
+import { answeredByLabel, routedCompletion as rawRoutedCompletion, aiAvailability as rawAiAvailability, toRouterTask, type RoutedCall } from "../ai/routerBridge.ts";
 import { browserHandOffSupport } from "../ai/browserHandoff.ts";
-import {
-  createChallengeTokenForRequest,
-  readVerifiedBrowserResult,
-  type LlmRequestLike,
-} from "../../utils/llm.ts";
+import { readVerifiedBrowserResult, type HandOffRequest } from "../ai/handoff.ts";
 import type { CompletionTask as TaskClass } from "../../../src/platform/completion.ts";
 import { applyScholarGuardrails } from "../../../src/shared/scholarGuardrails.ts";
 import { parseAndRepairLLMJson } from "../../../src/shared/llmJsonParser.ts";
-import { runAgent } from "../../../src/app/mesh/executor.ts";
-import { ag14CitationManager } from "../../../src/app/mesh/agents/ag14CitationManager.ts";
-import { ag18ReadabilityAnalyst } from "../../../src/app/mesh/agents/ag18ReadabilityAnalyst.ts";
-import { ag25PrivacyGuard } from "../../../src/app/mesh/agents/ag25PrivacyGuard.ts";
-import { ag26WorkflowCoordinator } from "../../../src/app/mesh/agents/ag26WorkflowCoordinator.ts";
-import { issue, revoke } from "../../../src/services/capabilities/capabilities.ts";
-import { initialProjectGateState } from "../../../src/app/conductor/conductor.ts";
-import {
-  callOpenRouterJSON as rawCallOpenRouterJSON,
-  callOpenRouterText as rawCallOpenRouterText,
-  handOffBeforeStream as rawHandOffBeforeStream,
-  streamOpenRouterJSON as rawStreamOpenRouterJSON,
-  signLlmChallenge,
-  computePromptHash,
-} from "../../utils/llm.ts";
 import { loadArchetypeModelWeights, type ArchetypeModelWeights } from "../../../src/shared/archetypeModelWeights.ts";
 import {
   buildScholarlyVoiceSystemPrompt,
@@ -56,7 +37,6 @@ import {
 } from "../utils/scholarlyVoiceGuard.ts";
 import {
   scrubCitations,
-  formatCitationLedger,
   type VerifiedSourceItem,
   type ScrubResult,
 } from "../utils/citationLockScrubber.ts";
@@ -65,7 +45,6 @@ import type { CanonicalReference, ReferenceAuthor } from "../../../src/citation_
 import { discoverScholarlySources } from "../discovery/discovery.ts";
 import {
   allocateWordsByMarks,
-  parseQuestionMarks,
   countExactWords,
   type BriefQuestionInput,
   type MarkAllocationResult,
@@ -73,7 +52,7 @@ import {
 
 export type CitationStyleKey = "apa7" | "harvard" | "ieee" | "chicago" | "mla9" | "vancouver" | "oscola";
 
-export interface ScholarBrainAiRequestLike {
+export interface ScholarBrainAiRequestLike extends HandOffRequest {
   headers?: Record<string, string | string[] | undefined>;
   body?: unknown;
   user?: { id?: string };
@@ -235,31 +214,21 @@ function cachedLiveDiscovery(query: string, maxResults: number): Promise<LiveDra
 }
 
 /**
- * SINGLE LLM GATEWAY. scholarBrain.ts is the only module allowed to import
- * server/utils/llm.ts. The three execution functions below are real wrappers,
- * not pass-throughs: every call is timed and logged (task type + outcome only,
- * never prompt text or credentials), failures are logged once with context and
- * rethrown unchanged so route-level handling (NoAiConnectedError,
- * BrowserAiRequiredError, ...) keeps working, and text output is NFC-normalised.
- * Orthography/cliché rewriting stays opt-in via scholarBrain.complete()/stream(),
- * because generic text calls (JSON, code, citations) must not be rewritten.
+ * SINGLE LLM GATEWAY. `brainRun` is the one way a route or server module runs a model: the request's chain,
+ * its fallbacks, the browser hand-off and the `aiRouteErrors` classes. Every call is timed and logged (task and
+ * outcome only, never prompt text or credentials) and its text NFC-normalised. `scholarBrain.complete()` and
+ * `.stream()` add the scholarly voice on top of it; orthography and cliché rewriting happen only there, because
+ * plain calls (JSON, code, citations) must not be rewritten.
  */
-export {
-  signLlmChallenge,
-  computePromptHash,
-  readVerifiedBrowserResult,
-  createChallengeTokenForRequest,
-};
-
-async function runGatewayCall<T>(kind: string, taskType: string | undefined, fn: () => Promise<T>): Promise<T> {
+async function runGatewayCall<T>(taskType: string, fn: () => Promise<T>): Promise<T> {
   const started = Date.now();
   try {
     const result = await fn();
-    console.info(`[scholarBrain] ${kind} ok task=${taskType ?? "reasoning"} ms=${Date.now() - started}`);
+    console.info(`[scholarBrain] ok task=${taskType} ms=${Date.now() - started}`);
     return result;
   } catch (err) {
     const name = err instanceof Error ? err.constructor.name : typeof err;
-    console.warn(`[scholarBrain] ${kind} failed task=${taskType ?? "reasoning"} ms=${Date.now() - started} error=${name}`);
+    console.warn(`[scholarBrain] failed task=${taskType} ms=${Date.now() - started} error=${name}`);
     throw err;
   }
 }
@@ -269,38 +238,39 @@ export function aiAvailability(...args: Parameters<typeof rawAiAvailability>): R
   return rawAiAvailability(...args);
 }
 
-export { cloudFailureReason, serverCannotUseLocal } from "../ai/routerBridge.ts";
+export { cloudFailureReason, handOffBeforeStream, routerEventLog, serverCannotUseLocal } from "../ai/routerBridge.ts";
 
-/** The router call routes use (Coursework agent steps, the Journal studio): timed and logged like the other gateway calls, NFC-normalised, errors rethrown unchanged. */
-export function routedCompletion(...args: Parameters<typeof rawRoutedCompletion>): ReturnType<typeof rawRoutedCompletion> {
-  return runGatewayCall("routed", args[1]?.task, async () => {
+export interface BrainCall extends RoutedCall {
+  /** This route makes one AI call: a browser answer that does not verify is refused (403), not passed over. */
+  oneCall?: boolean;
+  /** The answer as it arrives. */
+  onToken?: (text: string) => void;
+  /** The router dropped a partial answer to switch model: discard what `onToken` sent. */
+  onReset?: () => void;
+}
+
+/** Runs one prompt over the request's AI connections and returns the text. */
+export function brainRun(req: Request, call: BrainCall): Promise<string> {
+  return runGatewayCall(call.task, async () => {
+    const { oneCall, onToken, onReset, ...routed } = call;
+    if (oneCall) {
+      const answer = readVerifiedBrowserResult(req, call.systemPrompt ?? "", call.userPrompt);
+      if (answer !== null) {
+        onToken?.(answer); // the browser already ran the model: its whole answer is the only "token"
+        return normalizeUnicodeNFC(answer);
+      }
+    }
+    if (onToken || onReset) {
+      routed.onEvent = (ev) => {
+        call.onEvent?.(ev);
+        if (ev.type === "token") onToken?.(ev.text);
+        else if ((ev.type === "fallback" || ev.type === "handoff") && ev.partialOutputDiscarded) onReset?.();
+      };
+    }
     // A prompt for the user's local model goes to their browser (426) and the answer comes back with the replayed request.
-    const text = await rawRoutedCompletion(args[0], args[1], browserHandOffSupport);
+    const text = await rawRoutedCompletion(req, routed, browserHandOffSupport);
     return typeof text === "string" ? normalizeUnicodeNFC(text) : text;
   });
-}
-
-export function callOpenRouterJSON<T = any>(...args: Parameters<typeof rawCallOpenRouterJSON>): Promise<T> {
-  return runGatewayCall("json", args[5], () => rawCallOpenRouterJSON<T>(...args));
-}
-
-export function callOpenRouterText(...args: Parameters<typeof rawCallOpenRouterText>): ReturnType<typeof rawCallOpenRouterText> {
-  return runGatewayCall("text", args[5], async () => {
-    const text = await rawCallOpenRouterText(...args);
-    return typeof text === "string" ? normalizeUnicodeNFC(text) : text;
-  });
-}
-
-/**
- * Before an SSE route flushes its headers: hand the request to the browser
- * (426) when no server-side model can answer. True = handed off, stop here.
- */
-export function handOffBeforeStream(...args: Parameters<typeof rawHandOffBeforeStream>): ReturnType<typeof rawHandOffBeforeStream> {
-  return rawHandOffBeforeStream(...args);
-}
-
-export function streamOpenRouterJSON(...args: Parameters<typeof rawStreamOpenRouterJSON>): ReturnType<typeof rawStreamOpenRouterJSON> {
-  return runGatewayCall("stream", args[5], () => rawStreamOpenRouterJSON(...args));
 }
 
 /** Centrally managed quantitative style weights (trained archetype model). */
@@ -312,138 +282,9 @@ export function getArchetypeModelWeights(): ArchetypeModelWeights {
  * Canonical scholarBrain Orchestrator Object
  */
 
-/** Data for the Coursework outline prompt (all of it from the student's brief and settings). */
-export interface AssignmentOutlineInput {
-  question: string;
-  assignmentType: string;
-  academicLevel: string;
-  targetWordCount: number | string;
-  thesis: string;
-  inquiryType: string;
-  centralProblem: string;
-  inquiriesSummary: string;
-  isCourseworkWorkspace: boolean;
-  subjectLens: string;
-  customAllocationPrompt: string;
-}
-
-export function buildAssignmentOutlinePrompt(input: AssignmentOutlineInput): string {
-  const { question, assignmentType, academicLevel, targetWordCount, thesis, inquiryType, centralProblem, inquiriesSummary, isCourseworkWorkspace, subjectLens, customAllocationPrompt } = input;
-  return `You are the Scholar Core AskScholar Research Architect & Thesis Supervisor.
-Your role is to think through the assignment instructions, interrogate the core analytical questions, conduct targeted scholarly research, and build an assignment-specific RESEARCH BLUEPRINT.
-
-CORE ARCHITECTURAL RULES:
-1. STRICT BAN ON GENERIC ACADEMIC TEMPLATES: Do NOT generate generic templates like "Introduction -> Literature Review -> Methodology -> Analysis -> Conclusion". Headings must emerge directly from the intellectual problem of the assignment (${inquiryType}).
-2. EXPLICIT ASSIGNMENT-QUESTION MAPPING: Every major section MUST exist because it is directly required to answer a specific assignment inquiry:
-   Assignment Question -> Analytical Objective -> Research Needed -> Key Arguments/Issues -> Relevant Sources -> Proposed Section
-3. RESEARCH BLUEPRINT DEPTH:
-   For every main section and subsection, provide:
-   - title: substantive, content-driven domain title
-   - purpose: exact purpose and what this section demonstrates
-   - assignmentQuestionAddressed: which specific assignment inquiry it answers
-   - analyticalObjective: analytical goal (explain, compare, evaluate, analyse, or argue)
-   - keyTheories: analytical models or frameworks applied
-   - keyArguments: 3 concrete analytical issues or arguments (also put in keyPoints)
-   - evidenceRequired: specific empirical data, observational cases, or literature needed
-   - counterarguments: rival schools of thought or competing interpretations
-   - expectedContribution: how this section drives towards defending the central thesis
-   - scholarlySources: leave empty; sources are attached later from live discovery or the student's vault
-4. WORKSPACE ADAPTATION:
-   ${
-     isCourseworkWorkspace
-       ? `COURSEWORK WORKSPACE: Align with rubric criteria, module learning outcomes, diagnostic problem decomposition, applied analytical frameworks, empirical evaluation, and actionable strategic recommendations.`
-       : `ESSAY WORKSPACE: Formulate an original intellectual architecture specifically tailored to this assignment inquiry (whether comparative, causal, theoretical, policy, or case-driven). Ground every section title directly in the substantive problem and core concepts.`
-   }
-5. WORD ALLOCATIONS:
-   The sum of all subheading targetWordCounts MUST equal approximately ${targetWordCount}.
-
-${subjectLens}
-
-ASSIGNMENT INTAKE:
-- Question: "${question}"
-- Assignment Type: ${assignmentType}
-- Academic Level: ${academicLevel}
-- Target Word Count: ${targetWordCount} words
-- Central Thesis: "${thesis || centralProblem}"
-- Central Intellectual Problem: "${centralProblem}"
-- Core Analytical Inquiries:
-${inquiriesSummary}
-
-${customAllocationPrompt}
-
-Return ONLY valid JSON matching:
-{
-  "thesis_statement": "Working thesis answering the prompt",
-  "target_frameworks": ["Framework 1", "Framework 2"],
-  "structure": {
-    "version": 1,
-    "isConfirmed": false,
-    "targetWordCount": ${targetWordCount},
-    "totalAllocated": ${targetWordCount},
-    "rationale": "Why this research blueprint addresses the assignment inquiries",
-    "headings": [
-      {
-        "id": "heading-1",
-        "number": 1,
-        "title": "Substantive Domain H1 Title",
-        "purpose": "Purpose of section answering assignment question",
-        "assignmentQuestionAddressed": "Assignment inquiry addressed",
-        "analyticalObjective": "Analytical objective",
-        "keyTheories": ["Theory A"],
-        "keyArguments": ["Argument 1", "Argument 2", "Argument 3"],
-        "evidenceRequired": "Evidence required",
-        "counterarguments": ["Rival perspective"],
-        "expectedContribution": "Contribution to thesis",
-        "notes": "Guidance notes",
-        "targetWordCount": 700,
-        "subheadings": [
-          {
-            "id": "sub-1-1",
-            "headingId": "heading-1",
-            "numberStr": "1.1",
-            "title": "Substantive Analytical H2 Title",
-            "purpose": "Purpose of subsection",
-            "assignmentQuestionAddressed": "Assignment inquiry addressed",
-            "analyticalObjective": "Analytical objective",
-            "keyTheories": ["Theory A"],
-            "keyArguments": ["Argument 1", "Argument 2", "Argument 3"],
-            "evidenceRequired": "Evidence required",
-            "counterarguments": ["Rival perspective"],
-            "expectedContribution": "Contribution to thesis",
-            "targetWordCount": 350,
-            "currentWordCount": 0,
-            "notes": "",
-            "guidance": "Detailed analytical guidance",
-            "keyPoints": ["Argument 1", "Argument 2", "Argument 3"],
-            "researchStatus": "sufficient"
-          }
-        ]
-      }
-    ]
-  },
-  "sections": [
-    {
-      "level": "h1",
-      "title": "Substantive Domain H1 Title",
-      "guidance": "Guidance notes",
-      "children": [
-        {
-          "level": "h2",
-          "title": "Substantive Analytical H2 Title",
-          "guidance": "Detailed analytical guidance",
-          "children": [
-            { "level": "h3", "title": "Evidence Descriptor 1" },
-            { "level": "h3", "title": "Evidence Descriptor 2" },
-            { "level": "h3", "title": "Evidence Descriptor 3" }
-          ]
-        }
-      ]
-    }
-  ]
-}`;
-}
-
 export const scholarBrain = {
+  /** The one model call (see `brainRun`). */
+  run: brainRun,
   /** Coursework (OT-01) prompt text: routes read prompts from here, never write their own. */
   courseworkPrompts,
 
@@ -478,7 +319,7 @@ export const scholarBrain = {
    * Ask: does this question need a live search, and with what query? One short model call; null when the
    * model cannot answer (no AI, hand-off, bad reply), so the caller falls back to the routing rules.
    */
-  async askSearchPlan(options: { req: Parameters<typeof callOpenRouterJSON>[0]; question: string; previousQuestions?: string[] }): Promise<AskSearchPlan | null> {
+  async askSearchPlan(options: { req: ScholarBrainAiRequestLike; question: string; previousQuestions?: string[] }): Promise<AskSearchPlan | null> {
     try {
       const res = await scholarBrain.complete({
         req: options.req as never,
@@ -495,13 +336,6 @@ export const scholarBrain = {
     }
   },
 
-  callJSON: (...args: Parameters<typeof callOpenRouterJSON>) => callOpenRouterJSON(...args),
-  callText: (...args: Parameters<typeof callOpenRouterText>) => callOpenRouterText(...args),
-  streamJSON: (...args: Parameters<typeof streamOpenRouterJSON>) => streamOpenRouterJSON(...args),
-  signLlmChallenge: (...args: Parameters<typeof signLlmChallenge>) => signLlmChallenge(...args),
-  computePromptHash: (...args: Parameters<typeof computePromptHash>) => computePromptHash(...args),
-  readVerifiedBrowserResult: (...args: Parameters<typeof readVerifiedBrowserResult>) => readVerifiedBrowserResult(...args),
-  createChallengeTokenForRequest: (...args: Parameters<typeof createChallengeTokenForRequest>) => createChallengeTokenForRequest(...args),
   getArchetypeModelWeights,
   /**
    * 1. Unified Client-Owned AI Execution
@@ -522,48 +356,18 @@ export const scholarBrain = {
       ? `${voicePrompt}\n\n[TASK DIRECTIVES]\n${options.systemPrompt}`
       : voicePrompt;
 
-    const req = (options.req ?? { headers: {} }) as LlmRequestLike;
-    const browserPayload = () => ({
-      challengeToken: createChallengeTokenForRequest(req, fullSystemPrompt, options.userPrompt),
+    const req = (options.req ?? { headers: {} }) as unknown as Request;
+    const fromBrowser = (req.body as { llmResult?: unknown } | undefined)?.llmResult !== undefined && (req.body as { llmResult?: unknown }).llmResult !== null;
+    const rawText = await brainRun(req, {
+      task: toRouterTask(options.taskClass ?? "drafting"),
       systemPrompt: fullSystemPrompt,
       userPrompt: options.userPrompt,
-      taskType: "reasoning",
+      temperature: options.temperature,
+      maxOutputTokens: options.maxTokens,
+      oneCall: true,
+      handOff: options.browserFallback ? "always" : false,
     });
-
-    // A browser-run answer for exactly this prompt (verified challenge) is used as is.
-    const browserText = readVerifiedBrowserResult(req, fullSystemPrompt, options.userPrompt);
-    let rawText: string;
-    let answeredBy = "browser-local";
-    if (browserText !== null) {
-      rawText = browserText;
-    } else {
-      try {
-        rawText = await routedText(req as unknown as import("express").Request, {
-          task: toRouterTask(options.taskClass ?? "drafting"),
-          systemPrompt: fullSystemPrompt,
-          userPrompt: options.userPrompt,
-          temperature: options.temperature,
-          maxOutputTokens: options.maxTokens,
-          signal: options.signal,
-          ...(options.onToken || options.onReset
-            ? {
-                onEvent: (ev: { type: string; text?: string }) => {
-                  if (ev.type === "token" && typeof ev.text === "string") options.onToken?.(ev.text);
-                  else if (ev.type === "fallback") options.onReset?.();
-                },
-              }
-            : {}),
-        });
-        answeredBy = (req as { aiRoute?: { answeredBy?: { label: string } } }).aiRoute?.answeredBy?.label ?? "router";
-      } catch (err) {
-        if (err instanceof NoAiConnectedError) throw new NoClientAiProviderError();
-        if (err instanceof RouterHandoffError) {
-          if (options.browserFallback) throw new BrowserAiRequiredError(browserPayload());
-          throw serverCannotUseLocal(err.cloudFailure);
-        }
-        throw new Error(`scholarBrain AI Execution Error: ${(err as Error).message}`);
-      }
-    }
+    const answeredBy = fromBrowser ? "browser-local" : answeredByLabel(req);
     const guarded = applyScholarGuardrails(rawText, {
       orthography: dialect === "en-US" ? "us" : "british",
       stripCliches: options.stripCliches ?? true,
@@ -610,8 +414,8 @@ export const scholarBrain = {
       onChunk,
     } = promptConfig;
 
-    const effectiveUserPrompt = userPrompt || (promptConfig as any).prompt || "Empirical scholarly inquiry";
-    const effectiveSystemPrompt = systemPrompt || (promptConfig as any).systemInstruction || "You are an elite academic peer reviewer and scholarly researcher.";
+    const effectiveUserPrompt = userPrompt;
+    const effectiveSystemPrompt = systemPrompt;
 
     // Shared plumbing: headers flushed, heartbeat, abort when the client goes away.
     const sse = openSse(res);
@@ -626,7 +430,8 @@ export const scholarBrain = {
       sendSSE("status", { message: "Generating scholarly draft via streaming..." });
 
       // No AI connected is an error the user can act on, never a simulated draft.
-      fullText = await routedText(req ?? { headers: {} }, {
+      fullText = await brainRun((req ?? { headers: {} }) as Request, {
+        handOff: false, // the stream is open: a local-only model is an error the user can act on
         task: toRouterTask(taskClass),
         systemPrompt: fullSystemPrompt,
         userPrompt: effectiveUserPrompt,
@@ -673,123 +478,6 @@ export const scholarBrain = {
       throw err;
     } finally {
       sse.close();
-    }
-  },
-
-  /**
-   * Pre-flight Mesh Agent Validation (AG-14, AG-18, AG-25, AG-26)
-   */
-  async validatePreflightMesh(
-    userIdOrOptions?: string | {
-      text?: string;
-      references?: CanonicalReference[];
-      project?: any;
-      egressRequest?: any;
-      userId?: string;
-    },
-    maybeOptions?: {
-      text?: string;
-      references?: CanonicalReference[];
-      project?: any;
-      egressRequest?: any;
-      userId?: string;
-    }
-  ): Promise<any> {
-    let options: {
-      text?: string;
-      references?: CanonicalReference[];
-      project?: any;
-      egressRequest?: any;
-      userId?: string;
-    };
-    let userId: string;
-
-    if (typeof userIdOrOptions === "string") {
-      userId = userIdOrOptions;
-      options = maybeOptions || {};
-    } else {
-      options = userIdOrOptions || {};
-      userId = options.userId || "conductor-preflight";
-    }
-
-    const textToAnalyze = options.text || "Empirical benchmarking of autonomous agent latency under stochastic conditions.";
-    const issuedTokens: string[] = [];
-
-    const runWithTokens = async (agent: any, input: any) => {
-      const tokens = agent.permissions.map((p: string) => issue(agent.id, p, userId));
-      tokens.forEach((t: any) => issuedTokens.push(t.id));
-      return runAgent(agent, input, {
-        subject: agent.id,
-        capabilityTokenIds: tokens.map((t: any) => t.id),
-      });
-    };
-
-    try {
-      // AG-25: Privacy Guard
-      const ag25Res = await runWithTokens(ag25PrivacyGuard, {
-        request: options.egressRequest || {
-          provider: "anthropic",
-          taskClass: "drafting",
-          segments: [{ label: "draft", text: textToAnalyze }],
-        },
-      });
-
-      // AG-18: Readability Analyst
-      const ag18Res = await runWithTokens(ag18ReadabilityAnalyst, {
-        text: textToAnalyze,
-      });
-
-      // AG-14: Citation Manager
-      const sampleRefs: CanonicalReference[] = options.references && options.references.length > 0
-        ? options.references
-        : [
-            {
-              kind: "JournalArticle",
-              title: "Attention Is All You Need",
-              source: "NeurIPS",
-              authors: [{ firstName: "Ashish", lastName: "Vaswani", order: 1 }],
-              publicationDate: "2017",
-            },
-          ];
-
-      const ag14Res = await runWithTokens(ag14CitationManager, {
-        style: "apa-7",
-        references: sampleRefs,
-        citedReferenceIndices: [0],
-      });
-
-      // AG-26: Workflow Coordinator
-      const projectState = options.project || initialProjectGateState("proj-preflight");
-      const ag26Res = await runWithTokens(ag26WorkflowCoordinator, {
-        project: projectState,
-      });
-
-      const allPassed =
-        ag25Res.status === "completed" &&
-        ag18Res.status === "completed" &&
-        ag14Res.status === "completed" &&
-        ag26Res.status === "completed";
-
-      const resultsArray: any = [
-        { agentId: "AG-14", ok: ag14Res.status === "completed", output: ag14Res.output },
-        { agentId: "AG-18", ok: ag18Res.status === "completed", output: ag18Res.output },
-        { agentId: "AG-25", ok: ag25Res.status === "completed", output: ag25Res.output },
-        { agentId: "AG-26", ok: ag26Res.status === "completed", output: ag26Res.output },
-      ];
-
-      resultsArray.ag14 = ag14Res.output;
-      resultsArray.ag18 = ag18Res.output;
-      resultsArray.ag25 = ag25Res.output;
-      resultsArray.ag26 = ag26Res.output;
-      resultsArray.allPassed = allPassed;
-
-      return resultsArray;
-    } finally {
-      for (const tid of issuedTokens) {
-        try {
-          revoke(tid);
-        } catch {}
-      }
     }
   },
 
@@ -1057,26 +745,6 @@ Output strict JSON only: {"title":"...","slides":[{"title":"...","visualType":".
     return res.parsedJson ?? (res.text ? parseAndRepairLLMJson(res.text) : null);
   },
 
-  /**
-   * Coursework (OT-01) Understand: the research-blueprint outline for a brief.
-   * The prompt lives here (single brain); the route passes only the brief's data
-   * and validates/budgets the JSON it gets back.
-   */
-  async assignmentOutline(
-    req: Parameters<typeof callOpenRouterJSON>[0],
-    res: Parameters<typeof callOpenRouterJSON>[1],
-    input: AssignmentOutlineInput
-  ): Promise<unknown> {
-    return callOpenRouterJSON(
-      req,
-      res,
-      "You are the Scholar Core AskScholar Research Architect & Thesis Supervisor.",
-      buildAssignmentOutlinePrompt(input),
-      undefined,
-      "planning"
-    );
-  },
-
   /** Write one block of a slide (Presentation Studio "Write with AI"). */
   async writeSlideBlock(options: {
     req: ScholarBrainAiRequestLike;
@@ -1100,20 +768,6 @@ Output strict JSON only: {"title":"...","body":"..."}`;
     totalWordBudget: number
   ): MarkAllocationResult {
     return allocateWordsByMarks(questions, totalWordBudget);
-  },
-
-  /**
-   * Helper to parse mark values from question titles or text.
-   */
-  parseQuestionMarks(text: string): number | undefined {
-    return parseQuestionMarks(text);
-  },
-
-  /**
-   * Helper to format exclusive citation ledger for AI prompts.
-   */
-  formatCitationLedger(sources: VerifiedSourceItem[]) {
-    return formatCitationLedger(sources);
   },
 };
 

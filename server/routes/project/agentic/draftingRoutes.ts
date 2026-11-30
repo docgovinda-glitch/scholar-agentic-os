@@ -1,11 +1,11 @@
 import express from "express";
 import { getProjectStore } from "../../../../src/services/store/projectStore.ts";
-import { callOpenRouterText, scholarBrain } from "../../../src/services/scholarBrain.ts";
+import { brainRun, scholarBrain } from "../../../src/services/scholarBrain.ts";
 import type { ScholarlyDialect } from "../../../src/utils/scholarlyVoiceGuard.ts";
 import { allocateWordBudget, type ManuscriptTemplate } from "../../../src/utils/wordBudgetAllocator.ts";
 import type { VerifiedSourceItem } from "../../../src/utils/citationLockScrubber.ts";
 import { getProjectSafe } from "./helpers.ts";
-import { sendAiFailure } from "../../../src/ai/aiRouteErrors.ts";
+import { sendAiFailure, UnusableAiResponseError } from "../../../src/ai/aiRouteErrors.ts";
 import { requestCompleter } from "../../../src/ai/browserHandoff.ts";
 import { draftSubSectionBodySchema } from "./journalStudioSchemas.ts";
 import { draftingSources, studioEvidence } from "../../../../src/domain/journal/studioEvidence.ts";
@@ -171,12 +171,10 @@ draftingRoutes.post("/copilot-chat", async (req: express.Request<{ id: string }>
     }
     userPrompt += message;
 
-    const result = await callOpenRouterText(req, res, systemPrompt, userPrompt);
-    if (!result) return;
+    const result = await brainRun(req, { task: "reasoning", systemPrompt, userPrompt, oneCall: true });
+    if (!result) throw new UnusableAiResponseError("reply");
     res.json({ ok: true, response: result });
   } catch (err: unknown) {
-    // The 426 hand-off to the browser's model was already sent.
-    if (err instanceof Error && err.message === "RequireFrontendLLMException") return;
-    sendAiFailure(res, err, "Copilot reply");
+    sendAiFailure(res, err, "Copilot");
   }
 });

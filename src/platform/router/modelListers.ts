@@ -85,8 +85,12 @@ export function parseLooseModelList(json: unknown): LiveModel[] {
     if (Array.isArray(arch.output_modalities)) generatesText = has(arch.output_modalities, "text");
     else if (Array.isArray(m.endpoints)) generatesText = has(m.endpoints, "chat");
     else if (typeof m.type === "string") generatesText = /^(chat|language|text|llm|completion)/i.test(m.type);
+    const pricing = rec(m.pricing);
+    const prices = [pricing.prompt ?? pricing.input, pricing.completion ?? pricing.output];
+    const priced = prices.every((v) => (typeof v === "string" && v.trim() !== "") || typeof v === "number");
     out.push({
       id,
+      free: priced ? prices.every((v) => Number(v) === 0) : undefined,
       displayName: typeof m.display_name === "string" ? m.display_name : typeof m.displayName === "string" ? m.displayName : undefined,
       createdAt: createdAt && Number.isFinite(createdAt) ? createdAt : undefined,
       contextWindow: num(m.context_length) ?? num(m.context_window) ?? num(m.max_context_length) ?? num(m.contextLength) ?? num(m.max_model_len) ?? num(top.context_length),

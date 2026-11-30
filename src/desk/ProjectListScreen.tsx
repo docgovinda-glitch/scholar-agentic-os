@@ -1,3 +1,5 @@
+import { browserCompleter } from "./ai/completer";
+import { applyScholarGuardrails } from "../shared/scholarGuardrails";
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -6,7 +8,6 @@ import {
   listProjects,
   deleteProject,
   saveIntakeAnswers,
-  executeAgenticLLM,
   executeAgenticQuery,
   fetchAskSearchPlan,
   fetchDeepResearchPlan,
@@ -1605,14 +1606,21 @@ export default function ProjectListScreen({
                 // ignore
               }
             }
+            // The browser path sends text only, so a question about images is never answered there.
+            if (currentAttachments.some((a) => a.imageData)) throw serverErr;
             // The server could not answer: try the user's own key directly from
             // this browser, and say so (an answer from a different path is never silent).
             try {
-              const clientTxt = await executeAgenticLLM(effectiveSystemPrompt, [platformFactsFor(query), withConversation(query, history)].filter(Boolean).join("\n\n"), "reasoning", (chunk) => {
-                if (!askAbortRef.current) {
-                  setStreamingGuideText((prev) => prev + chunk);
-                }
+              const answer = await browserCompleter({
+                taskClass: "reasoning",
+                systemPrompt: effectiveSystemPrompt,
+                userPrompt: [platformFactsFor(query), withConversation(query, history)].filter(Boolean).join("\n\n"),
+                onToken: (chunk) => {
+                  if (!askAbortRef.current) setStreamingGuideText((prev) => prev + chunk);
+                },
+                onReset: () => setStreamingGuideText(""),
               });
+              const clientTxt = applyScholarGuardrails(answer.text).text;
               const reason = serverErr instanceof Error ? serverErr.message : "it did not respond";
               showAppToast(`Scholar Core's server couldn't answer (${truncateAtWord(reason, 300)}). This answer came directly from your browser using your own AI key, without the server's citation checks.`, "warning", 9000);
               agentResponse = {

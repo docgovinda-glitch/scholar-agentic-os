@@ -18,7 +18,6 @@ vi.mock("../api", () => ({
   listProjects: vi.fn().mockResolvedValue({ items: [] }),
   deleteProject: vi.fn(),
   saveIntakeAnswers: (...a: unknown[]) => saveIntakeAnswers(...a),
-  executeAgenticLLM: vi.fn().mockRejectedValue(new Error("fallback to server")),
   fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
   executeAgenticQuery: (...a: unknown[]) => executeAgenticQuery(...a),
   fetchAskSearchPlan: () => Promise.resolve(null),

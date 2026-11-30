@@ -71,9 +71,13 @@ export function classify(err: unknown, signal: AbortSignal): Failure {
     // Treated like an over-long input: the next model is tried and no circuit opens for the connection.
     if (s === 413 || /request too large|reduce your (message|request) size|limit \d+,\s*requested \d+/i.test(msg))
       return f("context_overflow", msg, false, true, { httpStatus: s });
+    // "limit: 0" is Google saying this model has no allowance at all on this key's tier: waiting will not help, and
+    // the key is fine. It is the model that is unavailable.
+    if (s === 429 && /\blimit:\s*0\b/i.test(err.message)) return f("model_unavailable", msg, false, true, { httpStatus: s });
     // A per-minute / per-day / free-tier request limit is a rate limit on this model, not spent credit,
     // even when the provider words it "You exceeded your current quota" (Gemini free tier).
-    if (s === 429 && RATE_WINDOW.test(`${err.message} ${code}`) && !/insufficient_quota|credit balance|payment required|out of credits?|billing (?:account )?(?:disabled|not enabled)/i.test(`${err.message} ${code}`)) {
+    // Google's generic "Resource has been exhausted (e.g. check quota)" is a rate limit, despite mentioning quota.
+    if (s === 429 && (/resource has been exhausted/i.test(err.message) || RATE_WINDOW.test(`${err.message} ${code}`)) && !/insufficient_quota|credit balance|payment required|out of credits?|billing (?:account )?(?:disabled|not enabled)/i.test(`${err.message} ${code}`)) {
       return f("rate_limit", msg, true, true, { httpStatus: s, retryAfterMs: retryAfterMs(err.headers) ?? retryAfterFromMessage(err.message), ...(DAILY_WINDOW.test(`${err.message} ${code}`) ? { daily: true } : {}) });
     }
     // Spent credit shows up differently per provider: 402 (OpenRouter, DeepSeek), 429 insufficient_quota

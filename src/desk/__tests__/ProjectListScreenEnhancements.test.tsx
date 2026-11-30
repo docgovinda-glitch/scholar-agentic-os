@@ -10,7 +10,8 @@ const listOutputTypes = vi.fn();
 const listProjects = vi.fn();
 const deleteProject = vi.fn();
 const saveIntakeAnswers = vi.fn();
-const executeAgenticLLM = vi.fn();
+const browserCompleter = vi.fn();
+vi.mock("../ai/completer", () => ({ browserCompleter: (...a: unknown[]) => browserCompleter(...a) }));
 const executeAgenticQuery = vi.fn();
 const getAiOperationalStatus = vi.fn().mockResolvedValue({ connected: true, statusText: "AI Ready" });
 const parseFileForAgent = vi.fn().mockResolvedValue({ isImage: false, fileData: { name: "test.pdf", text: "parsed", type: "application/pdf" } });
@@ -21,7 +22,6 @@ vi.mock("../api", () => ({
   listProjects: (...a: unknown[]) => listProjects(...a),
   deleteProject: (...a: unknown[]) => deleteProject(...a),
   saveIntakeAnswers: (...a: unknown[]) => saveIntakeAnswers(...a),
-  executeAgenticLLM: (...a: unknown[]) => executeAgenticLLM(...a),
   fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
   executeAgenticQuery: (...a: unknown[]) => executeAgenticQuery(...a),
   fetchAskSearchPlan: () => Promise.resolve(null),
@@ -138,7 +138,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
 
     // The chip sends that question to the assistant like any typed question (no canned reply)
     await waitFor(() => {
-      const viaLlm = executeAgenticLLM.mock.calls.some((c) => c[1] === "What is Knowledge Vault?");
+      const viaLlm = browserCompleter.mock.calls.some((c) => (c[0] as { userPrompt?: string }).userPrompt === "What is Knowledge Vault?");
       const viaQuery = executeAgenticQuery.mock.calls.some((c) => (c[0] as { prompt?: string })?.prompt === "What is Knowledge Vault?");
       expect(viaLlm || viaQuery).toBe(true);
     });

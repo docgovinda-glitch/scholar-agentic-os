@@ -5,8 +5,7 @@
  * prompt and a signed challenge. The browser runs the prompt on the local model and re-sends the request with the
  * result in `browserResults`; a feature with several model calls takes one round trip per call.
  */
-import { runAiText } from "../ai/aiRun";
-import { liveAiStatus } from "../ai/liveAiStatus";
+import { browserCompleter } from "../ai/completer";
 
 export type JsonPost = (url: string, method: string, body: unknown, options?: { skipLlmFallback?: boolean; signal?: AbortSignal }) => Promise<Response>;
 
@@ -20,19 +19,7 @@ export async function postWithBrowserHandOff(post: JsonPost, url: string, body: 
     if (res.status !== 426) return res;
     const data = (await res.json().catch(() => null)) as { requireFrontendLLM?: boolean; challengeToken?: string; systemPrompt?: string; userPrompt?: string; taskType?: string } | null;
     if (!data?.requireFrontendLLM || !data.challengeToken) throw new Error("The server asked for a browser AI step it could not describe.");
-    const run = liveAiStatus.begin();
-    let llmResult: string;
-    try {
-      llmResult = await runAiText(
-        { task: "reasoning", messages: [...(data.systemPrompt ? [{ role: "system" as const, content: data.systemPrompt }] : []), { role: "user" as const, content: data.userPrompt ?? "" }] },
-        run.signal,
-        (ev) => run.publish(ev)
-      );
-    } catch (err) {
-      run.end(err);
-      throw err;
-    }
-    run.end();
+    const { text: llmResult } = await browserCompleter({ taskClass: data.taskType ?? "reasoning", systemPrompt: data.systemPrompt, userPrompt: data.userPrompt ?? "" });
     browserResults.push({ challengeToken: data.challengeToken, llmResult });
   }
   throw new Error("This step needed more AI calls than expected and was stopped.");

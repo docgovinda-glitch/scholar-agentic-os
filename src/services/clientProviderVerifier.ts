@@ -38,13 +38,13 @@ export async function clientVerifyProviderKey(
     return { ok: true, deferred: true };
   }
 
-  const fullUrl = spec.apiStyle === "gemini" ? `${url}?key=${encodeURIComponent(apiKey)}` : url;
-  const headers = spec.apiStyle === "gemini" ? {} : buildAuthHeaders(spec, apiKey);
+  // Keys travel in headers only: a key in a URL ends up in history and logs.
+  const headers: Record<string, string> = spec.apiStyle === "gemini" ? { "x-goog-api-key": apiKey.replace(/[^\x21-\x7E]/g, "") } : buildAuthHeaders(spec, apiKey);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 6000);
 
   try {
-    const response = await fetch(fullUrl, {
+    const response = await fetch(url, {
       method: "GET",
       headers,
       signal: controller.signal,

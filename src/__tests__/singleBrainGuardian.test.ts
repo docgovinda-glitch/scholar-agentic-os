@@ -4,7 +4,6 @@ import path from "node:path";
 
 const ROOT = path.resolve(__dirname, "../..");
 const BRAIN = path.join("server", "src", "services", "scholarBrain.ts");
-const EXEC_FNS = ["callOpenRouterJSON", "callOpenRouterText", "streamOpenRouterJSON"];
 
 function walk(dir: string, out: string[] = []): string[] {
   if (!fs.existsSync(dir)) return out;
@@ -29,23 +28,10 @@ function productionFiles(dirs: string[]): string[] {
 }
 
 describe("Single-Brain Architecture lock", () => {
-  it("only scholarBrain.ts imports from utils/llm (execution functions)", () => {
-    const offenders: string[] = [];
-    for (const rel of productionFiles(["server/routes", "src"])) {
-      const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
-      const importRe = /import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*["'][^"']*utils\/llm(?:\.ts)?["']/g;
-      let m: RegExpExecArray | null;
-      while ((m = importRe.exec(text))) {
-        if (EXEC_FNS.some((fn) => new RegExp(`\\b${fn}\\b`).test(m![1]))) offenders.push(rel);
-      }
-      if (/import\(\s*["'][^"']*utils\/llm(?:\.ts)?["']\s*\)/.test(text)) offenders.push(`${rel} (dynamic)`);
-    }
-    expect(offenders).toEqual([]);
-  });
-
-  it("no route or service imports utils/llm at all", () => {
-    const offenders = productionFiles(["server/routes", "src"]).filter((rel) =>
-      /from\s*["'][^"']*utils\/llm(?:\.ts)?["']/.test(fs.readFileSync(path.join(ROOT, rel), "utf8"))
+  it("there is one model gateway: the old llm helpers stay gone", () => {
+    expect(fs.existsSync(path.join(ROOT, "server/utils/llm.ts"))).toBe(false);
+    const offenders = [...productionFiles(["server", "src"]), "server.ts"].filter((rel) =>
+      /utils\/llm(?:\.ts)?["']|\b(callOpenRouter(JSON|Text)|streamOpenRouterJSON)\b/.test(fs.readFileSync(path.join(ROOT, rel), "utf8"))
     );
     expect(offenders).toEqual([]);
   });

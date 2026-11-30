@@ -26,7 +26,7 @@ export const SSE_HEADERS: Readonly<Record<string, string>> = {
   "X-Accel-Buffering": "no",
 };
 
-/** The subset of an Express response the stream needs (lets the old llm.ts callers pass partial mocks). */
+/** The subset of an Express response the stream needs (so tests can pass partial mocks). */
 export type SseResponse = Pick<Response, "write"> &
   Partial<Pick<Response, "status" | "setHeader" | "flushHeaders" | "end" | "on" | "off" | "headersSent" | "writableEnded" | "writableFinished" | "destroyed">>;
 

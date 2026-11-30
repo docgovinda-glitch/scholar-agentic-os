@@ -2,7 +2,7 @@ import { z } from "zod";
 import { countProseWords } from "../../../../src/shared/proseBlocks.ts";
 import { scholarBrain } from "../../../src/services/scholarBrain.ts";
 import express from "express";
-import { routedCompletion } from "../../../src/services/scholarBrain.ts";
+import { brainRun } from "../../../src/services/scholarBrain.ts";
 import { sendAiFailure, UnusableAiResponseError } from "../../../src/ai/aiRouteErrors.ts";
 import {
   parseExtraction,
@@ -66,7 +66,7 @@ export async function extractStep(req: Req, project: Project, clarificationsRaw?
   if (!brief || brief.trim().length < 10) throw new StepNotReadyError("missing_brief", "Paste or upload your assignment brief first.");
   const clarifications = typeof clarificationsRaw === "string" ? clarificationsRaw.trim().slice(0, 2000) : String(a["assignment_clarifications"] ?? "");
   const input = { brief, materials: materialsOf(a), clarifications };
-  const text = await routedCompletion(req, { signal: abortOnClose(req), task: "reasoning", systemPrompt: scholarBrain.courseworkPrompts.extractPrompt(), userPrompt: scholarBrain.courseworkPrompts.extractUserPrompt(input) });
+  const text = await brainRun(req, { signal: abortOnClose(req), task: "reasoning", systemPrompt: scholarBrain.courseworkPrompts.extractPrompt(), userPrompt: scholarBrain.courseworkPrompts.extractUserPrompt(input) });
   const extraction = parseExtraction(text ?? "", input);
   if (!extraction) throw new UnusableAiResponseError("brief extraction");
   project.answers.assignment_extraction = JSON.stringify({ ...extraction, at: now() });
@@ -92,7 +92,7 @@ export async function understandStep(
   const a = project.answers;
   const extraction = safeParseObject(a["assignment_extraction"]) as Extraction | null;
   if (!extraction) throw new StepNotReadyError("missing_extraction", "Run Extract first, so Scholar knows what the brief asks for.");
-  const text = await routedCompletion(req, {
+  const text = await brainRun(req, {
     signal: abortOnClose(req),
     task: "reasoning",
     systemPrompt: scholarBrain.courseworkPrompts.understandPrompt(),
@@ -196,7 +196,7 @@ router.post("/agent/sources", async (req: Req, res: express.Response) => {
   const thesis = cleanAnswerString(a["assignment_thesis"]) || undefined;
   const task = understanding?.produce || extraction?.task || briefOf(a).slice(0, 600);
   try {
-    const text = await routedCompletion(req, { signal: abortOnClose(req), task: "reasoning", systemPrompt: scholarBrain.courseworkPrompts.sourcesPrompt(), userPrompt: scholarBrain.courseworkPrompts.sourcesUserPrompt(task, sections, sources, thesis) });
+    const text = await brainRun(req, { signal: abortOnClose(req), task: "reasoning", systemPrompt: scholarBrain.courseworkPrompts.sourcesPrompt(), userPrompt: scholarBrain.courseworkPrompts.sourcesUserPrompt(task, sections, sources, thesis) });
     const analyses = parseSourceAnalysis(text ?? "", sources, sections.map((s) => s.id));
     if (!analyses) return sendAiFailure(res, new UnusableAiResponseError("source analysis"), "Sources");
     const prev = (safeParseObject(a["assignment_source_analysis"]) as Record<string, unknown> | null) ?? {};
@@ -235,7 +235,7 @@ router.post("/agent/evidence", async (req: Req, res: express.Response) => {
   }
   const input: EvidenceInput = { question, ...body.data };
   try {
-    const text = await routedCompletion(req, { signal: abortOnClose(req),
+    const text = await brainRun(req, { signal: abortOnClose(req),
       task: "reasoning",
       systemPrompt: scholarBrain.courseworkPrompts.evidencePrompt(),
       userPrompt: scholarBrain.courseworkPrompts.evidenceUserPrompt(input),
@@ -270,7 +270,7 @@ router.post("/agent/review", async (req: Req, res: express.Response) => {
     targetWords: Number(a["word_limit"]) || undefined,
   };
   try {
-    const text = await routedCompletion(req, { signal: abortOnClose(req), task: "long-context", systemPrompt: scholarBrain.courseworkPrompts.reviewPrompt(), userPrompt: scholarBrain.courseworkPrompts.reviewUserPrompt(input) });
+    const text = await brainRun(req, { signal: abortOnClose(req), task: "long-context", systemPrompt: scholarBrain.courseworkPrompts.reviewPrompt(), userPrompt: scholarBrain.courseworkPrompts.reviewUserPrompt(input) });
     const review = parseReview(text ?? "", input);
     if (!review) return sendAiFailure(res, new UnusableAiResponseError("draft review"), "Review");
     project.answers.assignment_ai_review = JSON.stringify({ ...review, at: now(), words: countProseWords(draft) });

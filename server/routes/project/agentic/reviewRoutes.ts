@@ -1,7 +1,11 @@
 import express from "express";
+import { openSse } from "../../../src/utils/sse.ts";
+import { parseAndRepairLLMJson } from "../../../../src/shared/llmJsonParser.ts";
+import { readVerifiedBrowserResult } from "../../../src/ai/handoff.ts";
+import { sendAiFailure } from "../../../src/ai/aiRouteErrors.ts";
 import { getProjectStore } from "../../../../src/services/store/projectStore.ts";
 import { safeParseAnswerField } from "../../../../src/shared/projectStateSchema.ts";
-import { routedCompletion, scholarBrain, streamOpenRouterJSON } from "../../../src/services/scholarBrain.ts";
+import { brainRun, handOffBeforeStream, routerEventLog, scholarBrain } from "../../../src/services/scholarBrain.ts";
 import {
   buildScholarlyVoiceSystemPrompt,
   sanitizeScholarlyText,
@@ -38,9 +42,22 @@ reviewRoutes.post("/peer-review", async (req: express.Request<{ id: string }>, r
 
   try {
     const systemPrompt = scholarBrain.journalPrompts.peerReviewSystemPrompt(spellingVariant(project.answers?.["orthography"]));
-    const result = await streamOpenRouterJSON(req, res, systemPrompt, `Context: ${context}`, undefined, "long-context");
-    // Falsy: the request was handed to the browser (426) or already answered.
-    if (!result) return;
+    const userPrompt = `Context: ${context}`;
+    // No server-side model, or the user's local model first: hand off while a status can still be sent.
+    if (await handOffBeforeStream(req, res, systemPrompt, userPrompt, "long-context")) return;
+    // A browser result that does not verify is refused before the stream opens.
+    readVerifiedBrowserResult(req, systemPrompt, userPrompt);
+
+    const sse = openSse(res);
+    const send = (event: string, data: unknown) => sse.send(data, event);
+    const text = await brainRun(req, { task: "long-context", systemPrompt, userPrompt, oneCall: true, handOff: false, signal: sse.signal, onEvent: routerEventLog(send) });
+    send("log", { message: "> Parsing final JSON..." });
+    const result = parseAndRepairLLMJson(text) as { data?: Array<Record<string, unknown>> } | null;
+    if (!result) {
+      send("error", { message: "The AI's answer could not be read. Nothing was saved. Try again." });
+      sse.close();
+      return;
+    }
 
     let critiquesData: AcademicCritiqueItem[] = [];
     if (result && Array.isArray(result.data) && result.data.length > 0) {
@@ -115,9 +132,8 @@ reviewRoutes.post("/peer-review", async (req: express.Request<{ id: string }>, r
   } catch (err: unknown) {
     if (res.writableEnded) return;
     const message = err instanceof Error ? err.message : String(err);
-    if (message === "RequireFrontendLLMException") return;
     if (!res.headersSent) {
-      res.status(500).json({ error: message });
+      sendAiFailure(res, err, "Peer review");
     } else {
       res.write(`event: error\ndata: ${JSON.stringify({ message })}\n\n`);
       res.end();
@@ -160,7 +176,7 @@ reviewRoutes.post("/rebuttal-matrix", async (req: express.Request<{ id: string }
     if (!isTest) {
       try {
         const systemPrompt = scholarBrain.journalPrompts.rebuttalSystemPrompt(buildScholarlyVoiceSystemPrompt({ discipline: "Peer Review Rebuttal Synthesis" }));
-        const text = await routedCompletion(req, {
+        const text = await brainRun(req, {
           task: "reasoning",
           systemPrompt,
           userPrompt: `Generate structured point-by-point rebuttal matrix for these peer critiques:\n${JSON.stringify(critiques)}`,
@@ -280,7 +296,7 @@ reviewRoutes.post("/final-editor", async (req: express.Request<{ id: string }>, 
   if (!isTest) {
     try {
       aiText = (
-        await routedCompletion(req, {
+        await brainRun(req, {
           task: "drafting",
           systemPrompt: scholarBrain.journalPrompts.polishSystemPrompt({
             voicePrompt: buildScholarlyVoiceSystemPrompt({ dialect: targetDialect, lockedTerms }),

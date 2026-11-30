@@ -96,6 +96,13 @@ export interface CloudProviderSpec {
    */
   freeWorkhorse?: boolean;
   /**
+   * Set when the provider lists paid models beside its free ones, so the live list has to be narrowed
+   * (`src/platform/router/freeTier.ts`). `ids`: the model families on the free tier, by id. `zero-price`: the
+   * models the list itself prices at nothing. Omitted: every listed model is usable on whatever the provider
+   * gives for free (or the provider has no free tier at all).
+   */
+  freeModels?: { ids: RegExp } | "zero-price";
+  /**
    * What the provider does with prompts sent on the free (or default) tier, when
    * that is publicly documented. Omitted means we have not confirmed it, which
    * Confidential mode treats as "may train".
@@ -187,6 +194,8 @@ export const CLOUD_PROVIDERS = [
     freeTierNote: "Free tier with a generous daily allowance; no card required. Quotas are enforced per Google Cloud / AI Studio project, not per key.",
     usageLimitsNote: "Limits are per project: two keys created in the same AI Studio project share one quota.",
     getKeyUrl: "https://aistudio.google.com/app/apikey",
+    // Pro models are paid only; the free tier is the Flash / Flash-Lite and Gemma families.
+    freeModels: { ids: /flash|gemma/i },
     description: "Google's multimodal models — fast, with one of the most usable free tiers available.",
     icon: "✦",
     color: "#4285F4",
@@ -219,13 +228,12 @@ export const CLOUD_PROVIDERS = [
     baseUrl: "https://api.cerebras.ai/v1",
     chatPath: "/chat/completions",
     modelsPath: "/models",
-    freeTier: "freemium",
-    freeTierNote: "Free tier with about 1M tokens per day; the context window is capped on the free plan.",
+    freeTier: "trial-credits",
+    freeTierNote: "No permanent free tier: a $5 trial credit that expires 30 days after it is granted, with a verified payment method.",
     getKeyUrl: "https://cloud.cerebras.ai/",
     description: "Wafer-scale hardware giving very high token throughput on open models.",
     icon: "◍",
     color: "#F26B3A",
-    freeWorkhorse: true,
   },
   // GitHub Models was listed here until it was found, by live probe on
   // 2026-07-31, to return HTTP 410 with
@@ -254,6 +262,7 @@ export const CLOUD_PROVIDERS = [
     freeTier: "freemium",
     freeTierNote: "Models ending in `:free` cost nothing and are limited to about 50 requests/day. Buying $10 of credits once lifts that to 1,000 requests/day on `:free` models, permanently. Other models are pay-as-you-go.",
     getKeyUrl: "https://openrouter.ai/keys",
+    freeModels: "zero-price",
     description: "One key, hundreds of models across many providers — the single most flexible option here.",
     icon: "◇",
     color: "#6467F2",
@@ -284,7 +293,7 @@ export const CLOUD_PROVIDERS = [
     chatPath: "/chat/completions",
     modelsPath: null,
     freeTier: "freemium",
-    freeTierNote: "GLM-4-Flash is offered free; larger GLM models are paid.",
+    freeTierNote: "GLM-4.7-Flash and GLM-4.5-Flash are free; other GLM models are paid.",
     getKeyUrl: "https://open.bigmodel.cn/usercenter/apikeys",
     description: "Zhipu AI's GLM family — a free fast model plus stronger paid tiers.",
     icon: "◉",

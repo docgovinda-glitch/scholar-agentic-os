@@ -16,22 +16,20 @@
 import type { NextFunction, Request, Response } from "express";
 import { route } from "../../../src/platform/router/router.ts";
 import type { CircuitBreaker } from "../../../src/platform/router/circuitBreaker.ts";
+import { toTaskClass } from "../../../src/platform/router/taskClass.ts";
 import { MAX_KEYRING_ENTRIES } from "../../../src/platform/router/keyringAssemble.ts";
 import { orderChain, ROUTING_HEADER, strictOrderFromHeader } from "../../../src/platform/router/taskAffinity.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "./breaker.ts";
 import type { Candidate, ProviderAdapter, ProviderId, RouteRequest, RouterEvent, TaskClass } from "../../../src/platform/router/types.ts";
-import { keyringToCandidates, parseKeyring, type KeyringEntry } from "../../routes/aiRun.ts";
+import { keyringToCandidates, parseKeyring, type KeyringEntry } from "./keyring.ts";
 import { expandKeyring, learnFromFailure } from "./liveModels.ts";
 import { accountKeyring } from "./accountAi.ts";
 import { screenCandidates, serverAdapters } from "./aiEndpointGuard.ts";
-import { BrowserAiRequiredError, LocalModelUnreachableError, NoClientAiProviderError } from "./aiRouteErrors.ts";
+import { handOffPayload } from "./handoff.ts";
+import { BrowserAiRequiredError, LocalModelUnreachableError, NoClientAiProviderError, type BrowserAiPayload } from "./aiRouteErrors.ts";
 
-const ROUTER_TASK: Record<string, TaskClass> = {
-  reasoning: "reasoning", drafting: "drafting", "long-context": "long-context", coding: "coding",
-  fast: "fast", extraction: "fast", chat: "fast", classification: "fast", vision: "vision",
-};
 /** Maps the task names used across the server to the router's task classes. */
-export const toRouterTask = (taskType: string | undefined): TaskClass => ROUTER_TASK[taskType ?? ""] ?? "reasoning";
+export const toRouterTask = toTaskClass;
 
 /** What a JSON response tells the UI about how its AI step was answered. */
 export interface AiRouteSummary {
@@ -120,23 +118,31 @@ export interface RoutedCall {
    * What to do when the next model is one only the user's browser can reach: hand the prompt to the browser
    * (426, the default while the response is still open) or fail with an actionable message (`false`).
    */
-  handOff?: boolean;
+  /** "always": the caller answers the hand-off itself (an open stream, or no response object to check). */
+  handOff?: boolean | "always";
+}
+
+/**
+ * The one chain builder: each connection becomes its live model plus up to two live alternates (a retired or
+ * missing model is replaced here), blocked endpoints are dropped, and the task decides the order.
+ */
+export async function buildChain(req: { headers?: Request["headers"] }, task: TaskClass, entries: KeyringEntry[]) {
+  const { entries: expanded, notices } = await expandKeyring(entries, task);
+  const { kept, blocked } = await screenCandidates(keyringToCandidates(expanded));
+  const chain = orderChain(kept, task, { strict: strictOrderFromHeader(req.headers?.[ROUTING_HEADER]) });
+  return { chain, blocked, notices };
 }
 
 /** The chain for this request and task. Throws NoAiConnectedError when it is empty. */
 export async function chainFor(req: Scoped, task: TaskClass): Promise<Candidate[]> {
-  // Each connection becomes its live model plus up to two live alternates; a retired or missing model is replaced here.
-  const expanded = await expandKeyring(await requestKeyring(req), task);
-  for (const n of expanded.notices) (req.aiRoute ??= { notices: [] }).notices.push(n);
-  const offered = keyringToCandidates(expanded.entries);
-  const { kept: own, blocked } = await screenCandidates(offered);
+  const { chain, blocked, notices } = await buildChain(req, task, await requestKeyring(req));
+  for (const n of notices) (req.aiRoute ??= { notices: [] }).notices.push(n);
   for (const b of blocked) (req.aiRoute ??= { notices: [] }).notices.push({ kind: "skipped", text: `Skipped ${b.label}: ${b.reason}` });
-  const chain = orderChain(own, task, { strict: strictOrderFromHeader(req.headers?.[ROUTING_HEADER]) });
   if (!chain.length && blocked.length) {
     throw new RouterExhaustedError(blocked.map((b) => `${b.label}: ${b.reason}`).join("; "), "non_retryable");
   }
-  if (!chain.length && expanded.notices.length) {
-    throw new RouterExhaustedError(expanded.notices.map((n) => n.text).join(" "), "non_retryable");
+  if (!chain.length && notices.length) {
+    throw new RouterExhaustedError(notices.map((n) => n.text).join(" "), "non_retryable");
   }
   if (!chain.length) throw new NoAiConnectedError();
   return chain;
@@ -226,6 +232,7 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
     text += next.text;
     finishReason = next.finishReason;
   }
+  if (mayContinue && finishReason === "length") scoped.aiRoute.notices.push({ kind: "limit", text: "The answer reached the model's length limit and may be incomplete." });
   return { text, ...answered, usage };
 }
 
@@ -243,15 +250,14 @@ export function aiRouteDecorator(req: Request, res: Response, next: NextFunction
 }
 
 /**
- * What the router needs to hand a prompt to the user's browser and take its answer back. The signing lives with
- * the LLM gateway (`browserHandoff.ts`), which this module cannot import (it imports this one), so the caller
- * passes it in.
+ * What the router needs to hand a prompt to the user's browser and take its answer back (`browserHandoff.ts`).
+ * Passing it is how a caller opts into the hand-off.
  */
 export interface HandOffSupport {
   /** The browser's verified answer to exactly this prompt, when the request carries one (`browserResults` or `llmResult`). */
   answerFor(req: Request, systemPrompt: string, userPrompt: string): string | undefined;
-  /** A signed challenge tying a browser result to this user and this prompt. */
-  challengeFor(req: Request, systemPrompt: string, userPrompt: string): string;
+  /** The prompt and signed challenge the browser needs (`handOffPayload`). */
+  payloadFor(req: Request, call: { systemPrompt: string; userPrompt: string; taskType: string }): BrowserAiPayload;
 }
 
 /**
@@ -279,14 +285,10 @@ export async function routedCompletion(req: Request, call: RoutedCall, handOff?:
     if (err instanceof NoAiConnectedError) throw new NoClientAiProviderError();
     if (err instanceof RouterHandoffError) {
       const res = req.res;
-      const canHandOff = Boolean(handOff) && call.handOff !== false && Boolean(res) && !res!.headersSent && !call.images?.some((i) => i.data);
+      const open = call.handOff === "always" || (Boolean(res) && !res!.headersSent);
+      const canHandOff = Boolean(handOff) && call.handOff !== false && open && !call.images?.some((i) => i.data);
       if (!canHandOff) throw serverCannotUseLocal(err.cloudFailure);
-      throw new BrowserAiRequiredError({
-        challengeToken: handOff!.challengeFor(req, systemPrompt, call.userPrompt),
-        systemPrompt,
-        userPrompt: call.userPrompt,
-        taskType: call.task,
-      });
+      throw new BrowserAiRequiredError(handOff!.payloadFor(req, { systemPrompt, userPrompt: call.userPrompt, taskType: call.task }));
     }
     throw err;
   }
@@ -304,6 +306,35 @@ export async function aiAvailability(req: Request, task: TaskClass): Promise<"se
     if (err instanceof NoAiConnectedError) return "none";
     throw err;
   }
+}
+
+/**
+ * Decide, before an event stream opens, whether this request must be handed to the browser (no server-reachable
+ * model, or the user's local model is first). Sends the 426 and returns true; false when the server can answer or
+ * the request already carries a browser result, so the caller can flush SSE headers before the model call starts.
+ */
+export async function handOffBeforeStream(req: Request, res: Response, systemPrompt: string, userPrompt: string, task: TaskClass): Promise<boolean> {
+  if ((req.body as { llmResult?: unknown } | undefined)?.llmResult) return false;
+  try {
+    const chain = await chainFor(req as Scoped, task);
+    if (chain[0]?.runsIn !== "browser") return false;
+  } catch (err) {
+    if (!(err instanceof NoAiConnectedError)) throw err;
+  }
+  if (!res.headersSent) res.status(426).json(handOffPayload(req, { systemPrompt, userPrompt, taskType: task }));
+  return true;
+}
+
+/** Router events as a named-event log for a streaming step: tokens as `chunk`, routing changes as `log` and `route`. */
+export function routerEventLog(send: (event: string, data: unknown) => void) {
+  return (ev: RouterEvent) => {
+    if (ev.type === "token") { send("chunk", { token: ev.text }); return; }
+    if (ev.type === "fallback") send("log", { message: `⚠ Switched from ${ev.fromLabel} to ${ev.toLabel}: ${ev.message}` });
+    if (ev.type === "retry") send("log", { message: `↻ ${ev.message}. Retrying in ${Math.ceil(ev.waitMs / 1000)}s` });
+    if (ev.type === "candidate_skipped") send("log", { message: `Skipped ${ev.label}: ${ev.detail}` });
+    if (ev.type === "attempt_start") send("log", { message: `> ${ev.label}` });
+    send("route", ev);
+  };
 }
 
 /** The label of the model that answered this request, for response metadata. */

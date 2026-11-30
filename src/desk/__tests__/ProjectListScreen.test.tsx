@@ -16,7 +16,8 @@ const listOutputTypes = vi.fn();
 const listProjects = vi.fn();
 const deleteProject = vi.fn();
 const saveIntakeAnswers = vi.fn();
-const executeAgenticLLM = vi.fn();
+const browserCompleter = vi.fn();
+vi.mock("../ai/completer", () => ({ browserCompleter: (...a: unknown[]) => browserCompleter(...a) }));
 const executeAgenticQuery = vi.fn().mockResolvedValue({ ok: true, text: "Mock response" });
 const getAiOperationalStatus = vi.fn().mockResolvedValue({ connected: true, statusText: "AI Ready" });
 const parseFileForAgent = vi.fn().mockResolvedValue({ isImage: false, fileData: { name: "test.pdf", text: "parsed", type: "application/pdf" } });
@@ -26,7 +27,6 @@ vi.mock("../api", () => ({
   listProjects: (...a: unknown[]) => listProjects(...a),
   deleteProject: (...a: unknown[]) => deleteProject(...a),
   saveIntakeAnswers: (...a: unknown[]) => saveIntakeAnswers(...a),
-  executeAgenticLLM: (...a: unknown[]) => executeAgenticLLM(...a),
   fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
   executeAgenticQuery: (...a: unknown[]) => executeAgenticQuery(...a),
   fetchAskSearchPlan: () => Promise.resolve(null),
@@ -780,7 +780,7 @@ describe("minimal website assistant", () => {
   it("when the server can't answer, a browser-side answer is shown and announced, never silently", async () => {
     listProjects.mockResolvedValue({ items: [] });
     executeAgenticQuery.mockRejectedValueOnce(new Error("provider 500"));
-    executeAgenticLLM.mockResolvedValueOnce("A browser-side answer about essay structure.");
+    browserCompleter.mockResolvedValueOnce({ text: "A browser-side answer about essay structure." });
 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
     fireEvent.click(screen.getByRole("button", { name: /^Ask Scholar$/i }));
@@ -822,7 +822,7 @@ describe("minimal website assistant", () => {
     expect(await screen.findByText(/Quantum coherence in biological systems facilitates/i, {}, { timeout: 2000 })).toBeInTheDocument();
     // Every answer goes through the server (one prompt, memory, citation checks); the browser does not call the model itself.
     expect(executeAgenticQuery).toHaveBeenCalled();
-    expect(executeAgenticLLM).not.toHaveBeenCalled();
+    expect(browserCompleter).not.toHaveBeenCalled();
   });
 
   it("does not call LLM for general inquiries in guest mode, prompting to sign in instead", async () => {
@@ -840,7 +840,7 @@ describe("minimal website assistant", () => {
 
     expect(await screen.findByText(/Open-ended scholarly inquiries require signing in to Scholar Core/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sign In \/ Register to Use AI/i })).toBeInTheDocument();
-    expect(executeAgenticLLM).not.toHaveBeenCalled();
+    expect(browserCompleter).not.toHaveBeenCalled();
   });
 
   it("shows one Ask Scholar entry: the sidebar's while it is open, the top-bar button only when the sidebar is collapsed", async () => {

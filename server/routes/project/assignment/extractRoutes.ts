@@ -1,7 +1,7 @@
 import { WORD_LIMIT_MAX } from "../../../../src/domain/assignment/wordLimit.ts";
 import { errorText } from "../../../../src/shared/errorText.ts";
 import { parseBody, OutlineBody, OutlineSectionBody, ThesisRefineBody } from "./schemas.ts";
-import { routedCompletion } from "../../../src/services/scholarBrain.ts";
+import { brainRun } from "../../../src/services/scholarBrain.ts";
 import { sendAiFailure,UnusableAiResponseError } from "../../../src/ai/aiRouteErrors.ts";
 import { briefQuestionsForOutline, replaceSectionFromAi, structureFromAi } from "../../../../src/domain/assignment/aiAssignmentOutline.ts";
 import { scopeBrief } from "../../../../src/domain/assignment/briefScoping.ts";
@@ -225,7 +225,7 @@ export async function writeOutlineForProject(
   const discipline =
     (typeof a["assignment_discipline"] === "string" && a["assignment_discipline"]) || scopeBrief(`${question} ${briefText}`).discipline;
 
-  const aiText = await routedCompletion(req, { signal: abortOnClose(req),
+  const aiText = await brainRun(req, { signal: abortOnClose(req),
     task: "drafting",
     systemPrompt: scholarBrain.courseworkPrompts.assignmentOutlinePrompt(),
     userPrompt: scholarBrain.courseworkPrompts.assignmentOutlineUserPrompt({
@@ -293,7 +293,7 @@ router.post("/outline/section", async (req: express.Request<{ id: string }>, res
   }
   const brief = cleanAnswerString(a["assignment_brief"]) || extractStandardizedInstructions(a);
   try {
-    const aiText = await routedCompletion(req, {
+    const aiText = await brainRun(req, {
       signal: abortOnClose(req),
       task: "drafting",
       systemPrompt: scholarBrain.courseworkPrompts.outlineSectionPrompt(),
@@ -332,7 +332,7 @@ router.post("/thesis/refine", async (req: express.Request<{ id: string }>, res: 
   const a = project.answers;
   const brief = cleanAnswerString(a["assignment_brief"]) || extractStandardizedInstructions(a);
   try {
-    const aiText = await routedCompletion(req, {
+    const aiText = await brainRun(req, {
       signal: abortOnClose(req),
       task: "reasoning",
       systemPrompt: scholarBrain.courseworkPrompts.thesisRefinePrompt(),

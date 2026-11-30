@@ -6,10 +6,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const authedJsonFetch = vi.fn();
-const executeAgenticLLM = vi.fn();
+const browserCompleter = vi.fn();
+vi.mock("../../ai/completer", () => ({ browserCompleter: (...args: unknown[]) => browserCompleter(...args) }));
 vi.mock("../../api/client", () => ({
   authedJsonFetch: (...args: unknown[]) => authedJsonFetch(...args),
-  executeAgenticLLM: (...args: unknown[]) => executeAgenticLLM(...args),
 }));
 
 import { partialTextOf, SectionDraftStoppedError, streamSectionGeneration, type InternalSectionPlan } from "../services/invisibleChunkerService";
@@ -42,7 +42,7 @@ function openStream(lines: string[], signal: AbortSignal): Response {
 
 beforeEach(() => {
   authedJsonFetch.mockReset();
-  executeAgenticLLM.mockReset();
+  browserCompleter.mockReset();
 });
 
 /** The server asking the browser to run this prompt on the user's own model. */
@@ -126,16 +126,16 @@ describe("streamSectionGeneration", () => {
     authedJsonFetch
       .mockResolvedValueOnce(sse([handOffEvent, "[DONE]"]))
       .mockResolvedValueOnce(sse([JSON.stringify({ fullText: "Teams decide together." }), "[DONE]"]));
-    executeAgenticLLM.mockImplementation(async (_s: string, _u: string, _t: string, onChunk: (c: string) => void) => {
-      onChunk("Teams decide");
-      return "Teams decide";
+    browserCompleter.mockImplementation(async (call: { onToken: (c: string) => void }) => {
+      call.onToken("Teams decide");
+      return { text: "Teams decide" };
     });
 
     const { promise, onChunk, onComplete } = run();
     await expect(promise).resolves.toBe("Teams decide together.");
 
     // The prompt the server could not run went to the user's model as sent.
-    expect(executeAgenticLLM).toHaveBeenCalledWith("You are a writer.", "Write the introduction.", "reasoning", expect.any(Function), undefined);
+    expect(browserCompleter).toHaveBeenCalledWith(expect.objectContaining({ taskClass: "drafting", systemPrompt: "You are a writer.", userPrompt: "Write the introduction." }));
     // Its answer came back with the signed challenge, so the server can verify it.
     expect(authedJsonFetch.mock.calls[1][2]).toMatchObject({ llmResult: "Teams decide", challengeToken: "token-1" });
     // The local model's tokens were shown while it wrote.
@@ -145,7 +145,7 @@ describe("streamSectionGeneration", () => {
 
   it("a hand-off the browser cannot answer is an error, not stand-in prose", async () => {
     authedJsonFetch.mockResolvedValue(sse([handOffEvent, "[DONE]"]));
-    executeAgenticLLM.mockRejectedValue(new Error("Ollama is not reachable."));
+    browserCompleter.mockRejectedValue(new Error("Ollama is not reachable."));
     const { promise, onComplete } = run();
     await expect(promise).rejects.toThrow("Ollama is not reachable.");
     expect(onComplete).not.toHaveBeenCalled();

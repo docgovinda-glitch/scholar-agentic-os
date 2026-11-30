@@ -20,7 +20,6 @@ vi.mock("../../api", () => ({
   }),
   isSupabaseConfigured: vi.fn().mockReturnValue(false),
   getSupabaseClient: vi.fn(),
-  executeAgenticLLM: vi.fn(),
   setGlobalManualModelOverride: vi.fn(),
 }));
 

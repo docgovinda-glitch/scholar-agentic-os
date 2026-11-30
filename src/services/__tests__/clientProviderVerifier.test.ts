@@ -46,15 +46,18 @@ describe("clientVerifyProviderKey", () => {
     expect(res.note).toContain("Direct browser verification is unavailable");
   });
 
-  it("formats Gemini URL query param key= properly", async () => {
+  it("sends the Gemini key in a header, never in the URL", async () => {
     let capturedUrl = "";
-    global.fetch = vi.fn((url: RequestInfo | URL) => {
+    let headers: Record<string, string> = {};
+    global.fetch = vi.fn((url: RequestInfo | URL, init?: RequestInit) => {
       capturedUrl = url.toString();
+      headers = init?.headers as Record<string, string>;
       return Promise.resolve({ ok: true, json: async () => ({ models: [{ name: "gemini-2.5-flash" }] }) } as Response);
     }) as unknown as typeof fetch;
 
     const res = await clientVerifyProviderKey("gemini", "AIzaTestKey");
     expect(res.ok).toBe(true);
-    expect(capturedUrl).toContain("key=AIzaTestKey");
+    expect(capturedUrl).not.toContain("AIzaTestKey");
+    expect(headers["x-goog-api-key"]).toBe("AIzaTestKey");
   });
 });

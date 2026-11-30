@@ -15,7 +15,6 @@ vi.mock("../api", () => ({
   listProjects: vi.fn().mockResolvedValue({ items: [] }),
   deleteProject: vi.fn(),
   saveIntakeAnswers: vi.fn(),
-  executeAgenticLLM: vi.fn(),
   fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
   executeAgenticQuery: vi.fn(),
   fetchAskSearchPlan: () => Promise.resolve(null),
@@ -221,7 +220,6 @@ describe("phone home: Ask Scholar first", () => {
     });
 
     it("shows research progress as one line with Details, and Stop lives in the prompt box, while answering", async () => {
-      vi.mocked(api.executeAgenticLLM).mockImplementation(() => new Promise(() => {}) as never);
       vi.mocked(api.executeAgenticQuery).mockImplementation(() => new Promise(() => {}) as never);
       startChat("What is a literature review?");
       const progress = await screen.findByTestId("mobile-ask-progress");

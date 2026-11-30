@@ -16,7 +16,6 @@ vi.mock("../../api", () => ({
   getOutputTypeSpec: vi.fn().mockResolvedValue({ id: "OT-10", label: "Journal Article", structure: { sections: [] } }),
   isSupabaseConfigured: vi.fn().mockReturnValue(false),
   getSupabaseClient: vi.fn(),
-  executeAgenticLLM: vi.fn(),
   setGlobalManualModelOverride: vi.fn(),
   downloadProjectExportBlob: vi.fn(),
   downloadRefereeResponseLetterBlob: vi.fn(),

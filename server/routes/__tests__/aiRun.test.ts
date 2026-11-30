@@ -28,7 +28,7 @@ const fakeAdapter: ProviderAdapter = {
   },
 };
 
-function app(premium?: PremiumPort, listModels?: any) {
+function app(premium?: PremiumPort) {
   const a = express();
   a.use(express.json());
   registerAiRunRoutes(a, {
@@ -36,7 +36,6 @@ function app(premium?: PremiumPort, listModels?: any) {
     breaker: new CircuitBreaker(new MemoryBreakerStore()),
     premium,
     routerOptions: { sleep: async () => {} },
-    listModels,
   });
   return a;
 }
@@ -127,11 +126,11 @@ describe("cancellation", () => {
 
 describe("GET /api/ai/models", () => {
   it("returns curated models per provider, with a plain error for a failing one, and no keys", async () => {
-    const listModels = vi.fn(async (provider: string) => {
-      if (provider === "anthropic") throw new (await import("../../../src/platform/router/modelListers")).ModelListError("anthropic", 401, "The key was rejected");
-      return [{ id: "acme-pro-6.1", contextWindow: 400_000 }, { id: "acme-pro-5" }, { id: "text-embedding-3" }];
-    });
-    const res = await request(app(undefined, listModels)).get("/api/ai/models")
+    // OpenAI answers its list; Anthropic rejects the key.
+    setLiveModelsFetch((async (url: RequestInfo | URL) => String(url).includes("anthropic")
+      ? new Response("no", { status: 401 })
+      : new Response(JSON.stringify({ data: [{ id: "acme-pro-6.1", context_window: 400_000 }, { id: "acme-pro-5" }, { id: "text-embedding-3" }] }), { status: 200 })) as unknown as typeof fetch);
+    const res = await request(app()).get("/api/ai/models")
       .set("x-ai-keyring", keyring([{ provider: "openai", model: "x", apiKey: SECRET }, { provider: "anthropic", model: "y", apiKey: SECRET }]));
     expect(res.status).toBe(200);
     const openai = res.body.providers.find((p: any) => p.provider === "openai");
@@ -143,11 +142,12 @@ describe("GET /api/ai/models", () => {
 
 
 const sse = (r: any, cb: any) => { let d = ""; r.on("data", (c: Buffer) => (d += c)); r.on("end", () => cb(null, d)); };
-const liveList = (ids: string[]) => (async () => new Response(JSON.stringify({ data: ids.map((id) => ({ id, created: 1_790_000_000 })) }), { status: 200 })) as unknown as typeof fetch;
+// `pricing` of zero is how OpenRouter lists a free model.
+const liveList = (ids: string[], pricing?: { prompt: string; completion: string }) => (async () => new Response(JSON.stringify({ data: ids.map((id) => ({ id, created: 1_790_000_000, pricing })) }), { status: 200 })) as unknown as typeof fetch;
 function appWith(adapter: ProviderAdapter) {
   const a = express();
   a.use(express.json());
-  registerAiRunRoutes(a, { adapters: { custom: adapter, groq: adapter, openai: adapter }, breaker: new CircuitBreaker(new MemoryBreakerStore()), routerOptions: { sleep: async () => {} } });
+  registerAiRunRoutes(a, { adapters: { custom: adapter, groq: adapter, openai: adapter, google: adapter }, breaker: new CircuitBreaker(new MemoryBreakerStore()), routerOptions: { sleep: async () => {} } });
   return a;
 }
 /** Answers with its model id, except models listed as empty (no text) or gone (404). */
@@ -162,7 +162,7 @@ const picky = (empty: string[] = [], gone: string[] = []): ProviderAdapter => ({
 
 describe("POST /api/ai/run with live models", () => {
   it("a connection with no saved model uses the best model the provider lists now", async () => {
-    setLiveModelsFetch(liveList(["acme-pro-5", "acme-chat-5", "acme-flash-5"]));
+    setLiveModelsFetch(liveList(["acme-pro-5", "acme-chat-5", "acme-flash-5"], { prompt: "0", completion: "0" }));
     const res = await request(appWith(picky())).post("/api/ai/run")
       .set("x-ai-keyring", keyring([{ provider: "custom", via: "openrouter", model: "auto", apiKey: SECRET, baseUrl: "https://openrouter.ai/api/v1" }]))
       .send(body).buffer(true).parse(sse);
@@ -193,7 +193,7 @@ describe("POST /api/ai/run with live models", () => {
   });
 
   it("a credit-exhausted connection moves to the next provider without trying its other models", async () => {
-    setLiveModelsFetch(liveList(["acme-chat-5", "acme-flash-5"]));
+    setLiveModelsFetch(liveList(["acme-chat-5", "acme-flash-5"], { prompt: "0", completion: "0" }));
     const seen: string[] = [];
     const adapter: ProviderAdapter = { async *stream(c) { seen.push(`${c.group}:${c.model}`); if (c.group === "openrouter") throw new ProviderHttpError(402, "Insufficient credits"); yield { type: "text", text: `answer from ${c.group}` }; } };
     const res = await request(appWith(adapter)).post("/api/ai/run")
@@ -213,7 +213,7 @@ describe("POST /api/ai/verify", () => {
   };
 
   it("lists the live models, tests one with a real request and recommends the one that answered", async () => {
-    setLiveModelsFetch(liveList(["acme-pro-5", "acme-chat-5", "acme-flash-5"]));
+    setLiveModelsFetch(liveList(["acme-pro-5", "acme-chat-5", "acme-flash-5"], { prompt: "0", completion: "0" }));
     const res = await verify(appWith(picky(["acme-chat-5"])), { providerId: "openrouter" });
     expect(res.body.ok).toBe(true);
     expect(res.body.tested.model).toBe("acme-pro-5");
@@ -239,7 +239,7 @@ describe("POST /api/ai/verify", () => {
   });
 
   it("spent credit stops at the first model: it is the account's, so other models are not tried", async () => {
-    setLiveModelsFetch(liveList(["acme-ultra-6", "acme-pro-6", "acme-flash-5"]));
+    setLiveModelsFetch(liveList(["acme-ultra-6:free", "acme-pro-6:free", "acme-flash-5:free"]));
     const seen: string[] = [];
     const broke: ProviderAdapter = { async *stream(c) { seen.push(c.model); throw new ProviderHttpError(402, "Insufficient credits"); } };
     const res = await verify(appWith(broke), { providerId: "openrouter" });
@@ -272,6 +272,24 @@ describe("POST /api/ai/verify", () => {
     expect(res.body).toMatchObject({ ok: true, tested: { model: "acme-flash-5" } });
     expect(res.body.note).toMatch(/limited on this key right now, so acme-flash-5 was chosen/);
     expect(seen.length).toBeGreaterThan(1);
+  });
+
+  it("a rate-limited key is accepted, and says so", async () => {
+    setLiveModelsFetch(liveList(["acme-chat-5"]));
+    const limited: ProviderAdapter = { async *stream() { throw new ProviderHttpError(429, "Rate limit reached: requests per day"); } };
+    const res = await verify(appWith(limited), { providerId: "groq" });
+    expect(res.body.ok).toBe(true);
+    expect(res.body.tested).toBeUndefined();
+    expect(res.body.note).toMatch(/limit is reached/);
+  });
+
+  it("never offers or tests a paid model of a free-tier provider", async () => {
+    const geminiList = { models: ["acme-pro-5", "acme-flash-5"].map((id) => ({ name: `models/${id}`, supportedGenerationMethods: ["generateContent"] })) };
+    setLiveModelsFetch((async () => new Response(JSON.stringify(geminiList), { status: 200 })) as unknown as typeof fetch);
+    const res = await verify(appWith(picky()), { providerId: "gemini", model: "acme-pro-5" });
+    expect(res.body).toMatchObject({ ok: true, tested: { model: "acme-flash-5" } });
+    expect(res.body.options.map((o: { id: string }) => o.id)).toEqual(["acme-flash-5"]);
+    expect(res.body.note).toMatch(/not on the free tier/);
   });
 
   it("a provider that publishes no model list asks for a model, and tests the one given", async () => {

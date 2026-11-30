@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { clearLiveModelState, expandEntry, expandKeyring, isLimited, isQuarantined, markModelLimited, quarantineModel, setLiveModelsFetch } from "../liveModels";
-import { keyringToCandidates, type KeyringEntry } from "../../../routes/aiRun";
+import { keyringToCandidates, type KeyringEntry } from "../keyring";
 
 const list = (ids: Array<string | Record<string, unknown>>) =>
   vi.fn(async () => new Response(JSON.stringify({ data: ids.map((i) => (typeof i === "string" ? { id: i, created: 1_790_000_000 } : i)) }), { status: 200 }));

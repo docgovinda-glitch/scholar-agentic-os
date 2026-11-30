@@ -1,8 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-const runAiText = vi.fn(async (input: { messages: Array<{ content: string }> }) => `local:${input.messages.at(-1)?.content}`);
-vi.mock("../../ai/aiRun", () => ({ runAiText: (...a: unknown[]) => runAiText(...(a as [never])) }));
-vi.mock("../../ai/liveAiStatus", () => ({ liveAiStatus: { begin: () => ({ signal: new AbortController().signal, publish: () => {}, end: () => {} }) } }));
+const browserCompleter = vi.fn(async (call: { userPrompt: string }) => ({ text: `local:${call.userPrompt}` }));
+vi.mock("../../ai/completer", () => ({ browserCompleter: (...a: unknown[]) => browserCompleter(...(a as [never])) }));
 
 import { postWithBrowserHandOff, type JsonPost } from "../browserHandOff";
 import { routingHeaders } from "../../ai/keyring";
@@ -18,7 +17,7 @@ describe("postWithBrowserHandOff", () => {
     const res = await postWithBrowserHandOff(post, "/x", { a: 1 });
     expect(res.status).toBe(200);
     expect(post.mock.calls[0][2]).toEqual({ a: 1 });
-    expect(runAiText).not.toHaveBeenCalled();
+    expect(browserCompleter).not.toHaveBeenCalled();
   });
 
   it("runs each handed-off prompt on the local model and replays with every answer so far", async () => {

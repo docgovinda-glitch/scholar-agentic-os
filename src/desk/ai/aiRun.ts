@@ -82,16 +82,3 @@ export async function* runAi(input: AiRunInput, signal: AbortSignal, deps: RunDe
     breaker: localBreaker,
   });
 }
-
-/** Convenience: run and return the final text, forwarding every event. */
-export async function runAiText(input: AiRunInput, signal: AbortSignal, onEvent?: (e: RouterEvent) => void, deps?: RunDeps): Promise<string> {
-  let text = "";
-  for await (const ev of runAi(input, signal, deps)) {
-    onEvent?.(ev);
-    if (ev.type === "token") text += ev.text;
-    if ((ev.type === "fallback" || ev.type === "handoff") && ev.partialOutputDiscarded) text = "";
-    if (ev.type === "error") throw new AiRunError(502, ev.code, ev.message);
-    if (ev.type === "cancelled") throw new AiRunError(499, "cancelled", "Cancelled");
-  }
-  return text;
-}

@@ -13,21 +13,23 @@ vi.mock("../../src/middleware/auth.ts", () => ({
   },
 }));
 
-vi.mock("../../utils/llm.ts", () => ({
-  callOpenRouterJSON: vi.fn(),
-  callOpenRouterText: vi.fn(),
+vi.mock("../../src/ai/handoff.ts", async (original) => {
+  const actual = await original<typeof import("../../src/ai/handoff.ts")>();
+  return { ...actual, handOffPayload: vi.fn((_req: unknown, call: object) => ({ requireFrontendLLM: true as const, challengeToken: "challenge-token", ...call })) };
+});
+vi.mock("../../src/ai/routerBridge.ts", async (original) => ({
+  ...(await original<typeof import("../../src/ai/routerBridge.ts")>()),
+  routedCompletion: vi.fn(),
   handOffBeforeStream: vi.fn(async () => false),
-  createChallengeTokenForRequest: vi.fn(() => "challenge-token"),
-  getCandidates: () => [],
-  buildAuthorizedPolicy: () => ({}),
-  resolveRequestAiConfig: () => ({ candidates: [], isClientConfigured: false }),
 }));
 
 import request from "supertest";
+import { BrowserAiRequiredError } from "../../src/ai/aiRouteErrors.ts";
 import { app } from "../../../server.ts";
 import { __resetProjectStoreForTests } from "../../../src/app/conductor/projectStore.ts";
 import { getProjectStore } from "../../../src/services/store/projectStore.ts";
-import { callOpenRouterText, createChallengeTokenForRequest, handOffBeforeStream } from "../../utils/llm.ts";
+import { routedCompletion, handOffBeforeStream } from "../../src/ai/routerBridge.ts";
+import { handOffPayload } from "../../src/ai/handoff.ts";
 
 process.env.SUPABASE_URL = "https://test.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_coursework_test";
@@ -52,12 +54,12 @@ async function createProject(): Promise<string> {
   return project.projectId;
 }
 
-type StreamOpts = { onToken?: (t: string) => void; onReset?: () => void; signal?: AbortSignal };
+type StreamOpts = { onEvent?: (e: any) => void; signal?: AbortSignal };
 
 /** The model answering `text`, token by token, as the router streams it. */
 const streams = (text: string) => async (..._args: unknown[]) => {
-  const stream = (_args[6] ?? {}) as StreamOpts;
-  for (const token of text.split(/(\s+)/).filter(Boolean)) stream.onToken?.(token);
+  const stream = (_args[1] ?? {}) as StreamOpts;
+  for (const token of text.split(/(\s+)/).filter(Boolean)) stream.onEvent?.({ type: "token", text: token });
   return text;
 };
 
@@ -67,12 +69,9 @@ const eventsOf = (body: string) =>
     .filter((l) => l.startsWith("data: {"))
     .map((l) => JSON.parse(l.slice(6)) as { chunk?: string; replace?: string; fullText?: string; error?: string });
 
-/** What callOpenRouterText does when there is no AI: send the 426 hand-off and throw. */
+/** The next model is on the person's own computer. */
 function handOffToBrowser() {
-  vi.mocked(callOpenRouterText).mockImplementation(async (_req: any, res: any) => {
-    if (!res.headersSent) res.status(426).json({ requireFrontendLLM: true, challengeToken: "t", systemPrompt: "s", userPrompt: "u" });
-    throw new Error("RequireFrontendLLMException");
-  });
+  vi.mocked(routedCompletion).mockRejectedValue(new BrowserAiRequiredError({ challengeToken: "t", systemPrompt: "s", userPrompt: "Introduction", taskType: "drafting" }));
 }
 
 beforeEach(() => {
@@ -84,7 +83,7 @@ beforeEach(() => {
 describe("Coursework stream-section", () => {
   it("returns the AI's text as an event stream", async () => {
     const id = await createProject();
-    vi.mocked(callOpenRouterText).mockResolvedValue("Group work shapes how teams decide.");
+    vi.mocked(routedCompletion).mockResolvedValue("Group work shapes how teams decide.");
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Introduction" });
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("text/event-stream");
@@ -93,7 +92,7 @@ describe("Coursework stream-section", () => {
 
   it("when every provider is out of credit, streams a labelled offline scaffold instead of dropping the request", async () => {
     const id = await createProject();
-    vi.mocked(callOpenRouterText).mockRejectedValue(new Error("This account has no remaining credit or quota with the provider."));
+    vi.mocked(routedCompletion).mockRejectedValue(new Error("This account has no remaining credit or quota with the provider."));
     const res = await request(app)
       .post(`/api/projects/${id}/assignment/stream-section`)
       .send({ sectionTitle: "2.0 Group decisions", guidance: "Explain how groups decide.", keyPoints: ["Consensus versus majority"], allocatedWords: 300 });
@@ -107,7 +106,7 @@ describe("Coursework stream-section", () => {
 
   it("never replaces existing text with a scaffold when a revision fails", async () => {
     const id = await createProject();
-    vi.mocked(callOpenRouterText).mockRejectedValue(new Error("quota exhausted"));
+    vi.mocked(routedCompletion).mockRejectedValue(new Error("quota exhausted"));
     const res = await request(app)
       .post(`/api/projects/${id}/assignment/stream-section`)
       .send({ sectionTitle: "Intro", revisionPrompt: "expand", existingContent: "My own words." });
@@ -126,7 +125,7 @@ describe("Coursework stream-section", () => {
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Introduction" });
     expect(res.status).toBe(426);
     expect(res.body.requireFrontendLLM).toBe(true);
-    expect(callOpenRouterText).not.toHaveBeenCalled();
+    expect(routedCompletion).not.toHaveBeenCalled();
     for (const re of TEMPLATE_MARKERS) expect(res.text).not.toMatch(re);
   });
 
@@ -147,7 +146,7 @@ describe("Coursework stream-section", () => {
   it("a late hand-off whose challenge cannot be signed is a recoverable error event", async () => {
     const id = await createProject();
     handOffToBrowser();
-    vi.mocked(createChallengeTokenForRequest).mockImplementationOnce(() => {
+    vi.mocked(handOffPayload).mockImplementationOnce(() => {
       throw new Error("no signing secret");
     });
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Introduction" });
@@ -158,7 +157,7 @@ describe("Coursework stream-section", () => {
 
   it("an empty AI answer is a recoverable error event with no draft", async () => {
     const id = await createProject();
-    vi.mocked(callOpenRouterText).mockResolvedValue("   ");
+    vi.mocked(routedCompletion).mockResolvedValue("   ");
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Introduction", targetWordCount: 300 });
     expect(res.status).toBe(200);
     expect(res.text).toContain('"recoverable":true');
@@ -168,7 +167,7 @@ describe("Coursework stream-section", () => {
 
   it("flushes SSE headers before the model answers", async () => {
     const id = await createProject();
-    vi.mocked(callOpenRouterText).mockResolvedValue("Teams decide together.");
+    vi.mocked(routedCompletion).mockResolvedValue("Teams decide together.");
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Introduction" });
     expect(res.headers["cache-control"]).toBe("no-cache, no-transform");
     expect(res.headers["x-accel-buffering"]).toBe("no");
@@ -177,7 +176,7 @@ describe("Coursework stream-section", () => {
 
   it("never writes an [Unverified Claim] tag into the streamed prose", async () => {
     const id = await createProject();
-    vi.mocked(callOpenRouterText).mockResolvedValue("Teams decide by consensus [ev-unknown]. Leaders still shape the outcome [1].");
+    vi.mocked(routedCompletion).mockResolvedValue("Teams decide by consensus [ev-unknown]. Leaders still shape the outcome [1].");
     const res = await request(app)
       .post(`/api/projects/${id}/assignment/stream-section`)
       .send({ sectionTitle: "Introduction", allocatedWords: 50, boundSources: [{ id: "s1", title: "Group decisions", authors: ["Janis, I."], year: 1982 }] });
@@ -191,7 +190,7 @@ describe("Coursework stream-section", () => {
   it("lands a short draft inside its ±5% budget with one visible continuation, counting words like the app", async () => {
     const id = await createProject();
     const sentence = (topic: string, n: number) => `${Array.from({ length: n - 1 }, (_, i) => `${topic}${i}`).join(" ")} end.`;
-    vi.mocked(callOpenRouterText)
+    vi.mocked(routedCompletion)
       .mockImplementationOnce(streams(sentence("first", 20))) // first draft: 20 words
       .mockImplementationOnce(streams(sentence("second", 30))); // continuation: new text
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Body", allocatedWords: 50 });
@@ -204,15 +203,15 @@ describe("Coursework stream-section", () => {
     // The continuation was streamed after the first draft, not swapped in silently.
     const order = events.map((e) => (e.chunk?.startsWith("first0") ? "first" : e.chunk?.startsWith("second0") ? "second" : e.replace !== undefined ? "replace" : e.fullText ? "final" : "")).filter(Boolean);
     expect(order).toEqual(["first", "replace", "second", "final"]);
-    expect(vi.mocked(callOpenRouterText)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(routedCompletion)).toHaveBeenCalledTimes(2);
   });
 
   it("resumes a stopped draft from where it ended instead of starting again", async () => {
     const id = await createProject();
     const partial = "Groups shape decisions through shared norms. Members anchor on early proposals.";
-    vi.mocked(callOpenRouterText).mockImplementationOnce(streams("However, structured dissent widens the options."));
+    vi.mocked(routedCompletion).mockImplementationOnce(streams("However, structured dissent widens the options."));
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Body", allocatedWords: 40, continueFrom: partial });
-    const prompt = String(vi.mocked(callOpenRouterText).mock.calls[0][3]);
+    const prompt = String(vi.mocked(routedCompletion).mock.calls[0][1].userPrompt);
     expect(prompt).toContain("SECTION SO FAR");
     expect(prompt).toContain(partial);
     const events = eventsOf(res.text);
@@ -222,7 +221,7 @@ describe("Coursework stream-section", () => {
 
   it("offers the model only sources it can cite and never invents author, title or year", async () => {
     const id = await createProject();
-    vi.mocked(callOpenRouterText).mockResolvedValue("Teams decide together [s1]. Others disagree [s2].");
+    vi.mocked(routedCompletion).mockResolvedValue("Teams decide together [s1]. Others disagree [s2].");
     const res = await request(app)
       .post(`/api/projects/${id}/assignment/stream-section`)
       .send({
@@ -235,7 +234,7 @@ describe("Coursework stream-section", () => {
           { id: "s4", authors: ["Untitled, B."], year: 2015 },
         ],
       });
-    const prompt = String(vi.mocked(callOpenRouterText).mock.calls[0][3]);
+    const prompt = String(vi.mocked(routedCompletion).mock.calls[0][1].userPrompt);
     expect(prompt).not.toMatch(/Author\(s\): Author\b|Scholarly Resource|No authors listed|No year given|n\.d\./);
     const full = eventsOf(res.text).find((e) => e.fullText)?.fullText ?? "";
     expect(full).toContain("Janis");
@@ -245,7 +244,7 @@ describe("Coursework stream-section", () => {
   it("trims an overrun created by expanding citation tokens", async () => {
     const id = await createProject();
     const body = Array.from({ length: 10 }, (_, i) => `Claim number ${i} holds [1].`).join(" "); // 40 words + 10 tokens
-    vi.mocked(callOpenRouterText).mockResolvedValue(`${body} ${body}`);
+    vi.mocked(routedCompletion).mockResolvedValue(`${body} ${body}`);
     const res = await request(app)
       .post(`/api/projects/${id}/assignment/stream-section`)
       .send({ sectionTitle: "Body", allocatedWords: 80, boundSources: [{ id: "s1", title: "Rates", authors: ["Kuncoro, H."], year: 2020 }] });
@@ -259,7 +258,7 @@ describe("Coursework stream-section", () => {
     const p1 = "Groups shape decisions through shared norms. Members anchor on early proposals. This narrows debate quickly.";
     const p2 = "However, structured dissent widens the options. Teams that assign a critic consider more evidence. The result is a better choice.";
     // The draft is short of the 50-word minimum; the continuation adds nothing.
-    vi.mocked(callOpenRouterText).mockImplementationOnce(streams(`${p1}\n\n${p2}`)).mockImplementationOnce(streams(""));
+    vi.mocked(routedCompletion).mockImplementationOnce(streams(`${p1}\n\n${p2}`)).mockImplementationOnce(streams(""));
     const res = await request(app).post(`/api/projects/${id}/assignment/stream-section`).send({ sectionTitle: "Introduction", allocatedWords: 40 });
     const events = res.text
       .split("\n\n")
@@ -277,9 +276,9 @@ describe("Coursework stream-section", () => {
     let aborted = false;
     let firstTokenSent!: () => void;
     const firstToken = new Promise<void>((r) => (firstTokenSent = r));
-    vi.mocked(callOpenRouterText).mockImplementation(async (...args: unknown[]) => {
-      const stream = (args[6] ?? {}) as StreamOpts;
-      stream.onToken?.("Groups ");
+    vi.mocked(routedCompletion).mockImplementation(async (...args: unknown[]) => {
+      const stream = (args[1] ?? {}) as StreamOpts;
+      stream.onEvent?.({ type: "token", text: "Groups " });
       firstTokenSent();
       // The model keeps going until it is stopped.
       await new Promise<void>((resolve) => stream.signal?.addEventListener("abort", () => resolve(), { once: true }));

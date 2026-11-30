@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("../../api/authHeaders", () => ({ authHeaders: async () => ({ Authorization: "Bearer t" }) }));
-import { localCandidates, runAi, runAiText } from "../aiRun";
+import { localCandidates, runAi } from "../aiRun";
+import { browserCompleter } from "../completer";
 import { reduceAiRun, initialAiRunState } from "../aiRunState";
 import type { RouterEvent } from "../../../platform/router/types";
 import type { KeyringEntry } from "../keyring";
@@ -30,7 +31,7 @@ describe("browser hand-off to every local runner", () => {
       urls.push(url);
       return new Response(`data: {"choices":[{"delta":{"content":"from jan"},"finish_reason":null}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n`, { status: 200 });
     });
-    const text = await runAiText(input, new AbortController().signal, undefined, { fetchImpl: fetchImpl as unknown as typeof fetch, keyring: ring });
+    const text = await browserCompleter({ taskClass: "drafting", userPrompt: "hi" }, { fetchImpl: fetchImpl as unknown as typeof fetch, keyring: ring }).then((r) => r.text);
     expect(text).toBe("from jan");
     expect(urls).toEqual(["http://localhost:1337/v1/chat/completions"]);
   });
@@ -49,12 +50,12 @@ describe("browser hand-off to every local runner", () => {
 });
 
 describe("partial output is dropped cleanly when the chain changes site", () => {
-  it("runAiText discards text streamed by a server model that failed before a hand-off", async () => {
+  it("browserCompleter discards text streamed by a server model that failed before a hand-off", async () => {
     const fetchImpl = vi.fn(async (url: string) => {
       if (url === "/api/ai/run") return sse([{ type: "token", text: "PARTIAL FROM CLOUD " }, { type: "handoff", to: "local:ollama:llama", label: "llama", reason: "x failed", partialOutputDiscarded: true }]);
       return new Response('{"message":{"content":"local answer"}}\n{"done":true}\n', { status: 200 });
     });
-    const text = await runAiText(input, new AbortController().signal, undefined, { fetchImpl: fetchImpl as unknown as typeof fetch, keyring: ring });
+    const text = await browserCompleter({ taskClass: "drafting", userPrompt: "hi" }, { fetchImpl: fetchImpl as unknown as typeof fetch, keyring: ring }).then((r) => r.text);
     expect(text).toBe("local answer");
   });
 

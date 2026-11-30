@@ -8,13 +8,10 @@ vi.mock("../../src/middleware/auth.ts", () => ({
   },
 }));
 
-vi.mock("../../utils/llm.ts", () => ({
-  callOpenRouterJSON: vi.fn(),
-  callOpenRouterText: vi.fn(),
+vi.mock("../../src/ai/routerBridge.ts", async (original) => ({
+  ...(await original<typeof import("../../src/ai/routerBridge.ts")>()),
+  routedCompletion: vi.fn(),
   handOffBeforeStream: vi.fn(async () => false),
-  getCandidates: () => [],
-  buildAuthorizedPolicy: () => ({}),
-  resolveRequestAiConfig: () => ({ candidates: [], isClientConfigured: false }),
 }));
 
 vi.mock("../../src/discovery/discovery.ts", () => ({
@@ -48,7 +45,7 @@ import request from "supertest";
 import { app } from "../../../server.ts";
 import { __resetProjectStoreForTests } from "../../../src/app/conductor/projectStore.ts";
 import { getProjectStore } from "../../../src/services/store/projectStore.ts";
-import { callOpenRouterText } from "../../utils/llm.ts";
+import { routedCompletion } from "../../src/ai/routerBridge.ts";
 
 process.env.SUPABASE_URL = "https://test.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "sb_secret_coursework_test";
@@ -135,7 +132,7 @@ Both architectures scale effectively [1, 2].
 1. Vaswani, Fake et al., 2017. Hallucinated Reference.
 2. He, Fake et al., 2016. Hallucinated Reference.`;
 
-      vi.mocked(callOpenRouterText).mockResolvedValue(llmOutput);
+      vi.mocked(routedCompletion).mockResolvedValue(llmOutput);
 
       const res = await request(app)
         .post(`/api/projects/${projectId}/assignment/stream-section`)
@@ -167,7 +164,7 @@ Both architectures scale effectively [1, 2].
       const projectId = await createCourseworkProject("ieee");
 
       const llmOutput = `Attention networks [1] and residual topologies [ev-he-2016] both resolve scalability limits.`;
-      vi.mocked(callOpenRouterText).mockResolvedValue(llmOutput);
+      vi.mocked(routedCompletion).mockResolvedValue(llmOutput);
 
       const res = await request(app)
         .post(`/api/projects/${projectId}/assignment/stream-section`)
@@ -188,7 +185,7 @@ Both architectures scale effectively [1, 2].
       const projectId = await createCourseworkProject("mla");
 
       const llmOutput = `The self-attention mechanism [1] fundamentally transformed sequence transduction.`;
-      vi.mocked(callOpenRouterText).mockResolvedValue(llmOutput);
+      vi.mocked(routedCompletion).mockResolvedValue(llmOutput);
 
       const res = await request(app)
         .post(`/api/projects/${projectId}/assignment/stream-section`)
@@ -214,7 +211,7 @@ Both architectures scale effectively [1, 2].
 ### References
 1. Fake Hallucinated References List`;
 
-      vi.mocked(callOpenRouterText).mockResolvedValue(llmOutput);
+      vi.mocked(routedCompletion).mockResolvedValue(llmOutput);
 
       const boundSources = [
         {

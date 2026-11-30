@@ -1,21 +1,16 @@
 /**
- * The browser's `Completer` (src/platform/completion.ts): runs a prompt over
- * the user's AI Access connections through /api/ai/run, with the same key
- * rotation, fallback and local-model hand-off as every other AI call.
+ * The one way the browser asks a model for text: a prompt over the user's AI Access connections through
+ * /api/ai/run, with the same key rotation, fallback and local-model hand-off as every other AI call. It is the
+ * browser's `Completer` (src/platform/completion.ts), and also takes the task name a server hand-off carries.
+ * The text is returned as the model wrote it; nothing here rewrites it.
  */
-import type { Completer, CompletionTask } from "../../platform/completion";
-import type { RouterEvent, TaskClass } from "../../platform/router/types";
-import { runAi } from "./aiRun";
+import type { CompletionCall, CompletionOutcome, CompletionTask } from "../../platform/completion";
+import { toTaskClass } from "../../platform/router/taskClass";
+import type { RouterEvent } from "../../platform/router/types";
+import { AiRunError, runAi, type RunDeps } from "./aiRun";
 import { liveAiStatus } from "./liveAiStatus";
 
-const TASK: Record<CompletionTask, TaskClass> = {
-  drafting: "drafting", refinement: "drafting", chat: "fast", summarisation: "fast",
-  verification: "reasoning", rule_extraction: "reasoning", discovery: "reasoning", embedding: "fast", classification: "fast",
-};
-
-export class AiCallError extends Error {
-  constructor(message: string, public code: string) { super(message); this.name = "AiCallError"; }
-}
+export type BrowserCall = Omit<CompletionCall, "taskClass"> & { taskClass: CompletionTask | (string & {}) };
 
 /** `byok:openai:gpt-x` → provider "openai", model "gpt-x". */
 function splitCandidateId(id: string): { provider: string; model: string } {
@@ -23,7 +18,7 @@ function splitCandidateId(id: string): { provider: string; model: string } {
   return { provider, model: rest.join(":").replace(/#\d+$/, "") };
 }
 
-export const browserCompleter: Completer = async (call) => {
+export async function browserCompleter(call: BrowserCall, deps?: RunDeps): Promise<CompletionOutcome> {
   const run = liveAiStatus.begin();
   const signal = call.signal ?? run.signal;
   const messages = [
@@ -33,16 +28,16 @@ export const browserCompleter: Completer = async (call) => {
   let text = "";
   let done: Extract<RouterEvent, { type: "done" }> | undefined;
   try {
-    for await (const ev of runAi({ task: TASK[call.taskClass], messages, temperature: call.temperature }, signal)) {
+    for await (const ev of runAi({ task: toTaskClass(call.taskClass), messages, temperature: call.temperature }, signal, deps)) {
       run.publish(ev);
       if (ev.type === "token") { text += ev.text; call.onToken?.(ev.text); }
       // A model that failed mid-answer (or a hand-off to the local model) starts over: drop what streamed, tell the caller.
       if ((ev.type === "fallback" || ev.type === "handoff") && ev.partialOutputDiscarded) { text = ""; call.onReset?.(); }
       if (ev.type === "done") done = ev;
-      if (ev.type === "error") throw new AiCallError(ev.message, ev.code);
-      if (ev.type === "cancelled") throw new AiCallError("Cancelled", "cancelled");
+      if (ev.type === "error") throw new AiRunError(502, ev.code, ev.message);
+      if (ev.type === "cancelled") throw new AiRunError(499, "cancelled", "Cancelled");
     }
-    if (!done) throw new AiCallError("The AI stream ended without an answer.", "exhausted");
+    if (!done) throw new AiRunError(502, "exhausted", "The AI stream ended without an answer.");
   } catch (err) {
     run.end(err);
     throw err;
@@ -50,4 +45,4 @@ export const browserCompleter: Completer = async (call) => {
   run.end();
   const { provider, model } = splitCandidateId(done.candidateId);
   return { text, provider, model, inputTokensEstimate: done.usage.inputTokens, outputTokensEstimate: done.usage.outputTokens };
-};
+}

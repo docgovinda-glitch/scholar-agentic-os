@@ -344,8 +344,8 @@ describe("Batch 2: SSE Streaming & ScholarBrain (Fix 1.9)", () => {
     await scholarBrain.stream(
       mockReq,
       {
-        prompt: "Synthesize empirical results for chapter 4.",
-        systemInstruction: "You are a scholarly thesis auditor.",
+        userPrompt: "Synthesize empirical results for chapter 4.",
+        systemPrompt: "You are a scholarly thesis auditor.",
         temperature: 0.2,
       },
       mockRes
@@ -365,24 +365,11 @@ describe("Batch 2: SSE Streaming & ScholarBrain (Fix 1.9)", () => {
 
   it("with no AI connected it streams an error, never a simulated draft", async () => {
     const { writtenData, mockRes } = capture();
-    await scholarBrain.stream({ user: { id: TEST_USER_ID }, headers: {}, body: {}, query: {} }, { prompt: "Draft chapter 4." }, mockRes).catch(() => undefined);
+    await scholarBrain.stream({ user: { id: TEST_USER_ID }, headers: {}, body: {}, query: {} }, { userPrompt: "Draft chapter 4." }, mockRes).catch(() => undefined);
     const joinedStream = writtenData.join("");
     expect(joinedStream).toContain("event: error");
     expect(joinedStream).not.toContain("event: done");
     expect(joinedStream).not.toMatch(/simulated/i);
-  });
-});
-
-describe("Batch 2: Model Capability Profiler & Mesh Preflight (Fix 1.10)", () => {
-
-
-  it("validates AG-14, AG-18, AG-25, and AG-26 via validatePreflightMesh", async () => {
-    const results = await scholarBrain.validatePreflightMesh(TEST_USER_ID, {
-      text: "Empirical evaluation of neural decision semantics shows robust convergence.",
-    });
-    expect(results.allPassed).toBe(true);
-    expect(results.ag18).toBeDefined();
-    expect(results.ag25).toBeDefined();
   });
 });
 

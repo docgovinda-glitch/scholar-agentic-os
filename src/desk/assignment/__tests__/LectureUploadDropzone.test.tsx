@@ -8,7 +8,6 @@ const authedFetch = vi.fn();
 vi.mock("../../api", () => ({
   authedFetch: (...a: unknown[]) => authedFetch(...a),
   authedJsonFetch: vi.fn(async () => ({ ok: true, json: async () => ({}) })),
-  executeAgenticLLM: vi.fn(async () => { throw new Error("no AI"); }),
 }));
 
 import { LectureUploadDropzone } from "../components/LectureUploadDropzone";

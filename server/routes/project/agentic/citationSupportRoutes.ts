@@ -1,5 +1,5 @@
 import express from "express";
-import { routedCompletion } from "../../../src/services/scholarBrain.ts";
+import { brainRun } from "../../../src/services/scholarBrain.ts";
 import { sendAiFailure } from "../../../src/ai/aiRouteErrors.ts";
 import { studioEvidence } from "../../../../src/domain/journal/studioEvidence.ts";
 import { readManuscriptMarkdown } from "../../../../src/domain/journal/manuscriptText.ts";
@@ -38,7 +38,7 @@ citationSupportRoutes.post("/citations/support", async (req: express.Request<{ i
     return res.json({ results: groundSupport(pairs, null), truncated, fingerprint });
   }
   try {
-    const text = await routedCompletion(req, {
+    const text = await brainRun(req, {
       task: "reasoning",
       systemPrompt: supportPrompt(),
       userPrompt: supportUserPrompt(askable),

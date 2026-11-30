@@ -146,7 +146,7 @@ export type ResearchImage = { dataUrl?: string; data?: string; mimeType?: string
 
 /**
  * One AI call for the pipeline. The server passes a router-backed caller
- * (`routedCompletion`), so deep research uses the user's chain like every
+ * (`brainRun`), so deep research uses the user's chain like every
  * other feature.
  */
 export type ResearchLlm = (

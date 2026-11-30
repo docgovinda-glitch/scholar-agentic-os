@@ -46,7 +46,8 @@ function cmp(a: number[], b: number[]) {
   return 0;
 }
 
-const isAggregator = (live: LiveModel[]) => live.length > 30 && live.filter((m) => m.id.includes("/")).length / live.length >= 0.5;
+// A free-only list of an aggregator can be short, and still spans many vendors.
+const isAggregator = (live: LiveModel[]) => (live.length > 30 || live.every((m) => m.free)) && live.filter((m) => m.id.includes("/")).length / live.length >= 0.5;
 
 function curate(provider: string, live: LiveModel[], now?: number): CuratedModel[] {
   if (!isAggregator(live)) return curateModels(provider, live, { now, maxPerProvider: 6 });

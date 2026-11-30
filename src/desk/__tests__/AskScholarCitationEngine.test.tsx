@@ -28,7 +28,6 @@ vi.mock("../api", () => ({
   listProjects: (...a: unknown[]) => listProjects(...a),
   deleteProject: vi.fn(),
   saveIntakeAnswers: vi.fn(),
-  executeAgenticLLM: vi.fn(),
   fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
   executeAgenticQuery: (...a: unknown[]) => executeAgenticQuery(...a),
   fetchAskSearchPlan: () => Promise.resolve(null),

@@ -6,9 +6,9 @@ process.env.OPENROUTER_API_KEY = "test-openrouter-key";
 
 // Mock the AI call (scholarBrain's routed completion) so tests don't make real HTTP calls.
 // The mock is set up before the module under test is imported.
-const mockRoutedCompletion = vi.fn();
+const mockBrainRun = vi.fn();
 vi.mock("../../services/scholarBrain.ts", () => ({
-  routedCompletion: mockRoutedCompletion,
+  brainRun: mockBrainRun,
 }));
 
 const { runOpportunityResearch } = await import("../opportunityAgent");
@@ -17,7 +17,7 @@ const originalFetch = global.fetch;
 afterEach(() => {
   global.fetch = originalFetch;
   vi.restoreAllMocks();
-  mockRoutedCompletion.mockReset();
+  mockBrainRun.mockReset();
 });
 
 /** Helper: stub the search-proxy and gateway synthesis result. */
@@ -44,7 +44,7 @@ function mockDeps(opts: { searchResults?: any[]; geminiText?: string; insertedRo
   }) as unknown as typeof fetch;
 
   if (results.length > 0) {
-    mockRoutedCompletion.mockResolvedValue(geminiText);
+    mockBrainRun.mockResolvedValue(geminiText);
   }
 }
 

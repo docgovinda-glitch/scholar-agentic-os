@@ -19,9 +19,10 @@ import { createHash } from "node:crypto";
 import { listModelsFor, ModelListError } from "../../../src/platform/router/modelListers.ts";
 import { curateModels, type LiveModel, type ModelTier } from "../../../src/platform/router/modelCuration.ts";
 import { recommendModels } from "../../../src/platform/router/modelRecommendation.ts";
+import { splitFreeTier } from "../../../src/platform/router/freeTier.ts";
 import { resolveRouterTarget } from "../../../src/platform/router/providerMap.ts";
 import type { Candidate, Failure, TaskClass } from "../../../src/platform/router/types.ts";
-import type { KeyringEntry } from "../../routes/aiRun.ts";
+import type { KeyringEntry } from "./keyring.ts";
 import { AiEndpointBlockedError, createAiFetch } from "./aiEndpointGuard.ts";
 import { connectionName, serverOutputCaps } from "./breaker.ts";
 import { balanceHintKey } from "../../../src/platform/router/outputCaps.ts";
@@ -44,7 +45,8 @@ const TIER_RANK = { fast: 0, balanced: 1, flagship: 2 } as const;
 /** Smallest context window a model is chosen with automatically (when the provider reports it). */
 export const MIN_AUTO_CONTEXT = 16_384;
 
-export type LiveList = { ok: true; models: LiveModel[] } | { ok: false; error: string; unsupported: boolean };
+/** `models` is what the free tier serves; `paid` names the listed models left out. */
+export type LiveList = { ok: true; models: LiveModel[]; paid: string[] } | { ok: false; error: string; unsupported: boolean };
 
 const lists = new Map<string, { at: number; value: LiveList }>();
 const quarantined = new Map<string, number>();
@@ -62,7 +64,10 @@ export async function liveModelsFor(e: Pick<KeyringEntry, "provider" | "via" | "
   let value: LiveList;
   try {
     const models = await listModelsFor({ provider: e.provider, via: e.via, baseUrl: e.baseUrl }, { apiKey: e.apiKey, fetchImpl: aiFetch ?? createAiFetch(), signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
-    value = models.length ? { ok: true, models } : { ok: false, error: "The provider returned an empty model list.", unsupported: false };
+    const free = splitFreeTier(e.via ?? e.provider, models);
+    value = free.models.length
+      ? { ok: true, ...free }
+      : { ok: false, error: models.length ? "The provider lists no free-tier model for this key." : "The provider returned an empty model list.", unsupported: false };
   } catch (err) {
     const unsupported = err instanceof ModelListError && err.unsupported;
     value = { ok: false, unsupported, error: err instanceof ModelListError || err instanceof AiEndpointBlockedError ? err.message : "Could not reach the provider to list its models." };
@@ -75,9 +80,11 @@ const qKey = (group: string | undefined, apiKey: string | undefined, model: stri
 
 /** Remember that this connection's provider no longer serves this model. */
 export function quarantineModel(c: Pick<Candidate, "group" | "provider" | "model" | "credential">): void {
-  quarantined.set(qKey(c.group ?? c.provider, c.credential?.apiKey, c.model), Date.now() + QUARANTINE_MS);
+  // A backup key's group carries its slot ("openrouter#2"); lookups use the provider alone (the key hash tells them apart).
+  const group = (c.group ?? c.provider).replace(/#\d+$/, "");
+  quarantined.set(qKey(group, c.credential?.apiKey, c.model), Date.now() + QUARANTINE_MS);
   // The list this came from is stale: fetch a fresh one next time.
-  lists.delete(connectionKey(c.provider, c.group, c.credential?.baseUrl, c.credential?.apiKey));
+  lists.delete(connectionKey(c.provider, group, c.credential?.baseUrl, c.credential?.apiKey));
 }
 export const isQuarantined = (group: string | undefined, apiKey: string | undefined, model: string): boolean => {
   const k = qKey(group, apiKey, model);
@@ -211,7 +218,10 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
       notices.push({ kind: "skipped", text: `Skipped ${label(e)}: none of the models it lists can be used for text.` });
       return { entries: [], notices };
     }
-    if (asked) notices.push({ kind: "fallback", text: `${asked} is no longer available from ${label(e)}; using ${primary}, the best model it lists now.` });
+    if (asked) {
+      const why = list.paid.includes(asked) ? `is not on ${label(e)}'s free tier` : `is no longer available from ${label(e)}`;
+      notices.push({ kind: "fallback", text: `${asked} ${why}; using ${primary}, the best model it lists now.` });
+    }
   }
 
   const lightFirst = (a: { id: string; tier?: keyof typeof TIER_RANK }, b: { id: string; tier?: keyof typeof TIER_RANK }) => TIER_RANK[a.tier ?? "balanced"] - TIER_RANK[b.tier ?? "balanced"];

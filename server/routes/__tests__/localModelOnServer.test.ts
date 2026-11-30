@@ -150,3 +150,27 @@ describe("local models are never called from a deployed server", () => {
     expect(res.body.requireFrontendLLM).toBe(true);
   });
 });
+
+describe("questions about images are never handed to the browser", () => {
+  const image = { name: "chart.png", mimeType: "image/png", data: "iVBORw0KGgo=" };
+
+  it.each(["chat", "deep-research"])("%s with only a local model says it cannot, instead of sending a text-only hand-off", async (mode) => {
+    process.env.ALLOW_SERVER_LOCAL_AI = "false";
+    const res = await request(app).post("/api/ai/agent").set(LOCAL).send({ prompt: "What does this chart show?", mode, images: [image] });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("ai_local_model_unreachable");
+    expect(res.body.requireFrontendLLM).toBeUndefined();
+  });
+});
+
+describe("an answer the person's own model wrote for Ask", () => {
+  it("gets the same house style on the server as a cloud answer", async () => {
+    process.env.ALLOW_SERVER_LOCAL_AI = "false";
+    const question = { prompt: "Rewrite my sentence about hue.", mode: "chat" };
+    const asked = await request(app).post("/api/ai/agent").set(LOCAL).send(question);
+    expect(asked.status).toBe(426);
+    const res = await request(app).post("/api/ai/agent").set(LOCAL).send({ ...question, llmResult: "The color is pivotal.", challengeToken: asked.body.challengeToken });
+    expect(res.status).toBe(200);
+    expect(res.body.text).toContain("The colour is central.");
+  });
+});

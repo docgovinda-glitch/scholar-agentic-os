@@ -27,7 +27,7 @@
 
 import { getSupabaseRestConfig, SupabaseTable } from "../supabaseRest";
 import type express from "express";
-import { routedCompletion } from "../services/scholarBrain.ts";
+import { brainRun } from "../services/scholarBrain.ts";
 import { LocalModelUnreachableError, NoClientAiProviderError } from "../ai/aiRouteErrors.ts";
 
 interface RawOpportunity {
@@ -138,7 +138,7 @@ async function synthesize(
   const resultsText = searchResults.map((r, i) => `[${i + 1}] ${r.title}\nURL: ${r.url}\n${r.content.slice(0, 1500)}\n`).join("\n");
 
   try {
-    const rawText = await routedCompletion(req ?? ({ headers: {} } as express.Request), {
+    const rawText = await brainRun(req ?? ({ headers: {} } as express.Request), {
       task: "fast",
       systemPrompt: SYNTHESIS_PROMPT,
       userPrompt: resultsText,

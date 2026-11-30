@@ -232,6 +232,9 @@ export function countWords(text: string): number {
   return countProseWords(text || "");
 }
 
+/** A JSON answer (bare or fenced). Its keys and values must reach the parser exactly as written. */
+const JSON_ANSWER = /^\s*(?:```(?:json)?\s*)?(?:\{\s*["}]|\[\s*[{"\]])/;
+
 /**
  * The single canonical isomorphic guardrail application pipeline.
  */
@@ -255,13 +258,15 @@ export function applyScholarGuardrails(
   // 1. NFC Unicode / IAST Normalization
   let processed = normalizeUnicodeNFC(text);
 
+  const rewrite = !JSON_ANSWER.test(processed);
+
   // 2. Dialect / Orthography
-  if (options.orthography === undefined || options.orthography === "british") {
+  if (rewrite && (options.orthography === undefined || options.orthography === "british")) {
     processed = convertToBritishEnglish(processed);
   }
 
   // 3. Cliché Sanitization
-  const { text: cleanText, matches } = options.stripCliches !== false
+  const { text: cleanText, matches } = rewrite && options.stripCliches !== false
     ? sanitizeCliches(processed)
     : { text: processed, matches: [] };
 

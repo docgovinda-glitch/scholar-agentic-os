@@ -949,7 +949,7 @@ function PreferencesSection({
           <span>
             <span className="font-medium text-[color:var(--text-primary)]">Use my order exactly</span>
             <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
-              By default, quick tasks (chat, extraction, summaries) try your free high-allowance providers first, such as Cerebras, Groq, Cloudflare and OVHcloud, so your scarcer reasoning quota is kept for drafting and review.
+              By default, quick tasks (chat, extraction, summaries) try your free high-allowance providers first, such as Groq, Z.ai, Cloudflare and OVHcloud, so your scarcer reasoning quota is kept for drafting and review.
               Turn this on to use your connections in the order you set for every task.
             </span>
           </span>

@@ -89,7 +89,7 @@ export default function ProviderDetail({
       const latencyMs = Date.now() - start;
       setPingResult(
         check.ok
-          ? { ok: true, latencyMs, message: `Key accepted in ${latencyMs}ms${check.modelsDetected ? ` • ${check.modelsDetected} models available` : ""}` }
+          ? { ok: true, latencyMs, message: check.note && !check.tested ? check.note : `Key accepted in ${latencyMs}ms${check.modelsDetected ? ` • ${check.modelsDetected} models available` : ""}` }
           : { ok: false, latencyMs, message: check.error || "Connection test failed." }
       );
     } catch (e: any) {
@@ -318,6 +318,7 @@ export default function ProviderDetail({
               providerName={spec.name}
             />
           ) : null}
+          <p className="mb-2 text-xs text-[color:var(--text-secondary)]">{modelTierLine(spec)}</p>
           <ModelSelectField id={`model-${spec.id}`} models={liveModels} value={model} onChange={setModel} />
           {view.connected && (
             <button
@@ -412,6 +413,14 @@ export default function ProviderDetail({
       )}
     </div>
   );
+}
+
+/** Says whether the models offered here are free or billed. */
+function modelTierLine(spec: CloudProviderSpec): string {
+  if (spec.freeTier === "paid") return `Paid: ${spec.name} has no free tier, so every model is billed to your account.`;
+  if (spec.freeTier === "trial-credits") return `Paid after trial: ${spec.name} has no ongoing free tier. Models use trial credit, then are billed.`;
+  if (spec.freeModels) return `Only ${spec.name}'s free-tier models are listed and used. A paid model id is replaced with a free one.`;
+  return `These models run on ${spec.name}'s free allowance; use beyond it may be billed.`;
 }
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {

@@ -27,8 +27,8 @@ export function paragraphRange(targetWords: number): string {
 }
 
 /** What the student reads when a stream fails after it opened. */
-export function streamErrorMessage(err: unknown, handedOff = false): string {
-  if (handedOff || err instanceof BrowserAiRequiredError) {
+export function streamErrorMessage(err: unknown): string {
+  if (err instanceof BrowserAiRequiredError) {
     return "Your connected cloud models could not answer and the next model in your chain runs in the browser. Choose a cloud model in AI Access or open the app where your local model runs, then try again.";
   }
   if (err instanceof InvalidLlmChallengeError) return "The AI request could not be verified. Try again.";
