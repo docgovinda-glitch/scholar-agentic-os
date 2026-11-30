@@ -154,7 +154,7 @@ export function CommandPalette({
         id: "act-ai",
         title: "AI Access Settings",
         subtitle: "Configure cloud API keys and local runners like Ollama or LM Studio",
-        icon: <Sliders className="w-4 h-4 text-indigo-500" />,
+        icon: <Sliders className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />,
         action: () => {
           onClose();
           onOpenAiAccess();
@@ -164,7 +164,7 @@ export function CommandPalette({
         id: "act-copilot",
         title: "Open Ask Scholar",
         subtitle: "Open the slide-in AI research assistant drawer",
-        icon: <MessageSquare className="w-4 h-4 text-sky-500" />,
+        icon: <MessageSquare className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />,
         action: () => {
           onClose();
           onOpenAskScholar();

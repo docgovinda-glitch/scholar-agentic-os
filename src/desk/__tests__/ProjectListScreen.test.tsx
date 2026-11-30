@@ -270,9 +270,9 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
     expect(aside).toBeInTheDocument();
     expect(aside).toHaveClass("flex-shrink-0");
 
-    // Top Section: branding, full-width "+ New Project" button, and search input
+    // Top Section: branding, ChatGPT-style New Project row, and search input
     expect(within(aside!).getByText("Scholar Core")).toBeInTheDocument();
-    const sidebarNewBtn = within(aside!).getByRole("button", { name: /\+.*New Project/i });
+    const sidebarNewBtn = within(aside!).getByRole("button", { name: /^New Project$/i });
     expect(sidebarNewBtn).toBeInTheDocument();
     expect(sidebarNewBtn).toHaveClass("w-full");
     const sidebarSearch = await within(aside!).findByPlaceholderText("Search projects...");
@@ -426,7 +426,7 @@ describe("sidebar projects & platform navigation", () => {
     expect(header.className).toContain("tracking-wider");
     expect(header.className).toContain("text-neutral-500");
     expect(header.className).toContain("uppercase");
-    expect(header.className).toContain("mt-8");
+    expect(header.className).toContain("mt-5");
     expect(header.className).toContain("mb-2");
 
     // 2. Project items compact typography and muted text
@@ -470,7 +470,7 @@ describe("sidebar projects & platform navigation", () => {
     expect(vaultBtn.compareDocumentPosition(projectsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     // New Project is before Knowledge Vault and search input is after Projects heading
-    const newProjectBtn = within(aside!).getByRole("button", { name: /\+.*New Project/i });
+    const newProjectBtn = within(aside!).getByRole("button", { name: /^New Project$/i });
     expect(newProjectBtn.compareDocumentPosition(vaultBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(projectsHeading.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -665,7 +665,7 @@ describe("landing workspace hero & academic workspace cards", () => {
     expect(presentationCard.innerHTML).toContain("dark:bg-teal-500/10");
   });
 
-  it("enforces shared max-w-4xl container, bottom-anchored prompt container, flat border-white/10 styling, w-full input, and dark canvas", async () => {
+  it("enforces shared max-w-3xl container, bottom-anchored prompt container, flat border-white/10 styling, w-full input, and dark canvas", async () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
@@ -681,7 +681,7 @@ describe("landing workspace hero & academic workspace cards", () => {
     const sharedParent = promptForm.parentElement!;
 
     expect(sharedParent.className).toContain("w-full");
-    expect(sharedParent.className).toContain("max-w-4xl");
+    expect(sharedParent.className).toContain("max-w-3xl");
     expect(sharedParent.className).toContain("mx-auto");
     expect(sharedParent.className).toContain("flex-col");
     expect(sharedParent.className).toContain("items-center");

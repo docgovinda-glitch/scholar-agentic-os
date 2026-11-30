@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, FileText, Loader2, Paperclip, SlidersHorizontal, Square, X } from "lucide-react";
 import { PromptBarActionMenu, type PromptMode } from "../PromptBarActionMenu";
 import type { AgentAttachmentItem } from "../dashboard";
-import { ScholarFilterBar } from "./ScholarFilterBar";
+import { ScholarFilterBar, type ScholarVaultGroundingOption } from "./ScholarFilterBar";
 import type { ScholarFilters } from "../../domain/ask/scholarFilters";
 import { useIsPhoneSheet } from "../components/usePhoneSheet";
 
@@ -34,6 +34,8 @@ export interface AskPromptBoxProps {
   /** When both are given, a Quick Scholar | Deep Research toggle and the Year and Sources filter menus are shown. */
   filters?: ScholarFilters;
   onFiltersChange?: (filters: ScholarFilters) => void;
+  /** Optional Knowledge Vault grounding option housed inside the Sources popover. */
+  vaultGrounding?: ScholarVaultGroundingOption;
 }
 
 /**
@@ -65,6 +67,7 @@ export function AskPromptBox({
   className = "",
   filters,
   onFiltersChange,
+  vaultGrounding,
 }: AskPromptBoxProps) {
   const localRef = useRef<HTMLTextAreaElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -205,14 +208,14 @@ export function AskPromptBox({
 
       {phone && optionsOpen && (
         <div id="ask-composer-options" className="mt-2 flex flex-wrap items-center gap-1 border-t border-neutral-100 pt-2 dark:border-white/10">
-          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} part="filters" />}
+          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" />}
           {children}
         </div>
       )}
 
       <div className={`mt-2 flex items-center gap-1 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
         <PromptBarActionMenu onAttachFiles={onAttachFiles} />
-        {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} part={phone ? "mode" : "all"} />}
+        {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part={phone ? "mode" : "all"} />}
         {phone && (hasFilters || children) && (
           <button
             type="button"

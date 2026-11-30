@@ -122,7 +122,7 @@ describe("Ask Scholar 2.0 Multi-Layer Integration", () => {
     openAskScholar();
     await askQuestion("How do transformers compare to DPO in modern alignment pipelines?");
 
-    expect(await screen.findByText(/Transformers/i)).toBeInTheDocument();
+    expect(await screen.findByText(/foundational representation learning/i)).toBeInTheDocument();
 
     const sourcesPanel = await screen.findByTestId("answer-sources-panel");
     expect(screen.queryByTestId("response-primary-tabs")).toBeNull();

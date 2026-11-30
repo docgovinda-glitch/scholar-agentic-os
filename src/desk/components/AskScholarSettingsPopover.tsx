@@ -115,7 +115,7 @@ export function AskScholarSettingsPopover({
               onClick={() => updateSetting("answerLengthPreference", len)}
               className={`py-1.5 rounded-lg text-xs font-semibold capitalize border transition-colors cursor-pointer ${
                 settings.answerLengthPreference === len
-                  ? "bg-neutral-900 text-white border-neutral-900 dark:bg-white dark:text-neutral-900 dark:border-white"
+                  ? "bg-white text-neutral-900 border-neutral-300 shadow-xs dark:bg-white/15 dark:text-white dark:border-white/20"
                   : "bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-white/10"
               }`}
             >
@@ -135,7 +135,7 @@ export function AskScholarSettingsPopover({
         data-testid="ask-scholar-settings-btn"
         aria-label="AskScholar preferences"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-8 min-w-10 sm:min-w-8"
+        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-8 min-w-10 sm:min-w-8"
         title="Research preferences: discipline and answer length"
       >
         <Settings2 className="h-3.5 w-3.5" aria-hidden="true" />

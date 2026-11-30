@@ -46,7 +46,7 @@ export function SourcesPanel({ citedCount, foundCount, onOpenGraph, defaultOpen 
           <button
             type="button"
             onClick={onOpenGraph}
-            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-500"
+            className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[color:var(--focus-ring)]"
           >
             <Network className="h-3.5 w-3.5" aria-hidden="true" />
             Open citation graph

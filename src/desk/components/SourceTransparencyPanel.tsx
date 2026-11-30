@@ -71,7 +71,7 @@ export function SourceTransparencyPanel({
               href={cleanUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-600 dark:text-blue-400 hover:underline break-all"
+              className="text-neutral-800 dark:text-neutral-200 underline decoration-neutral-400 dark:decoration-neutral-500 underline-offset-2 hover:text-neutral-950 dark:hover:text-white break-all"
             >
               {cleanUrl}
             </a>

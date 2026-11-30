@@ -44,7 +44,7 @@ import { addVaultItem, setSessionUnlocked, listVaultItems, searchVaultItems, typ
 import { syncActiveSessionToRegistry } from "../services/auth/multiAccountService";
 import type { OutputTypeSummary, ProjectView } from "./types";
 import ScholarCoreLogo from "../components/ScholarCoreLogo";
-import ScholarSidebar, { type ScholarSidebarAction, type ScholarSidebarProject } from "../components/navigation/ScholarSidebar";
+import ScholarSidebar, { type ScholarSidebarAction, type ScholarSidebarChat, type ScholarSidebarProject } from "../components/navigation/ScholarSidebar";
 import { applyTheme, useTheme } from "../hooks/useTheme";
 import { showAppToast, requestAppPrompt } from "../components/ui/FeedbackSystem";
 import UserAccountMenu from "./components/UserAccountMenu";
@@ -66,7 +66,6 @@ import {
   Database,
   Sliders,
   Pencil,
-  Trash2,
   FileText,
   Sun,
   Moon,
@@ -75,7 +74,6 @@ import {
   Sparkles,
   Copy,
   ChevronDown,
-  Clock,
   PanelLeftOpen,
   MessageSquare,
 } from "lucide-react";
@@ -660,26 +658,7 @@ export default function ProjectListScreen({
   const [editingUserMsgId, setEditingUserMsgId] = useState<string | null>(null);
   const [editingUserMsgText, setEditingUserMsgText] = useState("");
   const [activeAskThreadId, setActiveAskThreadId] = useState<string>(() => `thread-${Date.now()}`);
-  const [isAskHistoryOpen, setIsAskHistoryOpen] = useState(false);
-  const askHistoryRef = useRef<HTMLDivElement | null>(null);
-  // History closes like every other popover: Escape, or a tap/click outside it.
-  useEffect(() => {
-    if (!isAskHistoryOpen) return;
-    const onPointer = (e: Event) => {
-      if (askHistoryRef.current && !askHistoryRef.current.contains(e.target as Node)) setIsAskHistoryOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsAskHistoryOpen(false);
-    };
-    document.addEventListener("mousedown", onPointer);
-    document.addEventListener("touchstart", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onPointer);
-      document.removeEventListener("touchstart", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [isAskHistoryOpen]);
+  const [sidebarTab, setSidebarTab] = useState<"chats" | "projects">("projects");
   // Documents attached anywhere in this conversation: kept for every follow-up and handed to workspaces.
   const [askThreadFiles, setAskThreadFiles] = useState<AskScholarAttachedFile[]>([]);
   const [askThreads, setAskThreads] = useState<AskScholarConversationThread[]>(() => loadLocalAskScholarThreads(userEmail));
@@ -694,6 +673,32 @@ export default function ProjectListScreen({
 
   // Grounding needs something to ground in: with an empty Vault the switch reads as off.
   const vaultGroundingOn = Boolean(userEmail && isVaultGroundingActive && userVaultItems.length > 0);
+  const handleToggleVaultGrounding = useCallback(() => {
+    if (!userEmail) {
+      openAuth("signin", "Sign in to ground Ask Scholar in your personal Knowledge Vault.");
+      return;
+    }
+    if (userVaultItems.length === 0) {
+      showAppToast("Your Knowledge Vault has no items yet. Add a source to ground answers in it.", "info", 3000);
+      return;
+    }
+    setIsVaultGroundingActive((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("scholar_vault_grounding_active", String(next));
+      } catch {
+        // ignore
+      }
+      showAppToast(
+        next
+          ? `Knowledge Vault Grounding enabled (${userVaultItems.length} items).`
+          : "Knowledge Vault Grounding disabled.",
+        next ? "success" : "info",
+        2000
+      );
+      return next;
+    });
+  }, [userEmail, userVaultItems.length, openAuth]);
 
   // The signed-in email usually arrives after the first render. That account's saved conversations are read then
   // (replacing any guest list), so a reload never hides them or lets the next save overwrite them.
@@ -1045,6 +1050,7 @@ export default function ProjectListScreen({
       sidebarWasOpenRef.current = true;
       setIsSidebarOpen(false);
     }
+    setSidebarTab("chats");
     setIsAiSidebarOpen(true);
     window.setTimeout(() => guideInputRef.current?.focus(), 150);
   }, [isSidebarOpen]);
@@ -1054,8 +1060,12 @@ export default function ProjectListScreen({
     setIsSidebarOpen(true);
   }, [isAiSidebarOpen]);
   const toggleAskScholar = useCallback(() => {
-    if (isAiSidebarOpen) setIsAiSidebarOpen(false);
-    else openAskScholar();
+    if (isAiSidebarOpen) {
+      setIsAiSidebarOpen(false);
+      setSidebarTab("projects");
+    } else {
+      openAskScholar();
+    }
   }, [isAiSidebarOpen, openAskScholar]);
 
   const handleStartNewAskThread = useCallback(() => {
@@ -1069,11 +1079,14 @@ export default function ProjectListScreen({
     setActiveAskThreadId(`thread-${Date.now()}`);
     setAskThreadFiles([]);
     setGuideMessages([]);
-    setIsAskHistoryOpen(false);
     // On a phone an empty full-screen chat is a second, different landing page. Go back to the real one.
     if (isPhone) {
       setIsAiSidebarOpen(false);
       window.setTimeout(() => guideTextareaRef.current?.focus(), 150);
+    } else {
+      setSidebarTab("chats");
+      setIsAiSidebarOpen(true);
+      window.setTimeout(() => guideInputRef.current?.focus(), 100);
     }
   }, [isPhone]);
 
@@ -2145,7 +2158,7 @@ export default function ProjectListScreen({
         type="button"
         data-testid="mobile-resume-chat"
         onClick={resumeTarget.open}
-        className={`w-full min-h-14 flex items-center gap-3 px-3 py-2 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-neutral-900 dark:text-white text-left cursor-pointer active:scale-[0.99] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${extraClass}`}
+        className={`w-full min-h-14 flex items-center gap-3 px-3 py-2 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-neutral-900 dark:text-white text-left cursor-pointer active:scale-[0.99] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)] ${extraClass}`}
       >
         <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-neutral-100 text-neutral-700 dark:bg-white/10 dark:text-neutral-200" aria-hidden="true">
           <MessageSquare className="w-4 h-4" />
@@ -2201,6 +2214,12 @@ export default function ProjectListScreen({
       onModeChange={setMainAiMode}
       filters={askFilters}
       onFiltersChange={setAskFilters}
+      vaultGrounding={{
+        enabled: vaultGroundingOn,
+        itemCount: userVaultItems.length,
+        signedIn: Boolean(userEmail),
+        onToggle: handleToggleVaultGrounding,
+      }}
       isThinking={isGuideThinking}
       placeholder={isPhone ? "Ask a research question or paste your brief…" : "Ask a question, paste your brief, or drop files…"}
       ariaLabel="Research instructions or assignment guidelines"
@@ -2251,12 +2270,67 @@ export default function ProjectListScreen({
         onHome={() => {
           setMobileMenuOpen(false);
           setChoosing(false);
+          setSidebarTab("projects");
+          setIsAiSidebarOpen(false);
           setActiveView("projects");
           navigate("/");
           scrollToProjects();
         }}
+        showTabs={true}
+        sidebarTab={sidebarTab}
+        onSidebarTabChange={(nextTab) => {
+          setSidebarTab(nextTab);
+          if (nextTab === "chats") {
+            setChoosing(false);
+            setActiveView("projects");
+            setIsAiSidebarOpen(true);
+            window.setTimeout(() => guideInputRef.current?.focus(), 100);
+          } else {
+            setIsAiSidebarOpen(false);
+          }
+        }}
+        onNewChat={() => {
+          setMobileMenuOpen(false);
+          setActiveView("projects");
+          handleStartNewAskThread();
+        }}
+        chats={askThreads.map((t): ScholarSidebarChat => ({
+          id: t.id,
+          title: t.title,
+          updatedAt: t.updatedAt,
+          updatedAtIso: t.updatedAtIso,
+          promptCount: t.messages.filter((m) => m.sender === "user").length,
+        }))}
+        activeChatId={hasStartedChatting ? activeAskThreadId : undefined}
+        onSelectChat={(chat) => {
+          const thread = askThreads.find((t) => t.id === chat.id);
+          if (!thread) return;
+          setMobileMenuOpen(false);
+          setChoosing(false);
+          setActiveView("projects");
+          setSidebarTab("chats");
+          setActiveAskThreadId(thread.id);
+          setAskThreadFiles(thread.files ?? []);
+          setGuideMessages(thread.messages);
+          setIsAiSidebarOpen(true);
+        }}
+        onDeleteChat={(chat) => {
+          setAskThreads((prev) => {
+            const next = prev.filter((item) => item.id !== chat.id);
+            saveLocalAskScholarThreads(next, userEmail);
+            return next;
+          });
+          if (chat.id === activeAskThreadId) {
+            setGuideMessages([]);
+            setAskThreadFiles([]);
+            setActiveAskThreadId(`thread-${Date.now()}`);
+          }
+          void deleteAskScholarThreadOnServer(chat.id, userEmail);
+        }}
         onNewProject={() => {
           setMobileMenuOpen(false);
+          setSidebarTab("projects");
+          setIsAiSidebarOpen(false);
           setActiveView("projects");
           if (!userEmail) {
             openAuth("signin", "Sign in or create an account to start a new research project.");
@@ -2402,7 +2476,7 @@ export default function ProjectListScreen({
               <button
                 type="button"
                 onClick={() => openAuth("signin", "Sign in to configure your personal AI provider.")}
-                className="inline-flex items-center gap-1.5 min-h-9 sm:min-h-0 px-3.5 sm:px-3 py-1 rounded-full text-xs sm:text-xs font-medium transition-colors border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 cursor-pointer shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+                className="inline-flex items-center gap-1.5 min-h-9 sm:min-h-0 px-3.5 sm:px-3 py-1 rounded-full text-xs sm:text-xs font-medium transition-colors border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 cursor-pointer shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
                 title="Sign in to access AI"
               >
                 <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-slate-400" />
@@ -2417,7 +2491,7 @@ export default function ProjectListScreen({
                 type="button"
                 onClick={toggleTheme}
                 aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer border bg-white dark:bg-white/5 border-neutral-200/90 dark:border-white/10 text-neutral-600 dark:text-neutral-300 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+                className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer border bg-white dark:bg-white/5 border-neutral-200/90 dark:border-white/10 text-neutral-600 dark:text-neutral-300 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
               >
                 {theme === "dark" ? <Sun className="w-5 h-5 text-amber-400" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
               </button>
@@ -2569,7 +2643,7 @@ export default function ProjectListScreen({
                               aria-haspopup="menu"
                               aria-label="Academic Workspaces"
                             >
-                              <FolderOpen className="w-3.5 h-3.5 text-sky-500" />
+                              <FolderOpen className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-300" />
                               <span>Workspaces</span>
                               <ChevronDown className={`w-3 h-3 opacity-60 transition-transform duration-150 ${isMobileWorkspaceMenuOpen ? "rotate-180" : ""}`} />
                             </button>
@@ -2600,7 +2674,7 @@ export default function ProjectListScreen({
                                         <FormatIcon id={tile.id} className="w-4 h-4" />
                                       </div>
                                       <div className="min-w-0 flex-1">
-                                        <span className="block text-[13px] font-semibold text-neutral-900 dark:text-neutral-100 truncate group-hover:text-sky-600 dark:group-hover:text-sky-400">
+                                        <span className="block text-[13px] font-semibold text-neutral-900 dark:text-neutral-100 truncate group-hover:text-neutral-700 dark:group-hover:text-white">
                                           {tile.label}
                                         </span>
                                         {length && (
@@ -2625,7 +2699,7 @@ export default function ProjectListScreen({
                                 if (onOpenAiAccess) onOpenAiAccess();
                                 else setActiveView("ai-access");
                               }}
-                              className={`inline-flex items-center gap-1.5 min-h-9 min-w-[8.5rem] max-w-full px-3 rounded-full text-xs font-medium border cursor-pointer active:scale-95 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 ${aiStatus?.connected
+                              className={`inline-flex items-center gap-1.5 min-h-9 min-w-[8.5rem] max-w-full px-3 rounded-full text-xs font-medium border cursor-pointer active:scale-95 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)] ${aiStatus?.connected
                                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-400"
                                 : "border-neutral-200 dark:border-white/10 bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-neutral-300"
                                 }`}
@@ -2689,7 +2763,7 @@ export default function ProjectListScreen({
                                   <button
                                     type="button"
                                     onClick={() => onOpen(item.projectId)}
-                                    className="w-full min-h-14 flex items-center gap-3 px-3 py-2 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-left cursor-pointer active:scale-[0.99] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500"
+                                    className="w-full min-h-14 flex items-center gap-3 px-3 py-2 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-left cursor-pointer active:scale-[0.99] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
                                   >
                                     <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tileTheme.badgeBg}`}>
                                       <FormatIcon id={item.outputTypeId} className="w-4 h-4" />
@@ -2856,7 +2930,7 @@ export default function ProjectListScreen({
                     : "sticky bottom-0 z-20 w-full relative pointer-events-none flex flex-col justify-start bg-gradient-to-t from-paper-cool dark:from-ink-850 via-paper-cool/95 dark:via-ink-850/95 to-transparent px-4 sm:px-6 pb-3.5"
                 }
               >
-                <div className="w-full max-w-4xl mx-auto relative pointer-events-auto flex flex-col items-center">
+                <div className="w-full max-w-3xl mx-auto relative pointer-events-auto flex flex-col items-center">
                   {mainPromptForm}
                 </div>
               </div>
@@ -2964,25 +3038,25 @@ export default function ProjectListScreen({
               e.preventDefault();
               setIsResizingAiSidebar(true);
             }}
-            className={`${isLandingPage ? "hidden" : "hidden sm:flex"} absolute left-0 top-0 bottom-0 w-2.5 -ml-1 cursor-col-resize hover:bg-sky-500/30 active:bg-sky-500/50 transition-colors z-40 items-center justify-center select-none group`}
+            className={`${isLandingPage ? "hidden" : "hidden sm:flex"} absolute left-0 top-0 bottom-0 w-2.5 -ml-1 cursor-col-resize hover:bg-neutral-400/25 active:bg-neutral-400/40 transition-colors z-40 items-center justify-center select-none group`}
             title="Drag to resize panel (360px - 750px)"
           >
-            <div className="w-0.5 h-8 bg-neutral-300 dark:bg-white/20 rounded-full group-hover:bg-sky-500 transition-colors" />
+            <div className="w-0.5 h-8 bg-neutral-300 dark:bg-white/20 rounded-full group-hover:bg-neutral-500 transition-colors" />
           </div>
         )}
 
         {isAiSidebarOpen && (
           <>
             <section aria-label="Ask Scholar conversation" className="h-full flex flex-col w-full">
-              {/* Sidebar Header with glassmorphism & elevated badge */}
-              <header className="px-4 sm:px-5 py-3.5 border-b border-neutral-200/80 dark:border-white/10 flex items-center justify-between shrink-0 bg-white/95 dark:bg-ink-800/95 backdrop-blur-md sticky top-0 z-20">
-                <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+              {/* Minimal floating header: no History popover clutter, clean ChatGPT alignment */}
+              <header className="px-4 sm:px-6 py-3 border-b border-neutral-200/70 dark:border-white/10 flex items-center justify-between shrink-0 bg-white/85 dark:bg-ink-800/90 backdrop-blur-md sticky top-0 z-20">
+                <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                   {isPhone && (
                     <button
                       type="button"
                       onClick={() => setIsAiSidebarOpen(false)}
                       aria-label="Back"
-                      className="-ml-2 w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 active:scale-95 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-500"
+                      className="-ml-2 w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-neutral-700 dark:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-white/10 active:scale-95 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-[color:var(--focus-ring)]"
                     >
                       <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                     </button>
@@ -3017,120 +3091,30 @@ export default function ProjectListScreen({
                       )}
                     </>
                   )}
-                  <div className="relative hidden sm:flex items-center justify-center">
-                    <div className="w-8 h-8 rounded-lg bg-neutral-100 dark:bg-white/10 border border-neutral-200/80 dark:border-white/10 text-neutral-700 dark:text-neutral-200 flex items-center justify-center">
-                      <Lightbulb className="w-4 h-4 stroke-[2]" />
-                    </div>
-                    <span
-                      className={`absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-ink-800 ${aiStatus?.connected ? "bg-emerald-500" : "bg-neutral-400"}`}
-                      title={aiStatus?.connected ? "AI connected" : "No AI connected"}
-                    />
-                  </div>
                   <div className="min-w-0 flex items-center gap-2">
                     <h2 className="text-base sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight whitespace-nowrap truncate">
                       Ask Scholar
                     </h2>
-                    {isPhone && (
-                      <span
-                        role="img"
-                        aria-label={aiStatus?.connected ? "AI connected" : "No AI connected"}
-                        className={`w-2 h-2 rounded-full shrink-0 ${aiStatus?.connected ? "bg-emerald-500" : "bg-neutral-400"}`}
-                      />
-                    )}
+                    <span
+                      role="img"
+                      aria-label={aiStatus?.connected ? "AI connected" : "No AI connected"}
+                      title={aiStatus?.connected ? "AI connected" : "No AI connected"}
+                      className={`w-2 h-2 rounded-full shrink-0 ${aiStatus?.connected ? "bg-emerald-500" : "bg-neutral-400"}`}
+                    />
                   </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2 relative shrink-0">
-
-                  {askThreads.length > 0 && (
-                    <div ref={askHistoryRef} className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setIsAskHistoryOpen((prev) => !prev)}
-                        className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-8 sm:min-w-8"
-                        title="Recent Ask Scholar conversations"
-                        aria-label="Recent Chats"
-                      >
-                        <Clock className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">History</span>
-                        <span className="text-xs tabular-nums opacity-70">{askThreads.length}</span>
-                      </button>
-
-                      {isAskHistoryOpen && (
-                        <div className="absolute right-0 top-full mt-2 w-72 sm:w-80 rounded-2xl bg-white dark:bg-ink-800 border border-neutral-200 dark:border-white/10 shadow-xl z-40 p-2 space-y-1 text-left">
-                          <div className="flex items-center justify-between px-2 py-1 text-xs font-semibold text-neutral-600 dark:text-neutral-400 border-b border-neutral-100 dark:border-white/10">
-                            <span>Recent Conversations</span>
-                            <button
-                              type="button"
-                              onClick={() => setIsAskHistoryOpen(false)}
-                              aria-label="Close recent conversations"
-                              className="w-7 h-7 flex items-center justify-center rounded hover:bg-neutral-100 dark:hover:bg-white/10 cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                          <div className="max-h-64 overflow-y-auto scholar-scrollbar space-y-1 pt-1">
-                            {askThreads.map((t) => (
-                              <div
-                                key={t.id}
-                                className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-xs transition-colors ${t.id === activeAskThreadId && hasStartedChatting
-                                  ? "bg-neutral-100 dark:bg-white/10 font-semibold text-neutral-900 dark:text-white"
-                                  : "hover:bg-neutral-100/80 dark:hover:bg-white/[0.06] text-neutral-700 dark:text-neutral-300"
-                                  }`}
-                              >
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setActiveAskThreadId(t.id);
-                                    setAskThreadFiles(t.files ?? []);
-                                    setGuideMessages(t.messages);
-                                    setIsAskHistoryOpen(false);
-                                  }}
-                                  className="flex-1 min-w-0 text-left truncate cursor-pointer"
-                                  title={t.title}
-                                >
-                                  <div className="truncate">{t.title}</div>
-                                  <div className="text-xs text-neutral-400 font-normal">
-                                    {t.messages.filter((m) => m.sender === "user").length} prompt
-                                    {t.messages.filter((m) => m.sender === "user").length === 1 ? "" : "s"}
-                                    {t.updatedAt ? ` · ${t.updatedAt}` : ""}
-                                  </div>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setAskThreads((prev) => {
-                                      const next = prev.filter((item) => item.id !== t.id);
-                                      saveLocalAskScholarThreads(next, userEmail);
-                                      return next;
-                                    });
-                                    void deleteAskScholarThreadOnServer(t.id, userEmail);
-                                  }}
-                                  className="p-1 rounded text-neutral-400 hover:text-red-500 hover:bg-neutral-200/60 dark:hover:bg-white/10 cursor-pointer shrink-0"
-                                  title="Delete conversation"
-                                  aria-label="Delete conversation"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {hasStartedChatting && (
+                  {isPhone && hasStartedChatting && (
                     <button
                       type="button"
                       onClick={handleStartNewAskThread}
-                      className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-8 sm:min-w-8"
-                      title="Start a new chat and show deliverable workspaces"
+                      className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
+                      title="Start a new chat"
                       aria-label="New Chat"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline">New Chat</span>
+                      <span className="sr-only">New Chat</span>
                     </button>
                   )}
 
@@ -3237,7 +3221,7 @@ export default function ProjectListScreen({
                         onClick={() => setIsMobileWorkspaceMenuOpen(true)}
                         className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-xs font-semibold text-neutral-800 dark:text-neutral-200 shadow-2xs active:scale-95 transition-all"
                       >
-                        <FolderOpen className="w-4 h-4 text-sky-500" />
+                        <FolderOpen className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />
                         <span>Academic workspaces</span>
                       </button>
                     </div>
@@ -3246,7 +3230,7 @@ export default function ProjectListScreen({
 
                 {/* Chat Canvas (when hasStartedChatting or in non-landing view): 4 cards are COMPLETELY HIDDEN! */}
                 {(!isLandingPage || hasStartedChatting) && (
-                  <div className={isLandingPage ? "w-full max-w-4xl mx-auto space-y-4 py-2" : "space-y-4"}>
+                  <div className={isLandingPage ? "w-full max-w-3xl mx-auto space-y-5 py-2" : "space-y-4"}>
                     {guideMessages.map((msg) => (
                       <div
                         key={msg.id}
@@ -3328,7 +3312,7 @@ export default function ProjectListScreen({
                                 rows={2}
                                 value={editingUserMsgText}
                                 onChange={(e) => setEditingUserMsgText(e.target.value)}
-                                className="w-full rounded-lg p-2 text-xs bg-white/10 dark:bg-neutral-900/10 text-white dark:text-neutral-900 border border-white/20 dark:border-neutral-900/20 focus:outline-none resize-none"
+                                className="w-full rounded-lg p-2 text-xs bg-white dark:bg-ink-750 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-white/15 focus:outline-none resize-none"
                               />
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
@@ -3337,7 +3321,7 @@ export default function ProjectListScreen({
                                     setEditingUserMsgId(null);
                                     setEditingUserMsgText("");
                                   }}
-                                  className="px-2.5 py-1 rounded-md text-xs bg-white/10 dark:bg-neutral-900/10 hover:bg-white/20 dark:hover:bg-neutral-900/20 transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 rounded-md text-xs text-neutral-700 dark:text-neutral-300 bg-neutral-200/70 dark:bg-white/10 hover:bg-neutral-200 dark:hover:bg-white/20 transition-colors cursor-pointer"
                                 >
                                   Cancel
                                 </button>
@@ -3352,7 +3336,7 @@ export default function ProjectListScreen({
                                     setEditingUserMsgText("");
                                     handleSendGuideMessage(nextText, undefined, undefined, baseHistory);
                                   }}
-                                  className="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-neutral-900 dark:bg-neutral-900 dark:text-white hover:opacity-90 transition-opacity cursor-pointer"
+                                  className="px-2.5 py-1 rounded-md text-xs font-semibold bg-neutral-800 text-white dark:bg-white dark:text-neutral-900 hover:opacity-90 transition-opacity cursor-pointer"
                                 >
                                   Save & Submit
                                 </button>
@@ -3508,7 +3492,7 @@ export default function ProjectListScreen({
                               <button
                                 type="button"
                                 onClick={() => handleCopyMessage(msg.id, msg.text)}
-                                className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-sky-500"
+                                className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-lg text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-white/10 cursor-pointer focus-visible:outline-2 focus-visible:outline-[color:var(--focus-ring)]"
                               >
                                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                                 {copiedMessageId === msg.id ? "Copied" : "Copy"}
@@ -3620,7 +3604,7 @@ export default function ProjectListScreen({
                               <button
                                 type="button"
                                 onClick={() => handleAssistantAction(msg.action!)}
-                                className="inline-flex items-center gap-1 text-xs bg-blue-50 dark:bg-white/10 text-blue-600 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 px-2.5 py-1 rounded-md hover:bg-blue-100 dark:hover:bg-white/15 transition font-medium cursor-pointer"
+                                className="inline-flex items-center gap-1 text-xs bg-[color:var(--accent-subtle)] text-[color:var(--text-primary)] border border-[color:var(--border-default)] px-2.5 py-1 rounded-md hover:brightness-95 transition font-medium cursor-pointer"
                               >
                                 <span>{msg.action.label}</span>
                               </button>
@@ -3679,7 +3663,7 @@ export default function ProjectListScreen({
                               type="button"
                               onClick={() => setShowProgressDetails((v) => !v)}
                               aria-expanded={showProgressDetails}
-                              className="shrink-0 min-h-9 cursor-pointer rounded-full px-2.5 text-xs text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-sky-500 dark:hover:text-white"
+                              className="shrink-0 min-h-9 cursor-pointer rounded-full px-2.5 text-xs text-neutral-500 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-[color:var(--focus-ring)] dark:hover:text-white"
                             >
                               {showProgressDetails ? "Hide details" : "Details"}
                             </button>
@@ -3718,7 +3702,7 @@ export default function ProjectListScreen({
                       onClick={jumpToLatest}
                       aria-label="Jump to latest"
                       title="Jump to latest"
-                      className="pointer-events-auto -translate-y-11 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-neutral-200 bg-white/95 text-neutral-700 shadow-md backdrop-blur transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 dark:border-white/15 dark:bg-ink-800/95 dark:text-neutral-100"
+                      className="pointer-events-auto -translate-y-11 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-neutral-200 bg-white/95 text-neutral-700 shadow-md backdrop-blur transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)] dark:border-white/15 dark:bg-ink-800/95 dark:text-neutral-100"
                     >
                       <ArrowDown className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -3728,7 +3712,7 @@ export default function ProjectListScreen({
 
               {/* Pinned Floating Input Component (Module 3.4) */}
               <div className="px-3 pt-2 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white dark:bg-ink-800 shrink-0">
-                <div className={isLandingPage ? "w-full max-w-4xl mx-auto" : "w-full"}>
+                <div className={isLandingPage ? "w-full max-w-3xl mx-auto" : "w-full"}>
                   {/* A notice appears only when something needs attention; a healthy connection is silent. */}
                   {!isOnline ? (
                     <p role="status" className="mb-2 flex items-center gap-1.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400">
@@ -3757,6 +3741,12 @@ export default function ProjectListScreen({
                     onModeChange={setSidebarAiMode}
                     filters={askFilters}
                     onFiltersChange={setAskFilters}
+                    vaultGrounding={{
+                      enabled: vaultGroundingOn,
+                      itemCount: userVaultItems.length,
+                      signedIn: Boolean(userEmail),
+                      onToggle: handleToggleVaultGrounding,
+                    }}
                     isThinking={isGuideThinking}
                     onStop={handleStopGuideGeneration}
                     placeholder="Ask a research question…"
@@ -3764,82 +3754,17 @@ export default function ProjectListScreen({
                     sendLabel="Send question"
                     inputRef={guideInputRef}
                   >
-                        {/* Citation style and preferences sit in the composer on every width, as on the home screen. */}
-                        <CitationStylePicker
-                          value={askCitationStyle}
-                          onChange={handleUpdateCitationStyle}
-                          direction="up"
-                        />
-                        <AskScholarSettingsPopover
-                          settings={askUserSettings}
-                          direction="up"
-                          onUpdateSettings={handleAskSettingsUpdate}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (!userEmail) {
-                              openAuth("signin", "Sign in to ground Ask Scholar in your personal Knowledge Vault.");
-                              return;
-                            }
-                            if (userVaultItems.length === 0) {
-                              showAppToast("Your Knowledge Vault has no items yet. Add a source to ground answers in it.", "info", 3000);
-                              return;
-                            }
-                            setIsVaultGroundingActive((prev) => {
-                              const next = !prev;
-                              try {
-                                localStorage.setItem("scholar_vault_grounding_active", String(next));
-                              } catch {
-                                // ignore
-                              }
-                              showAppToast(
-                                next
-                                  ? `Knowledge Vault Grounding enabled (${userVaultItems.length} items).`
-                                  : "Knowledge Vault Grounding disabled.",
-                                next ? "success" : "info",
-                                2000
-                              );
-                              return next;
-                            });
-                          }}
-                          aria-pressed={vaultGroundingOn}
-                          aria-label="Vault Grounding"
-                          className={`${"inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 sm:min-h-8"} ${vaultGroundingOn
-                            ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900"
-                            : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
-                            }`}
-                          title={
-                            userEmail
-                              ? vaultGroundingOn
-                                ? `Knowledge Vault Grounding Active (${userVaultItems.length} items available)`
-                                : "Click to ground answers in your personal Knowledge Vault"
-                              : "Sign in to ground answers in your personal Knowledge Vault"
-                          }
-                        >
-                          <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span className="hidden sm:inline">Vault Grounding</span>
-                          {userEmail && userVaultItems.length > 0 && (
-                            <span className="text-xs tabular-nums opacity-70">
-                              {userVaultItems.length}
-                            </span>
-                          )}
-                        </button>
-
-                    {sidebarAiMode === "deep_research" && (
-                          <button
-                            type="button"
-                            data-testid="propose-deep-research-plan-btn"
-                            disabled={!guideInput.trim()}
-                            onClick={() => handleProposeDeepResearchPlan(guideInput)}
-                            className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-full border border-[color:var(--research-border)] bg-[color:var(--research-subtle)] px-2.5 text-xs font-semibold text-[color:var(--research)] transition-[filter] hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:min-h-7"
-                            title="Propose an editable Deep Research plan before searching begins"
-                          >
-                            <Sparkles className="w-3 h-3" />
-                            <span>Propose Plan</span>
-                          </button>
-                        )}
+                    {/* Citation style and preferences sit cleanly in the composer */}
+                    <CitationStylePicker
+                      value={askCitationStyle}
+                      onChange={handleUpdateCitationStyle}
+                      direction="up"
+                    />
+                    <AskScholarSettingsPopover
+                      settings={askUserSettings}
+                      direction="up"
+                      onUpdateSettings={handleAskSettingsUpdate}
+                    />
                   </AskPromptBox>
                 </div>
               </div>
