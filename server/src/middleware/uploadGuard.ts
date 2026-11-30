@@ -229,7 +229,9 @@ export function createSingleFileUploadMiddleware(
  * A client disconnect must not release them while a parser or storage operation
  * is still consuming memory or CPU.
  */
-export function withUploadProcessing(handler: RequestHandler): RequestHandler {
+export function withUploadProcessing(
+  handler: (req: Request<any>, res: Response<any>, next: NextFunction) => unknown
+): RequestHandler {
   return (req: Request, res: Response, next: NextFunction): void => {
     const state = (req as GuardedRequest).uploadGuardState;
     if (!state?.release) {
