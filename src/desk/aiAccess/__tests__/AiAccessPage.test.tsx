@@ -363,7 +363,7 @@ describe("Onboarding mode — AI Access as the first destination after login", (
   });
 });
 
-describe("AI Access upgrade: honest status, quick start, live routing", () => {
+describe("AI Access upgrade: honest status, quick start", () => {
   it("starts a newcomer with three concrete options, not a bare list of 46", async () => {
     status.connections = [];
     renderPage();
@@ -378,21 +378,16 @@ describe("AI Access upgrade: honest status, quick start, live routing", () => {
     expect(screen.getByRole("button", { name: /Preferences\s*Not set/ })).toBeInTheDocument();
   });
 
-  it("shows which AI each task would use now, with fallbacks, from the live router", async () => {
+  it("does not show the removed 'Which AI does what, right now' panel", async () => {
     status.connections = [
       { provider_id: "groq", tier: "byok", status: "connected", models_detected: 9 },
-      { provider_id: "ollama", tier: "local", status: "connected", models_detected: 2 },
     ];
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Overview" }));
-    const routing = await screen.findByRole("region", { name: "How tasks are routed now" });
-    await waitFor(() => expect(routing).toHaveTextContent("Research, drafting and reviews"));
-    await waitFor(() => expect(routing).toHaveTextContent("Then Ollama if it is unavailable"));
-    expect(routing).toHaveTextContent("Groq · fast-model");
-    // No fixed, made-up routes remain anywhere on the page.
-    for (const made of ["DeepSeek-R1 / Claude", "Groq / Flash / Local", "Gemini Embeddings / Local Vector"]) {
-      expect(screen.queryByText(new RegExp(made.replace(/[/]/g, "\\/")))).toBeNull();
-    }
+    expect(screen.queryByRole("region", { name: "How tasks are routed now" })).toBeNull();
+    expect(screen.queryByText("Which AI does what, right now")).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: "Preferences" }));
+    expect(screen.queryByText("Which AI does what, right now")).toBeNull();
   });
 
   it("filters providers to free-to-start and connected ones", async () => {

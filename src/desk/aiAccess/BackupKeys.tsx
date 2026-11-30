@@ -54,19 +54,19 @@ export default function BackupKeys({ providerId, providerName, baseUrl, quotaSco
 
   const canAdd = slots.length < MAX_KEYS_PER_PROVIDER - 1;
   return (
-    <section aria-label={`${providerName} backup keys`} className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3.5 space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-secondary)]">Backup keys</h3>
+    <section aria-label={`${providerName} backup keys`} className="space-y-2.5 pt-3 border-t border-[color:var(--border-subtle)]">
+      <h3 className="text-xs font-semibold text-[color:var(--text-primary)]">Backup keys</h3>
       <p className="text-xs text-[color:var(--text-muted)]">
         If your main {providerName} key runs out of quota or credits, Scholar switches to a backup key automatically and tells you. Backups are saved to your account like the main key.
       </p>
       {quotaScopeNote && (
-        <p role="note" data-testid="quota-scope-note" className="rounded-[var(--radius-sm)] border border-[color:var(--state-warning)] bg-[color:var(--state-warning-subtle)] px-2.5 py-1.5 text-xs text-[color:var(--text-primary)]">
+        <p role="note" data-testid="quota-scope-note" className="border-l-2 border-[color:var(--state-warning)] bg-[color:var(--surface-inset)] rounded-r-[var(--radius-sm)] px-3 py-2 text-xs text-[color:var(--text-secondary)]">
           {quotaScopeNote}
         </p>
       )}
       {slots.map(({ slot, preview }) => (
         <div key={slot} className="flex items-center justify-between gap-2 text-sm">
-          <span className="font-mono text-[color:var(--text-primary)]">Backup {slot - 1}: {preview}</span>
+          <span className="font-mono text-xs text-[color:var(--text-primary)]">Backup {slot - 1}: {preview}</span>
           <button type="button" onClick={() => void remove(slot)} className="text-xs text-[color:var(--state-danger)] hover:underline cursor-pointer">Remove</button>
         </div>
       ))}
@@ -82,7 +82,7 @@ export default function BackupKeys({ providerId, providerName, baseUrl, quotaSco
             spellCheck={false}
             className="flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
           />
-          <button type="button" onClick={() => void add()} disabled={busy || !draft.trim()} className="rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-3 py-2 text-sm font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-50 cursor-pointer">
+          <button type="button" onClick={() => void add()} disabled={busy || !draft.trim()} className="rounded-[var(--radius-md)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-3 py-2 text-sm font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-50 cursor-pointer">
             {busy ? "Checking…" : "Add backup key"}
           </button>
         </div>

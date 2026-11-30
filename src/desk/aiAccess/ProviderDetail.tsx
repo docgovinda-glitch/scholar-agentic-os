@@ -51,6 +51,7 @@ export default function ProviderDetail({
 }) {
   const facts = providerAccessFacts(spec);
   const tier: ConnectionTier = tierProp ?? view.tier ?? "byok";
+  void onSetModel;
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState(view.selectedModel ?? "");
   const [baseUrl, setBaseUrl] = useState("");
@@ -160,52 +161,60 @@ export default function ProviderDetail({
       )}
 
       <header className="flex items-start gap-3">
-        <span aria-hidden className="text-2xl leading-none" style={{ color: spec.color }}>
+        <span
+          aria-hidden
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-xl leading-none"
+          style={{ color: spec.color }}
+        >
           {spec.icon}
         </span>
-        <div className="min-w-0">
-          <h2 className="text-lg font-semibold tracking-tight text-[color:var(--text-primary)]">{spec.name}</h2>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-semibold tracking-tight text-[color:var(--text-primary)]">{spec.name}</h2>
+            <Chip tone={view.connected ? "good" : "neutral"}>
+              {view.connected ? "Connected" : "Not connected"}
+            </Chip>
+          </div>
           <p className="mt-0.5 text-sm text-[color:var(--text-secondary)]">{spec.description}</p>
         </div>
       </header>
 
-      <FactRow facts={facts} tier={tier} connected={view.connected} />
+      <FactRow facts={facts} />
 
-      {/* Connected view: compact summary card — data policy, status, replace key, and actions in one place */}
+      {/* Connected view: calm unified card matching app surface tokens */}
       {view.connected ? (
         <div className="space-y-3">
-          <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
-
-          {/* Status + key replacement in one card */}
-          <section className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] p-3.5 space-y-3">
+          <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 space-y-3.5">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-sm font-medium text-[color:var(--state-success)]">
-                  Connected · automatic per task
+                <p className="flex items-center gap-2 text-sm font-medium text-[color:var(--text-primary)]">
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[color:var(--state-success)]" aria-hidden="true" />
+                  <span>Connected · automatic per task</span>
                 </p>
-                <p className="mt-0.5 text-xs text-[color:var(--text-secondary)]">
+                <p className="mt-0.5 pl-4 text-xs text-[color:var(--text-muted)]">
                   {view.hasKeyOnDevice
                     ? "Encrypted and synced to your account."
                     : "Not on this device yet — paste a key below."}
                 </p>
               </div>
-              {!view.isDefault && (
+              {view.isDefault ? (
+                <Chip tone="neutral">Default</Chip>
+              ) : (
                 <button
                   type="button"
                   onClick={() => void handleMakeDefault()}
-                  className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+                  className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
                 >
                   Make default
                 </button>
               )}
             </div>
 
-            {/* Inline key replacement — no separate step needed when already connected */}
-            <div>
-              <label htmlFor={`apikey-${spec.id}`} className="text-xs font-medium text-[color:var(--text-primary)]">
+            <div className="border-t border-[color:var(--border-subtle)] pt-3">
+              <label htmlFor={`apikey-${spec.id}`} className="text-xs font-medium text-[color:var(--text-secondary)]">
                 Replace key (optional)
               </label>
-              <div className="mt-1 flex gap-2">
+              <div className="mt-1.5 flex gap-2">
                 <input
                   id={`apikey-${spec.id}`}
                   type="password"
@@ -214,13 +223,13 @@ export default function ProviderDetail({
                   placeholder="Paste a new key to replace"
                   autoComplete="off"
                   spellCheck={false}
-                  className="flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
+                  className="flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
                 />
                 <button
                   type="button"
                   onClick={() => void handleConnect()}
                   disabled={busy || !apiKey.trim()}
-                  className="shrink-0 rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] px-3 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-60 cursor-pointer"
+                  className="shrink-0 rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] hover:bg-[color:var(--accent-hover)] px-3.5 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-50 cursor-pointer transition-colors"
                 >
                   {busy ? "Saving…" : "Save"}
                 </button>
@@ -228,28 +237,30 @@ export default function ProviderDetail({
                   type="button"
                   onClick={() => void handleTestPing()}
                   disabled={pingRunning}
-                  className="shrink-0 rounded-[var(--radius-md)] border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer transition-colors"
+                  className="shrink-0 rounded-[var(--radius-md)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer transition-colors"
                 >
                   {pingRunning ? "Testing…" : "Test"}
                 </button>
               </div>
               {pingResult && (
-                <div className={`mt-2 rounded-[var(--radius-sm)] border p-2 text-xs font-mono flex items-center justify-between gap-2 ${
+                <div className={`mt-2.5 rounded-[var(--radius-sm)] border p-2.5 text-xs flex items-center justify-between gap-2 ${
                   pingResult.ok
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-                    : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                    ? "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--state-success)]"
+                    : "border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] text-[color:var(--state-danger)]"
                 }`}>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span>{pingResult.ok ? <Zap className="w-3.5 h-3.5 shrink-0" aria-hidden="true" /> : <XCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}</span>
-                    <span>{pingResult.message}</span>
+                    <span className="truncate">{pingResult.message}</span>
                   </div>
                   {pingResult.latencyMs !== undefined && pingResult.latencyMs > 0 && (
-                    <span className="shrink-0 px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">{pingResult.latencyMs}ms</span>
+                    <span className="shrink-0 font-mono text-[color:var(--text-muted)]">{pingResult.latencyMs}ms</span>
                   )}
                 </div>
               )}
             </div>
           </section>
+
+          <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
 
           {error && (
             <p role="alert" className="rounded-[var(--radius-md)] border border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
@@ -262,8 +273,8 @@ export default function ProviderDetail({
             </p>
           )}
 
-          {/* Backup keys + get-new-key link + disconnect collapsed to keep the page short */}
-          <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3">
+          {/* Backup keys + get-new-key link + disconnect in a clean, un-nested details drawer */}
+          <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3.5">
             <summary className="cursor-pointer text-xs font-semibold text-[color:var(--text-primary)]">
               Backup keys &amp; advanced
             </summary>
@@ -275,17 +286,17 @@ export default function ProviderDetail({
                   href={spec.getKeyUrl}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="mt-1 inline-block text-xs font-medium text-[color:var(--accent-solid)] hover:underline"
+                  className="mt-1.5 inline-block text-xs font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80"
                 >
                   Open {spec.name}'s API key page →
                 </a>
               </div>
               <BackupKeys providerId={spec.id} providerName={spec.name} baseUrl={baseUrl.trim() || undefined} quotaScopeNote={spec.quotaScopeNote} />
-              <div className="pt-2 border-t border-[color:var(--border-subtle)]">
+              <div className="pt-2.5 border-t border-[color:var(--border-subtle)]">
                 <button
                   type="button"
                   onClick={() => void handleDisconnect()}
-                  className="rounded-[var(--radius-sm)] border border-[color:var(--state-danger)] px-3 py-1.5 text-xs font-medium text-[color:var(--state-danger)] hover:bg-[color:var(--state-danger-subtle)]"
+                  className="rounded-[var(--radius-sm)] border border-[color:var(--state-danger)] px-3 py-1.5 text-xs font-medium text-[color:var(--state-danger)] hover:bg-[color:var(--state-danger-subtle)] cursor-pointer"
                 >
                   Disconnect and forget key
                 </button>
@@ -306,7 +317,7 @@ export default function ProviderDetail({
                 href={spec.getKeyUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="mt-2 inline-block text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
+                className="mt-2 inline-block text-sm font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80"
               >
                 Open {spec.name}'s API key page →
               </a>
@@ -374,7 +385,7 @@ export default function ProviderDetail({
                   type="button"
                   onClick={() => void handleConnect()}
                   disabled={busy || !apiKey.trim()}
-                  className="rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] px-4 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-60 cursor-pointer"
+                  className="rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] hover:bg-[color:var(--accent-hover)] px-4 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-50 cursor-pointer transition-colors"
                 >
                   {busy ? "Testing…" : "Test and connect"}
                 </button>
@@ -382,23 +393,23 @@ export default function ProviderDetail({
                   type="button"
                   onClick={() => void handleTestPing()}
                   disabled={pingRunning || !apiKey.trim()}
-                  className="rounded-[var(--radius-md)] border border-emerald-600/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-800 dark:text-emerald-400 px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer flex items-center gap-1.5 transition-colors"
+                  className="rounded-[var(--radius-md)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] px-3 py-2 text-sm font-medium disabled:opacity-50 cursor-pointer flex items-center gap-1.5 transition-colors"
                 >
                   <span>{pingRunning ? "Testing…" : "Test connection"}</span>
                 </button>
               </div>
               {pingResult && (
-                <div className={`mt-3 rounded-[var(--radius-sm)] border p-2.5 text-xs font-mono flex items-center justify-between gap-2 ${
+                <div className={`mt-3 rounded-[var(--radius-sm)] border p-2.5 text-xs flex items-center justify-between gap-2 ${
                   pingResult.ok
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
-                    : "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:text-rose-300"
+                    ? "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--state-success)]"
+                    : "border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] text-[color:var(--state-danger)]"
                 }`}>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span>{pingResult.ok ? <Zap className="w-4 h-4 shrink-0" aria-hidden="true" /> : <XCircle className="w-4 h-4 shrink-0" aria-hidden="true" />}</span>
-                    <span>{pingResult.message}</span>
+                    <span className="truncate">{pingResult.message}</span>
                   </div>
                   {pingResult.latencyMs !== undefined && pingResult.latencyMs > 0 && (
-                    <span className="shrink-0 px-2 py-0.5 rounded bg-black/5 dark:bg-white/10 text-xs">
+                    <span className="shrink-0 font-mono text-[color:var(--text-muted)]">
                       {pingResult.latencyMs}ms
                     </span>
                   )}
@@ -448,8 +459,17 @@ function DataPolicy({ spec, privateTier, onChange }: { spec: CloudProviderSpec; 
   const policy = spec.dataPolicy;
   const trains = policy?.trainsOnFreeTier === "free-tier-trains" || policy?.trainsOnFreeTier === "opt-in-training";
   return (
-    <section aria-label="Data policy" data-testid="data-policy" className={`rounded-[var(--radius-md)] border p-3 text-xs ${trains ? "border-[color:var(--state-warning)] bg-[color:var(--state-warning-subtle)]" : "border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)]"}`}>
-      <p className="font-semibold text-[color:var(--text-primary)]">{trains ? "Free-tier prompts may be used for training" : policy?.trainsOnFreeTier === "no-training" ? "Not used for training by default" : "Data policy not confirmed"}</p>
+    <section
+      aria-label="Data policy"
+      data-testid="data-policy"
+      className={`rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] p-3.5 text-xs ${
+        trains ? "border-l-2 border-l-[color:var(--state-warning)]" : ""
+      }`}
+    >
+      <p className="font-semibold text-[color:var(--text-primary)] flex items-center gap-1.5">
+        {trains && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[color:var(--state-warning)]" aria-hidden="true" />}
+        <span>{trains ? "Free-tier prompts may be used for training" : policy?.trainsOnFreeTier === "no-training" ? "Not used for training by default" : "Data policy not confirmed"}</span>
+      </p>
       <p className="mt-0.5 text-[color:var(--text-secondary)]">{policy?.note ?? `We have not confirmed how ${spec.name} handles prompts on its free tier. Check its terms before sending unpublished work.`}</p>
       {onChange && policy?.trainsOnFreeTier !== "no-training" && (
         <label className="mt-2 flex items-start gap-2 text-[color:var(--text-secondary)] cursor-pointer">
@@ -461,21 +481,20 @@ function DataPolicy({ spec, privateTier, onChange }: { spec: CloudProviderSpec; 
   );
 }
 
-/** The five facts the request asked to be stated explicitly for every provider. */
-function FactRow({ facts, tier, connected }: { facts: ReturnType<typeof providerAccessFacts>; tier: ConnectionTier; connected: boolean }) {
-  const chips: Array<{ label: string; tone: "good" | "warn" | "neutral" }> = [
-    { label: facts.costLabel, tone: facts.usableWithoutPaying ? "good" : facts.costLabel === "Paid" ? "warn" : "neutral" },
-    { label: "Bring your own key", tone: "neutral" },
-    { label: facts.requiresApiKey ? "API key required" : "No API key needed", tone: "neutral" },
-    { label: facts.requiresRegistration ? "Account required" : "No account needed", tone: "neutral" },
-    { label: facts.usageLimits ? "Has usage limits" : "No published limit", tone: facts.usageLimits ? "warn" : "neutral" },
-    { label: connected ? "Connected" : "Not connected", tone: connected ? "good" : "neutral" },
+/** Uniform monochrome metadata pills so status/warning colors stay meaningful rather than noisy. */
+function FactRow({ facts }: { facts: ReturnType<typeof providerAccessFacts> }) {
+  const labels = [
+    facts.costLabel,
+    "Bring your own key",
+    facts.requiresApiKey ? "API key required" : "No API key needed",
+    facts.requiresRegistration ? "Account required" : "No account needed",
+    facts.usageLimits ? "Has usage limits" : "No published limit",
   ];
   return (
     <ul className="flex flex-wrap gap-1.5">
-      {chips.map((c) => (
-        <li key={c.label}>
-          <Chip tone={c.tone}>{c.label}</Chip>
+      {labels.map((label) => (
+        <li key={label}>
+          <Chip tone="neutral">{label}</Chip>
         </li>
       ))}
     </ul>
