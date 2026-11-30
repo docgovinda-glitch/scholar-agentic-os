@@ -648,7 +648,7 @@ export function registerAIRoutes(
           const enrichedWeb = await enrichTopSourcesWithFullText(searchResponse.results || [], effectivePrompt);
           citations = [...vaultMapped, ...enrichedWeb];
         }
-        citations = budgetSourcesForPrompt(citations);
+        citations = budgetSourcesForPrompt(citations, undefined, undefined, effectivePrompt);
         contextBlocks.push(`=== LIVE VERIFIED WEB, INSTITUTIONAL & SCHOLARLY SEARCH RESULTS ===\n${formatSearchResultsForPrompt(citations)}\n=== END OF SEARCH RESULTS ===`);
       } else if (isExplicitNormalChat && vaultSources.length > 0) {
         citations = vaultSources
@@ -670,7 +670,7 @@ export function registerAIRoutes(
         }
       }
       if (citations.length === 0 && normalizedPreRetrieved.length > 0) {
-        citations = budgetSourcesForPrompt(normalizedPreRetrieved);
+        citations = budgetSourcesForPrompt(normalizedPreRetrieved, undefined, undefined, effectivePrompt);
         contextBlocks.push(`=== VERIFIED SCHOLARLY & WEB EVIDENCE ===\n${formatSearchResultsForPrompt(citations)}\n=== END OF VERIFIED EVIDENCE ===`);
       }
 

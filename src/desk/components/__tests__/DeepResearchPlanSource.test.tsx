@@ -16,9 +16,20 @@ describe("DeepResearchWorkflowCard plan origin", () => {
     expect(screen.getByTestId("deep-research-plan-source")).toHaveTextContent(/not written by AI/);
   });
 
-  it("states the real report budget, not 100–300 sources", () => {
-    render(<DeepResearchWorkflowCard phase="plan_proposed" subQuestions={["How did X change?"]} onApprovePlan={vi.fn()} />);
-    expect(screen.getByText("Up to 40 sources go into the report")).toBeInTheDocument();
+  it("states the focused 22-source report budget and exposes Refine with AI when on starter plan", () => {
+    const onRefine = vi.fn();
+    render(
+      <DeepResearchWorkflowCard
+        phase="plan_proposed"
+        subQuestions={["How did X change?"]}
+        planSource="starter"
+        onRefineWithAi={onRefine}
+        onApprovePlan={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Up to 22 sources go into the report")).toBeInTheDocument();
     expect(screen.queryByText(/candidates retrieved/)).toBeNull();
+    screen.getByRole("button", { name: "Refine with AI" }).click();
+    expect(onRefine).toHaveBeenCalledTimes(1);
   });
 });

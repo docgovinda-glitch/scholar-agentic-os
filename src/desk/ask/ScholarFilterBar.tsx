@@ -20,20 +20,23 @@ const SCOPES: Array<{ id: SourceScope; label: string }> = [
   { id: "vault_only", label: "My Vault only" },
 ];
 
-const trigger = (on: boolean) =>
-  `inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 sm:min-h-8 ${
+const trigger = (on: boolean, deep = false) =>
+  `inline-flex min-h-10 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--research)] sm:min-h-8 ${
     on
-      ? "bg-sky-50 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200"
+      ? deep
+        ? "bg-[color:var(--research-subtle)] text-[color:var(--research)] ring-1 ring-[color:var(--research-border)]"
+        : "bg-neutral-900/5 text-neutral-900 ring-1 ring-neutral-300 dark:bg-white/15 dark:text-white dark:ring-white/20"
       : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
   }`;
 
 /** One toolbar filter: a button that shows the current choice and opens its options (a bottom sheet on phones). */
-function FilterMenu({ label, text, active, icon, testId, children, showText = false }: {
+function FilterMenu({ label, text, active, deep = false, icon, testId, children, showText = false }: {
   /** Show the current choice next to the icon on phones too (the options tray has room for it). */
   showText?: boolean;
   label: string;
   text: string;
   active: boolean;
+  deep?: boolean;
   icon: ReactNode;
   testId: string;
   children: (close: () => void) => ReactNode;
@@ -91,7 +94,7 @@ function FilterMenu({ label, text, active, icon, testId, children, showText = fa
         aria-expanded={open}
         title={label}
         onClick={() => setOpen((v) => !v)}
-        className={trigger(active)}
+        className={trigger(active, deep)}
       >
         {icon}
         {/* Phones show the icon only, so the composer keeps to two rows; the name stays for screen readers. */}
@@ -112,7 +115,7 @@ function Option({ selected, onClick, children }: { selected: boolean; onClick: (
       onClick={onClick}
       className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-xs font-medium text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/5 sm:min-h-8"
     >
-      <Check className={`h-3.5 w-3.5 shrink-0 ${selected ? "text-sky-600" : "opacity-0"}`} aria-hidden="true" />
+      <Check className={`h-3.5 w-3.5 shrink-0 ${selected ? "text-[color:var(--research)]" : "opacity-0"}`} aria-hidden="true" />
       {children}
     </button>
   );
@@ -174,7 +177,7 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
               // The full name; phones show its first word ("Quick", "Deep"), which it contains.
               aria-label={label}
               onClick={() => onModeChange(id)}
-              className={`min-h-9 cursor-pointer whitespace-nowrap rounded-full px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-sky-500 sm:min-h-7 ${
+              className={`min-h-9 cursor-pointer whitespace-nowrap rounded-full px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-[color:var(--research)] sm:min-h-7 ${
                 active
                   ? id === "deep_research"
                     ? // Deep Research wears its indigo, so the mode a question will run in is visible at a glance.
@@ -194,7 +197,7 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
 
       {showFilters && (
       <>
-      <FilterMenu showText={part === "filters"} label="Publication years" testId="scholar-year-filter" text={yearText(filters)} active={filters.yearPreset !== "any"} icon={<Calendar className="h-3.5 w-3.5" aria-hidden="true" />}>
+      <FilterMenu showText={part === "filters"} label="Publication years" testId="scholar-year-filter" text={yearText(filters)} active={filters.yearPreset !== "any"} deep={deep} icon={<Calendar className="h-3.5 w-3.5" aria-hidden="true" />}>
         {(close) => (
           <>
             {(["any", "2020-2026"] as const).map((preset) => (
@@ -224,7 +227,7 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
         )}
       </FilterMenu>
 
-      <FilterMenu showText={part === "filters"} label="Source filters" testId="scholar-source-filter" text={filters.scopes.length ? `Sources · ${filters.scopes.length}` : "Sources"} active={filters.scopes.length > 0} icon={<ListFilter className="h-3.5 w-3.5" aria-hidden="true" />}>
+      <FilterMenu showText={part === "filters"} label="Source filters" testId="scholar-source-filter" text={filters.scopes.length ? `Sources · ${filters.scopes.length}` : "Sources"} active={filters.scopes.length > 0} deep={deep} icon={<ListFilter className="h-3.5 w-3.5" aria-hidden="true" />}>
         {() =>
           SCOPES.map((s) => (
             <Option key={s.id} selected={filters.scopes.includes(s.id)} onClick={() => toggleScope(s.id)}>

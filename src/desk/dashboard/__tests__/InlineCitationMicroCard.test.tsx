@@ -123,4 +123,27 @@ describe("InlineCitationBadge & Academic Citation Micro-Card (Phase 2)", () => {
     expect(screen.getByText("[2]")).toBeInTheDocument();
     expect(screen.queryByText("[3]")).toBeNull();
   });
+
+  it("normalizes raw parenthetical citations containing nested-paren DOIs into interactive style citations", () => {
+    const cites = [
+      {
+        title: "SELECT outcomes across BMI groups",
+        authors: ["Tondt, J."],
+        year: 2026,
+        venue: "The Lancet",
+        url: "https://doi.org/10.1016/s0140-6736(26)00256-4",
+      },
+    ];
+    render(
+      <div>
+        {renderFormattedGuideText(
+          "Sustained weight loss occurred across groups (Tondt, 2026, The Lancet, DOI: 10.1016/s0140-6736(26)00256-4).",
+          cites,
+          "ieee"
+        )}
+      </div>
+    );
+    expect(screen.getByText("[1]")).toBeInTheDocument();
+    expect(screen.queryByText(/DOI: 10\.1016/)).toBeNull();
+  });
 });
