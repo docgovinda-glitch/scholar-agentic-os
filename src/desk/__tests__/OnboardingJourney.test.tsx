@@ -226,7 +226,7 @@ describe("the canonical first-login journey", () => {
     const keyInput = await screen.findByPlaceholderText(/Paste your key/i);
     fireEvent.change(keyInput, { target: { value: "sk-my-secret" } });
     fireEvent.blur(keyInput);
-    await screen.findByRole("combobox");
+    // No model picker — Scholar chooses the model automatically; go straight to connect.
     fireEvent.click(screen.getByRole("button", { name: /Test and connect/i }));
     await waitFor(() => expect(addConnection).toHaveBeenCalledWith("groq", "byok", 3));
 
