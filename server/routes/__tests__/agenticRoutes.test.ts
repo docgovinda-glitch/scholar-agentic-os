@@ -80,7 +80,7 @@ describe("Agentic Routes & Relational Table Persistence", () => {
     }
   });
 
-  it("POST /peer-review inserts into peer_review_critiques with strict lens validation", async () => {
+  it("POST /peer-review inserts five complete, distinct critiques", async () => {
     const projectId = await createProject();
 
     const fetchCalls: { url: string; body: any }[] = [];
@@ -97,20 +97,49 @@ describe("Agentic Routes & Relational Table Persistence", () => {
         llmResult: JSON.stringify({
           data: [
             {
+              id: "crit-ref-01",
+              referee: "Methodologist",
               lens: "Methodological Rigor",
+              section: "Methodology",
               feedback: "Sample size for decoherence tests needs expansion.",
               severity: "Moderate",
+              revisionDirective: "Expand the sample and justify its statistical power.",
             },
             {
-              // Test lens fallback when lens key is missing
-              category: "Evidence Synthesis",
+              id: "crit-ref-02",
+              referee: "Domain Specialist",
+              lens: "Evidence Synthesis",
+              section: "Literature Review",
               feedback: "Missing comparative analysis with lattice-based schemes.",
               severity: "Major",
+              revisionDirective: "Add a comparison with relevant lattice-based work.",
             },
             {
-              // Test missing lens & category fallback to default academic lens
-              feedback: "Proof of theorem 3 lacks boundary conditions.",
+              id: "crit-ref-03",
+              referee: "Biostatistician",
+              lens: "Quantitative Rigor",
+              section: "Results",
+              feedback: "The statistical assumptions and confidence intervals need clarification.",
               severity: "Critical",
+              revisionDirective: "Report assumptions and confidence intervals for each estimate.",
+            },
+            {
+              id: "crit-ref-04",
+              referee: "Synthesizer",
+              lens: "Cross-Source Synthesis",
+              section: "Discussion",
+              feedback: "Conflicting source claims need to be reconciled in the discussion.",
+              severity: "Moderate",
+              revisionDirective: "Explain why the cited sources differ and resolve the conflict.",
+            },
+            {
+              id: "crit-ref-05",
+              referee: "Formal Editor",
+              lens: "Scholarly Voice",
+              section: "Manuscript-wide",
+              feedback: "Terminology and spelling need consistent treatment throughout the manuscript.",
+              severity: "Minor",
+              revisionDirective: "Standardize terminology and apply the selected spelling convention.",
             },
           ],
         }),
@@ -119,7 +148,7 @@ describe("Agentic Routes & Relational Table Persistence", () => {
     expect(res.status).toBe(200);
 
     const critiqueInserts = fetchCalls.filter((c) => c.url.includes("peer_review_critiques"));
-    expect(critiqueInserts.length).toBe(3);
+    expect(critiqueInserts.length).toBe(5);
 
     // Item 1: standard lens
     expect(critiqueInserts[0].body).toMatchObject({
@@ -129,7 +158,7 @@ describe("Agentic Routes & Relational Table Persistence", () => {
       severity: "Moderate",
     });
 
-    // Item 2: resolved from category
+    // Item 2: explicit domain review lens
     expect(critiqueInserts[1].body).toMatchObject({
       project_id: projectId,
       lens: "Evidence Synthesis",
@@ -137,11 +166,11 @@ describe("Agentic Routes & Relational Table Persistence", () => {
       severity: "Major",
     });
 
-    // Item 3: default academic lens fallback (never null/undefined)
+    // Item 3: explicit quantitative review lens
     expect(critiqueInserts[2].body).toMatchObject({
       project_id: projectId,
-      lens: "Methodological Rigor",
-      feedback: "Proof of theorem 3 lacks boundary conditions.",
+      lens: "Quantitative Rigor",
+      feedback: "The statistical assumptions and confidence intervals need clarification.",
       severity: "Critical",
     });
   });
