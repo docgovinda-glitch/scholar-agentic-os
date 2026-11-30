@@ -61,8 +61,8 @@ test("without the user's AI, the Coursework copilot asks for it instead of sendi
   await withProject(page, "OT-01", { title: "E2E no-AI coursework", assignment_question: "Discuss group work." }, async (id) => {
     const before = await stubCalls();
     const res = await api(page, "POST", `/api/projects/${id}/assignment/copilot-chat`, { phase: "understand", message: "What do the marking criteria mean?" });
-    expect(res.status).toBe(426);
-    expect(res.json?.requireFrontendLLM).toBe(true);
+    expect(res.status).toBe(400);
+    expect(res.json?.code).toBe("ai_provider_required");
     expect(res.text).not.toContain(MARKER);
     expect(await stubCalls()).toBe(before);
   });

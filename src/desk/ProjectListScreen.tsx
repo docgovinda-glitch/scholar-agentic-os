@@ -1425,7 +1425,8 @@ export default function ProjectListScreen({
     };
 
     const priorThreadMessages = baseMessagesOverride !== undefined ? baseMessagesOverride : guideMessages;
-    setGuideMessages([...priorThreadMessages, userMsg]);
+    // When starting an approved Deep Research plan, the user's question bubble is already in priorThreadMessages.
+    setGuideMessages(approvedSubQuestionsOverride ? priorThreadMessages : [...priorThreadMessages, userMsg]);
     if (isSidebarDirect) {
       setGuideInput("");
       setSidebarAttachments([]);

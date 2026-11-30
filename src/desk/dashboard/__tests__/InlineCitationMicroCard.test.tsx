@@ -92,4 +92,35 @@ describe("InlineCitationBadge & Academic Citation Micro-Card (Phase 2)", () => {
     expect(screen.getByTestId("citation-no-passage")).toBeInTheDocument();
     expect(screen.queryByTestId("citation-supporting-passage")).toBeNull();
   });
+
+  it("classifies preprints (e.g., Polygence / Qeios) as Preprint (Not Peer-Reviewed), never Peer Reviewed", () => {
+    const preprintCite = {
+      title: "Combination of mRNA Vaccines and Immune Checkpoint Inhibitors for Cancer Treatment",
+      authors: ["Zhu, Claire S."],
+      year: 2023,
+      venue: "Doi",
+      url: "https://doi.org/10.58445/rars.403",
+      snippet: "Preprint / Version 1 Combination of mRNA Vaccines",
+      sourceType: "scholarly" as const,
+    };
+    render(<InlineCitationBadge num={1} label="[1]" citation={preprintCite} />);
+    expect(screen.getByText("Preprint (Not Peer-Reviewed)")).toBeInTheDocument();
+    expect(screen.queryByText("Peer Reviewed")).toBeNull();
+  });
+
+  it("numbers out-of-order citations sequentially [1], [2] in numbered styles like IEEE", () => {
+    const cites = [
+      { title: "Paper One", authors: ["Alpha, A."], year: 2022, url: "https://doi.org/10.1000/1" },
+      { title: "Paper Two", authors: ["Beta, B."], year: 2023, url: "https://doi.org/10.1000/2" },
+      { title: "Paper Three", authors: ["Gamma, C."], year: 2024, url: "https://doi.org/10.1000/3" },
+    ];
+    render(
+      <div>
+        {renderFormattedGuideText("First claim [3] and second claim [1].", cites, "ieee")}
+      </div>
+    );
+    expect(screen.getByText("[1]")).toBeInTheDocument();
+    expect(screen.getByText("[2]")).toBeInTheDocument();
+    expect(screen.queryByText("[3]")).toBeNull();
+  });
 });
