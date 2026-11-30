@@ -56,7 +56,7 @@ describe("phone home: Ask Scholar first", () => {
     // The question box is pinned to the bottom of the screen, outside the Ask region.
     const promptBar = screen.getByTestId("main-prompt-bar-wrapper");
     expect(within(promptBar).getByRole("textbox", { name: /Research instructions/i })).toBeInTheDocument();
-    expect(await within(ask).findByTestId("mobile-ai-status")).toHaveTextContent("AI: Google Gemini");
+    expect(await within(ask).findByTestId("mobile-ai-status")).toHaveTextContent("Google Gemini");
 
     const workspacesBtn = screen.getByRole("button", { name: "Academic Workspaces" });
     expect(workspacesBtn).toBeInTheDocument();
@@ -207,14 +207,14 @@ describe("phone home: Ask Scholar first", () => {
       expect(await screen.findByRole("button", { name: "Back" })).toBeInTheDocument();
     });
 
-    it("on larger screens, closing the chat shows the normal landing with a Resume row", async () => {
+    it("on larger screens, closing the chat shows the normal landing", async () => {
       device.isMobile = false;
       renderHome();
       const box = screen.getAllByRole("textbox", { name: /Research instructions/i })[0];
       fireEvent.change(box, { target: { value: "What is a literature review?" } });
       fireEvent.submit(box.closest("form")!);
       fireEvent.click(await screen.findByRole("button", { name: "Close Assistant" }));
-      expect(await screen.findByTestId("mobile-resume-chat")).toHaveTextContent("What is a literature review?");
+      expect(screen.queryByTestId("mobile-resume-chat")).toBeNull();
       expect(screen.getByText("Where will your research begin?")).toBeInTheDocument();
       expect(screen.queryByText("Ask Scholar Copilot Active")).toBeNull();
     });

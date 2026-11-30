@@ -291,8 +291,8 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
     fireEvent.click(aiAccessBtn);
     expect(onOpenAiAccess).toHaveBeenCalled();
 
-    const askScholarBtn = within(aside!).getByRole("button", { name: /Ask Scholar/i });
-    expect(askScholarBtn).toBeInTheDocument();
+    const chatsTab = within(aside!).getByRole("tab", { name: "Chats" });
+    expect(chatsTab).toBeInTheDocument();
 
     // Projects section contains real user projects
     expect(await within(aside!).findByRole("heading", { name: "Projects" })).toBeInTheDocument();
@@ -711,13 +711,12 @@ describe("minimal website assistant", () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(toggleBtn);
 
-    // Assistant container exists in the slide-in sidebar with clean header and single one-liner above the 4 cards
+    // Assistant container exists with clean header and single one-liner above the cards
     const assistantHeading = await screen.findByRole("heading", { name: "Ask Scholar" });
     expect(assistantHeading).toBeInTheDocument();
-    expect(screen.getAllByText("Ask Scholar").length).toBeGreaterThanOrEqual(2); // Header and bottom status bar
     expect(screen.getByRole("heading", { name: "Where will your research begin?" })).toBeInTheDocument();
 
     // Clean pill-shaped input and Send button
@@ -755,7 +754,7 @@ describe("minimal website assistant", () => {
 
     renderScreen(<ProjectListScreen onOpen={onOpen} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -783,7 +782,7 @@ describe("minimal website assistant", () => {
     browserCompleter.mockResolvedValueOnce({ text: "A browser-side answer about essay structure." });
 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
-    fireEvent.click(screen.getByRole("button", { name: /^Ask Scholar$/i }));
+    fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
     fireEvent.change(screen.getByPlaceholderText(/Ask a research question/i), { target: { value: "write an essay on biology" } });
     fireEvent.click(screen.getByRole("button", { name: "Send question" }));
 
@@ -797,7 +796,7 @@ describe("minimal website assistant", () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -810,7 +809,7 @@ describe("minimal website assistant", () => {
 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -829,7 +828,7 @@ describe("minimal website assistant", () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail={null} />);
 
-    const toggleBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -848,7 +847,7 @@ describe("minimal website assistant", () => {
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Sidebar open: its own Ask Scholar item is the one entry; no duplicate in the top bar.
-    expect(screen.getByRole("button", { name: /^Ask Scholar$/i })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Chats" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ask Scholar panel/i })).not.toBeInTheDocument();
 
     // Collapse the sidebar: the top-bar button stands in for it.
@@ -863,22 +862,22 @@ describe("minimal website assistant", () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
-    // 1. Find Ask Scholar button in left sidebar
-    const askScholarBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
-    expect(askScholarBtn).toBeInTheDocument();
+    // 1. Find Chats tab in left sidebar
+    const chatsTab = screen.getByRole("tab", { name: "Chats" });
+    expect(chatsTab).toBeInTheDocument();
 
-    // 2. Click once to open
-    fireEvent.click(askScholarBtn);
+    // 2. Click Chats tab to open Ask Scholar
+    fireEvent.click(chatsTab);
     expect(await screen.findByRole("heading", { name: "Ask Scholar" })).toBeInTheDocument();
 
-    // 3. Click again to close (bidirectional toggle fix)
-    fireEvent.click(askScholarBtn);
+    // 3. Click Projects tab to close Ask Scholar
+    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "Ask Scholar" })).not.toBeInTheDocument();
     });
 
-    // 4. Click once more to reopen
-    fireEvent.click(askScholarBtn);
+    // 4. Click Chats tab again to reopen
+    fireEvent.click(chatsTab);
     expect(await screen.findByRole("heading", { name: "Ask Scholar" })).toBeInTheDocument();
   });
 });
@@ -1211,7 +1210,7 @@ describe("prompt isolation & rich markdown rendering", () => {
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Open the sidebar
-    const toggleBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(toggleBtn);
 
     const mainTextarea = screen.getByPlaceholderText(/Ask a question, paste your brief, or drop files/i) as HTMLTextAreaElement;

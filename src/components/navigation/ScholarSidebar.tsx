@@ -339,10 +339,12 @@ export default function ScholarSidebar({
               <Sliders className={navIcon} aria-hidden="true" />
               <span>AI Access</span>
             </button>
-            <button type="button" onClick={onOpenAskScholar} aria-expanded={askScholarExpanded} className={navClass(Boolean(askScholarExpanded))}>
-              <Lightbulb className={navIcon} aria-hidden="true" />
-              <span>Ask Scholar</span>
-            </button>
+            {!showTabs && (
+              <button type="button" onClick={onOpenAskScholar} aria-expanded={askScholarExpanded} className={navClass(Boolean(askScholarExpanded))}>
+                <Lightbulb className={navIcon} aria-hidden="true" />
+                <span>Ask Scholar</span>
+              </button>
+            )}
           </nav>
         )}
 
@@ -559,20 +561,15 @@ export default function ScholarSidebar({
         )}
       </div>
 
-      <div className="flex-shrink-0 p-3 border-t border-neutral-200 dark:border-white/10 flex flex-col gap-2 w-[260px] bg-white dark:bg-ink-750">
-        <div className="flex items-center justify-between gap-1.5">
-          {onOpenSettings && (
-            <button type="button" onClick={onOpenSettings} className="flex-1 flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-200 hover:bg-neutral-900/5 dark:hover:bg-white/5 transition-colors cursor-pointer text-left">
-              <Settings className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-              <span>Settings</span>
-            </button>
-          )}
+      <div className="flex-shrink-0 px-3 py-2.5 border-t border-neutral-200 dark:border-white/10 flex items-center justify-between gap-1.5 w-[260px] bg-white dark:bg-ink-750">
+        <div className="min-w-0 flex-1">{footer}</div>
+        <div className="flex items-center gap-0.5 flex-shrink-0">
           {/* A phone has its theme switch in the page header. */}
           {!isPhone && (
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg hover:bg-neutral-900/5 dark:hover:bg-white/5 cursor-pointer text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors border border-neutral-200 dark:border-white/10 flex-shrink-0"
+              className={iconButton}
               aria-label="Toggle theme"
               title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
             >
@@ -581,8 +578,18 @@ export default function ScholarSidebar({
               </span>
             </button>
           )}
+          {onOpenSettings && (
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className={iconButton}
+              aria-label="Settings"
+              title="Settings"
+            >
+              <Settings className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
-        {footer}
       </div>
     </aside>
   );
