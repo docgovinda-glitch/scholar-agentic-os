@@ -135,7 +135,7 @@ export function AskPromptBox({
       }}
       className={`relative flex w-full flex-col rounded-3xl border bg-white p-3 shadow-sm transition-all duration-200 dark:bg-ink-750 focus-within:shadow-md ${
         dragging
-          ? "border-blue-500 bg-blue-50/10 ring-2 ring-blue-500/20 dark:bg-blue-950/20"
+          ? "border-[color:var(--research)] bg-[color:var(--research-subtle)]/30 ring-2 ring-[color:var(--research-border)]"
           : "border-neutral-200/90 focus-within:border-neutral-300 dark:border-white/10 dark:focus-within:border-white/20"
       } ${className}`}
     >
@@ -150,10 +150,10 @@ export function AskPromptBox({
                 att.previewUrl ? (
                   <img src={att.previewUrl} alt="" className="h-4 w-4 rounded object-cover" />
                 ) : (
-                  <Paperclip className="h-3.5 w-3.5 text-blue-500" aria-hidden="true" />
+                  <Paperclip className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
                 )
               ) : (
-                <FileText className="h-3.5 w-3.5 text-amber-500" aria-hidden="true" />
+                <FileText className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
               )}
               <span className="max-w-[160px] truncate text-xs font-medium">{att.name}</span>
               <button
@@ -168,7 +168,7 @@ export function AskPromptBox({
           ))}
           {isUploading && (
             <span role="status" className="flex items-center gap-1.5 text-xs text-neutral-500">
-              <Loader2 className="h-3 w-3 animate-spin text-blue-500" aria-hidden="true" /> Reading file…
+              <Loader2 className="h-3 w-3 animate-spin text-[color:var(--research)]" aria-hidden="true" /> Reading file…
             </span>
           )}
         </div>
@@ -226,7 +226,7 @@ export function AskPromptBox({
             }`}
           >
             <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            {filtersActive && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-sky-500" aria-hidden="true" />}
+            {filtersActive && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[color:var(--research)]" aria-hidden="true" />}
           </button>
         )}
 

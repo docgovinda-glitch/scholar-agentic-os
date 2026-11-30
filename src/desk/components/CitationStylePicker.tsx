@@ -78,10 +78,10 @@ export default function CitationStylePicker({
                   setOpen(false);
                 }}
                 className={`w-full flex items-start gap-2 text-left px-2 py-1.5 rounded-lg cursor-pointer ${
-                  selected ? "bg-sky-50 dark:bg-sky-950/50" : "hover:bg-neutral-100 dark:hover:bg-white/5"
+                  selected ? "bg-neutral-100 dark:bg-white/10" : "hover:bg-neutral-100 dark:hover:bg-white/5"
                 }`}
               >
-                <Check className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${selected ? "text-sky-600" : "opacity-0"}`} aria-hidden="true" />
+                <Check className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${selected ? "text-[color:var(--research)]" : "opacity-0"}`} aria-hidden="true" />
                 <span className="min-w-0">
                   <span className="block text-xs font-semibold text-neutral-900 dark:text-neutral-100">{s.name}</span>
                   <span className="block text-xs text-neutral-500 dark:text-neutral-400">
@@ -106,7 +106,7 @@ export default function CitationStylePicker({
         aria-expanded={open}
         aria-label={`Referencing style: ${current.name}`}
         title="Referencing style for answers and source lists"
-        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-sky-500 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-8"
+        className="inline-flex min-h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--research)] dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-8"
       >
         <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>{current.shortLabel}</span>

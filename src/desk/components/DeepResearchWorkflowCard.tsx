@@ -40,15 +40,22 @@ export interface ProposedDeepResearchPlan {
   budgetLabel: string;
 }
 
+function shortSubject(question: string): string {
+  const trimmed = question.replace(/[?.,!]+$/, "").trim();
+  if (trimmed.length <= 56) return trimmed;
+  return trimmed.slice(0, 56).replace(/\s+\S*$/, "") + "…";
+}
+
 export function buildProposedDeepResearchPlan(question: string): ProposedDeepResearchPlan {
   const classification = classifyResearchPrompt(question, "deep_research");
   const variations = generateQueryVariations(question, classification);
+  const subject = shortSubject(question);
 
   const subQuestions = [
     variations[0] || question,
-    `${question} — theoretical framework and foundational literature`,
-    `${question} — empirical evidence, effect sizes, and comparative studies`,
-    `${question} — methodological limitations, conflicting findings, and open gaps`,
+    `Foundational context and mechanisms for ${subject}`,
+    `Empirical evidence, effect sizes, and comparative trials`,
+    `Methodological limits, conflicting findings, and open gaps`,
   ];
 
   return {
@@ -56,8 +63,8 @@ export function buildProposedDeepResearchPlan(question: string): ProposedDeepRes
     disciplineLabel: classification.disciplineProfile.label,
     subQuestions,
     sourceTypes: classification.disciplineProfile.preferredSourceTypes,
-    // What the server actually does (deepResearchEngine: DEEP_REPORT_MAX_SOURCES), not a target it never reaches.
-    budgetLabel: "Up to 40 sources go into the report",
+    // Matches deepResearchEngine DEEP_REPORT_MAX_SOURCES (focused budget cuts token waste).
+    budgetLabel: "Up to 22 sources go into the report",
   };
 }
 
@@ -82,12 +89,14 @@ export interface DeepResearchWorkflowCardProps {
   onCancel?: () => void;
   /** Who wrote the sub-questions shown: the model, the built-in starter, or the researcher. */
   planSource?: "loading" | "ai" | "starter" | "edited";
+  /** Optional on-demand trigger to refine starter questions with AI (avoids burning LLM tokens automatically). */
+  onRefineWithAi?: () => void;
 }
 
 const PLAN_SOURCE_NOTE: Record<NonNullable<DeepResearchWorkflowCardProps["planSource"]>, string> = {
-  loading: "Asking the AI for a research plan…",
+  loading: "Refining plan with AI…",
   ai: "Drafted by AI from your question. Edit before starting.",
-  starter: "Starter plan, not written by AI (no AI could draft one). Edit it to fit your question.",
+  starter: "Starter plan, not written by AI (0 tokens). Edit or refine with AI.",
   edited: "Your edited plan.",
 };
 
@@ -126,6 +135,7 @@ export function DeepResearchWorkflowCard({
   onApprovePlan,
   onCancel,
   planSource,
+  onRefineWithAi,
 }: DeepResearchWorkflowCardProps) {
   const effectiveState: DeepResearchWorkflowState = state || phase || "plan_proposed";
   const resolvedPlan: ProposedDeepResearchPlan =
@@ -266,9 +276,20 @@ export function DeepResearchWorkflowCard({
                 Questions to research
               </h4>
               {planSource && (
-                <p data-testid="deep-research-plan-source" role="status" className="text-xs text-[color:var(--text-muted)]">
-                  {PLAN_SOURCE_NOTE[planSource]}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p data-testid="deep-research-plan-source" role="status" className="text-xs text-[color:var(--text-muted)]">
+                    {PLAN_SOURCE_NOTE[planSource]}
+                  </p>
+                  {onRefineWithAi && (planSource === "starter" || planSource === "edited") && (
+                    <button
+                      type="button"
+                      onClick={onRefineWithAi}
+                      className="cursor-pointer text-xs font-medium text-[color:var(--research)] hover:underline"
+                    >
+                      Refine with AI
+                    </button>
+                  )}
+                </div>
               )}
             </div>
             <ol className="mt-2 space-y-2">

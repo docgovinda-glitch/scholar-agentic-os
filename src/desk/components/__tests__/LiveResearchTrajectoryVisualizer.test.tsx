@@ -72,5 +72,6 @@ describe("pipelineStepsFor", () => {
     expect(label("CRISPR gene therapy efficacy in patients")).toMatch(/PICO/);
     expect(label("Compare Wendt and Mearsheimer on regional security in East Asia")).not.toMatch(/PICO/);
     expect(RESEARCH_PIPELINE_STEPS.map((s) => s.short)).toEqual(["Plan", "Search", "Read", "Check", "Write"]);
+    expect(pipelineStepsFor("semaglutide trial", "search").map((s) => s.short)).toEqual(["Search", "Read", "Write"]);
   });
 });

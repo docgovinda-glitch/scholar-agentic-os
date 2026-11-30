@@ -323,20 +323,21 @@ export function InlineCitationBadge({
                 </span>
               )}
               <span
-                className={`px-1.5 py-0.5 rounded-full font-semibold text-xs border ${isPreprint
-                    ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200/60 dark:border-amber-800/40"
-                    : "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200/50 dark:border-indigo-800/40"
-                  }`}
+                className={`px-1.5 py-0.5 rounded-full font-medium text-xs border ${
+                  isPreprint
+                    ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-200/70 dark:border-amber-800/40 font-semibold"
+                    : "bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-300 border-neutral-200/80 dark:border-white/10"
+                }`}
               >
                 {isPreprint ? "Preprint (Not Peer-Reviewed)" : isPeerReviewed ? "Peer Reviewed" : sourceTypeBadge}
               </span>
               {citation.fullTextRead && (
-                <span data-testid="citation-full-text" className="px-1.5 py-0.5 rounded-full font-semibold bg-sky-50 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 border border-sky-200/50 dark:border-sky-800/40 text-xs">
+                <span data-testid="citation-full-text" className="px-1.5 py-0.5 rounded-full font-medium bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-300 border border-neutral-200/80 dark:border-white/10 text-xs">
                   Full text read
                 </span>
               )}
               {isOpenAccess && !citation.fullTextRead && (
-                <span className="px-1.5 py-0.5 rounded-full font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/50 dark:border-emerald-800/40 text-xs">
+                <span className="px-1.5 py-0.5 rounded-full font-medium bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-300 border border-neutral-200/80 dark:border-white/10 text-xs">
                   Open Access
                 </span>
               )}
@@ -410,7 +411,7 @@ export function InlineCitationBadge({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={(e) => e.stopPropagation()}
-                className="text-blue-600 dark:text-blue-400 hover:underline flex items-center gap-0.5 font-medium ml-auto"
+                className="text-[color:var(--research)] hover:underline flex items-center gap-0.5 font-medium ml-auto"
               >
                 <span>Read DOI</span>
                 <ExternalLink className="w-2.5 h-2.5" />
@@ -449,7 +450,11 @@ export function InlineCitationBadge({
           e.stopPropagation();
           scrollToReferenceEntry(num, messageId);
         }}
-        className="cursor-pointer font-medium text-[0.92em] text-blue-700 no-underline decoration-blue-300 underline-offset-2 transition-colors hover:underline dark:text-blue-300"
+        className={`cursor-pointer font-medium text-[0.92em] no-underline underline-offset-2 transition-colors hover:underline ${
+          isPreprint
+            ? "text-amber-700 dark:text-amber-300 decoration-amber-300"
+            : "text-[color:var(--research)] decoration-[color:var(--research-border)]"
+        }`}
         title={
           citation?.title
             ? `Source ${displayLabel}: ${citation.title}`
@@ -542,14 +547,26 @@ export function normalizeAuthorDateCitationsInProse(
 ): string {
   if (!text || !citations || citations.length === 0) return text;
 
-  const sourceMatchers = citations.map((cit, idx) => ({
-    num: idx + 1,
-    surname: extractPrimarySurname(cit),
-    year: cit.year ? String(cit.year).match(/\b(1[89]\d{2}|20\d{2})\b/)?.[1] || "" : "",
-  }));
+  const sourceMatchers = citations.map((cit, idx) => {
+    const rawDoi = cit.doi || (cit.url?.includes("doi.org/") ? cit.url.split("doi.org/")[1] : "");
+    return {
+      num: idx + 1,
+      surname: extractPrimarySurname(cit),
+      year: cit.year ? String(cit.year).match(/\b(1[89]\d{2}|20\d{2})\b/)?.[1] || "" : "",
+      doi: rawDoi.replace(/^https?:\/\/doi\.org\//i, "").trim().toLowerCase(),
+    };
+  });
+
+  // Normalize parenthetical raw citations containing a DOI that matches a retrieved source (even if the DOI itself contains parentheses).
+  let working = text.replace(/\([^()\n]*?(?:10\.\d{4,9}\/[^\n)]+(?:\([^\n)]*\)[^\n)]*)?)[^()\n]*\)/gi, (full) => {
+    const doiHit = full.match(/(10\.\d{4,9}\/[^\s,;)\]]+)/i)?.[1]?.replace(/[.,;]+$/, "").toLowerCase();
+    if (!doiHit) return full;
+    const match = sourceMatchers.find((m) => m.doi && (m.doi === doiHit || doiHit.startsWith(m.doi) || m.doi.startsWith(doiHit)));
+    return match ? `[${match.num}]` : full;
+  });
 
   // Replace parenthetical author-date / MLA / grouped citations: e.g. (Vaswani et al., 2017) or (Smith & Lee, 2023; Zhang, 2022)
-  return text.replace(/\(([^()\n]{2,140})\)/g, (fullMatch, inner: string) => {
+  return working.replace(/\(([^()\n]{2,140})\)/g, (fullMatch, inner: string) => {
     const trimmedInner = inner.trim();
 
     // Check Vancouver numeric parenthetical: e.g. "(1)" or "(1, 2)"
@@ -680,7 +697,7 @@ export function renderFormattedGuideText(
               href={linkUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 underline font-medium inline-flex items-center gap-0.5 mx-0.5 transition-colors"
+              className="text-[color:var(--research)] hover:opacity-80 underline font-medium inline-flex items-center gap-0.5 mx-0.5 transition-opacity"
               onClick={(e) => e.stopPropagation()}
             >
               <span>{linkTitle}</span>

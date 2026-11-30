@@ -1160,9 +1160,9 @@ describe("distinct academic format USPs & specs", () => {
 
     // Drag and drop interaction
     fireEvent.dragOver(promptForm);
-    expect(promptForm.className).toContain("border-blue-500");
+    expect(promptForm.className).toContain("border-[color:var(--research)]");
     fireEvent.dragLeave(promptForm);
-    expect(promptForm.className).not.toContain("border-blue-500");
+    expect(promptForm.className).not.toContain("border-[color:var(--research)]");
 
     const droppedFile = new File(["chart data"], "data_chart.png", { type: "image/png" });
     fireEvent.drop(promptForm, {

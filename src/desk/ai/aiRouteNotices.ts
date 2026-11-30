@@ -41,7 +41,8 @@ const DEDUPE_MS = 10_000;
 export function reportAiRoute(summary: AiRouteSummary, now = Date.now(), show = showAppToast): void {
   if (summary.answeredBy) lastAiAnswer.record(summary.answeredBy.label, summary.answeredBy.lane, summary.notices.some((n) => n.kind === "fallback"));
   const t = describeAiRoute(summary);
-  if (!t) return;
+  // Routine fallbacks when an answer already succeeded are recorded in lastAiAnswer; only pop-up actionable warnings.
+  if (!t || t.variant !== "warning") return;
   const last = recent.get(t.message);
   if (last !== undefined && now - last < DEDUPE_MS) return;
   recent.set(t.message, now);

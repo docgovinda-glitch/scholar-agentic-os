@@ -1260,7 +1260,7 @@ export default function ProjectListScreen({
     [userEmail, openAuth, askCitationStyle]
   );
 
-  const handleProposeDeepResearchPlan = useCallback((rawQuery: string) => {
+  const handleProposeDeepResearchPlan = useCallback((rawQuery: string, prePinnedSources?: WebsiteCitationItem[]) => {
     const query = rawQuery.trim();
     if (!query) return;
     const subQuestions = generateInitialDeepResearchPlan(query);
@@ -1270,44 +1270,49 @@ export default function ProjectListScreen({
       text: query,
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
     };
+    const pinnedPreview: PreviewSource[] = (prePinnedSources || []).map((c) => ({
+      title: c.title || "Untitled source",
+      url: c.url || (c.doi ? `https://doi.org/${c.doi}` : ""),
+      doi: c.doi,
+      snippet: c.snippet || "",
+      authors: Array.isArray(c.authors) ? c.authors : c.author ? [c.author] : undefined,
+      year: c.year,
+      publicationDate: c.publicationDate,
+      venue: c.venue || c.journal,
+      journal: c.journal,
+      openAccessUrl: c.openAccessUrl,
+      sourceType: c.sourceType,
+      choice: "pinned",
+    }));
     const planMsg: WebsiteAssistantMessage = {
       id: `assistant-plan-${Date.now()}`,
       sender: "assistant",
-      text: `Here is a plan for researching this. Edit the questions if you like, then start.`,
+      text: "Review the research plan below, edit any angle, or start.",
       timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       mode: "deep-research",
       originatingQuestion: query,
       deepResearchState: {
         phase: "plan_proposed",
         subQuestions,
-        planSource: "loading",
+        // Instant deterministic starter plan (0 AI tokens); user can optionally refine with AI.
+        planSource: "starter",
+        previewStatus: "loading",
+        previewSources: pinnedPreview,
       },
     };
-    planMsg.deepResearchState = { ...planMsg.deepResearchState!, previewStatus: "loading", previewSources: [] };
     setGuideMessages((prev) => [...prev, userMsg, planMsg]);
     setGuideInput("");
     const patchPreview = (patch: Partial<NonNullable<WebsiteAssistantMessage["deepResearchState"]>>) =>
       setGuideMessages((prev) =>
         prev.map((m) => (m.id === planMsg.id && m.deepResearchState ? { ...m, deepResearchState: { ...m.deepResearchState, ...patch } } : m))
       );
-    // The model's own plan replaces the starter plan, unless the researcher has already edited it.
-    void fetchDeepResearchPlan(query).then((aiPlan) =>
-      setGuideMessages((prev) =>
-        prev.map((m) => {
-          if (m.id !== planMsg.id || !m.deepResearchState || m.deepResearchState.phase !== "plan_proposed") return m;
-          const untouched = m.deepResearchState.subQuestions.join("\n") === subQuestions.join("\n");
-          return aiPlan.fromModel && untouched
-            ? { ...m, deepResearchState: { ...m.deepResearchState, subQuestions: aiPlan.subQuestions, planSource: "ai" } }
-            : { ...m, deepResearchState: { ...m.deepResearchState, planSource: untouched ? "starter" : "edited" } };
-        })
-      )
-    );
     // A preview of likely sources, so the researcher can pin or exclude before the run.
     void executeLiveSearch(query, { discipline: askUserSettings.preferredDiscipline, filters: askFilters, limit: 12 })
-      .then((found) =>
-        patchPreview({
-          previewStatus: "ready",
-          previewSources: found.map((f) => ({
+      .then((found) => {
+        const seenUrls = new Set(pinnedPreview.map((p) => (p.doi || p.url || p.title).toLowerCase()));
+        const discovered: PreviewSource[] = found
+          .filter((f) => !seenUrls.has((f.doi || f.url || f.title || "").toLowerCase()))
+          .map((f) => ({
             title: f.title,
             url: f.url,
             doi: f.doi,
@@ -1320,11 +1325,44 @@ export default function ProjectListScreen({
             openAccessUrl: f.openAccessUrl,
             source: f.source,
             sourceType: f.sourceType,
-          })),
-        })
-      )
-      .catch(() => patchPreview({ previewStatus: "failed" }));
+          }));
+        patchPreview({
+          previewStatus: "ready",
+          previewSources: [...pinnedPreview, ...discovered],
+        });
+      })
+      .catch(() => patchPreview({ previewStatus: pinnedPreview.length > 0 ? "ready" : "failed" }));
   }, [askFilters, askUserSettings.preferredDiscipline]);
+
+  const handleRefineDeepResearchPlan = useCallback((planMsgId: string, query: string) => {
+    setGuideMessages((prev) =>
+      prev.map((m) =>
+        m.id === planMsgId && m.deepResearchState && m.deepResearchState.phase === "plan_proposed"
+          ? { ...m, deepResearchState: { ...m.deepResearchState, planSource: "loading" } }
+          : m
+      )
+    );
+    void fetchDeepResearchPlan(query)
+      .then((aiPlan) =>
+        setGuideMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== planMsgId || !m.deepResearchState || m.deepResearchState.phase !== "plan_proposed") return m;
+            return aiPlan.fromModel && aiPlan.subQuestions.length > 0
+              ? { ...m, deepResearchState: { ...m.deepResearchState, subQuestions: aiPlan.subQuestions, planSource: "ai" } }
+              : { ...m, deepResearchState: { ...m.deepResearchState, planSource: "starter" } };
+          })
+        )
+      )
+      .catch(() =>
+        setGuideMessages((prev) =>
+          prev.map((m) =>
+            m.id === planMsgId && m.deepResearchState
+              ? { ...m, deepResearchState: { ...m.deepResearchState, planSource: "starter" } }
+              : m
+          )
+        )
+      );
+  }, []);
 
   const handleApproveDeepResearchPlan = useCallback(
     async (planMsgId: string, approvedSubQuestions: string[]) => {
@@ -1572,8 +1610,10 @@ export default function ProjectListScreen({
               vaultSources: selectedVaultSources,
               onStageUpdate: (update) => {
                 if (!askAbortRef.current) {
+                  const stageNum = update?.stage?.stageNumber ?? 0;
+                  const isWrite = stageNum >= 6 || /writing|synthesiz/i.test(update?.status || "");
                   if (update?.status) {
-                    setAskPhase({ step: "searching", detail: update.status });
+                    setAskPhase({ step: isWrite ? "writing" : "searching", detail: update.status });
                   }
                   if (update?.stage) {
                     setActiveResearchStage(update.stage);
@@ -1582,6 +1622,7 @@ export default function ProjectListScreen({
               },
               onChunk: (chunk) => {
                 if (!askAbortRef.current) {
+                  setAskPhase((prev) => (prev?.step === "writing" ? prev : { ...(prev || {}), step: "writing" }));
                   setStreamingGuideText((prev) => prev + chunk);
                 }
               },
@@ -3322,8 +3363,8 @@ export default function ProjectListScreen({
                           )}
 
                           {/* Deep Research Explicit State Machine (Section 12) */}
-                          {/* Once the report is written, the plan message steps back: the report ends with "How this was researched". */}
-                          {msg.deepResearchState && !(isResearchPlanMessage(msg) && msg.deepResearchState.phase === "report_ready") && (
+                          {/* Once research starts, LiveResearchTrajectoryVisualizer takes over cleanly without stacking two cards. */}
+                          {msg.deepResearchState && !(isResearchPlanMessage(msg) && msg.deepResearchState.phase !== "plan_proposed") && (
                             <DeepResearchWorkflowCard
                               key={`${msg.id}-${msg.deepResearchState.planSource === "ai" ? "ai" : "plan"}`}
                               planSource={msg.deepResearchState.planSource}
@@ -3331,6 +3372,11 @@ export default function ProjectListScreen({
                               subQuestions={msg.deepResearchState.subQuestions}
                               previewSources={msg.deepResearchState.previewSources}
                               previewStatus={msg.deepResearchState.previewStatus}
+                              onRefineWithAi={
+                                msg.originatingQuestion
+                                  ? () => handleRefineDeepResearchPlan(msg.id, msg.originatingQuestion!)
+                                  : undefined
+                              }
                               onSetSourceChoice={(idx, choice) =>
                                 setGuideMessages((prev) =>
                                   prev.map((m) =>
@@ -3530,17 +3576,43 @@ export default function ProjectListScreen({
                             />
                           )}
 
-                          {msg.sender === "assistant" && !msg.error && msg.kind !== "help" && msg.id !== "init" && msg.id !== "reset-assistant" && !isPendingResearchPlan(msg) && (
-                            <p className="mt-1.5 hidden px-1 text-xs text-neutral-400 sm:block">
-                              {[
-                                msg.mode === "deep-research" ? "Deep research" : null,
-                                `${msg.wordCount || msg.text.trim().split(/\s+/).filter(Boolean).length} words`,
-                                msg.provider || null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                          )}
+                          {msg.sender === "assistant" && !msg.error && msg.kind !== "help" && msg.id !== "init" && msg.id !== "reset-assistant" && !isPendingResearchPlan(msg) && (() => {
+                            const mi = guideMessages.findIndex((m) => m.id === msg.id);
+                            const precedingUser =
+                              mi > 0
+                                ? guideMessages.slice(0, mi).filter((m) => m.sender === "user").slice(-1)[0]
+                                : guideMessages.filter((m) => m.sender === "user").slice(-1)[0];
+                            const cleanProvider = msg.provider
+                              ? msg.provider.replace(/:free\b/gi, "").replace(/\s+key$/i, "")
+                              : null;
+                            const wordLabel = `${msg.wordCount || msg.text.trim().split(/\s+/).filter(Boolean).length} words`;
+                            return (
+                              <div className="mt-1.5 hidden flex-wrap items-center gap-x-2 gap-y-1 px-1 text-xs text-neutral-400 sm:flex">
+                                <span title={msg.provider || undefined}>
+                                  {[msg.mode === "deep-research" ? "Deep research" : null, wordLabel, cleanProvider]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
+                                {msg.mode !== "deep-research" && precedingUser && !isGuideThinking && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSidebarAiMode("deep_research");
+                                      handleProposeDeepResearchPlan(
+                                        precedingUser.text,
+                                        msg.citations && msg.citations.length > 0
+                                          ? msg.citations
+                                          : liveSourcesAsCitations(msg.liveSources) || []
+                                      );
+                                    }}
+                                    className="cursor-pointer font-medium text-[color:var(--research)] hover:underline"
+                                  >
+                                    Go deeper →
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })()}
 
                           {/* Quick Action Deep-Links */}
                           {msg.action && (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { ASK_QUICK_MAX_SOURCES, budgetSourcesForPrompt, excerpt } from "../askBudget";
+import { ASK_QUICK_MAX_SOURCES, budgetSourcesForPrompt, excerpt, extractKeyEvidenceSentences } from "../askBudget";
 import { platformFactsFor, buildAskSearchPrompt, buildAskGeneralPrompt, PLATFORM_FACTS } from "../askPrompts";
 
 describe("Ask token budget", () => {
@@ -27,5 +27,15 @@ describe("Ask token budget", () => {
     expect(platformFactsFor("How do I connect my API key in Scholar Core?")).toBe(PLATFORM_FACTS);
     expect(platformFactsFor("What is Knowledge Vault?")).toBe(PLATFORM_FACTS);
     expect(platformFactsFor("Does social media increase polarisation?")).toBe("");
+  });
+
+  it("prefers quantitative finding sentences over Background boilerplate when budgeting for a query", () => {
+    const abstractText =
+      "Background: Cardiovascular disease remains the leading global cause of mortality among patients with elevated BMI and metabolic dysfunction across multiple decades of observational follow-up and clinical registries worldwide. " +
+      "Methods: We conducted an international double-blind study across several medical centers over multiple consecutive years of clinical monitoring. " +
+      "Results: Semaglutide showed a 20% reduction in major adverse cardiovascular events in 17,604 adults.";
+    const extracted = extractKeyEvidenceSentences(abstractText, "SELECT cardiovascular outcomes semaglutide", 220);
+    expect(extracted).toContain("20% reduction");
+    expect(extracted).not.toMatch(/^Background:/);
   });
 });

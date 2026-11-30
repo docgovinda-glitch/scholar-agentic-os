@@ -22,8 +22,17 @@ export const RESEARCH_PIPELINE_STEPS: ResearchStageStep[] = [
   { id: "synthesis", short: "Write", label: "Write the report", detail: "A cited report from the sources, each claim traced to them", icon: PenLine },
 ];
 
+/** Quick Scholar runs Search → Read → Write (no separate Plan or Cross-Check pass). */
+export const QUICK_PIPELINE_STEPS: ResearchStageStep[] = [
+  RESEARCH_PIPELINE_STEPS[1],
+  RESEARCH_PIPELINE_STEPS[2],
+  RESEARCH_PIPELINE_STEPS[4],
+];
+
 /** The steps with the checking step named for the question's discipline (PICO only for clinical work). */
-export function pipelineStepsFor(query?: string): ResearchStageStep[] {
+export function pipelineStepsFor(query?: string, mode: string = "deep-research"): ResearchStageStep[] {
+  const deep = mode === "deep-research" || mode === "deep_research";
+  if (!deep) return QUICK_PIPELINE_STEPS;
   if (!query?.trim()) return RESEARCH_PIPELINE_STEPS;
   const framework = frameworkForDiscipline(classifyResearchPrompt(query).discipline);
   return RESEARCH_PIPELINE_STEPS.map((step) =>
@@ -33,6 +42,7 @@ export function pipelineStepsFor(query?: string): ResearchStageStep[] {
 
 /** Server stage 1-7 → the step shown: plan, search, read, check (cross-check and the follow-up search), write. */
 const STAGE_TO_STEP = [0, 0, 1, 2, 3, 3, 4, 4];
+const QUICK_STAGE_TO_STEP = [0, 0, 0, 1, 1, 1, 2, 2];
 
 /** "Stage 2/7: Discovering sources…" → "Discovering sources…": the step row already says where the run is. */
 const plainDetail = (text?: string) => (text || "").replace(/^Stage\s*\d+\s*\/\s*\d+\s*:\s*/i, "").trim();
@@ -72,7 +82,7 @@ export const LiveResearchTrajectoryVisualizer: React.FC<LiveResearchTrajectoryVi
   const [isExpanded, setIsExpanded] = useState<boolean>(defaultExpanded);
   const [secondsElapsed, setSecondsElapsed] = useState<number>(0);
   const deep = mode === "deep-research" || mode === "deep_research";
-  const steps = pipelineStepsFor(query);
+  const steps = pipelineStepsFor(query, mode);
 
   // Elapsed time only: it is shown as a clock and never moves the steps (those follow the server's stages).
   useEffect(() => {
@@ -81,13 +91,14 @@ export const LiveResearchTrajectoryVisualizer: React.FC<LiveResearchTrajectoryVi
     return () => clearInterval(interval);
   }, [isLive]);
 
+  const stepMap = deep ? STAGE_TO_STEP : QUICK_STAGE_TO_STEP;
   const stepIndex =
     activeStage?.stageNumber && activeStage.stageNumber > 0
-      ? STAGE_TO_STEP[Math.min(STAGE_TO_STEP.length - 1, activeStage.stageNumber)]
+      ? stepMap[Math.min(stepMap.length - 1, activeStage.stageNumber)]
       : currentStep === "writing"
-        ? 4
+        ? (deep ? 4 : 2)
         : currentStep === "searching"
-          ? 1
+          ? (deep ? 1 : 0)
           : 0;
 
   // Deep Research wears its indigo; a quick answer's search stays neutral.
@@ -134,7 +145,7 @@ export const LiveResearchTrajectoryVisualizer: React.FC<LiveResearchTrajectoryVi
           )}
         </div>
 
-        <ol aria-label="Research steps" className="mt-4 grid grid-cols-5 gap-1.5">
+        <ol aria-label="Research steps" className={`mt-4 grid gap-1.5 ${steps.length === 3 ? "grid-cols-3" : "grid-cols-5"}`}>
           {steps.map((step, idx) => {
             const done = idx < stepIndex;
             const current = idx === stepIndex;

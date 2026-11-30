@@ -44,3 +44,22 @@ describe("a report refused by a per-minute cap", () => {
   });
 });
 
+describe("extractStudyMetadataTag", () => {
+  it("extracts study design, sample size, and preprint status without calling an LLM", async () => {
+    const { extractStudyMetadataTag } = await import("../studyFacts.ts");
+    expect(
+      extractStudyMetadataTag({
+        title: "Clinical benefit in solid tumors: A meta-analysis",
+        snippet: "Overall, 984 patients across 32 trials were enrolled.",
+      })
+    ).toBe("Meta-analysis | N=984");
+    expect(
+      extractStudyMetadataTag({
+        title: "Combination therapy",
+        url: "https://doi.org/10.58445/rars.403",
+        snippet: "Preprint / Version 1 Cohort of 120 patients.",
+      })
+    ).toBe("Preprint (not peer-reviewed) | Cohort | N=120");
+  });
+});
+
