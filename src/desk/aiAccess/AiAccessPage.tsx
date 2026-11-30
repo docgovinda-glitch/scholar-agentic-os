@@ -245,7 +245,7 @@ export default function AiAccessPage({
                     ✕
                   </button>
                 </div>
-                <DetailPane access={access} providerId={openProvider} onBack={() => setOpenProvider(null)} />
+                <DetailPane access={access} providerId={openProvider} />
               </div>
             </div>
           )}
@@ -262,11 +262,9 @@ export default function AiAccessPage({
 function DetailPane({
   access,
   providerId,
-  onBack,
 }: {
   access: ReturnType<typeof useAiAccess>;
   providerId: string;
-  onBack: () => void;
 }) {
   const runner = getLocalRunner(providerId);
   const spec = getCloudProvider(providerId);
@@ -286,7 +284,6 @@ function DetailPane({
         onDisconnect={() => access.disconnect(providerId)}
         onSetModel={(m) => access.setModelFor(providerId, m)}
         onMakeDefault={() => access.setDefaultProvider(providerId)}
-        onBack={onBack}
       />
     );
   }
@@ -302,7 +299,6 @@ function DetailPane({
         onDisconnect={() => access.disconnect(providerId)}
         onSetModel={(m) => access.setModelFor(providerId, m)}
         onMakeDefault={() => access.setDefaultProvider(providerId)}
-        onBack={onBack}
         privateTier={access.settings.preferences[privateTierPref(providerId)] === "true"}
         onPrivateTierChange={(v) => void access.setPreference(privateTierPref(providerId), v ? "true" : "false")}
       />

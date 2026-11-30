@@ -50,7 +50,7 @@ export default function ProviderDetail({
   onDisconnect: () => Promise<void>;
   onSetModel: (model: string) => Promise<void>;
   onMakeDefault: () => Promise<void>;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const facts = providerAccessFacts(spec);
   const tier: ConnectionTier = tierProp ?? view.tier ?? "byok";
@@ -77,7 +77,7 @@ export default function ProviderDetail({
     const start = Date.now();
     try {
       const key = apiKey.trim() || (await readProviderKey(spec.id));
-      if (!key && spec.freeTier === "paid") {
+      if (!key) {
         setPingResult({
           ok: false,
           latencyMs: 0,
@@ -85,7 +85,7 @@ export default function ProviderDetail({
         });
         return;
       }
-      const check = await verifyProviderKey(spec.id, key || "", baseUrl.trim() || undefined);
+      const check = await verifyProviderKey(spec.id, key, baseUrl.trim() || undefined);
       const latencyMs = Date.now() - start;
       setPingResult(
         check.ok
@@ -188,13 +188,15 @@ export default function ProviderDetail({
 
   return (
     <div className="space-y-5">
-      <button
-        type="button"
-        onClick={onBack}
-        className="text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
-      >
-        ← Back
-      </button>
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          className="text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
+        >
+          ← Back
+        </button>
+      )}
 
       <header className="flex items-start gap-3">
         <span aria-hidden className="text-2xl leading-none" style={{ color: spec.color }}>
@@ -211,15 +213,29 @@ export default function ProviderDetail({
       <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
 
       {view.connected ? (
-        <section className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] p-4">
-          <p className="text-sm font-medium text-[color:var(--state-success)]">
-            Connected{view.selectedModel && view.selectedModel !== "auto" ? ` · ${view.selectedModel} for every task` : " · model chosen for each task"}
-          </p>
-          <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
-            {view.hasKeyOnDevice
-              ? "Your key is saved to your account, encrypted, and works on every device you sign in on."
-              : "Your key has not reached this device yet. It arrives when you sign in here; if it does not, paste it again below."}
-          </p>
+        <section className="rounded-[var(--radius-md)] border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] p-3.5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-[color:var(--state-success)]">
+              Connected{view.selectedModel && view.selectedModel !== "auto" ? ` · ${view.selectedModel}` : " · automatic per task"}
+            </p>
+            <p className="mt-0.5 text-xs text-[color:var(--text-secondary)]">
+              {view.hasKeyOnDevice
+                ? "Encrypted and synced to your account."
+                : "Not on this device yet — paste below if needed."}
+            </p>
+          </div>
+          {view.selectedModel && view.selectedModel !== "auto" && (
+            <button
+              type="button"
+              onClick={() => {
+                setModel("");
+                void onSetModel("");
+              }}
+              className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+            >
+              Use automatic
+            </button>
+          )}
         </section>
       ) : null}
 
@@ -251,14 +267,13 @@ export default function ProviderDetail({
                 void handleRefreshModels();
               }
             }}
-            placeholder={view.hasKeyOnDevice ? "A key is already saved — paste a new one to replace it" : "Paste your key"}
+            placeholder={view.hasKeyOnDevice ? "Key saved — paste a new one to replace" : "Paste your key"}
             autoComplete="off"
             spellCheck={false}
             className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
           />
           <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-            Saved to your account, encrypted with a key held only by our server, so it works on every device you sign in on.
-            Removing this provider deletes it from your account and your devices.
+            Encrypted and saved to your account.
           </p>
           {spec.requiresCustomBaseUrl && (
             <div className="mt-3">
@@ -283,12 +298,10 @@ export default function ProviderDetail({
 
         <Step n={3} title="Model (optional)">
           <p className="mb-2 text-xs text-[color:var(--text-secondary)]">
-            You don't need to pick one. Scholar chooses for each task from the models your key can use: a fast
-            model for quick answers and slide copy, a stronger one for drafting and research, and another if one
-            is busy or out of allowance. Pick a model only to use that one everywhere.
+            Scholar picks the best model per task automatically and switches if one hits a limit.
           </p>
           <details open={Boolean(model) || Boolean(found?.needsModel)}>
-          <summary className="cursor-pointer text-xs font-medium text-[color:var(--text-primary)] mb-1.5">Choose a model myself</summary>
+          <summary className="cursor-pointer text-xs font-medium text-[color:var(--text-primary)] mb-1.5">Advanced: pin a specific model</summary>
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs text-[color:var(--text-muted)]">
               {liveModels.length > 0 ? `${liveModels.length} models, listed by ${spec.name} for your key` : "Models are listed by the provider once your key is entered."}

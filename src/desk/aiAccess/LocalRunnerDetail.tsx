@@ -39,7 +39,7 @@ export default function LocalRunnerDetail({
   onDisconnect: () => Promise<void>;
   onSetModel: (model: string) => Promise<void>;
   onMakeDefault: () => Promise<void>;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
   const [endpoint, setEndpoint] = useState(savedEndpoint ?? runner.defaultEndpoint);
   const [modelInfos, setModelInfos] = useState<OllamaModelInfo[]>([]);
@@ -187,9 +187,11 @@ export default function LocalRunnerDetail({
 
   return (
     <div className="min-w-0 max-w-full space-y-5">
-      <button type="button" onClick={onBack} className="text-sm font-medium text-[color:var(--accent-solid)] hover:underline">
-        ← Back
-      </button>
+      {onBack && (
+        <button type="button" onClick={onBack} className="text-sm font-medium text-[color:var(--accent-solid)] hover:underline">
+          ← Back
+        </button>
+      )}
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">

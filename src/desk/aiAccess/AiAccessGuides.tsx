@@ -2,6 +2,7 @@ import { ExternalLink } from "lucide-react";
 import { FREE_RECIPES, GRANT_AUDIENCE_LABEL, GRANT_PROGRAMS, type GrantAudience } from "../../config/aiGrants";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { confidentialModeAllows } from "../../platform/router/privacyPolicy";
+import { providerLabel } from "./AiAccessExtras";
 
 const AUDIENCES: GrantAudience[] = ["student", "researcher", "startup"];
 
@@ -18,7 +19,7 @@ export function FreeTierRecipes({ onOpen }: { onOpen: (id: string) => void }) {
             <p className="mt-1 flex flex-wrap gap-2">
               {r.providers.map((id) => (
                 <button key={id} type="button" onClick={() => onOpen(id)} className="underline cursor-pointer text-[color:var(--accent-solid)]">
-                  Set up {getCloudProvider(id)?.name ?? id}
+                  Set up {providerLabel(id)}
                 </button>
               ))}
             </p>
@@ -76,7 +77,7 @@ export function ConfidentialExclusions({ connectedIds, preferences }: { connecte
     <ul className="mt-2 space-y-1 text-xs text-[color:var(--text-secondary)]" data-testid="confidential-exclusions">
       {rows.map((r) => (
         <li key={r.id}>
-          <span className="font-medium text-[color:var(--text-primary)]">{getCloudProvider(r.id)?.name ?? r.id}</span> is skipped:{" "}
+          <span className="font-medium text-[color:var(--text-primary)]">{providerLabel(r.id)}</span> is skipped:{" "}
           {r.verdict.allowed ? "" : r.verdict.reason}
         </li>
       ))}

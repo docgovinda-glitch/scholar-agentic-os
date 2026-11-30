@@ -72,8 +72,9 @@ export function LiveRouting({ refreshKey, privacy }: { refreshKey: string; priva
             // With no model pinned the task chooses: a fast model for quick work, a stronger one otherwise.
             const auto = !d.choice.modelId || d.choice.modelId === "auto";
             main = `${providerLabel(d.choice.providerId)} · ${auto ? (t.type === "simple" ? "a fast model" : "a stronger model") : d.choice.modelId}`;
-            const then = d.fallbacks.length
-              ? `Then ${d.fallbacks.slice(0, 2).map((f) => providerLabel(f.providerId)).join(", ")}${d.fallbacks.length > 2 ? ` and ${d.fallbacks.length - 2} more` : ""} if it is unavailable`
+            const fallbackNames = [...new Set(d.fallbacks.map((f) => providerLabel(f.providerId)))];
+            const then = fallbackNames.length
+              ? `Then ${fallbackNames.slice(0, 2).join(", ")}${fallbackNames.length > 2 ? ` and ${fallbackNames.length - 2} more` : ""} if it is unavailable`
               : auto ? "" : "No fallback connected";
             sub = [auto ? "Chosen for this task from the models your key can use; another one if it is busy" : "", then].filter(Boolean).join(". ");
           } else main = d.reasoning;

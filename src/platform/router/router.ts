@@ -262,8 +262,8 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
           await Promise.all([opts.breaker.release(keys.connection), opts.breaker.release(keys.model)]);
         }
         if (!failure.fallbackWorthy) { yield { type: "error", code: "non_retryable", message: failure.message, trace }; return; }
-        // Never retry silently after tokens reached the user: move on and say the partial output was dropped.
-        if (!failure.retryable || streamed || attempt === retry.maxAttempts) break;
+        // Never retry silently after tokens reached the user, or when a daily token/request limit is exhausted: move on immediately.
+        if (!failure.retryable || failure.daily || streamed || attempt === retry.maxAttempts) break;
         const backoff = Math.min(retry.maxDelayMs, retry.baseDelayMs * 2 ** (attempt - 1)) * (0.75 + Math.random() * 0.5);
         const waitMs = Math.round(failure.retryAfterMs ?? backoff);
         if (waitMs > retry.maxWaitMs) break; // a long wait is worse than a visible switch
