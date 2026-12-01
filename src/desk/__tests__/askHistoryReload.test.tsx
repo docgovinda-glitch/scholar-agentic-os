@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { MemoryRouter } from "react-router-dom";
 
@@ -36,6 +36,7 @@ describe("Ask Scholar history after a reload", () => {
     const view = render(screenFor(null));
     expect(screen.queryByTestId("mobile-resume-chat")).not.toBeInTheDocument();
     view.rerender(screenFor("late@example.test"));
-    expect(await screen.findByTestId("mobile-resume-chat")).toHaveTextContent("Saved question");
+    fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+    expect(await screen.findByText("Saved question")).toBeInTheDocument();
   });
 });

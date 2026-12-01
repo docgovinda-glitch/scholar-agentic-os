@@ -900,13 +900,22 @@ export default function ProjectListScreen({
     return () => window.clearTimeout(t);
   }, [aiStatus]);
   const aiStatusResolved = aiStatus !== null || aiCheckTimedOut;
-    const aiPillLabel = !isOnline
+  const aiPillLabel = !isOnline
     ? "You're offline"
     : aiStatus?.connected
-    ? `AI: ${aiStatus.providers?.[0]?.name || aiStatus.provider || activeProviderLabel}`
-    : aiStatusResolved
-      ? "Connect an AI"
-      : "Checking AI…";
+      ? (() => {
+          const rawProvider = aiStatus.providers?.[0]?.name || aiStatus.provider || activeProviderLabel;
+          const providerName = rawProvider && rawProvider.toLowerCase() !== "custom" ? rawProvider : "";
+          const rawModel = (aiStatus as { model?: string; providers?: Array<{ model?: string }> }).model || aiStatus.providers?.[0]?.model || "";
+          const modelName = rawModel ? rawModel.replace(/:free\b/gi, "") : "";
+          if (providerName && modelName) return `${providerName} · ${modelName}`;
+          if (modelName) return modelName;
+          if (providerName) return providerName;
+          return "AI Connected";
+        })()
+      : aiStatusResolved
+        ? "Connect an AI"
+        : "Checking AI…";
 
   async function parseFilesToAttachments(
     files: FileList | File[] | null,
@@ -2816,7 +2825,6 @@ export default function ProjectListScreen({
                   </>
                 ) : !isAiSidebarOpen ? (
                   <>
-                    {resumeTarget && <div className="w-full max-w-xl mx-auto">{resumeChatRow("mb-2")}</div>}
                     <div className="text-center mb-6 flex flex-col items-center">
                       <h1 className="text-2xl sm:text-[32px] font-semibold text-neutral-900 dark:text-white tracking-tight leading-tight">
                         Where will your research begin?

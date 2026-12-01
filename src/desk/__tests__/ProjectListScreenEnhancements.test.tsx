@@ -99,7 +99,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Open Ask Scholar
-    const askScholarBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -120,7 +120,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Open assistant
-    const askScholarBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -153,7 +153,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={onOpen} userEmail="scholar@research.edu" />);
 
     // Open assistant
-    const askScholarBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -188,7 +188,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // 1. Open Ask Scholar from navigation
-    const askScholarBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
+    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -221,7 +221,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
   });
 
-  it("keeps left sidebar minimal without duplicate Slides & Keynotes entry and renders Ask Scholar with Lightbulb icon", () => {
+  it("keeps left sidebar minimal without duplicate Slides & Keynotes or Ask Scholar row when Chats tab is shown", () => {
     const { container } = renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
     const navAside = container.querySelector("aside[aria-label='Workspace navigation']") || container.querySelector("aside")!;
 
@@ -230,11 +230,10 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     expect(screen.queryByRole("button", { name: /^Slides & Keynotes$/i })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
 
-    // Ask Scholar in sidebar uses the recognizable Lightbulb icon in clean neutral style
-    const askScholarBtn = screen.getByRole("button", { name: /^Ask Scholar$/i });
-    expect(askScholarBtn).toBeInTheDocument();
-    expect(navAside.contains(askScholarBtn)).toBe(true);
-    expect(askScholarBtn.querySelector(".lucide-lightbulb")).toBeInTheDocument();
+    // Chats tab replaces the redundant Ask Scholar nav row in the sidebar
+    const chatsTab = within(navAside).getByRole("tab", { name: "Chats" });
+    expect(chatsTab).toBeInTheDocument();
+    expect(within(navAside).queryByRole("button", { name: /^Ask Scholar$/i })).not.toBeInTheDocument();
   });
 
   it("closes the mobile navigation drawer when Escape key is pressed", () => {
