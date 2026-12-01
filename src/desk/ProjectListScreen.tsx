@@ -63,8 +63,6 @@ import {
   ChevronLeft,
   X,
   Lightbulb,
-  Database,
-  Sliders,
   Pencil,
   FileText,
   Sun,
@@ -380,7 +378,7 @@ export default function ProjectListScreen({
   // tiles below, and a bottom bar for the main places.
   const { isMobile: isPhone } = useDeviceClass();
   // Keyboard-aware sizing on phones (iOS keeps 100dvh when the keyboard opens).
-  const { height: visualViewportHeight, keyboardOpen } = useVisualViewport(isPhone);
+  const { height: visualViewportHeight } = useVisualViewport(isPhone);
   const drawerRef = useRef<HTMLElement | null>(null);
 
   // Phone: Back closes the chat / drawer instead of leaving the app.
@@ -2275,7 +2273,6 @@ export default function ProjectListScreen({
         isCollapsed={!isSidebarOpen}
         onToggle={() => setIsSidebarOpen(false)}
         activeItem={activeView}
-        hideNavLinks={isPhone}
         onHome={() => {
           setMobileMenuOpen(false);
           setChoosing(false);
@@ -2945,79 +2942,6 @@ export default function ProjectListScreen({
           </>
         )}
 
-        {/* Phone bottom bar: the main places, one tap each */}
-        {isPhone && !keyboardOpen && (
-          <nav aria-label="Main" className="shrink-0 grid grid-cols-4 border-t border-neutral-200 dark:border-white/10 bg-paper-cool/95 dark:bg-ink-850/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
-            {[
-              {
-                label: "Ask",
-                fullName: "Ask Scholar",
-                icon: Lightbulb,
-                active: activeView === "projects" && !choosing && !phoneProjectsOpen,
-                onClick: () => {
-                  setActiveView("projects");
-                  navigate("/projects?tab=ask");
-                  setChoosing(false);
-                  if (hasStartedChatting) setIsAiSidebarOpen(true);
-                  else setTimeout(() => guideTextareaRef.current?.focus(), 300);
-                },
-              },
-              {
-                label: "Projects",
-                fullName: "Projects",
-                icon: FolderOpen,
-                active: activeView === "projects" && !choosing && phoneProjectsOpen,
-                onClick: () => {
-                  setActiveView("projects");
-                  navigate("/projects");
-                  setChoosing(false);
-                  setIsAiSidebarOpen(false);
-                },
-              },
-              {
-                label: "Vault",
-                fullName: "Knowledge Vault",
-                icon: Database,
-                active: activeView === "vault",
-                onClick: () => {
-                  if (!userEmail) {
-                    openAuth("signin", "Sign in to access your Knowledge Vault references.");
-                    return;
-                  }
-                  setActiveView("vault");
-                  onOpenVault?.();
-                },
-              },
-              {
-                label: "AI",
-                fullName: "AI Access",
-                icon: Sliders,
-                active: activeView === "ai-access",
-                onClick: () => {
-                  if (!userEmail) {
-                    openAuth("signin", "Sign in to configure AI provider keys and models.");
-                    return;
-                  }
-                  setActiveView("ai-access");
-                  onOpenAiAccess?.();
-                },
-              },
-            ].map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={item.onClick}
-                aria-label={item.fullName}
-                aria-current={item.active ? "page" : undefined}
-                className={`flex flex-col items-center gap-0.5 py-2.5 text-xs font-medium cursor-pointer ${item.active ? "text-neutral-900 dark:text-white" : "text-neutral-600 dark:text-neutral-400"
-                  }`}
-              >
-                <item.icon className="w-5 h-5" aria-hidden="true" />
-                {item.label}
-              </button>
-            ))}
-          </nav>
-        )}
       </main>
 
       {/* Secondary View (Right Panel / Full-Screen Landing Chat): Module 3.2 AI Assistant */}
@@ -3069,19 +2993,19 @@ export default function ProjectListScreen({
                       <ChevronLeft className="w-5 h-5" aria-hidden="true" />
                     </button>
                   )}
-                  {isLandingPage && !isPhone && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setMobileMenuOpen(true)}
-                        className="md:hidden p-2 rounded-lg border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 cursor-pointer"
-                        aria-label="Open navigation"
-                      >
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-                        </svg>
-                      </button>
-                      {!isSidebarOpen && (
+                  {isLandingPage && (
+                    <button
+                      type="button"
+                      onClick={() => setMobileMenuOpen(true)}
+                      className={`${isPhone ? "" : "md:hidden"} p-2 rounded-lg border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 cursor-pointer`}
+                      aria-label="Open navigation"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                      </svg>
+                    </button>
+                  )}
+                  {isLandingPage && !isPhone && !isSidebarOpen && (
                         <button
                           type="button"
                           onClick={() => setIsSidebarOpen(true)}
@@ -3096,8 +3020,6 @@ export default function ProjectListScreen({
                           </svg>
                           <span>Open Sidebar</span>
                         </button>
-                      )}
-                    </>
                   )}
                   <div className="min-w-0 flex items-center gap-2">
                     <h2 className="text-base sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight whitespace-nowrap truncate">

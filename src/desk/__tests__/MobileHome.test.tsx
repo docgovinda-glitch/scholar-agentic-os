@@ -67,17 +67,21 @@ describe("phone home: Ask Scholar first", () => {
     expect(within(menu).getByRole("menuitem", { name: /Journal Article/ })).toBeInTheDocument();
   });
 
-  it("has a bottom bar for Ask, Projects, Vault and AI", async () => {
+  it("has no bottom bar and exposes Vault, AI Access, and Chats/Projects inside the mobile sidebar drawer", async () => {
     const onOpenAiAccess = vi.fn();
     const onOpenVault = vi.fn();
     renderHome(onOpenAiAccess, onOpenVault);
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    // Short visible labels; the accessible names are the same words used everywhere else for these places.
-    expect(within(nav).getAllByRole("button").map((b) => b.textContent)).toEqual(["Ask", "Projects", "Vault", "AI"]);
-    expect(within(nav).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Ask Scholar", "Projects", "Knowledge Vault", "AI Access"]);
-    fireEvent.click(within(nav).getByRole("button", { name: "AI Access" }));
+    expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const drawer = screen.getByTestId("scholar-sidebar");
+    expect(within(drawer).getByRole("tab", { name: "Chats" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("tab", { name: "Projects" })).toBeInTheDocument();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Manage AI Access" }));
     expect(onOpenAiAccess).toHaveBeenCalled();
-    fireEvent.click(within(nav).getByRole("button", { name: "Knowledge Vault" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "Knowledge Vault" }));
     expect(onOpenVault).toHaveBeenCalled();
   });
 
@@ -138,15 +142,15 @@ describe("phone home: Ask Scholar first", () => {
       expect(onOpen).toHaveBeenCalledWith("p1");
     });
 
-    it("does not repeat the bottom bar's places or the theme switch inside the drawer", () => {
+    it("exposes desktop navigation and theme switch inside the drawer now that the bottom bar is removed", () => {
       renderHome();
       const drawer = screen.getByLabelText("Workspace navigation", { selector: "aside" });
-      expect(within(drawer).queryByRole("button", { name: "Knowledge Vault" })).toBeNull();
-      expect(within(drawer).queryByRole("button", { name: "Manage AI Access" })).toBeNull();
-      expect(within(drawer).queryByRole("button", { name: "Ask Scholar" })).toBeNull();
-      expect(within(drawer).queryByRole("button", { name: "Toggle theme" })).toBeNull();
+      expect(within(drawer).getByRole("button", { name: "Knowledge Vault" })).toBeInTheDocument();
+      expect(within(drawer).getByRole("button", { name: "Manage AI Access" })).toBeInTheDocument();
+      expect(within(drawer).getByRole("tab", { name: "Chats" })).toBeInTheDocument();
+      expect(within(drawer).getByRole("tab", { name: "Projects" })).toBeInTheDocument();
+      expect(within(drawer).getByRole("button", { name: "Toggle theme" })).toBeInTheDocument();
       expect(within(drawer).queryByText("⌘K")).toBeNull();
-      expect(screen.getAllByRole("button", { name: /Switch to (light|dark) mode|Toggle theme/ })).toHaveLength(1);
     });
 
     it("keeps the header uncluttered: theme switch, no duplicate Ask button", () => {
@@ -266,29 +270,22 @@ describe("phone Projects tab", () => {
         <ProjectListScreen onOpen={onOpen} userEmail="researcher@university.edu" />
       </MemoryRouter>
     );
-  const tab = (name: string) => within(screen.getByRole("navigation", { name: "Main" })).getByRole("button", { name });
-
-  it("shows the list at /projects with that tab highlighted, and Ask switches to the Ask home", async () => {
+  it("shows the list at /projects and lets the drawer Chats tab switch to Ask Scholar", async () => {
     vi.mocked(api.listProjects).mockResolvedValue({
       items: [{ projectId: "p1", outputTypeId: "OT-01", title: "Climate essay", answers: {}, authors: [], intakeCompleteness: 0.4, hasDocument: false, hasJournalRequirements: false, gates: [] }],
     } as never);
     const onOpen = vi.fn();
     at("/projects", onOpen);
-    expect(tab("Projects")).toHaveAttribute("aria-current", "page");
-    expect(tab("Ask Scholar")).not.toHaveAttribute("aria-current");
     fireEvent.click(await within(screen.getByTestId("phone-projects")).findByRole("button", { name: /Climate essay/ }));
     expect(onOpen).toHaveBeenCalledWith("p1");
-    fireEvent.click(tab("Ask Scholar"));
-    expect(screen.queryByTestId("phone-projects")).toBeNull();
-    expect(screen.getByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
-    expect(tab("Ask Scholar")).toHaveAttribute("aria-current", "page");
-    fireEvent.click(tab("Projects"));
-    expect(screen.getByTestId("phone-projects")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    fireEvent.click(within(screen.getByTestId("scholar-sidebar")).getByRole("tab", { name: "Chats" }));
+    expect(await screen.findByRole("heading", { name: "Ask Scholar" })).toBeInTheDocument();
   });
 
   it("opens the Ask home directly from its own address", () => {
     at("/projects?tab=ask");
     expect(screen.getByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
-    expect(tab("Ask Scholar")).toHaveAttribute("aria-current", "page");
   });
 });
