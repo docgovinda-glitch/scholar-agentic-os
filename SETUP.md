@@ -61,6 +61,8 @@ Names the code reads, grouped by purpose. "Server" variables are read by `server
 | `VITE_CAPTCHA_SITE_KEY` | Turnstile site key (client); empty disables CAPTCHA |
 | `CAPTCHA_SECRET_KEY` (alias `CLOUDFLARE_TURNSTILE_SECRET_KEY`) | Turnstile secret (server) |
 | `VITE_GOOGLE_CLIENT_ID` | Google Identity sign-in button |
+| `REDIS_URL` | Optional Redis connection URL (`redis://` or `rediss://`) for distributed rate limiting and logout token revocation across restarts and multiple instances |
+| `SECURITY_ALERT_WEBHOOK_URL` | Optional HTTPS webhook URL for operational security alerts on repeated `account_status` lookup failures |
 
 ### 4.3 AI and search
 
@@ -78,7 +80,7 @@ The server never uses a server-held env key to serve a normal user request. User
 | Variable | Purpose |
 | :--- | :--- |
 | `PORT` | HTTP port (default 3000) |
-| `NODE_ENV` | `production` enables the CSP and the durable-persistence requirement; `test` under Vitest |
+| `NODE_ENV` | `production` enables strict production CSP (omitting dev HMR allowances), hides raw internal error details, and enforces durable persistence; `test` under Vitest |
 | `MAX_UPLOAD_MB` | Upload ceiling in MB (default 10, maximum 10) |
 | `RENDER_GIT_COMMIT`, `GIT_COMMIT` | Reported as `commit` by `/api/health` |
 | `DISABLE_HMR` | `true` disables Vite HMR and file watching |

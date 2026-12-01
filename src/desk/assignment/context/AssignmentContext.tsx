@@ -548,7 +548,7 @@ export function AssignmentProvider({
   const addCustomSection = useCallback(
     async (title: string, targetWordCountVal: number) => {
       const newSection: SectionBudgetItem = {
-        id: `section-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        id: `section-${crypto.randomUUID()}`,
         title: title.trim() || "Custom Section",
         targetWordCount: Math.max(0, targetWordCountVal),
         isCustom: true,
@@ -845,7 +845,7 @@ export function AssignmentProvider({
     async (item: Omit<EvidenceItem, "id">) => {
       const newItem: EvidenceItem = {
         ...item,
-        id: `ev-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
+        id: `ev-${crypto.randomUUID()}`,
       };
       await setEvidenceItems([...evidenceItems, newItem]);
     },

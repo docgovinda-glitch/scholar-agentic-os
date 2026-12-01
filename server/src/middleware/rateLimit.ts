@@ -1,4 +1,5 @@
 import net from "node:net";
+import { getRedisClient } from "../redisClient.ts";
 
 /**
  * Rate Limiting Middleware (T006)
@@ -101,6 +102,11 @@ export interface RateLimitOptions {
   windowMs: number;
   max: number;
   limitBy?: LimitBy;
+  /**
+   * Deterministic namespace prefix shared across process restarts and
+   * multi-instance deployments in Redis (e.g., "auth-login", "ai-abuse").
+   */
+  prefix?: string;
   keyFromBody?: KeyResolver; // for auth endpoints (e.g., username/email)
   keyFromQuery?: KeyResolver; // for auth endpoints that use query params
   /**
@@ -110,8 +116,29 @@ export interface RateLimitOptions {
   keyOverride?: (req: any) => string | undefined;
 }
 
+const REDIS_KEY_PREFIX = "scholar:rl:";
+
+/**
+ * Atomic fixed-window counter in Redis: increments the key, initializes PEXPIRE
+ * on first hit (and repairs any missing TTL), and returns { count, pttlMs }.
+ */
+const REDIS_RATE_LIMIT_LUA = `
+local current = redis.call("INCR", KEYS[1])
+if current == 1 then
+  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+end
+local pttl = redis.call("PTTL", KEYS[1])
+if pttl < 0 then
+  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+  pttl = tonumber(ARGV[1])
+end
+return { current, pttl }
+`;
+
 const store = new Map<string, RateLimitEntry>();
 export const MAX_RATE_LIMIT_ENTRIES = 10_000;
+let warnedMissingRedisInProd = false;
+let lastRedisEvalWarnAt = 0;
 
 function setRateLimitEntry(key: string, entry: RateLimitEntry) {
   if (!store.has(key) && store.size >= MAX_RATE_LIMIT_ENTRIES) {
@@ -203,79 +230,100 @@ function normalizeUserKeyPart(v: unknown): string | undefined {
   return trimmed.length ? trimmed.toLowerCase() : undefined;
 }
 
+function resolveBucketKey(ns: string, options: RateLimitOptions, limitBy: LimitBy, req: any): string {
+  if (options.keyOverride) {
+    const overriddenKey = options.keyOverride(req);
+    if (overriddenKey) {
+      return `${ns}:${overriddenKey}`;
+    }
+  }
+
+  const ipPart = getBaseIp(req);
+  let userPart: string | undefined;
+
+  if (limitBy === "ip+user") {
+    const fromBody = options.keyFromBody ? options.keyFromBody(req) : undefined;
+    const fromQuery = options.keyFromQuery ? options.keyFromQuery(req) : undefined;
+    userPart = normalizeUserKeyPart(fromBody ?? fromQuery);
+  }
+
+  // Do NOT include User-Agent in the rate-limit key: rotating User-Agent
+  // previously created a fresh bucket per request (F-09).
+  return limitBy === "ip+user" && userPart ? `${ns}:${ipPart}:${userPart}` : `${ns}:${ipPart}`;
+}
+
+function consumeInMemory(key: string, options: RateLimitOptions, res: any, next: any): void {
+  const now = Date.now();
+  const entry = store.get(key) || { count: 0, resetTime: now + options.windowMs };
+
+  if (entry.resetTime < now) {
+    entry.count = 0;
+    entry.resetTime = now + options.windowMs;
+  }
+
+  entry.count++;
+
+  if (entry.count > options.max) {
+    res.status(429).json({
+      error: "Too many requests",
+      code: "RATE_LIMIT_EXCEEDED",
+      retryAfter: Math.max(1, Math.ceil((entry.resetTime - now) / 1000)),
+    });
+    return;
+  }
+
+  setRateLimitEntry(key, entry);
+  next();
+}
+
 let limiterSeq = 0;
 
 export function rateLimit(options: RateLimitOptions) {
   const limitBy: LimitBy = options.limitBy ?? "ip";
-  // Each limiter counts in its own namespace. Without this, every limiter
-  // shared one counter per IP, so e.g. a handful of ordinary API requests
-  // exhausted the 5-attempt login limit for that IP.
-  const ns = `rl${++limiterSeq}`;
+  // Deterministic prefix ensures counters match across restarts and multi-instance pods in Redis.
+  const ns = options.prefix ? options.prefix : `rl${++limiterSeq}`;
 
   return (req: any, res: any, next: any) => {
-    const now = Date.now();
+    const key = resolveBucketKey(ns, options, limitBy, req);
+    const redis = getRedisClient();
 
-    if (options.keyOverride) {
-      const overriddenKey = options.keyOverride(req);
-      if (overriddenKey) {
-        const overridden = `${ns}:${overriddenKey}`;
-        const entry = store.get(overridden) || { count: 0, resetTime: now + options.windowMs };
-        if (entry.resetTime < now) {
-          entry.count = 0;
-          entry.resetTime = now + options.windowMs;
-        }
-        entry.count++;
-
-        if (entry.count > options.max) {
-          res.status(429).json({
-            error: "Too many requests",
-            code: "RATE_LIMIT_EXCEEDED",
-            retryAfter: Math.ceil((entry.resetTime - now) / 1000),
-          });
-          return;
-        }
-        setRateLimitEntry(overridden, entry);
-        next();
-        return;
+    if (!redis) {
+      if (process.env.NODE_ENV === "production" && !warnedMissingRedisInProd) {
+        warnedMissingRedisInProd = true;
+        console.warn("[rateLimit] REDIS_URL is not set; using single-instance in-memory rate-limit fallback.");
       }
-      // If override returns undefined, fall back to normal keying.
-    }
-
-    const ipPart = getBaseIp(req);
-    let userPart: string | undefined;
-
-    if (limitBy === "ip+user") {
-      const fromBody = options.keyFromBody ? options.keyFromBody(req) : undefined;
-      const fromQuery = options.keyFromQuery ? options.keyFromQuery(req) : undefined;
-      userPart = normalizeUserKeyPart(fromBody ?? fromQuery);
-    }
-
-    // Do NOT include User-Agent in the rate-limit key: rotating User-Agent
-    // previously created a fresh bucket per request (F-09).
-    const key =
-      limitBy === "ip+user" && userPart
-        ? `${ns}:${ipPart}:${userPart}`
-        : `${ns}:${ipPart}`;
-
-    const entry = store.get(key) || { count: 0, resetTime: now + options.windowMs };
-
-    if (entry.resetTime < now) {
-      entry.count = 0;
-      entry.resetTime = now + options.windowMs;
-    }
-
-    entry.count++;
-
-    if (entry.count > options.max) {
-      res.status(429).json({
-        error: "Too many requests",
-        code: "RATE_LIMIT_EXCEEDED",
-        retryAfter: Math.ceil((entry.resetTime - now) / 1000),
-      });
+      consumeInMemory(key, options, res, next);
       return;
     }
 
-    setRateLimitEntry(key, entry);
-    next();
+    const redisKey = `${REDIS_KEY_PREFIX}${key}`;
+    return redis
+      .eval(REDIS_RATE_LIMIT_LUA, 1, redisKey, options.windowMs)
+      .then((raw) => {
+        const tuple = Array.isArray(raw) ? raw : [1, options.windowMs];
+        const count = Number(tuple[0]) || 1;
+        const pttl = Number(tuple[1]) || options.windowMs;
+
+        if (count > options.max) {
+          res.status(429).json({
+            error: "Too many requests",
+            code: "RATE_LIMIT_EXCEEDED",
+            retryAfter: Math.max(1, Math.ceil(pttl / 1000)),
+          });
+          return;
+        }
+        next();
+      })
+      .catch((err: unknown) => {
+        const now = Date.now();
+        if (now - lastRedisEvalWarnAt >= 15_000) {
+          lastRedisEvalWarnAt = now;
+          console.warn(
+            "[rateLimit] Redis eval failed, enforcing local in-memory fallback:",
+            err instanceof Error ? err.message : String(err)
+          );
+        }
+        consumeInMemory(key, options, res, next);
+      });
   };
 }

@@ -11,7 +11,7 @@ export function addMainHeading(
   title?: string
 ): AssignmentStructure {
   const nextNumber = structure.headings.length + 1;
-  const headingId = `heading-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
+  const headingId = `heading-${crypto.randomUUID()}`;
   const defaultTitle = title?.trim() || `Analytical Component ${nextNumber}`;
 
   const defaultSub1: AssignmentSubheading = {

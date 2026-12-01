@@ -932,7 +932,7 @@ export default function ProjectListScreen({
             ? (typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : parsed.imageData?.dataUrl)
             : undefined;
           newItems.push({
-            id: `att-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            id: `att-${crypto.randomUUID()}`,
             name: file.name,
             size: file.size,
             isImage: parsed.isImage,
@@ -943,7 +943,7 @@ export default function ProjectListScreen({
         } catch (parseErr) {
           console.error("Failed to parse file for agent:", file.name, parseErr);
           newItems.push({
-            id: `att-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            id: `att-${crypto.randomUUID()}`,
             name: file.name,
             size: file.size,
             isImage: false,

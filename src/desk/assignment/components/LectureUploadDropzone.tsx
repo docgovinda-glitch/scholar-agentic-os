@@ -129,7 +129,7 @@ export const LectureUploadDropzone: React.FC<LectureUploadDropzoneProps> = ({
 
         newDocs.push({
           ...extraction.document,
-          id: `doc-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          id: `doc-${crypto.randomUUID()}`,
           name: file.name,
         });
         allEvidenceItems.push(...extraction.evidenceItems);
@@ -178,7 +178,7 @@ export const LectureUploadDropzone: React.FC<LectureUploadDropzoneProps> = ({
 
       const docWithStandardId: UploadedSourceDocument = {
         ...extraction.document,
-        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `doc-${crypto.randomUUID()}`,
       };
 
       await onUpload([docWithStandardId], extraction.evidenceItems);
@@ -216,7 +216,7 @@ export const LectureUploadDropzone: React.FC<LectureUploadDropzoneProps> = ({
 
       const docWithStandardId: UploadedSourceDocument = {
         ...extraction.document,
-        id: `doc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: `doc-${crypto.randomUUID()}`,
       };
 
       await onUpload([docWithStandardId], extraction.evidenceItems);

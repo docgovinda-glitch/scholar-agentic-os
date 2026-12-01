@@ -95,6 +95,14 @@ export default function UserAccountMenu({
     if (!confirmed) return;
     try {
       const supabase = getSupabaseClient();
+      const sessionRes = await supabase?.auth?.getSession?.();
+      const accessToken = sessionRes?.data?.session?.access_token;
+      if (accessToken) {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }).catch(() => {});
+      }
       await supabase?.auth?.signOut?.();
     } catch {}
     window.location.href = "/";

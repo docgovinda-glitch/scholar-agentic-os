@@ -29,6 +29,7 @@ import { legacyAgentPath } from "./server/src/middleware/legacyAgentPath.ts";
 import { onProjectSaved } from "./src/services/store/projectStore.ts";
 import { mirrorAssignmentProject } from "./server/src/assignmentRelational.ts";
 import { registerHealthRoutes, registerAdminRoutes, registerAuthRoutes, registerAIRoutes, registerStudioRoutes, registerProjectRoutes, registerAiAccessRoutes, registerSearchRoutes, registerVaultRoutes, registerPresentationRoutes, registerSupabaseProxy, registerSupabaseWsProxy } from "./server/routes/index.ts";
+import { registerProcessLifecycleGuards } from "./server/src/lifecycle.ts";
 
 if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
   dotenv.config();
@@ -42,8 +43,11 @@ const PORT = Number(process.env.PORT) || 3000;
 const app = express();
 app.set("trust proxy", 1);
 
-// Security headers: CSP is enforced in production while disabled in dev to allow Vite HMR.
-// The policy explicitly permits Supabase endpoints, Gemini BYOK, scholarly discovery APIs, and local AI loopback runners.
+// Security headers: CSP is enforced in BOTH development and production so CSP
+// violations (unlisted origins, inline scripts, unsafe-eval, frame-src) are
+// caught during local development instead of only surfacing in production.
+// The policy explicitly permits Supabase endpoints, BYOK providers, scholarly
+// discovery APIs, and local AI loopback runners.
 const localRunnerSources = Array.from(
   new Set(
     LOCAL_RUNNERS.flatMap((runner) => {
@@ -54,74 +58,77 @@ const localRunnerSources = Array.from(
 );
 
 // upgrade-insecure-requests is explicitly set to null so local runners (Ollama, LM Studio) on plain HTTP loopback can connect.
-// index.html's inline theme-flash-prevention <script> (the one wrapped in
-// try/catch, setting data-theme from localStorage before first paint) has no
-// nonce, so `script-src 'self'` alone silently blocks it in production —
-// confirmed live via a browser console CSP violation naming that exact line.
-// The dev server never catches this: CSP is skipped entirely below when
-// NODE_ENV !== "production", and helmet was previously only exercised there.
-// Fixed with a CSP hash source rather than 'unsafe-inline', which would
-// reopen script-src to any injected inline script, not just this one.
-// INLINE_THEME_SCRIPT_CSP_HASH must match this script's exact content
-// (including whitespace) or the browser silently drops it again with no
-// server-side signal — scripts/verify-csp-hash.mjs (run via `npm run lint`)
-// recomputes the hash from index.html on every check and fails loudly if
-// this constant is stale, so an edit to the script without updating the
-// hash here cannot pass CI silently.
+// INLINE_THEME_SCRIPT_CSP_HASH matches index.html's inline theme-flash-prevention <script>;
+// VITE_REACT_REFRESH_CSP_HASH matches @vitejs/plugin-react's dev HMR preamble script (allowed ONLY outside production).
+// Both hashes are verified by scripts/verify-csp-hash.mjs on every `npm run lint`.
 const INLINE_THEME_SCRIPT_CSP_HASH = "'sha256-2cbDWWj8VdkmPxU7zcMwu+BT/Fc1QAJFambUGGJ38xU='";
+const VITE_REACT_REFRESH_CSP_HASH = "'sha256-Z2/iFzh9VMlVkEOar1f/oSHWwQk3ve1qk/C2WdsC4Xk='";
 
-const rawSupabaseUrl = process.env.VITE_SUPABASE_URL;
-const supabaseOrigin = rawSupabaseUrl && rawSupabaseUrl.startsWith("http")
-  ? new URL(rawSupabaseUrl).origin
-  : undefined;
+export function buildCspDirectives(
+  nodeEnv: string | undefined = process.env.NODE_ENV,
+  rawSupabaseUrl: string | undefined = process.env.VITE_SUPABASE_URL
+): Record<string, Iterable<string> | null> {
+  const isProduction = nodeEnv === "production";
+  const supabaseOrigin =
+    rawSupabaseUrl && rawSupabaseUrl.startsWith("http")
+      ? new URL(rawSupabaseUrl).origin
+      : undefined;
+
+  return {
+    ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+    "upgrade-insecure-requests": null,
+    "connect-src": [
+      "'self'",
+      ...(supabaseOrigin ? [supabaseOrigin, supabaseOrigin.replace("https://", "wss://")] : []),
+      ...DIRECT_BROWSER_CALL_ORIGINS,
+      "http://localhost:*",
+      "http://127.0.0.1:*",
+      ...(isProduction ? [] : ["ws://localhost:*", "ws://127.0.0.1:*"]),
+      ...localRunnerSources,
+      "https://api.openalex.org",
+      "https://api.crossref.org",
+      "https://api.datacite.org",
+      "https://europepmc.org",
+      "https://doaj.org",
+      "https://api.semanticscholar.org",
+      "https://export.arxiv.org",
+      "https://api.worldbank.org",
+      "https://sdmx.oecd.org",
+      "https://challenges.cloudflare.com",
+      "https://fonts.googleapis.com",
+      "https://fonts.gstatic.com",
+      "https://accounts.google.com",
+    ],
+    // CaptchaWidget (src/desk/auth/CaptchaWidget.tsx) injects Cloudflare
+    // Turnstile's script tag at runtime and Turnstile renders its
+    // challenge in an iframe — both are blocked by helmet's default
+    // `'self'`-only script-src/frame-src without these two additions.
+    // Google Identity Services (GIS) requires https://accounts.google.com for script and iframe.
+    // Hash sources allow index.html's theme script (and Vite's React Fast Refresh preamble in dev only)
+    // without opening 'unsafe-inline' or 'unsafe-eval'.
+    "script-src": [
+      "'self'",
+      "https://challenges.cloudflare.com",
+      "https://accounts.google.com",
+      INLINE_THEME_SCRIPT_CSP_HASH,
+      ...(isProduction ? [] : [VITE_REACT_REFRESH_CSP_HASH]),
+    ],
+    "frame-src": ["'self'", "https://challenges.cloudflare.com", "https://accounts.google.com"],
+    "form-action": ["'self'", ...(supabaseOrigin ? [supabaseOrigin] : [])],
+  };
+}
+
 // crossOriginOpenerPolicy:
 // Helmet defaults to `Cross-Origin-Opener-Policy: same-origin`, which severs `window.opener`
-// and blocks cross-origin postMessage communication. Setting this to `same-origin-allow-popups`
-// still caused Chrome to log "Cross-Origin-Opener-Policy policy would block the window.postMessage call"
-// when Google Identity Services (GIS) library (client:393) communicates via postMessage.
-// Disabling COOP entirely (leaving browser default 'unsafe-none') preserves window.opener for all
-// authentication popups and eliminates COOP postMessage blocks cleanly.
+// and blocks cross-origin postMessage communication when Google Identity Services (GIS)
+// communicates via postMessage. Disabling COOP leaves browser default 'unsafe-none'.
 app.use(
   helmet({
     crossOriginOpenerPolicy: false,
     crossOriginEmbedderPolicy: false,
-    contentSecurityPolicy: process.env.NODE_ENV === "production" ? {
-      directives: {
-        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        "upgrade-insecure-requests": null,
-        "connect-src": [
-          "'self'",
-          ...(supabaseOrigin ? [supabaseOrigin, supabaseOrigin.replace("https://", "wss://")] : []),
-          ...DIRECT_BROWSER_CALL_ORIGINS,
-          "http://localhost:*",
-          "http://127.0.0.1:*",
-          ...localRunnerSources,
-          "https://api.openalex.org",
-          "https://api.crossref.org",
-          "https://api.datacite.org",
-          "https://europepmc.org",
-          "https://doaj.org",
-          "https://api.semanticscholar.org",
-          "https://export.arxiv.org",
-          "https://api.worldbank.org",
-          "https://sdmx.oecd.org",
-          "https://challenges.cloudflare.com",
-          "https://fonts.googleapis.com",
-          "https://fonts.gstatic.com",
-          "https://accounts.google.com",
-        ],
-        // CaptchaWidget (src/desk/auth/CaptchaWidget.tsx) injects Cloudflare
-        // Turnstile's script tag at runtime and Turnstile renders its
-        // challenge in an iframe — both are blocked by helmet's default
-        // `'self'`-only script-src/frame-src without these two additions.
-        // Google Identity Services (GIS) requires https://accounts.google.com for script and iframe.
-        // The hash source allows exactly index.html's one inline script —
-        // see INLINE_THEME_SCRIPT_CSP_HASH above.
-        "script-src": ["'self'", "https://challenges.cloudflare.com", "https://accounts.google.com", INLINE_THEME_SCRIPT_CSP_HASH],
-        "frame-src": ["'self'", "https://challenges.cloudflare.com", "https://accounts.google.com"],
-        "form-action": ["'self'", ...(supabaseOrigin ? [supabaseOrigin] : [])],
-      },
-    } : false,
+    contentSecurityPolicy: {
+      directives: buildCspDirectives(),
+    },
   })
 );
 
@@ -176,18 +183,21 @@ app.use(express.urlencoded({ limit: BODY_LIMIT, extended: true }));
 
 // AI abuse protection: bound generation & streaming by IP
 const aiAbuseLimit = rateLimit({
+  prefix: "ai-abuse",
   windowMs: 60 * 1000,
   max: 20,
   limitBy: "ip",
 });
 
 const studioLimit = rateLimit({
+  prefix: "studio",
   windowMs: 60 * 1000,
   max: 200,
   limitBy: "ip",
 });
 
 const projectLimit = rateLimit({
+  prefix: "project",
   windowMs: 60 * 1000,
   max: 600,
   limitBy: "ip",
@@ -318,47 +328,19 @@ async function startServer() {
     });
   }
 
-  // Last-resort process guards.
-  //
-  // Node terminates on an unhandled promise rejection. Express 4 does not
-  // await async route handlers, so a rejection inside one is unhandled by
-  // definition — which is how a single failed database query killed the whole
-  // service in production and returned 502 for every route, including the
-  // static frontend and /api/health, neither of which touches the database.
-  //
-  // Individual handlers still catch their own errors and answer properly (see
-  // asyncRoute in server/routes/project.ts); this is the net beneath that, so
-  // one missed `await` degrades a request instead of the deployment. Deliberately
-  // last-resort, not routine error handling: anything reaching here is a bug
-  // worth the loud log.
-  process.on("unhandledRejection", (reason) => {
-    console.error("unhandledRejection (server staying up):", reason);
-  });
-
-  process.on("uncaughtException", (err) => {
-    console.error("uncaughtException (server staying up):", err);
-  });
-
   // Start Server
   // 32 KB header limit (Node's default is 16 KB): the x-ai-keyring header carries up to 24 connections with their keys.
   const server = http.createServer({ maxHeaderSize: 32 * 1024 }, app);
   registerSupabaseWsProxy(server);
+
+  // Process lifecycle guards: graceful drain-and-exit on SIGTERM/SIGINT (exit 0)
+  // AND on uncaughtException (exit 1 after draining in-flight HTTP work so the
+  // process never stays alive with potentially corrupted state).
+  registerProcessLifecycleGuards(server);
+
   server.listen(PORT, "0.0.0.0", () => {
     console.log(`Server running on port ${PORT}`);
   });
-
-  const gracefulShutdown = (signal: string) => {
-    console.log(`Received ${signal}, shutting down HTTP server gracefully...`);
-    server.close(() => {
-      process.exit(0);
-    });
-    setTimeout(() => {
-      process.exit(1);
-    }, 10_000).unref();
-  };
-
-  process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
-  process.on("SIGINT", () => gracefulShutdown("SIGINT"));
 }
 
 export { app };

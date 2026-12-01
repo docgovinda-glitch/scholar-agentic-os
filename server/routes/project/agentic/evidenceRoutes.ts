@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import express from "express";
 import { getSupabaseRestConfig, SupabaseTable } from "../../../src/supabaseRest.ts";
 import { normalizeUnicodeNFC } from "../../../src/utils/scholarlyVoiceGuard.ts";
@@ -96,7 +97,7 @@ evidenceRoutes.post(
         return;
       }
 
-      const id = `user_data_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const id = `user_data_${Date.now()}_${crypto.randomUUID().replace(/-/g, "").slice(0, 12)}`;
       const citationToken = `[CITE:${id}]`;
 
       const datasetItem: UserDatasetRecord = {

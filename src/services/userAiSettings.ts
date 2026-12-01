@@ -34,10 +34,18 @@
 
 import type { AISettings } from "./aiSettingsTypes";
 import { getSupabaseClient, isSupabaseConfigured } from "./supabaseClient";
-import { decryptDataAsync, encryptDataAsync } from "../utils/crypto";
+import {
+  decryptDataAsync,
+  decryptWithCryptoKey,
+  encryptWithCryptoKey,
+  generateNonExtractableDeviceKey,
+} from "../utils/crypto";
 
 const KEYS_STORAGE = "scholar-provider-keys";
-const DEVICE_SECRET_STORAGE = "scholar-device-secret";
+const LEGACY_DEVICE_SECRET_STORAGE = "scholar-device-secret";
+const KEY_DB_NAME = "ScholarCore_DeviceKeyDB";
+const KEY_STORE_NAME = "crypto_keys";
+const DEVICE_CRYPTO_KEY_ID = "byok-aes-gcm-v3";
 
 export interface UserAiSettings {
   provider: string;
@@ -48,61 +56,175 @@ export interface UserAiSettings {
 export const DEFAULT_AI_SETTINGS: UserAiSettings = { provider: "gemini", preferences: {} };
 
 /* -------------------------------------------------------------------------
- * Device-local key storage
+ * Device-local key storage (Non-extractable WebCrypto CryptoKey + AES-GCM)
  * ---------------------------------------------------------------------- */
 
-function randomSecret(): string {
-  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+let deviceKeyPromise: Promise<CryptoKey> | null = null;
+
+function hasIndexedDb(): boolean {
+  return typeof globalThis !== "undefined" && typeof globalThis.indexedDB !== "undefined";
+}
+
+function openKeyDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!hasIndexedDb()) {
+      reject(new Error("IndexedDB unavailable"));
+      return;
+    }
+    const req = globalThis.indexedDB.open(KEY_DB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(KEY_STORE_NAME)) {
+        db.createObjectStore(KEY_STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function loadCryptoKeyFromIdb(): Promise<CryptoKey | null> {
+  if (!hasIndexedDb()) return null;
+  const db = await openKeyDb();
+  try {
+    return await new Promise<CryptoKey | null>((resolve, reject) => {
+      const tx = db.transaction(KEY_STORE_NAME, "readonly");
+      const req = tx.objectStore(KEY_STORE_NAME).get(DEVICE_CRYPTO_KEY_ID);
+      req.onsuccess = () => {
+        const result = req.result;
+        resolve(result && typeof result === "object" && "type" in result ? (result as CryptoKey) : null);
+      };
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+async function saveCryptoKeyToIdb(key: CryptoKey): Promise<void> {
+  if (!hasIndexedDb()) return;
+  const db = await openKeyDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(KEY_STORE_NAME, "readwrite");
+      const req = tx.objectStore(KEY_STORE_NAME).put(key, DEVICE_CRYPTO_KEY_ID);
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } finally {
+    db.close();
+  }
 }
 
 /**
- * Session-scoped fallback, used only when localStorage is unavailable
- * (Safari private mode). Random per page load, never a fixed string: a
- * constant here would mean every device encrypting with the same secret,
- * which is not encryption at all. Keys then last only for this page, which is
- * the honest consequence of having nowhere to persist them.
+ * Resolves the device's non-extractable AES-GCM-256 CryptoKey.
+ *
+ * Persisted via structured clone in IndexedDB so raw key bytes never touch
+ * localStorage or sessionStorage and `crypto.subtle.exportKey()` is rejected
+ * by the browser's WebCrypto implementation (`extractable === false`). When
+ * IndexedDB is unavailable (e.g. restricted private browsing), falls back to
+ * a session-scoped in-memory non-extractable CryptoKey.
  */
-const ephemeralSecret = randomSecret();
+function getOrCreateDeviceKey(): Promise<CryptoKey> {
+  if (!deviceKeyPromise) {
+    deviceKeyPromise = (async () => {
+      try {
+        const existing = await loadCryptoKeyFromIdb();
+        if (existing) return existing;
+      } catch {
+        // Fall through to generate a fresh non-extractable key.
+      }
+      const generated = await generateNonExtractableDeviceKey();
+      try {
+        await saveCryptoKeyToIdb(generated);
+      } catch {
+        // IndexedDB unavailable or blocked; key stays non-extractable in memory for this session.
+      }
+      return generated;
+    })();
+  }
+  return deviceKeyPromise;
+}
 
-/**
- * A per-device secret used to encrypt stored keys at rest.
- *
- * Generated with getRandomValues directly. An earlier version called
- * crypto.ts's generateDeviceKey() and tried to exportKey() the result — but
- * that helper returns a deliberately NON-EXTRACTABLE key ("exportKey() on the
- * result throws" is its entire purpose), so the export always threw and the
- * catch always returned a hardcoded constant. Every device would have
- * encrypted with the same string, which is not encryption at all. Caught by
- * the "cannot decrypt with a different device secret" test, which is exactly
- * why that test asserts on a wrong key rather than only on a round trip.
- *
- * This is deliberately NOT presented as protection against someone who already
- * has code execution or devtools on the device — the secret sits in the same
- * localStorage as the ciphertext, which is precisely the arrangement
- * userVault.ts calls out as pointless for that threat.
- *
- * What it does buy: keys are not sitting in plaintext in a store that
- * extensions, casual inspection, and backup/sync tooling can read at a glance.
- * The threat it genuinely defends against — server-side disclosure — is
- * handled by not sending the key to the server at all.
- */
-function deviceSecret(): string {
+/** Test-only helper: inspects the active CryptoKey to verify `extractable === false`. */
+export function __getDeviceKeyForTests(): Promise<CryptoKey> {
+  return getOrCreateDeviceKey();
+}
+
+/** Test-only helper: drops only the in-memory CryptoKey handle to simulate a page reload. */
+export function __clearMemoryDeviceKeyCacheForTests(): void {
+  deviceKeyPromise = null;
+}
+
+/** Test-only helper: clears both the in-memory handle and the IndexedDB CryptoKey. */
+export async function __resetDeviceKeyForTests(): Promise<void> {
+  deviceKeyPromise = null;
+  if (!hasIndexedDb()) return;
   try {
-    const existing = localStorage.getItem(DEVICE_SECRET_STORAGE);
-    if (existing) return existing;
-    const secret = randomSecret();
-    localStorage.setItem(DEVICE_SECRET_STORAGE, secret);
-    return secret;
+    const db = await openKeyDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(KEY_STORE_NAME, "readwrite");
+        const req = tx.objectStore(KEY_STORE_NAME).delete(DEVICE_CRYPTO_KEY_ID);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      });
+    } finally {
+      db.close();
+    }
   } catch {
-    return ephemeralSecret;
+    // Ignore cleanup errors in restricted environments.
   }
 }
 
 function readStoredKeys(): Record<string, string> {
   try {
-    return JSON.parse(localStorage.getItem(KEYS_STORAGE) ?? "{}") as Record<string, string>;
+    const raw =
+      (typeof sessionStorage !== "undefined" && sessionStorage.getItem(KEYS_STORAGE)) ||
+      localStorage.getItem(KEYS_STORAGE) ||
+      "{}";
+    return JSON.parse(raw) as Record<string, string>;
   } catch {
     return {};
+  }
+}
+
+function writeStoredKeys(keys: Record<string, string>): void {
+  const serialized = JSON.stringify(keys);
+  try {
+    if (hasIndexedDb()) {
+      localStorage.setItem(KEYS_STORAGE, serialized);
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.removeItem(KEYS_STORAGE);
+      }
+    } else if (typeof sessionStorage !== "undefined") {
+      // Without IndexedDB persistence for the CryptoKey, scope ciphertext to sessionStorage too.
+      sessionStorage.setItem(KEYS_STORAGE, serialized);
+      try {
+        localStorage.removeItem(KEYS_STORAGE);
+      } catch {
+        /* ignore */
+      }
+    } else {
+      localStorage.setItem(KEYS_STORAGE, serialized);
+    }
+  } catch {
+    try {
+      sessionStorage.setItem(KEYS_STORAGE, serialized);
+    } catch {
+      // Nothing actionable; the caller's in-memory settings still work for now.
+    }
+  }
+}
+
+function purgeLegacySecretIfDone(keys: Record<string, string>): void {
+  const hasLegacyEntries = Object.values(keys).some((v) => typeof v === "string" && v.startsWith("v2:"));
+  if (!hasLegacyEntries) {
+    try {
+      localStorage.removeItem(LEGACY_DEVICE_SECRET_STORAGE);
+    } catch {
+      /* ignore */
+    }
   }
 }
 
@@ -112,33 +234,69 @@ export function providersWithStoredKey(): string[] {
 }
 
 export async function storeProviderKey(providerId: string, apiKey: string): Promise<void> {
-  const secret = deviceSecret();
+  const key = await getOrCreateDeviceKey();
   const keys = readStoredKeys();
-  keys[providerId] = await encryptDataAsync(apiKey, secret);
-  try {
-    localStorage.setItem(KEYS_STORAGE, JSON.stringify(keys));
-  } catch {
-    // Nothing actionable; the caller's in-memory settings still work for now.
-  }
+  keys[providerId] = await encryptWithCryptoKey(apiKey, key);
+  writeStoredKeys(keys);
+  purgeLegacySecretIfDone(keys);
 }
 
 export function forgetProviderKey(providerId: string): void {
   const keys = readStoredKeys();
   delete keys[providerId];
-  try {
-    localStorage.setItem(KEYS_STORAGE, JSON.stringify(keys));
-  } catch {
-    /* see storeProviderKey */
-  }
+  writeStoredKeys(keys);
+  purgeLegacySecretIfDone(keys);
 }
 
 export async function readProviderKey(providerId: string): Promise<string | null> {
-  const stored = readStoredKeys()[providerId];
+  const keys = readStoredKeys();
+  const stored = keys[providerId];
   if (!stored) return null;
+
+  // Transparent one-time migration from legacy v2 (localStorage secret) to v3 (non-extractable CryptoKey).
+  if (stored.startsWith("v2:")) {
+    let legacySecret: string | null = null;
+    try {
+      legacySecret = localStorage.getItem(LEGACY_DEVICE_SECRET_STORAGE);
+    } catch {
+      legacySecret = null;
+    }
+    if (!legacySecret) {
+      forgetProviderKey(providerId);
+      return null;
+    }
+    try {
+      const deviceKey = await getOrCreateDeviceKey();
+      let targetPlaintext: string | null = null;
+      for (const [id, cipher] of Object.entries(keys)) {
+        if (typeof cipher === "string" && cipher.startsWith("v2:")) {
+          try {
+            const plain = await decryptDataAsync(cipher, legacySecret);
+            keys[id] = await encryptWithCryptoKey(plain, deviceKey);
+            if (id === providerId) targetPlaintext = plain;
+          } catch {
+            delete keys[id];
+          }
+        }
+      }
+      writeStoredKeys(keys);
+      try {
+        localStorage.removeItem(LEGACY_DEVICE_SECRET_STORAGE);
+      } catch {
+        /* ignore */
+      }
+      return targetPlaintext;
+    } catch {
+      forgetProviderKey(providerId);
+      return null;
+    }
+  }
+
   try {
-    return await decryptDataAsync(stored, deviceSecret());
+    const key = await getOrCreateDeviceKey();
+    return await decryptWithCryptoKey(stored, key);
   } catch {
-    // Ciphertext written under a device secret that has since been cleared —
+    // Ciphertext written under a device CryptoKey that has since been cleared —
     // unreadable, and no amount of retrying changes that. Drop it so the UI
     // shows "no key" and prompts for a new one, rather than reporting a
     // configured provider whose key silently fails on every request.

@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import express from "express";
 import { getBaseIp, rateLimit } from "../src/middleware/rateLimit.ts";
+import { revokeAccessToken } from "../src/middleware/tokenCacheStore.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
 import {
   detectIdentifierType,
@@ -18,14 +19,23 @@ export const AUTH_LOGIN_WINDOW_MS = 5 * 60 * 1000;
 export const AUTH_LOGIN_MAX_PER_WINDOW = 5;
 
 const authLoginLimiter = rateLimit({
+  prefix: "auth-login",
   windowMs: AUTH_LOGIN_WINDOW_MS,
   max: AUTH_LOGIN_MAX_PER_WINDOW,
   limitBy: "ip",
 });
 
 const authAvailabilityLimiter = rateLimit({
+  prefix: "auth-availability",
   windowMs: 15 * 60 * 1000,
   max: 30,
+  limitBy: "ip",
+});
+
+const authLogoutLimiter = rateLimit({
+  prefix: "auth-logout",
+  windowMs: 60 * 1000,
+  max: 60,
   limitBy: "ip",
 });
 
@@ -345,5 +355,42 @@ export function registerAuthRoutes(app: express.Express): void {
       // database UNIQUE constraints and GoTrue still enforce uniqueness at signUp().
       return res.json({ available: true });
     }
+  });
+
+  /**
+   * POST /api/auth/logout
+   *
+   * Immediately evicts the caller's bearer token from the 5-minute auth cache
+   * and records its SHA-256 digest in the revocation denylist (in-memory +
+   * Redis) so logged-out or compromised sessions cannot remain active until
+   * TTL expiry. Also forwards best-effort session sign-out to GoTrue.
+   */
+  app.post("/api/auth/logout", authLogoutLimiter, async (req, res) => {
+    const authHeader = req.headers.authorization;
+    const token =
+      typeof authHeader === "string" && authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7).trim()
+        : "";
+
+    if (!token) {
+      return res.status(401).json({ error: "Missing or invalid authorization header" });
+    }
+
+    await revokeAccessToken(token);
+
+    const config = getSupabaseRestConfig();
+    if (config) {
+      const baseUrl = config.supabaseUrl.replace(/\/+$/, "");
+      await fetch(`${baseUrl}/auth/v1/logout`, {
+        method: "POST",
+        headers: {
+          apikey: config.serviceRoleKey,
+          Authorization: `Bearer ${token}`,
+        },
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => {});
+    }
+
+    return res.json({ success: true, revoked: true });
   });
 }

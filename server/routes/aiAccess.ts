@@ -93,7 +93,7 @@ export function registerAiAccessRoutes(app: express.Express): void {
    * sign in on. Every route acts on the signed-in user's own keys only.
    * Responses carrying keys are never cached.
    */
-  const keyLimit = rateLimit({ windowMs: 15 * 60 * 1000, max: 120, limitBy: "ip" });
+  const keyLimit = rateLimit({ prefix: "ai-key-vault", windowMs: 15 * 60 * 1000, max: 120, limitBy: "ip" });
   const noStore = (_req: express.Request, res: express.Response, next: express.NextFunction) => {
     res.setHeader("Cache-Control", "no-store");
     next();

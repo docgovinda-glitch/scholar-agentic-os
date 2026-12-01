@@ -6,7 +6,7 @@ import { requireAuth } from "../src/middleware/auth.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
 import { rateLimit } from "../src/middleware/rateLimit.ts";
 
-const liveSearchLimiter = rateLimit({ windowMs: 60_000, max: 12, limitBy: "ip" });
+const liveSearchLimiter = rateLimit({ prefix: "live-search", windowMs: 60_000, max: 12, limitBy: "ip" });
 const MAX_CONCURRENT_LIVE_SEARCHES = 4;
 let activeLiveSearches = 0;
 

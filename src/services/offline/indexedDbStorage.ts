@@ -118,7 +118,7 @@ export async function enqueueOfflineMutation(
   mutation: Omit<OfflineMutation, "id" | "timestamp" | "retryCount"> & { id?: string }
 ): Promise<OfflineMutation> {
   const fullMutation: OfflineMutation = {
-    id: mutation.id || `mut-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    id: mutation.id || `mut-${crypto.randomUUID()}`,
     projectId: mutation.projectId,
     type: mutation.type,
     payload: mutation.payload,

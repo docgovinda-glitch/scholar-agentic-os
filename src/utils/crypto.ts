@@ -266,3 +266,61 @@ export async function decryptDataAsync(cipher: string, secret: string): Promise<
   
   return TEXT_DECODER.decode(decrypted);
 }
+
+// ============================================================================
+// NON-EXTRACTABLE WEBCRYPTO KEY ENCRYPTION (v3 format — XSS key-extraction defense)
+// ============================================================================
+
+/**
+ * Generates an AES-GCM-256 CryptoKey marked non-extractable (`extractable = false`).
+ * Structured-cloning into IndexedDB persists the key handle across reloads while
+ * preventing raw key bytes from ever being exported via `crypto.subtle.exportKey`.
+ */
+export async function generateNonExtractableDeviceKey(): Promise<CryptoKey> {
+  return crypto.subtle.generateKey(
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+/**
+ * Encrypt plaintext directly with a non-extractable AES-GCM CryptoKey.
+ * Returns base64-encoded `v3:` prefixed string (`iv || ciphertext`).
+ */
+export async function encryptWithCryptoKey(text: string, key: CryptoKey): Promise<string> {
+  if (!text) return "";
+  const iv = crypto.getRandomValues(new Uint8Array(IV_LENGTH));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    TEXT_ENCODER.encode(text)
+  );
+  const encryptedArray = new Uint8Array(encrypted);
+  const combined = new Uint8Array(iv.length + encryptedArray.length);
+  combined.set(iv, 0);
+  combined.set(encryptedArray, iv.length);
+  return "v3:" + btoa(String.fromCharCode(...combined));
+}
+
+/**
+ * Decrypt `v3:` AES-GCM ciphertext using a non-extractable CryptoKey.
+ */
+export async function decryptWithCryptoKey(cipher: string, key: CryptoKey): Promise<string> {
+  if (!cipher) return "";
+  if (!cipher.startsWith("v3:")) {
+    throw new Error("decryptWithCryptoKey requires v3 format encrypted data");
+  }
+  const combined = Uint8Array.from(atob(cipher.slice(3)), (c) => c.charCodeAt(0));
+  if (combined.length <= IV_LENGTH) {
+    throw new Error("Invalid v3 ciphertext payload");
+  }
+  const iv = combined.slice(0, IV_LENGTH);
+  const encrypted = combined.slice(IV_LENGTH);
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    encrypted
+  );
+  return TEXT_DECODER.decode(decrypted);
+}
