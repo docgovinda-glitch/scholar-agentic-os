@@ -422,14 +422,12 @@ export function generateReferenceListBlock(
 
   if (entries.length === 0) return "";
 
-  // Title varies by style
-  const title = norm.includes("ieee") || norm.includes("vancouver")
-    ? "References"
-    : norm.includes("apa")
-    ? "References"
+  // Title varies by style (shared engine conventions)
+  const title = norm.includes("mla")
+    ? "Works Cited"
     : norm.includes("chicago")
     ? "Bibliography"
-    : "Reference List";
+    : "References";
 
   return `## ${title}\n\n${entries.join("\n\n")}`;
 }
@@ -439,9 +437,9 @@ export function generateReferenceListBlock(
  */
 export function getReferenceListHeading(style: string): string {
   const norm = normalizeCitationStyle(style);
+  if (norm.includes("mla")) return "Works Cited";
   if (norm.includes("chicago")) return "Bibliography";
-  if (norm.includes("mhra")) return "Bibliography";
-  return "Reference List";
+  return "References";
 }
 
 /**

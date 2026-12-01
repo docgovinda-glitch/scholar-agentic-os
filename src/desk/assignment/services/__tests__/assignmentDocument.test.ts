@@ -23,13 +23,13 @@ describe("buildAssignmentCanonicalDocument", () => {
 
   it("keeps every section in order, splits paragraphs and adds the cover lines the student gave", () => {
     const headings = doc.blocks.filter((b) => b.kind === "heading1").map((b) => b.text);
-    expect(headings).toEqual(["Rate setting", "Conclusion", "Reference List"]);
+    expect(headings).toEqual(["Rate setting", "Conclusion", "References"]);
     expect(doc.blocks.filter((b) => b.kind === "paragraph").map((b) => b.text)).toContain("ECON 201");
     expect(doc.blocks.some((b) => /Student ID/.test(b.text))).toBe(false);
   });
 
   it("lists only cited sources in the reference list", () => {
-    const after = doc.blocks.slice(doc.blocks.findIndex((b) => b.text === "Reference List") + 1).map((b) => b.text);
+    const after = doc.blocks.slice(doc.blocks.findIndex((b) => b.text === "References") + 1).map((b) => b.text);
     expect(after).toHaveLength(1);
     expect(after[0]).toMatch(/Smith/);
     expect(after.join(" ")).not.toMatch(/Never cited/);

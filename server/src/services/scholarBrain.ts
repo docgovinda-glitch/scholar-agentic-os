@@ -41,7 +41,9 @@ import {
   type ScrubResult,
 } from "../utils/citationLockScrubber.ts";
 import { CitationStyleRegistry } from "../../../src/citation_compliance/formattingEngine.ts";
+import { APA7Formatter } from "../../../src/citation_compliance/formatters/apa7.ts";
 import type { CanonicalReference, ReferenceAuthor } from "../../../src/citation_compliance/model/reference.ts";
+import { validateCitationCompleteness } from "../../../src/citation_compliance/validation.ts";
 import { discoverScholarlySources } from "../discovery/discovery.ts";
 import {
   allocateWordsByMarks,
@@ -50,7 +52,7 @@ import {
   type MarkAllocationResult,
 } from "../utils/wordBudgetAllocator.ts";
 
-export type CitationStyleKey = "apa7" | "harvard" | "ieee" | "chicago" | "mla9" | "vancouver" | "oscola";
+export type CitationStyleKey = "apa7" | "harvard" | "ieee" | "chicago" | "mla9" | "vancouver";
 
 export interface ScholarBrainAiRequestLike extends HandOffRequest {
   headers?: Record<string, string | string[] | undefined>;
@@ -597,75 +599,59 @@ export const scholarBrain = {
     style: CitationStyleKey = "apa7",
     dialect: ScholarlyDialect = "en-GB"
   ): UnifiedCitationScrubResult {
-    // Scrub hallucinated citations using the core citationLockScrubber
     const scrubbed = scrubCitations(text, sources, { dialect, style: "apa-7" });
-
-    // Look up canonical formatter from registry
     const registry = CitationStyleRegistry.getInstance();
     const styleIdNormalized =
       style === "apa7" ? "apa-7" :
       style === "mla9" ? "mla-9" :
       style === "chicago" ? "chicago-author-date" :
       style;
-
     const formatter = registry.get(styleIdNormalized) || registry.get("apa-7")!;
-
+    const canonicalRefs: CanonicalReference[] = [];
+    const canonicalRefById = new Map<string, CanonicalReference>();
+    for (const s of scrubbed.citedSources) {
+      const kind = s.journal ? "JournalArticle" : s.url ? "Website" : "JournalArticle";
+      const ref: CanonicalReference = {
+        kind,
+        title: s.title,
+        source: s.journal || s.title,
+        authors: parseAuthorsForCitation(s.authors),
+        ...(s.year ? { publicationDate: String(s.year) } : {}),
+        doi: s.doi,
+        url: s.url,
+      };
+      if (!validateCitationCompleteness(ref).isValid) continue;
+      canonicalRefs.push(ref);
+      canonicalRefById.set(s.id, ref);
+    }
+    let bibliographyMarkdown = "";
+    if (canonicalRefs.length > 0) {
+      bibliographyMarkdown = formatter.formatReferenceList(canonicalRefs);
+    }
     let formattedText = scrubbed.scrubbedText;
-    if (style === "ieee" || style === "vancouver") {
-      // In IEEE/Vancouver, convert author-date tokens into [1], [2] notation
+    if ((style === "ieee" || style === "vancouver") && canonicalRefs.length > 0) {
+      // Convert the scrubber's APA 7 "(Author, Year)" citations into IEEE/Vancouver
+      // "[1]", "[2]" numeric markers, cited in order of first appearance. Match the exact
+      // APA 7 string the scrubber produced as a literal string (no regex), so author names
+      // containing "&" or "," are handled safely with no backslash-escape pitfalls.
+      const apaFormatter = new APA7Formatter();
       scrubbed.citedSources.forEach((s, idx) => {
         const num = idx + 1;
-        const authors = Array.isArray(s.authors) ? s.authors : [s.authors];
-        const lastNames = authors
-          .map((a) => {
-            const clean = a.replace(/\bet\sal\.?/gi, "").trim();
-            if (clean.includes(",")) return clean.split(",")[0].trim();
-            const parts = clean.split(/\s+/).filter(Boolean);
-            return parts[parts.length - 1] || clean;
-          })
-          .filter(Boolean);
-        const year = String(s.year).slice(0, 4);
-        if (lastNames.length > 0 && year) {
-          const authorPattern = lastNames.join("(?:\\s*(?:&|and|;)\\s*|\\s+)");
-          const regex = new RegExp(`\\(${authorPattern}[^)]*?,\\s*${year}\\)`, "gi");
-          formattedText = formattedText.replace(regex, `[${num}]`);
+        const canonicalRef = canonicalRefById.get(s.id);
+        if (!canonicalRef) return;
+        const apaCitation = apaFormatter.formatInText(canonicalRef);
+        if (apaCitation && formattedText.includes(apaCitation)) {
+          formattedText = formattedText.replaceAll(apaCitation, `[${num}]`);
         }
       });
       formattedText = formattedText.replace(/\[CITE:([^\]]+)\]/gi, (_m, rawId) => {
         const id = rawId.trim();
         const foundIdx = scrubbed.citedSources.findIndex(
-          (s) => s.id === id || s.id.toLowerCase() === id.toLowerCase()
+          (src) => src.id === id || src.id.toLowerCase() === id.toLowerCase()
         );
         return `[${foundIdx !== -1 ? foundIdx + 1 : 1}]`;
       });
     }
-
-    // Format cited sources into canonical reference list
-    const canonicalRefs: CanonicalReference[] = scrubbed.citedSources.map((s, idx) => ({
-      kind: "JournalArticle",
-      title: s.title,
-      source: s.journal || s.title,
-      authors: parseAuthorsForCitation(s.authors),
-      publicationDate: String(s.year || "n.d."),
-      doi: s.doi,
-      url: s.url,
-    }));
-
-    let bibliographyMarkdown = "";
-    try {
-      if (style === "ieee") {
-        bibliographyMarkdown = canonicalRefs
-          .map((ref, i) => `[${i + 1}] ${formatter.formatBibliography(ref)}`)
-          .join("\n");
-      } else {
-        bibliographyMarkdown = formatter.formatReferenceList(canonicalRefs);
-      }
-    } catch {
-      bibliographyMarkdown = canonicalRefs
-        .map((r, i) => `${style === "ieee" ? `[${i + 1}] ` : "- "}${r.authors.map((a) => a.lastName).join(", ")} (${r.publicationDate}). *${r.title}*.`)
-        .join("\n");
-    }
-
     return {
       ...scrubbed,
       scrubbedText: formattedText,
