@@ -13,7 +13,7 @@ How AI requests are authored, routed, paid for and kept safe. Entry layers and c
 | `complete`, `stream` | Routed completion with scholarly voice prompt, guardrails and JSON repair; `browserFallback: true` makes it answer with a browser hand-off when the user's only AI is local |
 | `run` (`brainRun`) | The one model call: `{ task, systemPrompt, userPrompt, images?, signal?, onToken?, onReset?, onEvent?, oneCall?, handOff? }` returns NFC text. `oneCall` refuses an unverifiable browser answer (403); `handOff` is `false` (fail instead) or `"always"` (the caller answers the hand-off itself, e.g. on an open stream) |
 | `retrieveEvidence` | Live scholarly discovery (OpenAlex, Crossref, EuropePMC/PubMed, arXiv) plus Vault and uploaded datasets |
-| `scrubAndFormatCitations` | Citation-lock scrub: removes unverified author-year strings and formats verified `[CITE:id]` tokens in the requested style (`apa7`, `harvard`, `ieee`, `chicago`, `mla9`, `vancouver`, `oscola`) |
+| `scrubAndFormatCitations` | Citation-lock scrub: removes unverified author-year strings and formats verified `[CITE:id]` tokens in the requested style (`apa7`, `harvard`, `ieee`, `chicago`, `mla9`, `vancouver`) via the shared CitationFormatterFactory; nothing is invented |
 | `enforceScholarlyVoice` | British orthography, cliché suppression, burstiness check |
 | `allocateWordsByMarks` | Marks-weighted word allocation |
 
