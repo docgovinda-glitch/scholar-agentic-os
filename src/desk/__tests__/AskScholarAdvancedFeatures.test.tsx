@@ -172,3 +172,262 @@ describe("Ask Scholar Advanced Features: Scite Stance, Citation Graph, and Peer 
     });
   });
 });
+
+// ── Consolidated from AskScholarAnswers.test.tsx ──────────────────────────
+{
+const SOURCES = [
+  { title: "Social media and polarization: a review", url: "https://doi.org/10.1/abc", snippet: "Mixed effects on polarization.", authors: ["Kubin, E."], source: "openalex", publicationDate: "2024-03-01" },
+  { title: "Echo chambers online?", url: "https://doi.org/10.2/def", snippet: "Echo chambers are smaller than assumed.", authors: ["Arguedas, A."], source: "crossref" },
+];
+
+function open() {
+  render(
+    <MemoryRouter>
+      <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
+    </MemoryRouter>
+  );
+  const chatsTab = screen.getByRole("tab", { name: "Chats" });
+  fireEvent.click(chatsTab);
+}
+
+async function ask(text: string) {
+  const box = screen.getAllByRole("textbox").find((el) => (el as HTMLTextAreaElement).placeholder?.length) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.submit(box.closest("form")!);
+}
+
+describe("Ask Scholar answers you can follow, and failures you can act on", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    executeLiveSearch.mockResolvedValue(SOURCES);
+  });
+  afterEach(() => cleanup());
+
+  it("links each [n] in the answer to the numbered source it came from", async () => {
+    getAiOperationalStatus.mockResolvedValue({ connected: true, statusText: "Ready", provider: "openai" });
+    executeAgenticQuery.mockResolvedValue({ ok: true, text: "Effects are mixed [1]; echo chambers are smaller than assumed [2].", mode: "chat" });
+    open();
+    await ask("Does social media increase political polarisation among young voters?");
+    // Each marker opens its source, labelled in the chosen style (APA: author, year).
+    const first = await screen.findByTitle(/^Source .*: Social media and polarization: a review$/);
+    expect(first.closest("a")).toHaveAttribute("href", "https://doi.org/10.1/abc");
+    expect(first.textContent).toMatch(/Kubin/);
+    expect(screen.getByTitle(/^Source .*: Echo chambers online\?$/).closest("a")).toHaveAttribute("href", "https://doi.org/10.2/def");
+  });
+
+  it("with no AI connected, keeps the sources found and offers to connect one, without a word count or follow-ups", async () => {
+    getAiOperationalStatus.mockResolvedValue({ connected: false, statusText: "AI Disconnected" });
+    executeAgenticQuery.mockRejectedValue(new Error("No AI providers are configured or available on this device satisfying task requirements."));
+    open();
+    await ask("Does social media increase political polarisation among young voters?");
+    expect(await screen.findByText(/I found 2 sources for this question \(below\), but no AI is connected on this device/)).toBeInTheDocument();
+    expect(screen.queryByText(/AI Execution Error/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Connect an AI" })).toBeInTheDocument();
+    expect(screen.getAllByText("Social media and polarization: a review").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/\d+ words/)).toBeNull();
+    expect(screen.queryByText(/^Follow-ups$/i)).toBeNull();
+  });
+
+  it("offers Try again when the AI fails for another reason, and asks again", async () => {
+    getAiOperationalStatus.mockResolvedValue({ connected: true, statusText: "Ready", provider: "openai" });
+    executeAgenticQuery.mockRejectedValueOnce(new Error("Request failed (502)")).mockResolvedValueOnce({ ok: true, text: "Effects are mixed [1].", mode: "chat" });
+    open();
+    await ask("Does social media increase political polarisation among young voters?");
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Effects are mixed/)).toBeInTheDocument();
+    expect(executeAgenticQuery).toHaveBeenCalledTimes(2);
+  });
+});
+}
+
+// ── Consolidated from AskScholarGrounding.test.tsx ────────────────────────
+{
+const SOURCES = [
+  { title: "Social media and polarization: a review", url: "https://doi.org/10.1/abc", snippet: "Mixed effects on polarization.", authors: ["Kubin, E."], source: "openalex", publicationDate: "2024-03-01" },
+  { title: "Echo chambers online?", url: "https://doi.org/10.2/def", snippet: "Echo chambers are smaller than assumed.", authors: ["Arguedas, A."], source: "crossref", publicationDate: "2022-05-01" },
+];
+
+function open() {
+  render(
+    <MemoryRouter>
+      <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
+    </MemoryRouter>
+  );
+  const chatsTab = screen.getByRole("tab", { name: "Chats" });
+  fireEvent.click(chatsTab);
+}
+
+async function ask(text: string) {
+  const box = screen.getAllByRole("textbox").find((el) => (el as HTMLTextAreaElement).placeholder?.length) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.submit(box.closest("form")!);
+}
+
+describe("Ask Scholar grounds every answer in a fresh search", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    getAiOperationalStatus.mockResolvedValue({ connected: true, statusText: "Ready", provider: "openai" });
+    executeAgenticQuery.mockResolvedValue({ ok: true, text: "Effects are mixed [1]; echo chambers are smaller than assumed [2].", mode: "chat" });
+  });
+  afterEach(() => cleanup());
+
+  it("has no grounding switch, stays silent when healthy, and searches before answering with numbered sources", async () => {
+    executeLiveSearch.mockResolvedValue(SOURCES);
+    open();
+    expect(screen.queryByText(/Live Grounding/i)).toBeNull();
+    expect(screen.queryByTestId("ask-scholar-live-grounding-toggle")).toBeNull();
+    expect(screen.queryByText(/No AI is connected|offline/i)).toBeNull();
+
+    await ask("Does social media increase political polarisation among young voters?");
+    await waitFor(() => expect(executeAgenticQuery).toHaveBeenCalled());
+    expect(executeLiveSearch).toHaveBeenCalledWith(
+      "Does social media increase political polarisation among young voters?",
+      expect.objectContaining({ discipline: expect.any(String) })
+    );
+    // The search results go to the server once, as sources (the server numbers and cites them).
+    const sent = executeAgenticQuery.mock.calls[0][0];
+    expect(sent.systemPrompt).toBeUndefined();
+    expect(sent.preRetrievedSources[0].title).toBe("Social media and polarization: a review");
+
+    // The found sources sit directly in the answer's one Sources panel (no second "Sources (2)" header inside it).
+    expect(await screen.findByLabelText("Source 1")).toHaveTextContent("[1]");
+    expect(screen.getByLabelText("Source 2")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Echo chambers online\?/ })).toHaveAttribute("href", "https://doi.org/10.2/def");
+  });
+
+  it("searches a follow-up together with the question before it, and says when nothing was found", async () => {
+    executeLiveSearch.mockResolvedValueOnce(SOURCES).mockResolvedValueOnce([]);
+    open();
+    await ask("Does social media increase political polarisation among young voters?");
+    await waitFor(() => expect(executeAgenticQuery).toHaveBeenCalledTimes(1));
+    await screen.findByLabelText("Source 2");
+
+    await ask("What about in Nepal?");
+    await waitFor(() => expect(executeAgenticQuery).toHaveBeenCalledTimes(2));
+    expect(executeLiveSearch).toHaveBeenLastCalledWith(
+      "Does social media increase political polarisation among young voters? What about in Nepal?",
+      expect.objectContaining({ discipline: expect.any(String) })
+    );
+    expect(await screen.findByTestId("no-live-sources")).toHaveTextContent("No recent sources were found");
+  });
+
+  it("the AI pill shows an AI as active only when one is really connected", async () => {
+    getAiOperationalStatus.mockResolvedValue({ connected: false, statusText: "AI Disconnected", providers: [], capabilities: {} });
+    const { unmount } = render(
+      <MemoryRouter>
+        <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByTestId("active-ai-pill")).toHaveTextContent("Connect an AI"));
+    unmount();
+    getAiOperationalStatus.mockResolvedValue({ connected: true, statusText: "Ready", providers: [{ id: "groq", name: "Groq", model: "m", tier: "free" }], capabilities: {} });
+    render(
+      <MemoryRouter>
+        <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByTestId("active-ai-pill")).toHaveTextContent("Groq"));
+  });
+});
+}
+
+// ── Consolidated from AskScholarTwoIntegration.test.tsx ───────────────────
+{
+const SOURCES = [
+  {
+    title: "Attention Is All You Need",
+    url: "https://doi.org/10.48550/arXiv.1706.03762",
+    snippet: "Transformer architecture replaces recurrence with multi-head attention.",
+    authors: ["Vaswani, A."],
+    source: "openalex",
+    publicationDate: "2017-06-12",
+    stance: "supporting",
+  },
+  {
+    title: "Direct Preference Optimization",
+    url: "https://doi.org/10.48550/arXiv.2305.18290",
+    snippet: "DPO eliminates the need for complex RL training loops.",
+    authors: ["Rafailov, R."],
+    source: "crossref",
+    publicationDate: "2023-05-29",
+    stance: "supporting",
+  },
+];
+
+function openAskScholar() {
+  render(
+    <MemoryRouter>
+      <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
+    </MemoryRouter>
+  );
+  const chatsTab = screen.getByRole("tab", { name: "Chats" });
+  fireEvent.click(chatsTab);
+}
+
+async function askQuestion(text: string) {
+  const box = screen.getAllByRole("textbox").find((el) => (el as HTMLTextAreaElement).placeholder?.length) as HTMLTextAreaElement;
+  fireEvent.change(box, { target: { value: text } });
+  fireEvent.submit(box.closest("form")!);
+}
+
+describe("Ask Scholar 2.0 Multi-Layer Integration", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    executeLiveSearch.mockResolvedValue(SOURCES);
+    getAiOperationalStatus.mockResolvedValue({ connected: true, statusText: "Ready", provider: "openai" });
+    executeAgenticQuery.mockResolvedValue({
+      ok: true,
+      text: "Transformers [1] establish foundational representation learning while Direct Preference Optimization [2] achieves stable policy alignment without separate reward model estimation.",
+      mode: "search",
+      citations: [
+        {
+          id: "cite-1",
+          title: "Attention Is All You Need",
+          authors: ["Vaswani, A."],
+          year: 2017,
+          venue: "NeurIPS",
+          url: "https://doi.org/10.48550/arXiv.1706.03762",
+          snippet: "Transformer architecture replaces recurrence with multi-head attention.",
+          stance: "supporting",
+          sourceType: "scholarly",
+        },
+        {
+          id: "cite-2",
+          title: "Direct Preference Optimization",
+          authors: ["Rafailov, R."],
+          year: 2023,
+          venue: "NeurIPS",
+          url: "https://doi.org/10.48550/arXiv.2305.18290",
+          snippet: "DPO eliminates the need for complex RL training loops.",
+          stance: "supporting",
+          sourceType: "scholarly",
+        },
+      ],
+    });
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it("opens the citation graph from the answer's Sources panel and offers no Evidence Matrix, synthesis or LaTeX export", async () => {
+    openAskScholar();
+    await askQuestion("How do transformers compare to DPO in modern alignment pipelines?");
+
+    expect(await screen.findByText(/foundational representation learning/i)).toBeInTheDocument();
+
+    const sourcesPanel = await screen.findByTestId("answer-sources-panel");
+    expect(screen.queryByTestId("response-primary-tabs")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Evidence Matrix/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^LaTeX$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Evidence Synthesis$/i })).toBeNull();
+
+    fireEvent.click(within(sourcesPanel).getByRole("button", { name: /Open citation graph/i }));
+
+    expect(await screen.findByTestId("citation-graph-overlay")).toBeInTheDocument();
+    expect(screen.getByText("Literature Discovery Workspace")).toBeInTheDocument();
+    expect(screen.getByText("Snowball Selected Node")).toBeInTheDocument();
+    expect(screen.queryByText(/Synthesize Evidence/i)).toBeNull();
+  });
+});
+}
