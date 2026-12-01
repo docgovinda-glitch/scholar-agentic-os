@@ -106,7 +106,7 @@ export function AskScholarSettingsPopover({
       {/* 3. Answer Length Preference */}
       <div className="space-y-1">
         <span className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300">Answer Length Preference</span>
-        <div className="grid grid-cols-3 gap-1">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
           {(["concise", "standard", "detailed"] as AnswerLengthPreference[]).map((len) => (
             <button
               key={len}

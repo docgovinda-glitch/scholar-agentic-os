@@ -7,7 +7,7 @@ export default function GlobalLoader({
     <div
       role="status"
       aria-live="polite"
-      className="min-h-[60vh] w-full flex flex-col items-center justify-center p-8 bg-ink-850 text-neutral-400 select-none"
+      className="min-h-[calc(100vh-4rem)] w-full flex flex-col items-center justify-center p-8 bg-ink-850 text-neutral-400 select-none"
     >
       <div className="w-full max-w-2xl mx-auto space-y-6 animate-pulse">
         {/* Header Skeleton */}

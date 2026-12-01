@@ -85,7 +85,7 @@ export default function PhoneProjectsList({
                   <button
                     type="button"
                     onClick={() => onOpen(item.projectId)}
-                    className="w-full min-h-14 flex items-center gap-3 px-3 py-2 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-left cursor-pointer"
+                    className="w-full rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-left cursor-pointer min-h-[48px] line-clamp-2"
                   >
                     <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${getFormatTileTheme(item.outputTypeId).badgeBg}`}>
                       <FormatIcon id={item.outputTypeId} className="w-4 h-4" />
