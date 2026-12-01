@@ -17,7 +17,7 @@ export default mergeConfig(
       // is off here.
       setupFiles: ['./src/testSetup.ts'],
       // Playwright end-to-end specs run with `npm run test:e2e`, not vitest.
-      exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
+      exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**', '.claude/worktrees/**'],
     },
   })
 );
