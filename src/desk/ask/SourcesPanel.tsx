@@ -15,9 +15,12 @@ export interface SourcesPanelProps {
 }
 
 export function sourcesSummary(citedCount: number, foundCount: number): string {
-  if (citedCount > 0 && foundCount > citedCount) return `${citedCount} cited · ${foundCount} found`;
+  if (citedCount > 0 && foundCount > citedCount) {
+    const extra = foundCount - citedCount;
+    return `${citedCount} cited · ${extra} other screened`;
+  }
   if (citedCount > 0) return `${citedCount} cited`;
-  if (foundCount > 0) return `${foundCount} found, none cited`;
+  if (foundCount > 0) return `${foundCount} screened, none cited`;
   return "No sources";
 }
 
