@@ -5,6 +5,7 @@ import React from "react";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import AuditExportMode from "../AuditExportMode";
 import EvidenceMatrixMode from "../EvidenceMatrixMode";
+import RefereeRebuttalMode from "../RefereeRebuttalMode";
 import { ResearchProvider } from "../ResearchContext";
 import * as api from "../../api";
 import * as refApi from "../../journal/referenceApi";
@@ -25,9 +26,13 @@ vi.mock("../../api", () => ({
   uploadProjectUserData: vi.fn(),
   updateProjectUserData: vi.fn(),
   authedJsonFetch: vi.fn(),
+  saveAuthors: vi.fn(),
+  simulateFiveRefereeReview: vi.fn(),
+  generateProjectRebuttalMatrix: vi.fn(),
 }));
 vi.mock("../../journal/referenceApi", () => ({ lookupDoi: vi.fn(), checkDois: vi.fn() }));
 
+describe("Journal References & Citations", () => {
 const NOW = "2026-11-02T00:00:00.000Z";
 const harris: ReferenceRecord = {
   id: "doi_10_1038_numpy",
@@ -301,4 +306,296 @@ describe("Do sources support their sentences", () => {
     expect(within(panel).getByText(/The text has changed since this check/)).toBeInTheDocument();
   });
 });
+});
 
+// ── Consolidated from journalAuthors.test.tsx ─────────────────────────────
+describe("Journal Authors Suite", () => {
+function projectWith(answers: Record<string, string>): ProjectView {
+  return {
+    projectId: "proj-authors",
+    userId: "u",
+    outputTypeId: "OT-10",
+    currentStage: "export",
+    gates: {},
+    answers: { working_title: "Sleep and memory", ...answers },
+    authors: [],
+    claimGraph: { nodes: [], edges: [] },
+    evidenceLedger: { items: [] },
+  } as unknown as ProjectView;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.getProject).mockResolvedValue(projectWith({ manuscript_markdown: "### § Introduction\n\nText." }));
+  vi.mocked(api.saveIntakeAnswers).mockImplementation(async (_id, updates) => ({ ...projectWith({}), answers: updates as Record<string, string> }));
+  vi.mocked(api.saveAuthors).mockImplementation(async (_id, authors) => ({ ...projectWith({ manuscript_markdown: "### § Introduction\n\nText." }), authors }) as ProjectView);
+  window.URL.createObjectURL = vi.fn().mockReturnValue("blob:x");
+  window.URL.revokeObjectURL = vi.fn();
+});
+
+const mount = () =>
+  render(
+    <ResearchProvider projectId="proj-authors" initialStage="export" onStageChangeCallback={vi.fn()}>
+      <AuditExportMode />
+    </ResearchProvider>
+  );
+
+const fill = (labelText: string, value: string) => fireEvent.change(screen.getByLabelText(labelText), { target: { value } });
+
+describe("Authors in Delivery", () => {
+  it("adds co-authors with CRediT roles, saves them on their own, and writes the contribution statement", async () => {
+    mount();
+    const editor = await screen.findByRole("region", { name: "Authors" });
+    expect(within(editor).getByText("Add at least one author.")).toBeInTheDocument();
+
+    fireEvent.click(within(editor).getByRole("button", { name: "Add author" }));
+    fireEvent.click(within(editor).getByRole("button", { name: "Add author" }));
+    fill("Author 1 first name", "Ada");
+    fill("Author 1 surname", "Lovelace");
+    fill("Author 1 affiliation", "UCL");
+    fill("Author 1 email", "ada@ucl.ac.uk");
+    fill("Author 1 ORCID iD", "https://orcid.org/0000000218250097");
+    fireEvent.blur(screen.getByLabelText("Author 1 ORCID iD"));
+    fill("Author 2 first name", "Charles");
+    fill("Author 2 surname", "Babbage");
+    fill("Author 2 affiliation", "Cambridge");
+
+    const roles = (n: number) => within(screen.getByRole("group", { name: `Author ${n} CRediT roles` }));
+    fireEvent.click(roles(1).getByRole("button", { name: "Conceptualization" }));
+    fireEvent.click(roles(1).getByRole("button", { name: "Writing – original draft" }));
+    expect(within(editor).getByText("Charles Babbage: choose at least one CRediT role.")).toBeInTheDocument();
+    fireEvent.click(roles(2).getByRole("button", { name: "Software" }));
+    expect(within(editor).queryByRole("list", { name: "Author details still needed" })).not.toBeInTheDocument();
+    expect((screen.getByLabelText("Author 1 ORCID iD") as HTMLInputElement).value).toBe("0000-0002-1825-0097");
+
+    // No save button: leaving a field saves, and a reorder saves at once in the order shown.
+    expect(within(editor).queryByRole("button", { name: "Save authors" })).not.toBeInTheDocument();
+    fireEvent.click(within(editor).getByRole("button", { name: "Move author 2 up" }));
+    await waitFor(() => expect(api.saveAuthors).toHaveBeenCalled());
+    const saved = vi.mocked(api.saveAuthors).mock.calls.at(-1)![1];
+    expect(saved.map((a) => [a.firstName, a.surname, a.isCorresponding, a.creditRoles])).toEqual([
+      ["Charles", "Babbage", false, ["Software"]],
+      ["Ada", "Lovelace", true, ["Conceptualization", "Writing – original draft"]],
+    ]);
+    expect(await within(editor).findByText("Authors saved.")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Write from the authors' CRediT roles" }));
+    expect((screen.getByRole("textbox", { name: "CRediT Statement" }) as HTMLTextAreaElement).value).toBe(
+      "C. Babbage: Software. A. Lovelace: Conceptualization, Writing – original draft."
+    );
+
+    // Every author reaches the structured exports.
+    fireEvent.click(screen.getByRole("button", { name: /JATS XML \(\.xml\)/ }));
+    const xml = await (vi.mocked(window.URL.createObjectURL).mock.calls[0][0] as Blob).text();
+    expect(xml).toContain("<surname>Babbage</surname>");
+    expect(xml).toContain('<contrib-id contrib-id-type="orcid">https://orcid.org/0000-0002-1825-0097</contrib-id><name><surname>Lovelace</surname>');
+  });
+
+  it("flags an ORCID iD whose check digit is wrong", async () => {
+    mount();
+    const editor = await screen.findByRole("region", { name: "Authors" });
+    fireEvent.click(within(editor).getByRole("button", { name: "Add author" }));
+    fill("Author 1 ORCID iD", "0000-0002-1825-0098");
+    expect(screen.getByLabelText("Author 1 ORCID iD")).toHaveAttribute("aria-invalid", "true");
+    expect(within(editor).getByText(/check digit doesn't match/)).toBeInTheDocument();
+  });
+
+  it("saves a typed field when the author leaves it or presses Enter, and nothing when unchanged", async () => {
+    mount();
+    const editor = await screen.findByRole("region", { name: "Authors" });
+    fireEvent.click(within(editor).getByRole("button", { name: "Add author" }));
+    fill("Author 1 first name", "Ada");
+    expect(api.saveAuthors).not.toHaveBeenCalled();
+    fireEvent.blur(screen.getByLabelText("Author 1 first name"));
+    await waitFor(() => expect(api.saveAuthors).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(api.saveAuthors).mock.calls[0][1][0]).toMatchObject({ firstName: "Ada" });
+    expect(await within(editor).findByText("Authors saved.")).toBeInTheDocument();
+
+    // Leaving a field without a change sends nothing.
+    fireEvent.blur(screen.getByLabelText("Author 1 first name"));
+    expect(api.saveAuthors).toHaveBeenCalledTimes(1);
+
+    fill("Author 1 surname", "Lovelace");
+    fireEvent.keyDown(screen.getByLabelText("Author 1 surname"), { key: "Enter" });
+    fireEvent.blur(screen.getByLabelText("Author 1 surname"));
+    await waitFor(() => expect(api.saveAuthors).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(api.saveAuthors).mock.calls[1][1][0]).toMatchObject({ firstName: "Ada", surname: "Lovelace" });
+  });
+});
+});
+
+// ── Consolidated from journalVerification.test.tsx ────────────────────────
+describe("Journal Verification Suite", () => {
+function projectWith(answers: Record<string, string>): ProjectView {
+  return {
+    projectId: "proj-verify",
+    userId: "u",
+    outputTypeId: "OT-10",
+    currentStage: "export",
+    gates: {},
+    answers: { working_title: "Sleep and memory", ...answers },
+    authors: [],
+    claimGraph: { nodes: [], edges: [] },
+    evidenceLedger: { items: [] },
+  } as unknown as ProjectView;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(api.saveIntakeAnswers).mockImplementation(async (_id, updates) => ({ ...projectWith({}), answers: updates as Record<string, string> }));
+});
+
+const mount = () =>
+  render(
+    <ResearchProvider projectId="proj-verify" initialStage="export" onStageChangeCallback={vi.fn()}>
+      <AuditExportMode />
+    </ResearchProvider>
+  );
+
+describe("Verification in Delivery", () => {
+  it("recomputes reported statistics and shows the one that doesn't add up", async () => {
+    vi.mocked(api.getProject).mockResolvedValue(
+      projectWith({
+        target_word_count: "60",
+        manuscript_markdown: [
+          "### § Abstract",
+          "",
+          "Sleep improved recall by 14% (Figure 1).",
+          "",
+          "### § Results",
+          "",
+          "Recall was higher after sleep, t(28) = 2.20, p = .36, and correlated with sleep length, r(48) = .28, p = .049.",
+          "We analysed recall; later we analyzed recognition (Figure 1).",
+        ].join("\n"),
+      })
+    );
+    mount();
+    const panel = await screen.findByRole("region", { name: "Verification" });
+    expect(within(panel).getByText("3 to fix")).toBeInTheDocument();
+    expect(within(panel).getByText("1 don't add up")).toBeInTheDocument();
+    expect(within(panel).getByText(/recomputed p \.036\. This changes the conclusion at \.05\./)).toBeInTheDocument();
+    expect(within(panel).getByText(/“analyzed” \(1\) and “analysed” \(1\)/)).toBeInTheDocument();
+    expect(within(panel).getByText(/The abstract states 14%/)).toBeInTheDocument();
+    expect(screen.getByText(/Action required/)).toBeInTheDocument();
+  });
+
+  it("says when there are no results to recompute, rather than passing them", async () => {
+    vi.mocked(api.getProject).mockResolvedValue(projectWith({ manuscript_markdown: "### § Introduction\n\nA short qualitative study." }));
+    mount();
+    const panel = await screen.findByRole("region", { name: "Verification" });
+    expect(within(panel).getByText("None found")).toBeInTheDocument();
+    expect(within(panel).getByText("No problems found")).toBeInTheDocument();
+  });
+});
+
+describe("Reporting checklist in Delivery", () => {
+  it("suggests the guideline, records where each item is reported, and saves", async () => {
+    let answers: Record<string, string> = {
+      manuscript_markdown: "### § Methods\n\nWe ran a randomised controlled trial of 60 adults.\n\n### § Results\n\nRecall rose.",
+    };
+    vi.mocked(api.getProject).mockImplementation(async () => projectWith(answers));
+    vi.mocked(api.saveIntakeAnswers).mockImplementation(async (_id, updates) => {
+      answers = { ...answers, ...(updates as Record<string, string>) };
+      return projectWith(answers);
+    });
+    mount();
+    const panel = await screen.findByRole("region", { name: "Reporting checklist" });
+    const select = within(panel).getByRole("combobox", { name: "Reporting guideline" }) as HTMLSelectElement;
+    expect(within(select).getByRole("option", { name: /CONSORT 2025 .*\(suggested for this study\)/ })).toBeInTheDocument();
+    fireEvent.change(select, { target: { value: "consort" } });
+    await waitFor(() => expect(JSON.parse(answers.reporting_checklist).checklistId).toBe("consort"));
+
+    expect(within(panel).getByText("Identification as a randomised trial")).toBeInTheDocument();
+    fireEvent.change(within(panel).getByLabelText("Item 1a status"), { target: { value: "reported" } });
+    const where = within(panel).getByLabelText("Item 1a location");
+    fireEvent.change(where, { target: { value: "Title" } });
+    fireEvent.blur(where);
+    await waitFor(() => expect(JSON.parse(answers.reporting_checklist).entries["1a"]).toEqual({ status: "reported", location: "Title", note: "" }));
+    expect(within(panel).getByText("1 of 42 items done")).toBeInTheDocument();
+
+    fireEvent.change(within(panel).getByLabelText("Item 2 status"), { target: { value: "not_applicable" } });
+    expect(await within(panel).findByText("Item 2: marked not applicable without a reason.")).toBeInTheDocument();
+    expect(within(panel).getByRole("link", { name: "Official checklist" })).toHaveAttribute("href", "https://www.consort-spirit.org/");
+  });
+});
+});
+
+// ── Consolidated from journalRevision.test.tsx ────────────────────────────
+describe("Journal Revision Suite", () => {
+let current: ProjectView;
+function projectWith(answers: Record<string, string>): ProjectView {
+  return {
+    projectId: "proj-rev",
+    userId: "u",
+    outputTypeId: "OT-10",
+    currentStage: "peer_review",
+    gates: {},
+    answers: { working_title: "Sleep and memory", target_journal: "Journal of Sleep", ...answers },
+    authors: [],
+    claimGraph: { nodes: [], edges: [] },
+    evidenceLedger: { items: [] },
+  } as unknown as ProjectView;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  current = projectWith({ manuscript_markdown: "### § Introduction\n\nOld intro.\n\n### § Results\n\nNo effect sizes." });
+  vi.mocked(api.getProject).mockImplementation(async () => current);
+  vi.mocked(api.saveIntakeAnswers).mockImplementation(async (_id, updates) => {
+    current = { ...current, answers: { ...current.answers, ...(updates as Record<string, string>) } };
+    return current;
+  });
+});
+
+const mount = () =>
+  render(
+    <ResearchProvider projectId="proj-rev" initialStage="peer_review" onStageChangeCallback={vi.fn()}>
+      <RefereeRebuttalMode />
+    </ResearchProvider>
+  );
+
+describe("Reviews from the journal", () => {
+  it("imports the reviewers' comments, records replies and changed sections, and writes the response letter", async () => {
+    mount();
+    const panel = await screen.findByRole("region", { name: "Reviews from the journal" });
+    fireEvent.change(within(panel).getByLabelText("Reviewers' comments"), {
+      target: { value: "Decision: minor revision.\n\nReviewer 1\n1. Report effect sizes.\n2. Figure 2 is hard to read.\n\nReviewer 2\nCite Walker (2017).\n\nBest regards,\nThe Editor" },
+    });
+    expect(within(panel).getByText(/3 comments from 2 reviewers/)).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole("button", { name: "Start the revision" }));
+
+    await waitFor(() => expect(JSON.parse(current.answers.revision_round as string).comments).toHaveLength(3));
+    const stored = JSON.parse(current.answers.revision_round as string);
+    expect(stored.round).toBe(1);
+    expect(stored.baseline).toEqual({ Introduction: "Old intro.", Results: "No effect sizes." });
+    expect(within(panel).getByText("0 of 3 answered")).toBeInTheDocument();
+
+    const reply = within(panel).getByLabelText("Response to Reviewer 1 comment 1");
+    fireEvent.change(reply, { target: { value: "We added Cohen's d for each test." } });
+    fireEvent.blur(reply);
+    fireEvent.change(within(panel).getByLabelText("Status of Reviewer 1 comment 1"), { target: { value: "revised" } });
+    const comment = within(panel).getByRole("article", { name: "Reviewer 1, comment 1" });
+    fireEvent.click(within(comment).getByRole("button", { name: "Results" }));
+
+    await waitFor(() => expect(within(panel).getByText("1 of 3 answered")).toBeInTheDocument());
+    const saved = JSON.parse(current.answers.revision_round as string).comments[0];
+    expect(saved).toMatchObject({ response: "We added Cohen's d for each test.", status: "revised", sections: ["Results"] });
+
+    let copied = "";
+    Object.assign(navigator, { clipboard: { writeText: async (t: string) => { copied = t; } } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Copy letter" }));
+    expect(copied).toContain("**Journal:** Journal of Sleep");
+    expect(copied).toContain("**Comment 1.** Report effect sizes.\n\n**Response.** We added Cohen's d for each test.\n\n_Revised. Changed in: Results._");
+    expect(copied).toContain("**Comment 1.** Cite Walker (2017).\n\n**Response.** _Not yet written._");
+    expect(within(panel).getByText(/2 comments still need a reply/)).toBeInTheDocument();
+  });
+
+  it("asks for reviewer headings when none are found", async () => {
+    mount();
+    const panel = await screen.findByRole("region", { name: "Reviews from the journal" });
+    fireEvent.change(within(panel).getByLabelText("Reviewers' comments"), { target: { value: "Please fix the figures." } });
+    expect(within(panel).getByText(/No reviewer headings found/)).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Start the revision" })).toBeDisabled();
+  });
+});
+});
