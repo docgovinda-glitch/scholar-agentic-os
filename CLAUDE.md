@@ -119,14 +119,14 @@ supabase/                 schema*.sql, migrations/ (timestamped), functions/ (De
 
 ## Deployment
 
-- `main` is production. `.github/workflows/ci.yml` and `e2e.yml` run on every PR. `.github/workflows/deploy.yml` on push to `main`: `npm ci` → `npm run lint` → `npm audit --omit=dev --audit-level=high` → `npm test` → `npm run build`, then triggers the Render deploy hook (`RENDER_DEPLOY_KEY`), waits until `/api/health` reports the commit, runs `/api/health?deep=1` and the production smoke suite (if its secrets exist). `uptime.yml` checks `/api/health?deep=1` every 15 minutes.
+- `main` is production. `.github/workflows/ci.yml` and `e2e.yml` run on every PR. `.github/workflows/deploy.yml` on push to `main`: `precheck` reuses a passing PR `CI` check when the merged commit has an identical Git tree (otherwise `verify` runs `npm ci` → `npm run lint` → `npm audit --omit=dev --audit-level=high` → `npm test` → `npm run build`), then triggers the Render deploy hook (`RENDER_DEPLOY_KEY`), polls `/api/health` every 5 s until the commit is live, runs `/api/health?deep=1` and the production smoke suite (if its secrets exist). `uptime.yml` checks `/api/health?deep=1` every 15 minutes.
 - `render.yaml`: single Docker web service (`Dockerfile`, two-stage node:22-alpine), `plan: free` (cold starts, 512 MB RAM — keep `MAX_UPLOAD_MB` small), `autoDeploy: false` (deploys are triggered by `deploy.yml`), `healthCheckPath: /api/health`. Secrets are `sync: false` (set in the Render dashboard).
 - `VITE_*` vars are baked in at build time (Docker build args). Anything secret must never be prefixed `VITE_`.
 - Supabase migrations / Edge Functions are deployed separately (Supabase CLI), not by Render.
 
 ## Environment
 
-Template: `.env.example` (all real `.env*` files are gitignored). Full inventory and what each variable does: `SETUP.md` §4. Keys the code reads: Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`), crypto and security (`MASTER_KEY`, `LLM_CHALLENGE_SECRET`, `MAIN_ADMIN_EMAIL`, `VITE_CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY`), AI and search (`TAVILY_API_KEY`, `SERPER_API_KEY`, `BRAVE_SEARCH_API_KEY`, `OPENALEX_API_KEY`, `ALLOW_SERVER_LOCAL_AI`), runtime (`PORT`, `NODE_ENV`, `MAX_UPLOAD_MB`). Email keys (`RESEND_*`, `ADMIN_EMAIL`) are Supabase Edge Function secrets.
+Template: `.env.example` (all real `.env*` files are gitignored). Full inventory and what each variable does: `SETUP.md` §4. Keys the code reads: Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `DATABASE_URL`), crypto and security (`MASTER_KEY`, `LLM_CHALLENGE_SECRET`, `MAIN_ADMIN_EMAIL`, `VITE_CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY`, `REDIS_URL`, `SECURITY_ALERT_WEBHOOK_URL`), AI and search (`TAVILY_API_KEY`, `SERPER_API_KEY`, `BRAVE_SEARCH_API_KEY`, `OPENALEX_API_KEY`, `ALLOW_SERVER_LOCAL_AI`), runtime (`PORT`, `NODE_ENV`, `MAX_UPLOAD_MB`). Email keys (`RESEND_*`, `ADMIN_EMAIL`) are Supabase Edge Function secrets.
 
 ## Rules
 

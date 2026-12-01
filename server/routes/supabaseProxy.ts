@@ -5,6 +5,7 @@ import tls from "node:tls";
 import net from "node:net";
 import { URL } from "node:url";
 import { rateLimit } from "../src/middleware/rateLimit.ts";
+import { revokeAccessToken } from "../src/middleware/tokenCacheStore.ts";
 
 const ALLOWED_SUPABASE_PREFIXES = [
   "/auth/v1",
@@ -20,6 +21,7 @@ const httpsAgent = new https.Agent({
 });
 
 const supabaseProxyRateLimit = rateLimit({
+  prefix: "supabase-proxy",
   windowMs: 60 * 1000,
   max: 300,
   limitBy: "ip",
@@ -90,6 +92,18 @@ export function registerSupabaseProxy(app: Express): void {
         message: "Proxy path is not on the Supabase API allowlist (/auth/v1, /rest/v1, /storage/v1, /functions/v1).",
       });
       return;
+    }
+
+    // Immediately evict and denylist the caller's bearer token when GoTrue logout transits this proxy.
+    const subpathOnly = (subpath.split("?")[0] || "/").trim();
+    if (subpathOnly === "/auth/v1/logout") {
+      const authHeader = req.headers.authorization;
+      if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+        const bearerToken = authHeader.slice(7).trim();
+        if (bearerToken) {
+          void revokeAccessToken(bearerToken);
+        }
+      }
     }
 
     if (req.headers.upgrade && String(req.headers.upgrade).toLowerCase() === "websocket") {

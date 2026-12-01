@@ -107,3 +107,7 @@ services:
       # use the POOLER host, never db.<ref>.supabase.co.
       - key: DATABASE_URL
         sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: SECURITY_ALERT_WEBHOOK_URL
+        sync: false

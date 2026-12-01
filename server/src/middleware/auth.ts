@@ -36,6 +36,23 @@
 import type { Request, Response, NextFunction } from "express";
 import crypto from "crypto";
 import { getSupabaseRestConfig, SupabaseTable } from "../supabaseRest";
+import {
+  recordAccountStatusLookupFailure,
+  recordAccountStatusLookupSuccess,
+} from "../monitoring/securityAlerts";
+import {
+  clearAllAuthCaches,
+  deleteCachedToken,
+  getCachedAccountStatus,
+  getCachedTokenUser,
+  invalidateUserAuthCache,
+  isTokenRevoked,
+  revokeAccessToken,
+  setCachedAccountStatus,
+  setCachedTokenUser,
+} from "./tokenCacheStore";
+
+export { revokeAccessToken, invalidateUserAuthCache };
 
 const getSupabaseUrl = () => process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
 const getSupabaseServiceRole = () => process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -55,51 +72,8 @@ export interface VerifyResult {
   reason?: "unconfigured" | "invalid" | "unavailable";
 }
 
-// ─────────────────────────────────────────────────────────
-// Bounded LRU Token Cache (1000 items, 5-minute TTL)
-// ─────────────────────────────────────────────────────────
-const MAX_CACHE_SIZE = 1000;
-const TOKEN_TTL_MS = 300_000; // 5 minutes
-
-interface CachedTokenEntry {
-  user: AuthenticatedUser;
-  expiresAt: number;
-}
-
-const tokenCache = new Map<string, CachedTokenEntry>();
-
-const accountStatusCache = new Map<string, { blocked: boolean; expiresAt: number }>();
-const ACCOUNT_STATUS_TTL_MS = 60_000; // 60 seconds
-
 export function __clearTokenCacheForTests(): void {
-  tokenCache.clear();
-  accountStatusCache.clear();
-}
-
-function getCachedUser(token: string): AuthenticatedUser | null {
-  const entry = tokenCache.get(token);
-  if (!entry) return null;
-  if (entry.expiresAt <= Date.now()) {
-    tokenCache.delete(token);
-    return null;
-  }
-  // LRU touch: remove and re-insert to mark most recently used
-  tokenCache.delete(token);
-  tokenCache.set(token, entry);
-  return entry.user;
-}
-
-function setCachedUser(token: string, user: AuthenticatedUser, expSeconds?: number): void {
-  let expiresAt = Date.now() + TOKEN_TTL_MS;
-  if (expSeconds && typeof expSeconds === "number") {
-    const jwtExpMs = expSeconds * 1000;
-    expiresAt = Math.min(expiresAt, jwtExpMs);
-  }
-  if (tokenCache.size >= MAX_CACHE_SIZE) {
-    const oldestKey = tokenCache.keys().next().value;
-    if (oldestKey) tokenCache.delete(oldestKey);
-  }
-  tokenCache.set(token, { user, expiresAt });
+  clearAllAuthCaches();
 }
 
 function verifyLocalJwt(token: string, secret: string): VerifyResult | null {
@@ -145,7 +119,7 @@ function verifyLocalJwt(token: string, secret: string): VerifyResult | null {
       email: typeof payload.email === "string" ? payload.email : null,
     };
 
-    setCachedUser(token, user, payload.exp);
+    setCachedTokenUser(token, user, payload.exp);
     return { ok: true, user };
   } catch {
     return null;
@@ -159,7 +133,12 @@ function verifyLocalJwt(token: string, secret: string): VerifyResult | null {
  * should be assertable without standing up Express.
  */
 export async function verifyAccessToken(token: string): Promise<VerifyResult> {
-  const cached = getCachedUser(token);
+  if (await isTokenRevoked(token)) {
+    deleteCachedToken(token);
+    return { ok: false, reason: "invalid" };
+  }
+
+  const cached = getCachedTokenUser(token);
   if (cached) {
     return { ok: true, user: cached };
   }
@@ -204,7 +183,7 @@ export async function verifyAccessToken(token: string): Promise<VerifyResult> {
     if (!body?.id) return { ok: false, reason: "invalid" };
 
     const user = { id: body.id, email: body.email ?? null };
-    setCachedUser(token, user);
+    setCachedTokenUser(token, user);
     return { ok: true, user };
   } catch {
     // Network failure, DNS failure, or the abort above.
@@ -219,30 +198,25 @@ interface ProfileStatusRow extends Record<string, unknown> {
 }
 
 /**
- * profiles.account_status ('active' | 'restricted' | 'suspended' |
- * 'deleted', schema.sql) previously blocked nothing beyond the browser's own
- * sign-in screen (src/services/supabaseAuthService.ts) — a suspended
- * account's still-valid Supabase JWT reached every server API route
- * untouched, so "suspend" was cosmetic against a client that skipped that
- * one screen. This makes it real: any non-'active' status is rejected here,
- * the one checkpoint nearly every authenticated route passes through.
+ * Enforces `profiles.account_status` ('active' | 'restricted' | 'suspended' | 'deleted')
+ * on every authenticated request.
  *
- * Deliberately fails OPEN on a lookup error (network hiccup, Supabase
- * blip) — unlike token verification above, which fails closed. Blocking
- * every authenticated user in the product because one extra profiles query
- * timed out would be a worse outage than the narrow window this creates (a
- * suspended account keeps working until the next successful check). A
- * missing profile row (e.g. a signup race before the trigger that creates
- * one has run) is treated the same way — active by default, not blocked.
+ * Fails open for unknown/previously-active accounts on transient `profiles`
+ * lookup errors so a database blip does not lock out all signed-in users, while:
+ *  1) preserving any stale `blocked: true` cache entry so a known-suspended user
+ *     cannot regain access during a lookup failure, and
+ *  2) tracking repeated failures and emitting high-severity security alerts
+ *     (structured `[SECURITY_ALERT]` logs + optional HTTPS webhook) when
+ *     consecutive/windowed errors cross `ACCOUNT_STATUS_ALERT_THRESHOLD`.
  */
 async function isAccountBlocked(userId: string): Promise<boolean> {
-  const cached = accountStatusCache.get(userId);
+  const cached = getCachedAccountStatus(userId);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.blocked;
   }
 
   const config = getSupabaseRestConfig();
-  if (!config) return false;
+  if (!config) return cached?.blocked ?? false;
   try {
     const table = new SupabaseTable<ProfileStatusRow>(config, "profiles");
     const row = await table.selectOne(`id=eq.${encodeURIComponent(userId)}&select=account_status`);
@@ -250,14 +224,13 @@ async function isAccountBlocked(userId: string): Promise<boolean> {
     // unexpectedly-shaped or missing field fails open rather than locking
     // everyone out over a malformed response.
     const blocked = typeof row?.account_status === "string" && row.account_status !== "active";
-    if (accountStatusCache.size >= MAX_CACHE_SIZE) {
-      const oldestKey = accountStatusCache.keys().next().value;
-      if (oldestKey) accountStatusCache.delete(oldestKey);
-    }
-    accountStatusCache.set(userId, { blocked, expiresAt: Date.now() + ACCOUNT_STATUS_TTL_MS });
+    setCachedAccountStatus(userId, blocked);
+    recordAccountStatusLookupSuccess();
     return blocked;
-  } catch {
-    return false;
+  } catch (err) {
+    recordAccountStatusLookupFailure(userId, err);
+    // Preserve known-suspended state across stale TTL if lookup fails; fail open only for non-blocked users.
+    return cached?.blocked === true;
   }
 }
 

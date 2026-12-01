@@ -61,7 +61,20 @@ export default function AdminApp() {
   }, []);
 
   async function handleSignOut() {
-    await getSupabaseClient().auth.signOut();
+    const supabase = getSupabaseClient();
+    try {
+      const sessionRes = await supabase.auth.getSession?.();
+      const accessToken = sessionRes?.data?.session?.access_token;
+      if (accessToken) {
+        await fetch("/api/auth/logout", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }).catch(() => {});
+      }
+    } catch {
+      // Ignore if session lookup fails during sign-out
+    }
+    await supabase.auth.signOut();
     setWho(null);
     setStatus("login");
   }

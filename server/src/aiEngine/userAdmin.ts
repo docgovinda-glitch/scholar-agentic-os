@@ -19,6 +19,7 @@
  */
 
 import { getSupabaseRestConfig, SupabaseTable } from "../supabaseRest";
+import { invalidateUserAuthCache } from "../middleware/tokenCacheStore";
 import { writeAuditLog } from "./auditLog";
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -174,6 +175,7 @@ export type AccountStatus = "active" | "suspended";
 
 export async function setAccountStatus(userId: string, status: AccountStatus, setBy: string, reason?: string): Promise<void> {
   await profileTable().update(`id=eq.${encodeURIComponent(userId)}`, { account_status: status, updated_at: new Date().toISOString() } as any);
+  await invalidateUserAuthCache(userId);
   await writeAuditLog(setBy, status === "suspended" ? "suspend_user" : "restore_user", "user", userId, reason ? { reason } : {});
 }
 
@@ -200,5 +202,6 @@ export async function hardDeleteUser(userId: string, confirmEmail: string, delet
     throw new DeleteConfirmationMismatchError();
   }
   await goTrueAdminFetch(`/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
+  await invalidateUserAuthCache(userId);
   await writeAuditLog(deletedBy, "hard_delete_user", "user", userId, { email: user.email });
 }

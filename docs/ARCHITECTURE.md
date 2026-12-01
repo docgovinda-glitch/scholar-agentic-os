@@ -32,7 +32,7 @@ graph TD
     Client -. direct from browser: local models, some providers .-> LLM
 ```
 
-Process start order in `server.ts`: helmet and CSP, request-header redaction, Supabase proxy (before body parsers so streams stay unbuffered), JSON and URL-encoded body parsers (limit derived from `MAX_UPLOAD_MB`), parser and agent registration (`registerDefaultParsers`, `registerBuiltinAgents`), citation formatter registration, then route registration, `errorHandler`, and finally Vite middleware or static files. Process-level `unhandledRejection` and `uncaughtException` handlers log and keep the server up; `SIGTERM`/`SIGINT` close the HTTP server (forced exit after 10 s).
+Process start order in `server.ts`: helmet and CSP (enforced in both dev and prod), request-header redaction, Supabase proxy (before body parsers so streams stay unbuffered), JSON and URL-encoded body parsers (limit derived from `MAX_UPLOAD_MB`), parser and agent registration (`registerDefaultParsers`, `registerBuiltinAgents`), citation formatter registration, then route registration, `errorHandler`, and finally Vite middleware or static files. Process-level lifecycle guards (`server/src/lifecycle.ts`) gracefully drain in-flight HTTP connections and exit on both `SIGTERM`/`SIGINT` (exit 0) and `uncaughtException` (exit 1, forced after 10 s).
 
 ## 2. Technology
 
@@ -57,7 +57,7 @@ Registered in `server.ts` in this order: health, admin, auth, `/api/ai/run` and 
 | :--- | :--- |
 | `health.ts` | `GET /api/health` |
 | `admin.ts` | `/api/admin/ai/*` (`requireAuth` then `requireAdmin`, scope checks) |
-| `auth.ts` | `/api/auth/verify-signup`, `/login`, `/check-availability` |
+| `auth.ts` | `/api/auth/verify-signup`, `/login`, `/logout`, `/check-availability` |
 | `aiRun.ts` | `POST /api/ai/run`, `GET /api/ai/models` |
 | `ai.ts` | `/api/ai/*`: status, search, agent (chat, grounded search, deep research), threads |
 | `studio.ts` | `/api/studio/*` (voice profile, refine, consent, restrict, egress audit) |
@@ -74,12 +74,12 @@ Project sub-routers (`server/routes/project/`): `agentic/` (journal pipeline, sp
 
 | File | Role |
 | :--- | :--- |
-| `auth.ts` | `requireAuth`: verifies the Supabase access token with a direct GoTrue call (no supabase-js client), bounded in-memory token cache; 401 for bad tokens, 503 when verification cannot be performed |
+| `auth.ts`, `tokenCacheStore.ts` | `requireAuth`: verifies the Supabase access token via GoTrue or local JWT, bounded token cache with immediate logout revocation (`revokeAccessToken`, Redis + in-memory denylist) and repeated `account_status` failure alerting (`securityAlerts.ts`) |
 | `requireAdmin.ts` | Admin roster check, `MAIN_ADMIN_EMAIL` super-admin, scope enforcement (`requireScope`, `requireScopeInline`) |
-| `rateLimit.ts` | Fixed-window in-memory limiter, keyed by client IP (Cloudflare-aware; only trusts `CF-Connecting-IP` when the peer is a Cloudflare address) |
+| `rateLimit.ts` | Redis-backed atomic fixed-window limiter (`REDIS_URL`, with bounded in-memory fallback), keyed by Cloudflare-verified client IP |
 | `rejectClientCredentials.ts` | Rejects provider credentials in request bodies on AI routes |
 | `uploadGuard.ts` | Multer memory storage, `MAX_UPLOAD_MB` (default and hard ceiling 10), heavy-parser detection |
-| `errorHandler.ts`, `asyncHandler.ts` | Uniform error responses |
+| `errorHandler.ts`, `asyncHandler.ts` | Environment-gated error responses (raw DB/internal error messages hidden in `production`) |
 
 Rate limits actually applied (fixed window, per client IP): AI abuse limit 20/min on `/api/ai/run`, `/api/ai/models` and the `/api/ai/*` router; studio routes 200/min; project routes 600/min; Supabase proxy 300/min; saved AI keys 120 per 15 min (`/api/ai-access/keys`); auth routes use their own limiters (login 5 per 5 min, availability 30 per 15 min, signup verification 20 per 15 min).
 
@@ -144,7 +144,7 @@ Coursework state lives in `AssignmentContext` and is saved as keyed answers thro
 
 - **Authentication**: Supabase Auth. Sign-up requires a Turnstile token verified server-side; `/api/auth/login` accepts email, username or phone and answers failures with one uniform message.
 - **Authorization**: `requireAuth` on every project, vault, AI-access, search, presentation, drafting and studio route; project ownership checked per request; admin routes require an admin roster entry and the relevant scope.
-- **CSP** (production, `server.ts`): `connect-src` allows self, the Supabase origin (https and wss), direct-call provider origins from the provider catalog, `localhost`/`127.0.0.1` for local runners, the scholarly APIs (OpenAlex, Crossref, DataCite, EuropePMC, DOAJ, Semantic Scholar, arXiv), World Bank and OECD, Cloudflare challenges, Google Fonts and Google accounts. `script-src` is self, Turnstile, Google accounts and one hashed inline theme script (`INLINE_THEME_SCRIPT_CSP_HASH`, checked by `npm run verify:csp-hash`). `frame-src` is self, Turnstile and Google accounts.
+- **CSP** (development and production, `server.ts`): `connect-src` allows self, the Supabase origin (https and wss), direct-call provider origins from the provider catalog, `localhost`/`127.0.0.1` for local runners (plus loopback `ws:` outside production for Vite HMR), the scholarly APIs (OpenAlex, Crossref, DataCite, EuropePMC, DOAJ, Semantic Scholar, arXiv), World Bank and OECD, Cloudflare challenges, Google Fonts and Google accounts. `script-src` is self, Turnstile, Google accounts and the hashed inline theme script (`INLINE_THEME_SCRIPT_CSP_HASH`, plus `VITE_REACT_REFRESH_CSP_HASH` outside production; both checked by `npm run verify:csp-hash`). `frame-src` is self, Turnstile and Google accounts.
 - **Supabase proxy**: only `/auth/v1`, `/rest/v1`, `/storage/v1`, `/functions/v1` and `/realtime/v1` are forwarded; fails closed when no upstream is configured.
 - **Credentials**: a user's key is sent per request in the `x-ai-keyring` header and held in memory for that request only; handlers never log it (`x-ai-api-key` is redacted in `server.ts`) and request bodies may not carry credentials (`rejectClientCredentials`). Keys a user chooses to save for device sync (`user_provider_keys`, via `/api/ai-access/keys`) are envelope-encrypted: a per-credential key wrapped under `MASTER_KEY` (`server/src/aiEngine/userKeyVault.ts`). There are no platform-held provider keys. Only the owner's own request can read back saved user keys.
 - **Outbound requests**: user-named AI base URLs must be https and public (`server/src/ai/aiEndpointGuard.ts`); the generic provider proxy applies an equivalent check; page fetches use `ssrfGuard`.

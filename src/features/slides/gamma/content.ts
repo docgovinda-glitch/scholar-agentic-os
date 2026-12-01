@@ -417,7 +417,7 @@ export function setSlideLayout(slide: SlideCard, layout: GammaLayout): SlideCard
 /** Blank card used by "Add card". */
 export function createBlankCard(order: number, framework: SlideCard['framework'] = 'Standard-Narrative'): SlideCard {
   const base: SlideCard = {
-    id: `slide-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    id: `slide-${crypto.randomUUID()}`,
     order,
     actionHeadline: 'New card',
     blocks: [],

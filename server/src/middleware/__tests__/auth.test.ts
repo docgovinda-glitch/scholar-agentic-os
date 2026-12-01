@@ -21,7 +21,13 @@ const SERVICE_ROLE = "sb_secret_test";
 process.env.VITE_SUPABASE_URL = SUPABASE_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = SERVICE_ROLE;
 
-const { requireAuth, verifyAccessToken, __clearTokenCacheForTests } = await import("../auth");
+const {
+  requireAuth,
+  verifyAccessToken,
+  revokeAccessToken,
+  invalidateUserAuthCache,
+  __clearTokenCacheForTests,
+} = await import("../auth");
 
 const originalFetch = global.fetch;
 beforeEach(() => {
@@ -330,5 +336,146 @@ describe("verifyAccessToken — LRU Cache & Local JWT verification (B2)", () => 
     expect(fetchCount).toBe(0);
 
     delete process.env.SUPABASE_JWT_SECRET;
+  });
+
+  it("immediately invalidates a cached token upon logout (revokeAccessToken) before 5-minute TTL expires", async () => {
+    mockFetch(() => jsonResponse(200, { id: "user-logout-1", email: "logout@example.com" }));
+
+    const before = await verifyAccessToken("active-session-token");
+    expect(before.ok).toBe(true);
+
+    await revokeAccessToken("active-session-token");
+
+    const after = await verifyAccessToken("active-session-token");
+    expect(after).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("rejects locally verified JWTs too once revoked on logout, and shares revocation across instances via Redis", async () => {
+    const crypto = await import("crypto");
+    const { __setRedisClientForTests } = await import("../../redisClient");
+    const redisMap = new Map<string, string>();
+    __setRedisClientForTests({
+      eval: async () => [1, 60_000],
+      set: async (k, v) => {
+        redisMap.set(k, v);
+        return "OK";
+      },
+      get: async (k) => redisMap.get(k) ?? null,
+      del: async (...keys) => {
+        keys.forEach((k) => redisMap.delete(k));
+        return keys.length;
+      },
+      quit: async () => "OK",
+    });
+
+    const testSecret = "super-secret-jwt-test-key-32-chars!!";
+    process.env.SUPABASE_JWT_SECRET = testSecret;
+
+    try {
+      const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url");
+      const payload = Buffer.from(
+        JSON.stringify({
+          sub: "jwt-logout-user",
+          email: "jwt@example.com",
+          exp: Math.floor(Date.now() / 1000) + 3600,
+        })
+      ).toString("base64url");
+      const signature = crypto.createHmac("sha256", testSecret).update(`${header}.${payload}`).digest("base64url");
+      const jwt = `${header}.${payload}.${signature}`;
+
+      expect((await verifyAccessToken(jwt)).ok).toBe(true);
+      await revokeAccessToken(jwt);
+
+      // Simulate another server instance whose local memory cache is empty; Redis still blocks it
+      __clearTokenCacheForTests();
+      expect(await verifyAccessToken(jwt)).toEqual({ ok: false, reason: "invalid" });
+    } finally {
+      delete process.env.SUPABASE_JWT_SECRET;
+      __setRedisClientForTests(undefined);
+    }
+  });
+
+  it("evicts user token and account-status caches immediately via invalidateUserAuthCache", async () => {
+    let currentStatus = "active";
+    global.fetch = vi.fn((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/auth/v1/user")) {
+        return Promise.resolve(jsonResponse(200, { id: "u-suspend", email: "s@example.com" }));
+      }
+      if (url.includes("/rest/v1/profiles")) {
+        return Promise.resolve(jsonResponse(200, [{ account_status: currentStatus }]));
+      }
+      return Promise.resolve(jsonResponse(200, []));
+    }) as unknown as typeof fetch;
+
+    const next1 = vi.fn();
+    await requireAuth({ headers: { authorization: "Bearer tok-s" } } as never, mockRes() as never, next1 as never);
+    expect(next1).toHaveBeenCalledOnce();
+
+    // Admin suspends the user and invalidates their auth cache
+    currentStatus = "suspended";
+    await invalidateUserAuthCache("u-suspend");
+
+    const res2 = mockRes();
+    const next2 = vi.fn();
+    await requireAuth({ headers: { authorization: "Bearer tok-s" } } as never, res2 as never, next2 as never);
+    expect(res2.statusCode).toBe(403);
+    expect(next2).not.toHaveBeenCalled();
+  });
+});
+
+describe("requireAuth: repeated account_status lookup failure alerting & stale-blocked retention", () => {
+  it("emits a high-severity security alert when account_status lookups fail repeatedly and resets consecutive count on recovery", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { onSecurityAlert, getAccountStatusAlertStats, ACCOUNT_STATUS_ALERT_THRESHOLD } = await import(
+      "../../monitoring/securityAlerts"
+    );
+
+    const capturedAlerts: unknown[] = [];
+    const unsubscribe = onSecurityAlert((alert) => {
+      capturedAlerts.push(alert);
+    });
+
+    try {
+      let failProfiles = true;
+      global.fetch = vi.fn((input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input.toString();
+        if (url.includes("/auth/v1/user")) {
+          return Promise.resolve(jsonResponse(200, { id: "user-alert", email: "a@example.com" }));
+        }
+        if (failProfiles) {
+          throw new Error("PostgREST timeout");
+        }
+        return Promise.resolve(jsonResponse(200, [{ account_status: "active" }]));
+      }) as unknown as typeof fetch;
+
+      for (let i = 0; i < ACCOUNT_STATUS_ALERT_THRESHOLD; i++) {
+        const next = vi.fn();
+        await requireAuth({ headers: { authorization: "Bearer alert-tok" } } as never, mockRes() as never, next as never);
+        expect(next).toHaveBeenCalledOnce();
+      }
+
+      expect(capturedAlerts).toHaveLength(1);
+      expect(getAccountStatusAlertStats().consecutiveFailures).toBe(ACCOUNT_STATUS_ALERT_THRESHOLD);
+      expect(getAccountStatusAlertStats().totalAlertsEmitted).toBe(1);
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining("[SECURITY_ALERT]"),
+        expect.stringContaining("account_status_lookup_repeated_failure")
+      );
+
+      // Recovery resets consecutive failure count
+      failProfiles = false;
+      const nextRecovered = vi.fn();
+      await requireAuth(
+        { headers: { authorization: "Bearer alert-tok" } } as never,
+        mockRes() as never,
+        nextRecovered as never
+      );
+      expect(nextRecovered).toHaveBeenCalledOnce();
+      expect(getAccountStatusAlertStats().consecutiveFailures).toBe(0);
+    } finally {
+      unsubscribe();
+    }
   });
 });

@@ -10,6 +10,8 @@ if (!process.env.USE_REAL_STORE_IN_TESTS) {
   delete process.env.SUPABASE_URL;
   delete process.env.SUPABASE_SERVICE_ROLE_KEY;
   delete process.env.DATABASE_URL;
+  delete process.env.REDIS_URL;
+  delete process.env.SECURITY_ALERT_WEBHOOK_URL;
 }
 
 const originalFetch = globalThis.fetch;

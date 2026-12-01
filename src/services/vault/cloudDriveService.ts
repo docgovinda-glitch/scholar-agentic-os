@@ -296,7 +296,7 @@ export async function uploadFileToCloudDrive(
   file: File
 ): Promise<DriveFileItem> {
   const newFile: DriveFileItem = {
-    id: `drive_upload_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    id: `drive_upload_${crypto.randomUUID()}`,
     name: file.name,
     mimeType: file.type || (file.name.endsWith(".pdf") ? "application/pdf" : file.name.endsWith(".docx") ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document" : "application/octet-stream"),
     size: file.size,

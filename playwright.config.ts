@@ -11,7 +11,10 @@ export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  fullyParallel: false,
+  // Only workspaces-ai.spec.ts touches the shared stub-AI counter and it
+  // opts into serial mode itself; everything else is independent.
+  fullyParallel: true,
+  workers: process.env.CI ? 4 : undefined,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never", outputFolder: "artifacts/e2e-report" }]] : "list",
   use: {

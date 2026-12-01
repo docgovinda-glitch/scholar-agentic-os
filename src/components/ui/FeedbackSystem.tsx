@@ -129,7 +129,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
 
   const showToast = useCallback(
     (message: string, variant: ToastVariant = "info", duration = 4000) => {
-      const id = `toast-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      const id = `toast-${crypto.randomUUID()}`;
       setToasts((prev) => [...prev, { id, message, variant, duration }]);
       announcePolite(`${variant.toUpperCase()}: ${message}`);
 

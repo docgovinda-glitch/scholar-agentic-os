@@ -232,17 +232,16 @@ export async function extractProjectEvidence(
     }
   }
 
-  const stamp = Date.now();
   const extractedEvidences: ExtractedSourceEvidence[] =
     ai && ai.excerpts.length > 0
       ? ai.excerpts.map((e, i) => ({
-          id: `ev-${stamp}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+          id: `ev-${crypto.randomUUID()}`,
           excerpt: e.excerpt,
           context: e.context,
           sourceLocation: e.sourceLocation || candidates[i % candidates.length]?.location,
           claim: e.claim,
         }))
-      : candidates.flatMap((segment, i) => {
+      : candidates.flatMap((segment) => {
           const sentences = segment.text.split(/(?<=[.?!])\s+/).map((x) => x.trim()).filter((x) => x.length > 20);
           if (sentences.length === 0) return [];
           let best = 0;
@@ -250,7 +249,7 @@ export async function extractProjectEvidence(
             if (scoreSegmentRelevance(sent, keywords) > scoreSegmentRelevance(sentences[best], keywords)) best = k;
           });
           return [{
-            id: `ev-${stamp}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            id: `ev-${crypto.randomUUID()}`,
             excerpt: sentences[best],
             context: [sentences[best - 1], sentences[best], sentences[best + 1]].filter(Boolean).join(" "),
             sourceLocation: segment.location,
@@ -279,7 +278,7 @@ export async function extractProjectEvidence(
   // can read it; the cap keeps every project save small.
   const document: UploadedSourceDocument = {
     extractedText: (payload.text || "").slice(0, MAX_STORED_SOURCE_CHARS),
-    id: `src-doc-${stamp}-${Math.random().toString(36).slice(2, 6)}`,
+    id: `src-doc-${crypto.randomUUID()}`,
     name: title,
     sourceType: payload.sourceType,
     fileSize: payload.fileSize,

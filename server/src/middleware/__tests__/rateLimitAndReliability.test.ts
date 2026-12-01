@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   rateLimit,
   getBaseIp,
@@ -7,13 +7,59 @@ import {
   __getRateLimitStoreSize,
   MAX_RATE_LIMIT_ENTRIES,
 } from "../rateLimit.ts";
+import { __setRedisClientForTests, type RedisClientLike } from "../../redisClient.ts";
 import { memoryDecks, setMemoryDeck, MAX_MEMORY_DECKS } from "../../../routes/presentations.ts";
 import { app } from "../../../../server.ts";
 
+function createFakeRedis(): RedisClientLike {
+  const kv = new Map<string, { val: string; expiresAt: number }>();
+  return {
+    async eval(_script: string, _numkeys: number, ...args: Array<string | number>) {
+      const key = String(args[0]);
+      const windowMs = Number(args[1]);
+      const now = Date.now();
+      const existing = kv.get(key);
+      if (!existing || existing.expiresAt <= now) {
+        kv.set(key, { val: "1", expiresAt: now + windowMs });
+        return [1, windowMs];
+      }
+      const nextCount = Number(existing.val) + 1;
+      existing.val = String(nextCount);
+      return [nextCount, Math.max(1, existing.expiresAt - now)];
+    },
+    async set(key: string, value: string, _mode: "PX", timeMs: number) {
+      kv.set(key, { val: value, expiresAt: Date.now() + timeMs });
+      return "OK";
+    },
+    async get(key: string) {
+      const entry = kv.get(key);
+      if (!entry || entry.expiresAt <= Date.now()) {
+        kv.delete(key);
+        return null;
+      }
+      return entry.val;
+    },
+    async del(...keys: string[]) {
+      let count = 0;
+      for (const k of keys) if (kv.delete(k)) count++;
+      return count;
+    },
+    async quit() {
+      return "OK";
+    },
+  };
+}
+
 describe("Rate limiting & reliability guards (F-09, F-17)", () => {
   beforeEach(() => {
+    __setRedisClientForTests(undefined);
     __resetRateLimitStore();
     memoryDecks.clear();
+  });
+
+  afterEach(() => {
+    __setRedisClientForTests(undefined);
+    vi.restoreAllMocks();
   });
 
   it("configures Express with trust proxy = 1", () => {
@@ -168,6 +214,79 @@ describe("Rate limiting & reliability guards (F-09, F-17)", () => {
     expect(memoryDecks.size).toBe(MAX_MEMORY_DECKS);
     expect(memoryDecks.has("deck-0")).toBe(false);
     expect(memoryDecks.has(`deck-${MAX_MEMORY_DECKS + 14}`)).toBe(true);
+  });
+
+  it("persists rate-limit counters in Redis across multi-instance / restarted limiters sharing a prefix", async () => {
+    const fakeRedis = createFakeRedis();
+    __setRedisClientForTests(fakeRedis);
+
+    // Simulate two independent server instances (or before/after process restart)
+    const instanceA = rateLimit({ prefix: "auth-login", windowMs: 60_000, max: 3, limitBy: "ip" });
+    const instanceB = rateLimit({ prefix: "auth-login", windowMs: 60_000, max: 3, limitBy: "ip" });
+
+    const req = { ip: "198.51.100.55", headers: {} };
+    let lastStatus = 200;
+    let lastBody: Record<string, unknown> | undefined;
+    const makeRes = () => ({
+      status(code: number) {
+        lastStatus = code;
+        return this;
+      },
+      json(payload: Record<string, unknown>) {
+        lastBody = payload;
+        return this;
+      },
+    });
+
+    let passed = 0;
+    await instanceA(req, makeRes(), () => passed++);
+    await instanceA(req, makeRes(), () => passed++);
+    // Reset local in-memory store completely to simulate process restart / pod switch
+    __resetRateLimitStore();
+    await instanceB(req, makeRes(), () => passed++);
+    expect(passed).toBe(3);
+
+    // 4th attempt on instanceB hits the shared Redis ceiling
+    await instanceB(req, makeRes(), () => passed++);
+    expect(passed).toBe(3);
+    expect(lastStatus).toBe(429);
+    expect(lastBody?.code).toBe("RATE_LIMIT_EXCEEDED");
+    expect(typeof lastBody?.retryAfter).toBe("number");
+  });
+
+  it("falls back to local in-memory enforcement (never fails open) if Redis throws transiently", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const brokenRedis: RedisClientLike = {
+      eval: async () => {
+        throw new Error("ECONNRESET");
+      },
+      set: async () => "OK",
+      get: async () => null,
+      del: async () => 0,
+      quit: async () => "OK",
+    };
+    __setRedisClientForTests(brokenRedis);
+
+    const limiter = rateLimit({ prefix: "broken-redis-test", windowMs: 60_000, max: 2, limitBy: "ip" });
+    const req = { ip: "198.51.100.88", headers: {} };
+    let statusSent = 200;
+    const res = {
+      status(code: number) {
+        statusSent = code;
+        return this;
+      },
+      json() {
+        return this;
+      },
+    };
+
+    let allowed = 0;
+    await limiter(req, res, () => allowed++);
+    await limiter(req, res, () => allowed++);
+    await limiter(req, res, () => allowed++);
+
+    expect(allowed).toBe(2);
+    expect(statusSent).toBe(429);
   });
 });
 

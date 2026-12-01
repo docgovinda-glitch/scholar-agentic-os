@@ -41,7 +41,8 @@ RUN npm ci --ignore-scripts
 
 COPY . .
 # → dist/ (frontend assets, from vite) + dist/server.cjs (from esbuild)
-RUN npm run build
+RUN npm run build \
+ && npm prune --omit=dev --ignore-scripts
 
 # ---------- runtime: dist/ + production deps only ----------
 FROM node:22-alpine AS runtime
@@ -52,8 +53,9 @@ ENV HUSKY=0
 
 COPY package.json package-lock.json ./
 # server.cjs is bundled with --packages=external, so the production
-# dependencies it require()s must really exist here.
-RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
+# dependencies it require()s must exist here. They are pruned in the builder
+# stage and copied over, avoiding a second network `npm ci`.
+COPY --from=builder /app/node_modules ./node_modules
 
 COPY --from=builder /app/dist ./dist
 

@@ -20,6 +20,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { createHash } from "node:crypto";
+import pluginReact from "@vitejs/plugin-react";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(root, "index.html"), "utf8");
@@ -47,8 +48,6 @@ const configuredHash = constMatch[1];
 if (actualHash !== configuredHash) {
   console.error(
     `verify-csp-hash: FAILED — index.html's inline <script> content no longer matches server.ts's INLINE_THEME_SCRIPT_CSP_HASH.\n` +
-      `  In production this means the script is silently dropped by CSP — no build error, no server error, just a browser console\n` +
-      `  violation nobody may notice.\n\n` +
       `  Configured: ${configuredHash}\n` +
       `  Actual:     ${actualHash}\n\n` +
       `  Update INLINE_THEME_SCRIPT_CSP_HASH in server.ts to the "Actual" value above.`
@@ -57,3 +56,22 @@ if (actualHash !== configuredHash) {
 }
 
 console.log(`  ✓ INLINE_THEME_SCRIPT_CSP_HASH matches index.html's inline script (${actualHash})`);
+
+const reactPreamble = pluginReact.preambleCode.replace("__BASE__", "/");
+const actualReactHash = `'sha256-${createHash("sha256").update(reactPreamble, "utf8").digest("base64")}'`;
+const reactConstMatch = serverSrc.match(/VITE_REACT_REFRESH_CSP_HASH\s*=\s*"([^"]+)"/);
+if (!reactConstMatch) {
+  console.error("verify-csp-hash: could not find VITE_REACT_REFRESH_CSP_HASH in server.ts.");
+  process.exit(1);
+}
+if (actualReactHash !== reactConstMatch[1]) {
+  console.error(
+    `verify-csp-hash: FAILED — @vitejs/plugin-react preambleCode no longer matches server.ts's VITE_REACT_REFRESH_CSP_HASH.\n` +
+      `  Configured: ${reactConstMatch[1]}\n` +
+      `  Actual:     ${actualReactHash}\n\n` +
+      `  Update VITE_REACT_REFRESH_CSP_HASH in server.ts to the "Actual" value above.`
+  );
+  process.exit(1);
+}
+
+console.log(`  ✓ VITE_REACT_REFRESH_CSP_HASH matches @vitejs/plugin-react preamble (${actualReactHash})`);

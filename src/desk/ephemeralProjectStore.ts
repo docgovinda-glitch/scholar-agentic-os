@@ -178,7 +178,7 @@ export function getEphemeralProject(projectId: string): EphemeralProject | null 
 
 export function createEphemeralProject(outputTypeId: string, title = "Untitled Project"): EphemeralProject {
   loadStores();
-  const id = `draft-${outputTypeId.toLowerCase()}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const id = `draft-${outputTypeId.toLowerCase()}-${crypto.randomUUID()}`;
   const project: EphemeralProject = {
     projectId: id,
     outputTypeId,

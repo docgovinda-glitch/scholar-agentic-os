@@ -8,7 +8,9 @@
 // somewhere it was promised not to be. So the assertions below are largely
 // about what does NOT happen.
 
+import "fake-indexeddb/auto";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { encryptDataAsync } from "../../utils/crypto";
 
 const from = vi.fn();
 const getUser = vi.fn();
@@ -19,6 +21,9 @@ vi.mock("../supabaseClient", () => ({
 
 const {
   DEFAULT_AI_SETTINGS,
+  __clearMemoryDeviceKeyCacheForTests,
+  __getDeviceKeyForTests,
+  __resetDeviceKeyForTests,
   forgetProviderKey,
   isConfigured,
   loadUserAiSettings,
@@ -31,25 +36,48 @@ const {
 
 const USER = { id: "11111111-1111-4111-8111-111111111111" };
 
-beforeEach(() => {
+beforeEach(async () => {
   localStorage.clear();
+  sessionStorage.clear();
+  await __resetDeviceKeyForTests();
   getUser.mockResolvedValue({ data: { user: USER } });
 });
 
 afterEach(() => vi.clearAllMocks());
 
 describe("provider keys stay on the device", () => {
-  it("round-trips a key through encrypted local storage", async () => {
+  it("round-trips a key through encrypted local storage and survives simulated page reloads via IndexedDB", async () => {
     await storeProviderKey("gemini", "sk-secret-value");
+    // Drop the in-memory CryptoKey handle to force loading the non-extractable key from IndexedDB.
+    __clearMemoryDeviceKeyCacheForTests();
     expect(await readProviderKey("gemini")).toBe("sk-secret-value");
   });
 
-  it("never writes the key in plaintext", async () => {
+  it("uses a non-extractable WebCrypto AES-GCM key and never stores an encryption secret in localStorage or sessionStorage", async () => {
     await storeProviderKey("gemini", "sk-secret-value");
 
-    // Whatever the storage layout, the raw secret must not be findable in it.
-    const everything = JSON.stringify(localStorage);
-    expect(everything).not.toContain("sk-secret-value");
+    const everythingLocal = JSON.stringify(localStorage);
+    const everythingSession = JSON.stringify(sessionStorage);
+    expect(everythingLocal).not.toContain("sk-secret-value");
+    expect(everythingSession).not.toContain("sk-secret-value");
+    expect(localStorage.getItem("scholar-device-secret")).toBeNull();
+    expect(sessionStorage.getItem("scholar-device-secret")).toBeNull();
+
+    const cryptoKey = await __getDeviceKeyForTests();
+    expect(cryptoKey.extractable).toBe(false);
+    await expect(crypto.subtle.exportKey("raw", cryptoKey)).rejects.toThrow();
+  });
+
+  it("transparently migrates legacy v2 keys encrypted with localStorage secret and purges scholar-device-secret", async () => {
+    const legacySecret = "legacy-secret-for-migration-test";
+    const legacyCipher = await encryptDataAsync("sk-legacy-gemini", legacySecret);
+    localStorage.setItem("scholar-device-secret", legacySecret);
+    localStorage.setItem("scholar-provider-keys", JSON.stringify({ gemini: legacyCipher }));
+
+    expect(await readProviderKey("gemini")).toBe("sk-legacy-gemini");
+    expect(localStorage.getItem("scholar-device-secret")).toBeNull();
+    const migrated = JSON.parse(localStorage.getItem("scholar-provider-keys") ?? "{}") as Record<string, string>;
+    expect(migrated.gemini?.startsWith("v3:")).toBe(true);
   });
 
   it("does not send keys to Supabase", async () => {
@@ -73,10 +101,10 @@ describe("provider keys stay on the device", () => {
     expect(await readProviderKey("gemini")).toBeNull();
   });
 
-  it("returns null, and drops the row, when the ciphertext cannot be decrypted", async () => {
+  it("returns null, and drops the row, when the device CryptoKey is cleared while ciphertext survives", async () => {
     await storeProviderKey("gemini", "a");
-    // Simulate the device secret being cleared while ciphertext survives.
-    localStorage.removeItem("scholar-device-secret");
+    // Simulate the IndexedDB + memory CryptoKey being wiped while localStorage ciphertext survives.
+    await __resetDeviceKeyForTests();
 
     expect(await readProviderKey("gemini")).toBeNull();
     // Left in place, the UI would keep showing a configured provider whose key
