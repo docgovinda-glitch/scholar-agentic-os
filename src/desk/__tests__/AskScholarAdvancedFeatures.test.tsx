@@ -68,8 +68,7 @@ function open() {
       <ProjectListScreen onOpen={vi.fn()} userEmail="scholar@mit.edu" onOpenAiAccess={vi.fn()} />
     </MemoryRouter>
   );
-  const buttons = screen.getAllByRole("button", { name: /Ask Scholar/i });
-  fireEvent.click(buttons[0]);
+  fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
 }
 
 async function ask(text: string) {

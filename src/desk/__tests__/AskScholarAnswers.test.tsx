@@ -50,8 +50,8 @@ function open() {
       <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
     </MemoryRouter>
   );
-  const buttons = screen.getAllByRole("button", { name: /Ask Scholar/i });
-  fireEvent.click(buttons[0]);
+  const chatsTab = screen.getByRole("tab", { name: "Chats" });
+  fireEvent.click(chatsTab);
 }
 
 async function ask(text: string) {

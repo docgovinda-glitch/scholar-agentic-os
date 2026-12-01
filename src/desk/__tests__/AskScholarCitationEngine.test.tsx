@@ -262,11 +262,8 @@ describe("Ask Scholar Citation Engine & Referencing System", () => {
         </MemoryRouter>
       );
 
-      // Open Ask Scholar Assistant Sidebar
-      const openButtons = screen.getAllByRole("button", { name: /Ask Scholar|AI Assistant/i });
-      if (openButtons.length > 0) {
-        fireEvent.click(openButtons[0]);
-      }
+      // Open Ask Scholar Assistant via Chats tab
+      fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
 
       // Assert that "Suggested Research Inquiries" does not exist anywhere in DOM
       expect(screen.queryByText(/Suggested Research Inquiries/i)).toBeNull();
@@ -285,11 +282,8 @@ describe("Ask Scholar Citation Engine & Referencing System", () => {
         </MemoryRouter>
       );
 
-      // Open sidebar
-      const openButtons = screen.getAllByRole("button", { name: /Ask Scholar|AI Assistant/i });
-      if (openButtons.length > 0) {
-        fireEvent.click(openButtons[0]);
-      }
+      // Open Ask Scholar via Chats tab
+      fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
 
       // The style picker (was a bare <select>) lists each style with how an
       // in-text citation looks, grouped author–date / numbered.
