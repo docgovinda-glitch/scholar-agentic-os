@@ -564,20 +564,17 @@ export default function ScholarSidebar({
       <div className="flex-shrink-0 px-3 py-2.5 border-t border-neutral-200 dark:border-white/10 flex items-center justify-between gap-1.5 w-[260px] bg-white dark:bg-ink-750">
         <div className="min-w-0 flex-1">{footer}</div>
         <div className="flex items-center gap-0.5 flex-shrink-0">
-          {/* A phone has its theme switch in the page header. */}
-          {!isPhone && (
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className={iconButton}
-              aria-label="Toggle theme"
-              title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-            >
-              <span className="block w-4 h-4 transition-transform duration-200 rotate-0 dark:-rotate-90">
-                {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
-              </span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className={iconButton}
+            aria-label="Toggle theme"
+            title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          >
+            <span className="block w-4 h-4 transition-transform duration-200 rotate-0 dark:-rotate-90">
+              {theme === "dark" ? <Sun className="w-4 h-4 text-amber-400" aria-hidden="true" /> : <Moon className="w-4 h-4" aria-hidden="true" />}
+            </span>
+          </button>
           {onOpenSettings && (
             <button
               type="button"
