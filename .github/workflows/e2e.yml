@@ -30,8 +30,19 @@ jobs:
       - run: npm ci
         env:
           HUSKY: '0'
+      - name: Cache Playwright browsers
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          if [ "${{ steps.pw-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
       - uses: supabase/setup-cli@v1
         with:
           # Pinned: "latest" resolves through the unauthenticated GitHub API,
@@ -40,12 +51,25 @@ jobs:
           # 2.x pin started a local stack whose service key was rejected
           # (HTTP 403 in scripts/e2e-setup.mjs).
           version: 3.2.0
+      - name: Cache Supabase Docker images
+        id: supa-cache
+        uses: actions/cache@v4
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-images-3.2.0-v1
+      - name: Load cached Supabase images
+        if: steps.supa-cache.outputs.cache-hit == 'true'
+        run: docker load -i /tmp/supabase-images.tar
       - name: Start local Supabase
         run: |
           mkdir -p "$RUNNER_TEMP/supa" && cd "$RUNNER_TEMP/supa"
           supabase init --force >/dev/null
           supabase start -x studio,imgproxy,inbucket,edge-runtime,logflare,vector,supavisor
           supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY|DB_URL)=' | sed 's/"//g' >> "$GITHUB_ENV"
+      - name: Save Supabase images for the cache
+        if: steps.supa-cache.outputs.cache-hit != 'true'
+        run: |
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep -E 'supabase|postgrest|kong|gotrue|postgres' | grep -v '<none>' | sort -u | xargs docker save -o /tmp/supabase-images.tar
       - name: Build the database from the repo
         run: scripts/db/replay-migrations.sh "$DB_URL"
       - name: Create E2E test accounts

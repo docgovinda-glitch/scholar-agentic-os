@@ -7,6 +7,9 @@ import { AUTH_FILES } from "./authFiles";
 // request with the same x-ai-keyring header the app sends for a user's own AI.
 const A = { email: process.env.E2E_A_EMAIL, password: process.env.E2E_A_PASSWORD };
 const STUB_AI_URL = process.env.E2E_STUB_AI_URL; // e.g. http://localhost:1234
+// Assertions compare the global stub-AI call counter, so keep this file serial.
+test.describe.configure({ mode: "serial" });
+
 test.skip(!A.email || !A.password, "E2E_A_* test account not configured");
 test.skip(!STUB_AI_URL, "E2E_STUB_AI_URL not set (start e2e/stub-ai/server.mjs)");
 

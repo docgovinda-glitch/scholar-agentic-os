@@ -8,11 +8,45 @@ on:
 
 concurrency:
   group: production-deploy
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
+  # A squash-merged PR produces a main commit whose git tree is identical to
+  # the PR head. If CI already passed on that head, re-running the ~4 minute
+  # gates here proves nothing new, so skip them.
+  precheck:
+    name: Reuse PR CI result
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    outputs:
+      already_verified: ${{ steps.check.outputs.already_verified }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "already_verified=false" >> "$GITHUB_OUTPUT"
+          [ "${{ github.event_name }}" = "push" ] || exit 0
+          tree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq .commit.tree.sha) || exit 0
+          for head in $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[].head.sha' || true); do
+            htree=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head" --jq .commit.tree.sha || true)
+            [ "$htree" = "$tree" ] || continue
+            ok=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.name=="Lint, test, build, audit" and .status=="completed" and .conclusion=="success")] | length' || echo 0)
+            if [ "$ok" -gt 0 ]; then
+              echo "PR head $head has identical tree and passing CI; skipping verify."
+              echo "already_verified=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+
   verify:
     name: Verify Quality Gates
+    needs: precheck
+    if: needs.precheck.outputs.already_verified != 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -50,7 +84,8 @@ jobs:
 
   deploy:
     name: Deploy to Production
-    needs: verify
+    needs: [precheck, verify]
+    if: always() && needs.precheck.result == 'success' && (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     runs-on: ubuntu-latest
     environment:
       name: Production
@@ -76,8 +111,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           want="${GITHUB_SHA::7}"
-          for i in $(seq 1 60); do
-            live=$(curl -s --max-time 60 https://scholar.gkshah.com.np/api/health | jq -r '.commit // empty' || true)
+          for i in $(seq 1 240); do
+            live=$(curl -s --max-time 10 https://scholar.gkshah.com.np/api/health | jq -r '.commit // empty' || true)
             if [ "$live" = "$want" ]; then echo "Live commit $live"; exit 0; fi
             # Render builds the newest main, so a later merge can replace this
             # commit before it is ever reported. A live commit that already
@@ -86,7 +121,7 @@ jobs:
               rel=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$live" --jq .status 2>/dev/null || true)
               if [ "$rel" = "ahead" ]; then echo "Live commit $live already contains $want"; exit 0; fi
             fi
-            echo "live=${live:-unknown} want=$want (attempt $i)"; sleep 20
+            echo "live=${live:-unknown} want=$want (attempt $i)"; sleep 5
           done
           echo "::error::Render did not report commit $want within 20 minutes"
           exit 1
@@ -94,17 +129,33 @@ jobs:
       - name: Deep health check
         run: curl -f -s --max-time 60 'https://scholar.gkshah.com.np/api/health?deep=1'
 
+      - name: Check smoke suite configuration
+        id: smoke-cfg
+        env:
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SMOKE_SUPABASE_SERVICE_ROLE_KEY }}
+          SMOKE_A_EMAIL: ${{ secrets.SMOKE_A_EMAIL }}
+        run: |
+          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$SMOKE_A_EMAIL" ]; then
+            echo "::warning::Smoke secrets not set (SMOKE_SUPABASE_SERVICE_ROLE_KEY, SMOKE_A/B_EMAIL/PASSWORD); skipping the smoke suite."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout smoke suite
+        if: steps.smoke-cfg.outputs.enabled == 'true'
         uses: actions/checkout@v4
         with:
           sparse-checkout: scripts
 
       - name: Setup Node.js 22
+        if: steps.smoke-cfg.outputs.enabled == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       - name: Production smoke suite
+        if: steps.smoke-cfg.outputs.enabled == 'true'
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
@@ -113,9 +164,4 @@ jobs:
           SMOKE_A_PASSWORD: ${{ secrets.SMOKE_A_PASSWORD }}
           SMOKE_B_EMAIL: ${{ secrets.SMOKE_B_EMAIL }}
           SMOKE_B_PASSWORD: ${{ secrets.SMOKE_B_PASSWORD }}
-        run: |
-          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$SMOKE_A_EMAIL" ]; then
-            echo "::warning::Smoke secrets not set (SMOKE_SUPABASE_SERVICE_ROLE_KEY, SMOKE_A/B_EMAIL/PASSWORD); skipping the smoke suite."
-            exit 0
-          fi
-          node scripts/smoke-prod.mjs
+        run: node scripts/smoke-prod.mjs

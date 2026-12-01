@@ -56,9 +56,24 @@ const req = async (method, path, { token, body, headers = {}, raw } = {}) => {
     h['Content-Type'] = 'application/json';
     payload = JSON.stringify(body);
   }
-  const res = await fetch(BASE + path, { method, headers: h, body: payload, redirect: 'manual' });
+  let res = await fetch(BASE + path, { method, headers: h, body: payload, redirect: 'manual' });
+  let text = await res.text();
+  // Rate-limited (shared per-minute AI abuse limit): wait out the window only
+  // when it is actually hit, once, instead of sleeping unconditionally.
+  if (res.status === 429) {
+    let retryAfter = 62;
+    try {
+      const ra = Number(JSON.parse(text)?.retryAfter);
+      if (Number.isFinite(ra) && ra > 0) retryAfter = Math.min(ra + 1, 65);
+    } catch {
+      /* not json */
+    }
+    console.log(`429 on ${method} ${path}; waiting ${retryAfter}s for the rate-limit window`);
+    await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+    res = await fetch(BASE + path, { method, headers: h, body: payload, redirect: 'manual' });
+    text = await res.text();
+  }
   let json = null;
-  const text = await res.text();
   try {
     json = JSON.parse(text);
   } catch {
@@ -178,16 +193,8 @@ await check('TEST_A uploads a 1-page PDF → parsed', async () => {
   expect(/smoke test document/i.test(r.text), 'parsed text missing');
 });
 
-// The AI routes share a per-minute abuse limit (20/min). The browser suite that
-// runs before this script uses that budget, so wait out one window first.
-// Otherwise these checks would test the limiter (429), not the auth behaviour.
-const waitForRateWindow = async () => {
-  console.log('waiting 65s for the AI rate-limit window to reset');
-  await new Promise((resolve) => setTimeout(resolve, 65_000));
-};
-
 // ── Negative checks ─────────────────────────────────────────────────────────
-await waitForRateWindow();
+// Rate-limit waits happen on demand inside req() (only on a real 429).
 for (const path of ['/api/vault/parse-url', '/api/vault/search-semantic', '/api/search/live', '/api/ai/agent']) {
   await check(`anonymous POST ${path} → 401`, async () => {
     const r = await req('POST', path, { body: {} });
@@ -220,8 +227,6 @@ await check('11 MB upload → 413', async () => {
   expect(r.status === 413, `HTTP ${r.status}`);
 });
 // AI router: checks that never reach a provider (nothing is spent).
-// The anonymous checks above used part of the window, so wait again.
-await waitForRateWindow();
 const keyringHeader = (entries) => Buffer.from(JSON.stringify(entries)).toString('base64url');
 await check('/api/ai/run rejects a malformed request and an unreadable keyring', async () => {
   const bad = await req('POST', '/api/ai/run', { token: tokA, body: { task: 'fast', messages: [] } });
