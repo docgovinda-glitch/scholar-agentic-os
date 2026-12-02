@@ -644,10 +644,10 @@ export default function AssignmentUnderstandStage({
     handleStructureChange(starter);
   };
 
-  // Insert the standard five-section academic outline (the student's own, not AI).
+  // Insert a brief-grounded outline when the brief lists multiple questions/parts; otherwise the standard five-section essay outline.
   const handleInsertDefaultOutline = () => {
     setOutlineActionError(null);
-    handleStructureChange(buildDefaultAcademicOutline(localWordCount), { balance: false });
+    handleStructureChange(buildDefaultAcademicOutline(localWordCount, cleanAnswerString(localBrief) || cleanAnswerString(localQuestion)), { balance: false });
   };
 
   // Sent here from Drafting because no outline is approved: say what is missing and bring it into view.

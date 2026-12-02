@@ -16,3 +16,14 @@ export function clampWordLimit(value: unknown): number {
   if (!Number.isFinite(n) || n <= 0 || n > WORD_LIMIT_CORRUPT) return WORD_LIMIT_DEFAULT;
   return Math.min(WORD_LIMIT_MAX, Math.max(WORD_LIMIT_MIN, n));
 }
+
+/**
+ * A starting word target for a brief that states none, sized to what it asks (about 200 words per
+ * question, in steps of 250). Fewer than 2 questions gives no suggestion: the default applies and is
+ * shown as an assumption, not a finding.
+ */
+export function suggestWordCount(questionCount: number): number | undefined {
+  if (!Number.isFinite(questionCount) || questionCount < 2) return undefined;
+  const raw = Math.round((questionCount * 200) / WORD_LIMIT_STEP) * WORD_LIMIT_STEP;
+  return Math.min(10_000, Math.max(1_000, raw));
+}

@@ -87,7 +87,8 @@ export async function extractStep(req: Req, project: Project, clarificationsRaw?
  */
 export async function understandStep(
   req: Req,
-  project: Project
+  project: Project,
+  onProgress?: (message: string) => void
 ): Promise<{ understanding: Understanding; structure: Awaited<ReturnType<typeof writeOutlineForProject>> | null; outlineError?: string }> {
   const a = project.answers;
   const extraction = safeParseObject(a["assignment_extraction"]) as Extraction | null;
@@ -106,6 +107,7 @@ export async function understandStep(
   if (!understanding) throw new UnusableAiResponseError("assignment analysis");
   project.answers.assignment_understanding = JSON.stringify({ ...understanding, at: now() });
   await saveChangedAnswers(project);
+  onProgress?.("Brief understood — writing section outline and thesis options…");
 
   // The outline follows from this understanding.
   const plan = [

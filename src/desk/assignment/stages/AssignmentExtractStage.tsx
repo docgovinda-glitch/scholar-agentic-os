@@ -1,5 +1,5 @@
 import { DEFAULT_CITATION_STYLE } from "../../../domain/assignment/answerKeys";
-import { clampWordLimit, WORD_LIMIT_DEFAULT, WORD_LIMIT_MAX, WORD_LIMIT_STEP } from "../../../domain/assignment/wordLimit";
+import { clampWordLimit, suggestWordCount, WORD_LIMIT_DEFAULT, WORD_LIMIT_MAX, WORD_LIMIT_STEP } from "../../../domain/assignment/wordLimit";
 import { tonePresetOf } from "../types";
 import { ExtractAgentPanel } from "../components/AgentPanels";
 import React,{ useState,useRef,useEffect,useMemo } from "react";
@@ -22,6 +22,7 @@ import { stripCircularReferences } from "../../../utils/briefExtractor";
 import { validateBriefFile,BRIEF_MAX_UPLOAD_MB } from "../../../services/documentParser";
 import BriefScopePanel from "../components/BriefScopePanel";
 import { scopeBrief } from "../../../domain/assignment/briefScoping";
+import { groupBriefQuestions, parseBriefQuestions } from "../../../utils/briefQuestions";
 import {
 ACADEMIC_LEVEL_OPTIONS,
 ASSIGNMENT_TYPE_OPTIONS,
@@ -159,6 +160,12 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
   const scopeText = localQuestion || localBrief;
   const scope = useMemo(() => scopeBrief(scopeText), [scopeText]);
   const appliedScopeRef = useRef<Set<string>>(new Set());
+  // A brief that states no length gets a target sized to its questions, shown as a suggestion.
+  const suggestedWords = useMemo(
+    () => (scope.wordCount ? undefined : suggestWordCount(groupBriefQuestions(parseBriefQuestions(scopeText)).length)),
+    [scope.wordCount, scopeText]
+  );
+  const [wordsSuggested, setWordsSuggested] = useState(false);
   useEffect(() => {
     const patch: Record<string, unknown> = {};
     // Reopening a brief that is already saved must not rewrite settings: only a setting with no saved value is
@@ -193,6 +200,11 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
       setLocalWordCount(scope.wordCount);
       Object.assign(patch, { word_count: scope.wordCount, word_limit: scope.wordCount, targetWordCount: scope.wordCount });
     }
+    if (suggestedWords && !scope.wordCount && localWordCount === WORD_LIMIT_DEFAULT && once(`words:suggested`)) {
+      setLocalWordCount(suggestedWords);
+      setWordsSuggested(true);
+      Object.assign(patch, { word_count: suggestedWords, word_limit: suggestedWords, targetWordCount: suggestedWords });
+    }
     if (scope.discipline && !localDiscipline && once(`discipline:${scope.discipline}`)) {
       Object.assign(patch, { assignment_discipline: scope.discipline });
     }
@@ -200,7 +212,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
     // Looking at a brief that is already saved fills the form but writes nothing: Save & Build saves every setting.
     if (!reopened && Object.keys(patch).length) saveAnswers(patch);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- react to what the brief says
-  }, [scope]);
+  }, [scope, suggestedWords]);
 
   const answerScope = (q: "discipline" | "assignmentType" | "level", value: string) => {
     if (q === "discipline") {
@@ -700,7 +712,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                 ASSIGNMENT_TYPE_OPTIONS.find((o) => o.id === localType)?.label,
                 CITATION_STYLES.find((o) => o.id === localCitation)?.name,
                 WRITING_TONE_OPTIONS.find((o) => o.id === localTone)?.label,
-                `${(Number(localWordCount) || WORD_LIMIT_DEFAULT).toLocaleString()} words`,
+                `${(Number(localWordCount) || WORD_LIMIT_DEFAULT).toLocaleString()} words${wordsSuggested && localWordCount === suggestedWords ? " (suggested from your questions)" : !scope.wordCount && localWordCount === WORD_LIMIT_DEFAULT ? " (default, none stated)" : ""}`,
               ]
                 .filter(Boolean)
                 .join(" · ")}

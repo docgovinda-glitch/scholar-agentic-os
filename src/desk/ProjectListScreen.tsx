@@ -3424,6 +3424,7 @@ export default function ProjectListScreen({
                                     searchedCount={msg.searchedCount}
                                     readCount={msg.readCount}
                                     citedCount={msg.citedCount}
+                                    answerText={msg.text}
                                   />
                                   )}
                                   {!hasCitations && msg.liveSources && msg.liveSources.length > 0 && (

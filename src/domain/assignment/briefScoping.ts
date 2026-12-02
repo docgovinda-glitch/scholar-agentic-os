@@ -77,8 +77,8 @@ export const DISCIPLINES: Discipline[] = [
 
 const DISCIPLINE_WORDS: Array<[DisciplineId, RegExp]> = [
   ["law", /\b(law|legal|statute|tort|contract law|case law|jurisprudence|constitutional|criminal law|plaintiff|defendant|legislation)\b/i],
-  ["health", /\b(nursing|clinical|patient|healthcare|health care|medicine|medical|public health|midwifery|pharmac\w+|epidemiolog\w+|NHS|care plan)\b/i],
-  ["business", /\b(business|management|marketing|strategy|strategic|finance|accounting|economics?|firm|company|organisation|organization|SWOT|PESTLE|stakeholders?|supply chain|entrepreneur\w*)\b/i],
+  ["health", /\b(nursing|clinical|patient|healthcare|health care|medicine|medical|midwifery|pharmac\w+|epidemiolog\w+|NHS|care plan)\b/i],
+  ["business", /\b(business|management|marketing|strategy|strategic|finance|accounting|economics?|firm|company|companies|corporate|corporation|CSR|corporate social responsibility|shareholders?|NEPSE|telecom\w*|bank(?:ing)?|SWOT|PESTLE|stakeholders?|supply chain|entrepreneur\w*)\b/i],
   ["stem", /\b(experiment|hypothesis|engineering|algorithm|physics|chemistry|biology|mathematic\w*|computer science|software|data set|dataset|laboratory|lab report|quantum|statistical model|simulation)\b/i],
   ["education", /\b(teaching|pedagog\w+|classroom|curriculum|learners?|reflective (practice|account)|placement|lesson plan)\b/i],
   ["humanities", /\b(history|historical|literature|novel|poem|poetry|philosoph\w+|ethics|theolog\w+|art history|film|music|text|author's|renaissance|medieval)\b/i],
@@ -86,6 +86,8 @@ const DISCIPLINE_WORDS: Array<[DisciplineId, RegExp]> = [
 ];
 
 const TYPE_WORDS: Array<[AssignmentTypeId, RegExp]> = [
+  ["business_assignment", /\b(CSR|corporate social responsibility|business (?:plan|assignment|analysis)|company analysis)\b/i],
+  ["report", /\b(interview questions?|research questions?|questionnaire|survey instrument|field study)\b/i],
   ["literature_review", /\bliterature review\b|\bsystematic review\b|\breview (of )?the literature\b/i],
   ["case_study", /\bcase stud(y|ies)\b/i],
   ["policy_analysis", /\bpolicy (brief|analysis|paper|memo)\b/i],
@@ -132,15 +134,26 @@ function firstMatch<T extends string>(text: string, table: Array<[T, RegExp]>): 
   return undefined;
 }
 
-/** The subject area with the most distinct signal words, if any clearly leads. */
+/**
+ * The subject area with the strongest signal. Every hit counts (a word repeated through the brief is
+ * stronger evidence than a one-off mention), and hits in the title or opening lines count double. A
+ * subject only wins with a clear lead; otherwise none is chosen and the student is asked.
+ */
 function detectDiscipline(text: string): { id: DisciplineId; words: string } | undefined {
-  let best: { id: DisciplineId; words: string; n: number } | undefined;
+  const head = text.slice(0, 300);
+  const scored: Array<{ id: DisciplineId; words: string; score: number }> = [];
   for (const [id, re] of DISCIPLINE_WORDS) {
     const all = text.match(new RegExp(re.source, "gi")) ?? [];
+    if (!all.length) continue;
+    const inHead = head.match(new RegExp(re.source, "gi")) ?? [];
     const distinct = Array.from(new Set(all.map((w) => w.toLowerCase())));
-    if (distinct.length && (!best || distinct.length > best.n)) best = { id, words: distinct.slice(0, 3).join(", "), n: distinct.length };
+    scored.push({ id, words: distinct.slice(0, 3).join(", "), score: all.length + inHead.length + distinct.length });
   }
-  return best;
+  scored.sort((a, b) => b.score - a.score);
+  const [top, next] = scored;
+  if (!top) return undefined;
+  if (next && top.score < next.score * 1.25) return undefined;
+  return { id: top.id, words: top.words };
 }
 
 /** Reads what the brief states. Nothing is filled in that the text does not say. */

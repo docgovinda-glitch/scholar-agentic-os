@@ -21,7 +21,11 @@ export interface SseMessage {
   raw: string;
 }
 
-export async function readSse(body: ReadableStream<Uint8Array>, onMessage: (m: SseMessage) => void | Promise<void>): Promise<void> {
+export async function readSse(
+  body: ReadableStream<Uint8Array>,
+  onMessage: (m: SseMessage) => void | Promise<void>,
+  opts?: { onActivity?: () => void }
+): Promise<void> {
   const reader = body.getReader();
   const decoder = new TextDecoder("utf-8");
   let buffer = "";
@@ -50,7 +54,10 @@ export async function readSse(body: ReadableStream<Uint8Array>, onMessage: (m: S
 
   const line = async (text: string) => {
     if (text === "") return dispatch();
-    if (text.startsWith(":")) return;
+    if (text.startsWith(":")) {
+      opts?.onActivity?.();
+      return;
+    }
     const colon = text.indexOf(":");
     const field = colon < 0 ? text : text.slice(0, colon);
     let value = colon < 0 ? "" : text.slice(colon + 1);

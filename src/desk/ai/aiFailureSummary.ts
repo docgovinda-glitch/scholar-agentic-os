@@ -18,10 +18,18 @@ const QUOTA = /quota|rate[\s-]?limit|too many requests|\b429\b|resource[_\s]?exh
 const BUSY = /high demand|overloaded|temporarily unavailable|service unavailable|\b503\b|\b529\b|try again later/i;
 const AUTH = /api key not valid|invalid api key|unauthori[sz]ed|\b401\b|\b403\b|permission denied|rejected (this|the) key/i;
 const TIMEOUT = /timed? ?out|timeout|took too long/i;
+const TOOL_ONLY = /requires a non-empty 'tools' array|only respond with a tool choice/i;
 
 export function summariseAiFailure(raw: string | null | undefined): AiFailureSummary {
   const text = (raw ?? "").trim();
   if (!text) return { message: "Your AI did not answer. Try again in a moment.", detail: "", known: false };
+  if (TOOL_ONLY.test(text)) {
+    return {
+      message: "The selected AI model only supports tool-calling and cannot write outlines or prose. Choose another model in the model picker or AI Access and try again.",
+      detail: text,
+      known: true,
+    };
+  }
   if (QUOTA.test(text)) {
     return {
       message:

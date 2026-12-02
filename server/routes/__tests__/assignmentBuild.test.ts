@@ -101,6 +101,7 @@ describe("POST /assignment/build", () => {
       "extract:running",
       "extract:done",
       "understand:running",
+      "understand:running",
       "understand:done",
       "done",
     ]);

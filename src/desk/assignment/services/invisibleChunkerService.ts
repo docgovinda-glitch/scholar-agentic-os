@@ -70,6 +70,9 @@ export function partialTextOf(err: unknown): string {
   return typeof t === "string" ? t : "";
 }
 
+/** How long a section stream may stay silent (before first token or between chunks) before aborting so Drafting never hangs forever. */
+export const SECTION_STALL_MS = 45_000;
+
 /** The draft was stopped by the student; what had arrived is in `partialText`. */
 export class SectionDraftStoppedError extends Error {
   constructor(public readonly partialText: string) {
@@ -118,46 +121,20 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
   let shownSoFar = "";
   const attempt = async (browser?: { llmResult: string; challengeToken: string }): Promise<{ finalText: string; scaffold: boolean; handOff?: HandOff }> => {
     let handOff: HandOff | undefined;
-    const { authedJsonFetch } = await import("../../api/client");
-    const response = await authedJsonFetch(`/api/projects/${projectId}/assignment/stream-section`, "POST", {
-      sectionId: section.id,
-      sectionTitle: section.title,
-      guidance: section.guidance,
-      keyPoints: section.keyPoints,
-      academicFunction: section.academicFunction,
-      targetWordCount: section.targetWordCount,
-      allocatedWords: section.targetWordCount,
-      ...(report
-        ? {
-            sectionIndex: report.sectionIndex,
-            sectionCount: report.sectionCount,
-            outlineTitles: report.outlineTitles,
-            previousTail: report.previousTail,
-            remainingEssayWords: report.remainingEssayWords,
-          }
-        : {}),
-      ...(writingStyle ? { writingStyle } : {}),
-      academicLevel,
-      citationStyle,
-      assignmentTopic,
-      thesis,
-      boundSources: relevantSources,
-      revisionPrompt,
-      existingContent: section.draftContent,
-      evidencePackPrompt,
-      ...(continueFrom ? { continueFrom } : {}),
-      ...(browser ?? {}),
-    }, { signal });
-
-    if (!response.ok || !response.body) {
-      const data = (await response.json().catch(() => null)) as { error?: string } | null;
-      throw new Error(
-        data?.error ||
-          (response.status === 426
-            ? "Connect an AI provider in AI Access to draft sections."
-            : "The section could not be drafted. Nothing was written. Try again.")
-      );
-    }
+    const stallController = new AbortController();
+    let stalled = false;
+    let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    const armStall = () => {
+      if (stallTimer) clearTimeout(stallTimer);
+      stallTimer = setTimeout(() => {
+        stalled = true;
+        stallController.abort();
+      }, SECTION_STALL_MS);
+    };
+    const onCallerAbort = () => stallController.abort();
+    if (signal?.aborted) stallController.abort();
+    else signal?.addEventListener("abort", onCallerAbort, { once: true });
+    armStall();
 
     let aggregatedText = "";
     shownSoFar = "";
@@ -166,7 +143,50 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
     let scaffold = false;
 
     try {
+      const { authedJsonFetch } = await import("../../api/client");
+      const response = await authedJsonFetch(`/api/projects/${projectId}/assignment/stream-section`, "POST", {
+        sectionId: section.id,
+        sectionTitle: section.title,
+        guidance: section.guidance,
+        keyPoints: section.keyPoints,
+        academicFunction: section.academicFunction,
+        targetWordCount: section.targetWordCount,
+        allocatedWords: section.targetWordCount,
+        ...(report
+          ? {
+              sectionIndex: report.sectionIndex,
+              sectionCount: report.sectionCount,
+              outlineTitles: report.outlineTitles,
+              previousTail: report.previousTail,
+              remainingEssayWords: report.remainingEssayWords,
+            }
+          : {}),
+        ...(writingStyle ? { writingStyle } : {}),
+        academicLevel,
+        citationStyle,
+        assignmentTopic,
+        thesis,
+        boundSources: relevantSources,
+        revisionPrompt,
+        existingContent: section.draftContent,
+        evidencePackPrompt,
+        ...(continueFrom ? { continueFrom } : {}),
+        ...(browser ?? {}),
+      }, { signal: stallController.signal });
+
+      if (!response.ok || !response.body) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(
+          data?.error ||
+            (response.status === 426
+              ? "Connect an AI provider in AI Access to draft sections."
+              : "The section could not be drafted. Nothing was written. Try again.")
+        );
+      }
+
+      armStall();
       await readSse(response.body, (m) => {
+        armStall();
         if (!m.json || !m.data || typeof m.data !== "object") return;
         const parsed = m.data as { chunk?: string; replace?: string; fullText?: string; error?: string; recoverable?: boolean; fallback?: { reason?: string }; requireFrontendLLM?: boolean; challengeToken?: string; systemPrompt?: string; userPrompt?: string };
         if (parsed.requireFrontendLLM && parsed.challengeToken) {
@@ -192,10 +212,18 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
           aggregatedText = parsed.fullText;
           finalFromServer = true;
         }
-      });
+      }, { onActivity: armStall });
     } catch (readErr) {
       if (signal?.aborted) throw new SectionDraftStoppedError(aggregatedText);
+      if (stalled) {
+        throw Object.assign(new Error("This section took too long without responding. Click Retry to draft it again."), {
+          partialText: aggregatedText,
+        });
+      }
       throw readErr;
+    } finally {
+      if (stallTimer) clearTimeout(stallTimer);
+      signal?.removeEventListener("abort", onCallerAbort);
     }
 
     // The server needs this prompt run on the user's own model: the caller runs

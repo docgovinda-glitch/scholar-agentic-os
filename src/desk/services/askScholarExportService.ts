@@ -26,6 +26,7 @@ import {
   exportCSLToBibTeX,
   exportCSLToRIS,
   citationItemToCSL,
+  restrictToCitedSources,
   type CSLItem,
 } from "../scholarCitationEngine";
 
@@ -36,7 +37,8 @@ export function getCitedCSLItemsFromMessage(
   msg: WebsiteAssistantMessage,
   styleId: string = "apa"
 ): CSLItem[] {
-  const bibEntries = formatAskScholarBibliography(msg.citations || [], styleId);
+  const cited = restrictToCitedSources(msg.text || "", msg.citations || []);
+  const bibEntries = formatAskScholarBibliography(cited.citations, styleId);
   return bibEntries
     .map((e, i) => e.csl || citationItemToCSL(e.rawCitation, i))
     .filter((c): c is CSLItem => c !== null);
@@ -50,12 +52,10 @@ export function buildFormattedResponseWithReferences(
   styleId: string = "apa"
 ): { plainText: string; htmlText: string } {
   const style = styleId || msg.citationStyle || "apa";
-  const bodyProse = replaceBracketTokensWithDeterministicCitations(
-    msg.text || "",
-    msg.citations || [],
-    style
-  );
-  const bibEntries = formatAskScholarBibliography(msg.citations || [], style);
+  // Only the sources the answer cites go into the document and its reference list.
+  const cited = restrictToCitedSources(msg.text || "", msg.citations || []);
+  const bodyProse = replaceBracketTokensWithDeterministicCitations(cited.text, cited.citations, style);
+  const bibEntries = formatAskScholarBibliography(cited.citations, style);
   const heading = getReferenceListHeading(style);
 
   // Build plain text
@@ -175,12 +175,10 @@ export async function generateWordDocxBlob(
   styleId: string = "apa"
 ): Promise<Blob> {
   const style = styleId || msg.citationStyle || "apa";
-  const bodyProse = replaceBracketTokensWithDeterministicCitations(
-    msg.text || "",
-    msg.citations || [],
-    style
-  );
-  const bibEntries = formatAskScholarBibliography(msg.citations || [], style);
+  // Only the sources the answer cites go into the document and its reference list.
+  const cited = restrictToCitedSources(msg.text || "", msg.citations || []);
+  const bodyProse = replaceBracketTokensWithDeterministicCitations(cited.text, cited.citations, style);
+  const bibEntries = formatAskScholarBibliography(cited.citations, style);
   const refHeading = getReferenceListHeading(style);
 
   const children: Array<Paragraph | Table> = [];

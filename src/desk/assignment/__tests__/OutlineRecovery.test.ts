@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
 import { buildDefaultAcademicOutline } from "../services/defaultAcademicOutline";
 import { consumeOutlineFocus, requestOutlineFocus } from "../services/outlineGate";
-import { hasOutline } from "../types";
+import { flattenStructureSubheadings, hasOutline } from "../types";
 import { scopeBrief } from "../../../domain/assignment/briefScoping";
+
+const csrBrief = fs.readFileSync(path.join(__dirname, "../../../utils/__tests__/fixtures/csrNepalTelecomBrief.txt"), "utf8");
 
 describe("default academic outline", () => {
   it("has the five standard sections, fitted exactly to the word target, marked as not AI", () => {
@@ -19,6 +23,16 @@ describe("default academic outline", () => {
     expect(s.totalAllocated).toBe(2000);
     expect(s.source).toBe("starter");
     expect(s.isConfirmed).toBe(false);
+  });
+
+  it("builds sections and subheadings directly from a multi-part brief instead of forcing the 5-section template", () => {
+    const s = buildDefaultAcademicOutline(2750, csrBrief);
+    expect(s.headings).toHaveLength(6);
+    expect(s.headings[0].title).toBe("CSR Strategy, Governance & Public Accountability");
+    expect(s.headings[5].title).toBe("Impact Measurement & Future Outlook");
+    const subs = flattenStructureSubheadings(s);
+    expect(subs).toHaveLength(14);
+    expect(s.totalAllocated).toBe(2750);
   });
 });
 

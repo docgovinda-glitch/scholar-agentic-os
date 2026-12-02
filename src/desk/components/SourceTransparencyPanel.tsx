@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import {
   formatAskScholarBibliography,
   getReferenceListHeading,
+  restrictToCitedSources,
   type WebsiteCitationItem,
 } from "../scholarCitationEngine";
 import type { ExcludedSourceRecord } from "../../citation_compliance/cslEngine";
@@ -15,6 +16,8 @@ export interface SourceTransparencyPanelProps {
   searchedCount?: number;
   readCount?: number;
   citedCount?: number;
+  /** When passed, separates cited references from other screened sources that were not cited in the answer. */
+  answerText?: string;
 }
 
 export function SourceTransparencyPanel({
@@ -25,10 +28,17 @@ export function SourceTransparencyPanel({
   searchedCount,
   readCount,
   citedCount,
+  answerText,
 }: SourceTransparencyPanelProps) {
   const [sourcesExcludedOpen, setSourcesExcludedOpen] = useState(false);
+  const [uncitedOpen, setUncitedOpen] = useState(false);
 
-  const bibEntries = formatAskScholarBibliography(citations, citationStyle);
+  const citedSlice = answerText ? restrictToCitedSources(answerText, citations).citations : citations;
+  const citedSet = new Set(citedSlice);
+  const uncitedCitations = answerText && citedSlice.length < citations.length ? citations.filter((c) => !citedSet.has(c)) : [];
+
+  const bibEntries = formatAskScholarBibliography(citedSlice, citationStyle);
+  const uncitedEntries = uncitedCitations.length > 0 ? formatAskScholarBibliography(uncitedCitations, citationStyle) : [];
   const heading = getReferenceListHeading(citationStyle);
 
   const fullTextCount = citations.filter((c) => Boolean(c.openAccessUrl)).length;
@@ -137,6 +147,30 @@ export function SourceTransparencyPanel({
             })}
           </ol>
         </section>
+      )}
+
+      {uncitedEntries.length > 0 && (
+        <div>
+          <button
+            type="button"
+            data-testid="sources-uncited-toggle"
+            onClick={() => setUncitedOpen((v) => !v)}
+            aria-expanded={uncitedOpen}
+            className="inline-flex cursor-pointer items-center gap-1 text-xs text-neutral-500 transition-colors hover:text-neutral-800 dark:text-neutral-400 dark:hover:text-neutral-200"
+          >
+            {uncitedOpen ? <ChevronDown className="h-3 w-3" aria-hidden="true" /> : <ChevronRight className="h-3 w-3" aria-hidden="true" />}
+            <span>Other sources read, not cited ({uncitedEntries.length})</span>
+          </button>
+          {uncitedOpen && (
+            <ol data-testid="sources-uncited-list" className="mt-1.5 space-y-1 text-xs leading-[1.6] text-neutral-600 dark:text-neutral-400">
+              {uncitedEntries.map((entry) => (
+                <li key={`${messageId}-uncited-${entry.displayIndex}`} className="-indent-6 pl-6">
+                  {renderReferenceNodes(entry.markdownText || entry.formattedText)}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       )}
 
       {excludedSources.length > 0 && (

@@ -91,23 +91,36 @@ export function extractQueryKeywords(query: string): string[] {
     .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
 }
 
-/** Topical relevance 0..n: keyword coverage plus title hits, citation impact and recency. */
+/** Generic academic framing words that appear in almost any paper title and must not carry topical relevance on their own. */
+const FRAMING_WORDS = new Set([
+  "study", "studies", "case", "cases", "empirical", "research", "paper", "papers", "article", "articles",
+  "analysis", "analyses", "review", "impact", "impacts", "effect", "effects", "factor", "factors",
+  "influencing", "affecting", "exploring", "investigating", "examining", "assessing", "evaluating",
+  "towards", "toward", "approach", "approaches", "perspective", "perspectives", "evidence", "literature",
+  "role", "using", "based", "among", "within", "across", "outcomes", "processes",
+]);
+
+/** Topical relevance 0..n: keyword coverage over subject words (ignoring generic framing words when real topic words exist). */
 export function scoreRelevance(
   query: string,
   title: string,
   snippet: string,
   options: { citedByCount?: number; year?: number } = {}
 ): { score: number; titleMatches: number; ratio: number; keywordCount: number } {
-  const keywords = extractQueryKeywords(query);
-  if (keywords.length === 0) return { score: 50, titleMatches: 0, ratio: 1, keywordCount: 0 };
+  const allKeywords = extractQueryKeywords(query);
+  if (allKeywords.length === 0) return { score: 50, titleMatches: 0, ratio: 1, keywordCount: 0 };
+  const topical = allKeywords.filter((w) => !FRAMING_WORDS.has(w));
+  const keywords = topical.length > 0 ? topical : allKeywords;
   const lowerTitle = (title || "").toLowerCase();
   const lowerAll = `${lowerTitle} ${(snippet || "").toLowerCase()}`;
   let titleMatches = 0;
   let totalMatches = 0;
   for (const kw of keywords) {
     const stem = kw.length > 5 ? kw.slice(0, -1) : kw;
-    if (lowerTitle.includes(stem)) titleMatches++;
-    if (lowerAll.includes(stem)) totalMatches++;
+    const escaped = stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const wordStartRe = new RegExp(`(?:^|[^a-z0-9])${escaped}`);
+    if (wordStartRe.test(lowerTitle)) titleMatches++;
+    if (wordStartRe.test(lowerAll)) totalMatches++;
   }
   const ratio = totalMatches / keywords.length;
   const cited = options.citedByCount ?? 0;

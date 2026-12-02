@@ -25,9 +25,11 @@ export interface BriefBuildState {
 }
 
 /** How long the stream may stay silent before the build is stopped and a way out is offered. */
-export const OUTLINE_STALL_MS = 25_000;
+export const OUTLINE_STALL_MS = 90_000;
 /** Reading a long brief is allowed longer before its first event. */
 export const EXTRACT_STALL_MS = 60_000;
+/** Heartbeats keep a slow but live build going, up to this long in the outline step, then the stall guard applies. */
+export const OUTLINE_MAX_MS = 180_000;
 export const OUTLINE_TIMEOUT_MESSAGE = "Outline generation took longer than expected.";
 export interface BriefBuild {
   state: BriefBuildState;
@@ -53,11 +55,21 @@ interface BuildEvent {
   done?: boolean;
   cached?: boolean;
   error?: string;
+  /** The server is alive and still working; carries no progress. */
+  heartbeat?: boolean;
 }
 
-/** The build's events from its SSE body (shared reader); `[DONE]` and non-JSON lines are skipped. */
-function readEvents(body: ReadableStream<Uint8Array>, onEvent: (e: BuildEvent) => Promise<void> | void): Promise<void> {
-  return readSse(body, (m) => (m.json && m.data && typeof m.data === "object" ? onEvent(m.data as BuildEvent) : undefined));
+/** The build's events from its SSE body (shared reader); `[DONE]` and non-JSON lines are skipped, while `: keep-alive` comments fire `onActivity`. */
+function readEvents(
+  body: ReadableStream<Uint8Array>,
+  onEvent: (e: BuildEvent) => Promise<void> | void,
+  onActivity?: () => void
+): Promise<void> {
+  return readSse(
+    body,
+    (m) => (m.json && m.data && typeof m.data === "object" ? onEvent(m.data as BuildEvent) : undefined),
+    { onActivity }
+  );
 }
 
 export function useBriefBuild(d: Deps): BriefBuild {
@@ -94,6 +106,7 @@ export function useBriefBuild(d: Deps): BriefBuild {
       }, ms);
     };
     show("running");
+    let understandStartedAt = 0;
     try {
       await depsRef.current.flushSaves();
       arm(EXTRACT_STALL_MS);
@@ -108,8 +121,17 @@ export function useBriefBuild(d: Deps): BriefBuild {
       }
       // Set from inside the event callback.
       const result: { outcome: "done" | "error"; failure: string } = { outcome: "error", failure: "" };
+      const rearmOnAlive = () => {
+        const limit = understandStartedAt ? OUTLINE_MAX_MS - (Date.now() - understandStartedAt) : EXTRACT_STALL_MS;
+        if (limit > 0) arm(Math.min(limit, understandStartedAt ? OUTLINE_STALL_MS : EXTRACT_STALL_MS));
+      };
       await readEvents(res.body, async (e) => {
+        if (e.heartbeat) {
+          rearmOnAlive();
+          return;
+        }
         if (e.step && e.status) {
+          if (e.step === "understand" && e.status === "running") understandStartedAt = Date.now();
           arm(e.step === "understand" && e.status === "running" ? OUTLINE_STALL_MS : EXTRACT_STALL_MS);
           steps = { ...steps, [e.step]: { status: e.status, message: e.message } };
           show("running");
@@ -123,7 +145,7 @@ export function useBriefBuild(d: Deps): BriefBuild {
           if (e.step) steps = { ...steps, [e.step]: { status: "error", message: e.error } };
         }
         if (e.done) result.outcome = "done";
-      });
+      }, rearmOnAlive);
       await depsRef.current.reload();
       if (timedOut && result.outcome !== "done") {
         show("error", OUTLINE_TIMEOUT_MESSAGE, true);

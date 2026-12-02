@@ -56,8 +56,14 @@ function failureMessage(err: unknown): string {
   if (err instanceof NoClientAiProviderError) return AI_PROVIDER_REQUIRED_MESSAGE;
   if (err instanceof LocalModelUnreachableError) return LOCAL_MODEL_UNREACHABLE_MESSAGE;
   if (err instanceof UnusableAiResponseError) return "Your AI's answer could not be read. Nothing was changed. Try again.";
+  if (err instanceof Error && /requires a non-empty 'tools' array|only respond with a tool choice/i.test(err.message)) {
+    return "The selected AI model only supports tool-calling and cannot write outlines or prose. Switch to another model in the model picker (top right) or AI Access and try again.";
+  }
   return err instanceof Error && err.message ? err.message : "The build stopped before it finished. Try again.";
 }
+
+/** How often a running build tells the page it is alive. Must stay well under the page's stall limit. */
+const BUILD_HEARTBEAT_MS = 8_000;
 
 router.post("/build", async (req: Req, res: express.Response) => {
   const project = await getProjectSafe(req, res);
@@ -84,7 +90,7 @@ router.post("/build", async (req: Req, res: express.Response) => {
     !body.force && previous?.state === "done" && previous.hash === hash && Boolean(a["assignment_structure"]) && Boolean(a["assignment_extraction"]);
 
   running.add(project.projectId);
-  const sse = openSse(res);
+  const sse = openSse(res, { heartbeatMs: BUILD_HEARTBEAT_MS });
   // The same request signal the AI calls use (abortOnClose): set when the client goes away.
   const signal = abortOnClose(req);
   const finish = () => {
@@ -121,7 +127,9 @@ router.post("/build", async (req: Req, res: express.Response) => {
 
     await saveState({ step: "understand" });
     sse.send({ step: "understand", status: "running", message: "Planning your thesis and outline…" });
-    const { structure, outlineError } = await understandStep(req, project);
+    const { structure, outlineError } = await understandStep(req, project, (message) => {
+      sse.send({ step: "understand", status: "running", message });
+    });
     if (!structure) throw new Error(outlineError || "The outline could not be written.");
     const n = structure.headings.length;
     sse.send({ step: "understand", status: "done", message: `Outline of ${n} section${n === 1 ? "" : "s"} and ${structure.thesisOptions?.length ?? 0} thesis option(s) ready.` });

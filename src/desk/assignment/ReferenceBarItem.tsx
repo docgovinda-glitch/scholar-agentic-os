@@ -11,12 +11,12 @@ Copy,
 Edit2,
 X,
 FileUp,
-Bookmark,BookOpen,
+Bookmark,
 Table,
 Quote,
 ChevronUp,
 ChevronDown,
-Sparkles
+ExternalLink
 } from "lucide-react";
 
 export interface ReferenceBarItemProps {
@@ -178,7 +178,7 @@ export const ReferenceBarItem: React.FC<ReferenceBarItemProps> = ({
   const barContent = (
     <div
       data-testid={hasUploadedDetails ? undefined : `curated-source-${source.id}`}
-      className={`relative h-11 px-3.5 flex items-center justify-between gap-3 bg-[color:var(--surface-raised)] border rounded-xl shadow-2xs dark:shadow-none transition-all group ${
+      className={`relative min-h-11 px-3.5 py-1.5 flex items-center justify-between gap-3 bg-[color:var(--surface-raised)] border rounded-xl shadow-2xs dark:shadow-none transition-all group ${
         isApproved
           ? "border-emerald-500/50 bg-emerald-500/[0.02] dark:border-emerald-500/30 dark:bg-emerald-500/[0.03] hover:border-emerald-500/70"
           : "border-[color:var(--border-subtle)] hover:border-[color:var(--border-default)]"
@@ -186,21 +186,12 @@ export const ReferenceBarItem: React.FC<ReferenceBarItemProps> = ({
     >
       {/* Left Section: Badges & Single-Line Metadata */}
       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-        {/* Origin / Type Badge */}
-        {source.isUserUploaded ? (
+        {/* Only uploaded files and prescribed sources are marked; "AI Research" / "Ask Scholar" tags used to
+            squeeze the title out of the row and said nothing the student could act on. */}
+        {source.isUserUploaded && (
           <span className="px-1.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-blue-500/10 text-blue-700 dark:text-blue-300 border border-blue-500/20 shrink-0 flex items-center gap-1">
             <FileUp className="w-2.5 h-2.5" />
             <span>Uploaded: {source.sourceFormatBadge || "DOCUMENT"}</span>
-          </span>
-        ) : source.sourceOrigin === "ai_research" ? (
-          <span className="px-1.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 shrink-0 flex items-center gap-1">
-            <Sparkles className="w-2.5 h-2.5" />
-            <span>AI Research</span>
-          </span>
-        ) : (
-          <span className="px-1.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 shrink-0 flex items-center gap-1">
-            <BookOpen className="w-2.5 h-2.5" />
-            <span>Ask Scholar</span>
           </span>
         )}
 
@@ -210,32 +201,50 @@ export const ReferenceBarItem: React.FC<ReferenceBarItemProps> = ({
           </span>
         )}
 
-        {/* Primary line, title first: Title · Author (Year) · Venue · N% match */}
-        <div className="flex items-center gap-1.5 text-xs text-[color:var(--text-primary)] min-w-0">
-          <span className="font-semibold text-[color:var(--text-primary)] truncate min-w-0" title={source.title}>
+        {/* The full title first (up to two lines), then Author (Year) · Venue · N% match beneath it. */}
+        <div className="min-w-0 flex-1 text-xs text-[color:var(--text-primary)]">
+          <span className="block font-semibold text-[color:var(--text-primary)] line-clamp-2 break-words" title={source.title}>
             {source.title}
           </span>
-          <span className="text-[color:var(--text-muted)] shrink-0">·</span>
-          <span className="shrink-0 text-[color:var(--text-secondary)]">
-            {authorDisplay}
-            {source.year ? <> (<span className="font-mono">{source.year}</span>)</> : null}
-          </span>
-          {venueDisplay && (
-            <>
-              <span className="text-[color:var(--text-muted)] shrink-0 hidden sm:inline">·</span>
-              <span className="text-[color:var(--text-secondary)] shrink-0 italic max-w-[160px] truncate hidden sm:inline">{venueDisplay}</span>
-            </>
-          )}
-          {typeof source.relevanceScore === "number" && source.relevanceScore > 0 && (
-            <span className="shrink-0 px-1.5 py-0.5 rounded text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
-              {Math.round(source.relevanceScore <= 1 ? source.relevanceScore * 100 : source.relevanceScore)}% match
+          <span className="flex items-center gap-1.5 min-w-0 text-[color:var(--text-secondary)]">
+            <span className="truncate min-w-0">
+              {authorDisplay}
+              {source.year ? <> (<span className="font-mono">{source.year}</span>)</> : null}
+              {venueDisplay ? <span className="italic"> · {venueDisplay}</span> : null}
             </span>
-          )}
+            {typeof source.relevanceScore === "number" && source.relevanceScore > 0 && (
+              <span className="shrink-0 px-1.5 py-0.5 rounded text-xs font-mono font-semibold bg-emerald-500/10 text-emerald-800 dark:text-emerald-300">
+                {Math.round(source.relevanceScore <= 1 ? source.relevanceScore * 100 : source.relevanceScore)}% match
+              </span>
+            )}
+          </span>
         </div>
       </div>
 
       {/* Right Section: Inline Controls */}
       <div className="flex items-center gap-1.5 shrink-0">
+        {/* Open the paper to check it is real: its link, else its DOI. */}
+        {(() => {
+          const href = source.url || (source.doi ? `https://doi.org/${String(source.doi).replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, "")}` : "");
+          return href ? (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`Open source: ${source.title}`}
+              title={source.doi ? `Open DOI ${source.doi}` : "Open source in a new tab"}
+              className="p-1.5 rounded-lg text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] transition-colors cursor-pointer"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          ) : (
+            <span className="px-1 text-xs text-[color:var(--text-muted)] hidden sm:inline" title="This source has no DOI or link, so it cannot be opened to verify it.">
+              No link
+            </span>
+          );
+        })()}
+
         {/* Copy In-text Citation Button */}
         <button
           type="button"

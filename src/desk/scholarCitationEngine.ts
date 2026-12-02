@@ -467,6 +467,75 @@ export function replaceBracketTokensWithDeterministicCitations(
   return style === "ieee" || style === "chicago-notes" || style === "vancouver" ? tidied : mergeAdjacentParentheticalCitations(tidied);
 }
 
+/**
+ * The citations an answer actually uses, with its text renumbered to match. A response lists every source
+ * it screened, but an exported reference list must hold only what the text cites — whether cited by [n]
+ * bracket markers, identifier tokens ([ev-1], [src-1]), DOI/URL, or rendered (Author, Year) in prose.
+ * Numbered styles keep their numbers in step: [3] in the text becomes [2] if only sources 1 and 3 were used.
+ * When the text carries no recognisable citations at all, nothing is dropped.
+ */
+export function restrictToCitedSources(
+  text: string,
+  citations: WebsiteCitationItem[]
+): { text: string; citations: WebsiteCitationItem[] } {
+  if (!text || !citations || citations.length === 0) return { text, citations };
+  const body = stripRawReferencesSection(text);
+  const bracket = /\[([^\[\]\(\)\r\n]+)\](?!\()/g;
+  const indicesOf = (inner: string): number[] => {
+    const t = inner.trim();
+    if (/^\d{1,3}(?:\s*[,–-]\s*\d{1,3})*$/.test(t)) {
+      const out: number[] = [];
+      for (const part of t.split(",")) {
+        const [from, to = from] = part.split(/[–-]/).map((n) => parseInt(n.trim(), 10));
+        if (!Number.isFinite(from) || !Number.isFinite(to)) continue;
+        for (let n = from; n <= to && n - from < 100; n++) {
+          if (n - 1 >= 0 && n - 1 < citations.length) out.push(n - 1);
+        }
+      }
+      return out;
+    }
+    const idx = citations.findIndex((c, i) => {
+      const lower = t.toLowerCase();
+      return (c.id && c.id.toLowerCase() === lower) || lower === `ev-${i + 1}` || lower === `src-${i + 1}`;
+    });
+    return idx === -1 ? [] : [idx];
+  };
+  const used = new Set<number>();
+  for (const m of body.matchAll(bracket)) indicesOf(m[1]).forEach((i) => used.add(i));
+
+  // Also detect sources cited directly by DOI, URL, or Author (Year) / (Author, Year) in prose.
+  const lower = body.toLowerCase();
+  citations.forEach((source, idx) => {
+    if (used.has(idx)) return;
+    if (source.doi && lower.includes(source.doi.toLowerCase())) {
+      used.add(idx);
+      return;
+    }
+    if (source.url && source.url.startsWith("http") && lower.includes(source.url.toLowerCase())) {
+      used.add(idx);
+      return;
+    }
+    const first = (source.authors?.[0] || source.author || "").trim();
+    const surname = (first.includes(",") ? first.split(",")[0] : first.split(/\s+/).pop() || "").toLowerCase();
+    const year = source.year ?? (source.publishedDate || source.publicationDate || "").match(/\b(1[89]\d{2}|20\d{2})\b/)?.[1];
+    if (surname.length < 3 || !year) return;
+    const escaped = surname.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    if (new RegExp(`\\b${escaped}\\b[^()\\n]{0,40}\\(?[^()\\n]{0,20}\\b${year}\\b`).test(lower)) {
+      used.add(idx);
+    }
+  });
+
+  if (used.size === 0 || used.size === citations.length) return { text, citations };
+  const order = [...used].sort((a, b) => a - b);
+  const newPos = new Map(order.map((old, i) => [old, i + 1] as const));
+  const renumbered = text.replace(bracket, (match, inner: string) => {
+    const idxs = indicesOf(inner);
+    if (idxs.length === 0) return match;
+    return `[${idxs.map((i) => newPos.get(i)).join(", ")}]`;
+  });
+  return { text: renumbered, citations: order.map((i) => citations[i]) };
+}
+
 /** A bracket body that is a citation token: [3], [1, 2], [ev-…], [src-2], a UUID. */
 function isCitationToken(inner: string): boolean {
   const t = inner.trim();

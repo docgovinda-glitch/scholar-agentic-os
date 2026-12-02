@@ -116,7 +116,40 @@ export function normalizeBriefLayout(text: string): string {
       return m && m[2].split(/\s+/).length >= 3 ? `${m[1]}\n${m[2]}` : line;
     })
     .join("\n");
+  // A flattened extraction runs "Heading 1. Question 2. Question" together on one line.
+  t = t.split("\n").map(splitFlattenedNumberedItems).join("\n");
   return t;
+}
+
+/**
+ * Puts each "N. Text" item of a flattened line on its own line. Only lines whose
+ * numbering starts at 1 and then climbs (a heading's number may repeat the next
+ * question's) are split, so "in section 2. The" in ordinary prose is left alone.
+ */
+function splitFlattenedNumberedItems(original: string): string {
+  // Page footers glued mid-line ("… running? Header Page 1 of 2 -- 1 of 2 --") would make a whole item read as furniture.
+  const line = original.replace(/\s*\bPage\s+\d+\s+(?:of|\/)\s+\d+\b/gi, "").replace(/\s*--\s*\d+\s+of\s+\d+\s*--/g, "");
+  const re = /(?:^|(?<=\s))(\d{1,2})\.\s+(?=[\p{Lu}])/gu;
+  const marks: Array<{ index: number; n: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(line))) marks.push({ index: m.index, n: parseInt(m[1], 10) });
+  if (marks.length < 2 || marks[0].n !== 1) return original;
+  let max = 0;
+  const accepted: number[] = [];
+  for (const mk of marks) {
+    if (mk.n > max + 1) continue;
+    max = Math.max(max, mk.n);
+    accepted.push(mk.index);
+  }
+  if (accepted.length < 2) return original;
+  let out = "";
+  let last = 0;
+  accepted.forEach((idx, i) => {
+    if (i === 0 && idx === 0) return;
+    out += `${line.slice(last, idx).trimEnd()}\n`;
+    last = idx;
+  });
+  return (out + line.slice(last)).trim();
 }
 
 /** Running page headers/footers that PDF extraction repeats on every page. */
@@ -171,9 +204,21 @@ export function parseBriefQuestions(briefText: string): BriefQuestionRow[] {
   };
 
   let inNonQuestionPart = false;
-  for (const raw of lines) {
-    const line = raw.trim();
-    if (!line || isPageFurnitureLine(line)) continue;
+  const nonEmpty = lines.map((l) => l.trim()).filter((l) => l && !isPageFurnitureLine(l));
+  for (let li = 0; li < nonEmpty.length; li++) {
+    const line = nonEmpty[li];
+    // A numbered section heading ("2. Digital Inclusion & Education") sitting above numbered questions
+    // names a part; it is not a question and must not take a question's number.
+    const headingMatch = line.match(MAIN_RE);
+    const nextNum = parseInt((nonEmpty[li + 1] ?? "").match(/^(\d{1,2})\s*[.)]\s+\S/)?.[1] ?? "", 10);
+    if (headingMatch && !headingMatch[2] && Number.isFinite(nextNum) && nextNum !== parseInt(headingMatch[1], 10) + 1) {
+      const title = headingMatch[3].trim();
+      if (title.split(/\s+/).length <= 12 && !/[.?!:;]$/.test(title) && !COMMAND_START.test(title)) {
+        currentPart = title;
+        currentMain = undefined;
+        continue;
+      }
+    }
     const part = line.match(PART_RE);
     if (part && part[2]) {
       currentPart = pullMarks(part[2]).text.replace(/[:\-–\s]+$/, "");

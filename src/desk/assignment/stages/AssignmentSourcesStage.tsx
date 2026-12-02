@@ -23,6 +23,9 @@ SectionAnalyticalSynthesis,
 } from "../types";
 import { selectCitedSources } from "../services/exportText";
 import { flattenStructureSubheadings } from "../types";
+
+/** Remembers the brief topic already curated per project so switching tabs/stages does not re-run AI curation. */
+const autoCuratedTopicByProject = new Map<string, string>();
 import {
 Library,CheckCircle2,
 Sparkles,RefreshCw,X,
@@ -247,8 +250,9 @@ export default function AssignmentSourcesStage({
   const hasTopic = Boolean(question && question.trim().length >= 4);
   const hasUploadedDocs = Boolean(userUploadedSources && userUploadedSources.length > 0);
 
-  // Track the question we have already auto-curated for to prevent re-entrant loops
-  const lastAutoCuratedQuestionRef = useRef<string | null>(null);
+  // Remember which brief topic each project has already curated for across phase switches
+  // so moving between Understand (Phase 2) and Sources (Phase 3) never fires a redundant AI search.
+  const lastAutoCuratedQuestionRef = useRef<string | null>(autoCuratedTopicByProject.get(projectId) ?? null);
   // The latest list and approvals, for searches that finish after they changed.
   const sourcesRef = useRef(sources);
   sourcesRef.current = sources;
@@ -266,11 +270,19 @@ export default function AssignmentSourcesStage({
     }
 
     const currentNormalizedTopic = (question || "").trim();
+    // If this project already has saved sources on first visit, treat the current brief as curated
+    // rather than wiping and re-running discovery on stage mount (the student can always click Re-curate).
+    if (sources.length > 0 && lastAutoCuratedQuestionRef.current === null) {
+      lastAutoCuratedQuestionRef.current = currentNormalizedTopic;
+      autoCuratedTopicByProject.set(projectId, currentNormalizedTopic);
+      return;
+    }
     const shouldDiscover = sources.length === 0 || (isMismatched && lastAutoCuratedQuestionRef.current !== currentNormalizedTopic);
     
     if (!shouldDiscover) return;
     
     lastAutoCuratedQuestionRef.current = currentNormalizedTopic;
+    autoCuratedTopicByProject.set(projectId, currentNormalizedTopic);
 
     // Multi-portal scholarly search (OpenAlex, Crossref, DOAJ, DataCite, arXiv). A new
     // search replaces only unreviewed results; nothing found is approved for the student.
