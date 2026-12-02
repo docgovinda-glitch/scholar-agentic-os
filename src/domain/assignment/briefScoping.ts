@@ -78,11 +78,11 @@ export const DISCIPLINES: Discipline[] = [
 const DISCIPLINE_WORDS: Array<[DisciplineId, RegExp]> = [
   ["law", /\b(law|legal|statute|tort|contract law|case law|jurisprudence|constitutional|criminal law|plaintiff|defendant|legislation)\b/i],
   ["health", /\b(nursing|clinical|patient|healthcare|health care|medicine|medical|midwifery|pharmac\w+|epidemiolog\w+|NHS|care plan)\b/i],
-  ["business", /\b(business|management|marketing|strategy|strategic|finance|accounting|economics?|firm|company|companies|corporate|corporation|CSR|corporate social responsibility|shareholders?|NEPSE|telecom\w*|bank(?:ing)?|SWOT|PESTLE|stakeholders?|supply chain|entrepreneur\w*)\b/i],
+  ["business", /\b(business|management|marketing|strategy|strategic|finance|accounting|economics?|firm|company|companies|corporate|corporation|CSR|corporate social responsibility|shareholders?|NEPSE|telecom\w*|bank(?:ing)?|retailer?s?|customers?|consumers?|brand(?:ing)?|commercial|markets?|SWOT|PESTLE|stakeholders?|supply chain|entrepreneur\w*)\b/i],
   ["stem", /\b(experiment|hypothesis|engineering|algorithm|physics|chemistry|biology|mathematic\w*|computer science|software|data set|dataset|laboratory|lab report|quantum|statistical model|simulation)\b/i],
   ["education", /\b(teaching|pedagog\w+|classroom|curriculum|learners?|reflective (practice|account)|placement|lesson plan)\b/i],
   ["humanities", /\b(history|historical|literature|novel|poem|poetry|philosoph\w+|ethics|theolog\w+|art history|film|music|text|author's|renaissance|medieval)\b/i],
-  ["social_sciences", /\b(politic\w*|policy|sociolog\w+|psycholog\w+|international relations|governance|democracy|society|social|gender|migration|geopolitic\w*|anthropolog\w+|multilateral\w*|foreign policy|regional security|diplomacy|diplomatic|sovereignty|treat(y|ies)|bilateral\w*|SAARC|BIMSTEC)\b/i],
+  ["social_sciences", /\b(politic\w*|policy|sociolog\w+|psycholog\w+|international relations|governance|democracy|society|social(?!\s+(?:media|responsibility|enterprise|mandate|marketing))|gender|migration|geopolitic\w*|anthropolog\w+|multilateral\w*|foreign policy|regional security|diplomacy|diplomatic|sovereignty|treat(y|ies)|bilateral\w*|SAARC|BIMSTEC)\b/i],
 ];
 
 const TYPE_WORDS: Array<[AssignmentTypeId, RegExp]> = [
