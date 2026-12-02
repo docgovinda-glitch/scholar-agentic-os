@@ -8,23 +8,21 @@ Scholar Core is a full-stack academic research and writing platform. It provides
 
 ## Workspaces
 
-A project's `outputTypeId` decides which workspace opens (`src/desk/DeskApp.tsx`). The catalog (`src/app/atlas/catalogData.ts`) defines 24 output types (`OT-01` to `OT-24`); five dedicated workspaces exist today.
+A project's `outputTypeId` decides which workspace opens (`src/desk/DeskApp.tsx`). The catalog (`src/app/atlas/catalogData.ts`) defines 24 output types (`OT-01` to `OT-24`); four dedicated workspaces exist today.
 
 | Output type | Workspace | Entry component |
 | :--- | :--- | :--- |
 | `OT-01` Assignment, `OT-02` Essay | Coursework (5 stages) | `src/desk/assignment/AssignmentWorkspace.tsx` |
 | `OT-07` Master's Thesis | Thesis | `src/desk/thesis/ThesisWorkspace.tsx` |
 | `OT-10` Journal Article | Journal research studio (25 stages in 5 phases) | `src/desk/workspace/ResearchWorkspace.tsx` |
-| `OT-15` Research Proposal | Research proposal | `src/desk/proposal/ProposalWorkspace.tsx` |
 | `OT-22` | Presentation Studio | `src/desk/presentation/PresentationWorkspace.tsx` |
 | any other type | Generic project shell | `src/desk/DeskShell.tsx` |
 
 Highlights per workspace (details in [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md)):
 
-- **Coursework**: Extract, Understand, Sources, Drafting, Submission, all derived from the student's own brief. One section per brief question with marks-weighted word budgets that sum exactly to the target, a prescribed-bibliography parser, on-topic source discovery, cited-only reference lists, a 10-point rubric audit, citation reconciliation and `.docx` / PDF export. The suite has 459 test files and 4,267 tests.
+- **Coursework**: Extract, Understand, Sources, Drafting, Submission, all derived from the student's own brief. One section per brief question with marks-weighted word budgets that sum exactly to the target, a prescribed-bibliography parser, on-topic source discovery, cited-only reference lists, a 10-point rubric audit, citation reconciliation and `.docx` / PDF export.
 - **Journal**: 25 stages grouped as Foundation, Evidence, Drafting, Review and Publication, with claim-evidence tracking, a peer-review simulation, rebuttal matrix, cover letter and export.
 - **Thesis**: chapter editor, research questions, literature matrix, references and a Viva Voce simulator.
-- **Proposal**: narrative section editor, budget editor and a study-section scorer.
 - **Presentation Studio**: four steps (Understand, Design, Edit Slides, Present), Gamma-style card engine, native `.pptx` export. See [`docs/presentation-studio.md`](docs/presentation-studio.md).
 
 Other surfaces: Ask Scholar chat on `/projects`, Knowledge Vault (`/vault`), AI Access (`/ai-access`), account settings (`/settings`) and the lazy-loaded admin panel (`/admin/*`).
@@ -37,7 +35,7 @@ Other surfaces: Ask Scholar chat on `/projects`, Knowledge Vault (`/vault`), AI 
 
 Users choose where AI runs in `/ai-access` (sections: Overview, Providers, Premium, Preferences). There are two tiers: the user's local runner and bring-your-own keys. Premium is shown as "Coming soon" and has no code.
 
-- 37 cloud providers are catalogued in `src/config/providerCatalog.ts`; 9 local runners (Ollama, LM Studio, Jan, LocalAI, llama.cpp, KoboldCpp, vLLM, text-generation-webui, OmniRoute) in `src/config/localRunnerCatalog.ts`.
+- 38 cloud providers are catalogued in `src/config/providerCatalog.ts`; 9 local runners (Ollama, LM Studio, Jan, LocalAI, llama.cpp, KoboldCpp, vLLM, text-generation-webui, OmniRoute) in `src/config/localRunnerCatalog.ts`.
 - A user's key travels with a request only as transient `x-ai-*` headers (or the `x-ai-keyring` header for `/api/ai/run`); request handlers hold it in memory and never log or store it, and request bodies may not carry credentials. Users can optionally save keys to their account to sync devices (`public.user_provider_keys`, envelope-encrypted under `MASTER_KEY`).
 - A local model on the user's machine can only be reached from the browser; a deployed server cannot reach it.
 - See [`docs/AI-SYSTEM.md`](docs/AI-SYSTEM.md).
