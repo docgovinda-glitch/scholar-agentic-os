@@ -78,6 +78,8 @@ export interface ScholarSidebarProps {
   projects?: ScholarSidebarProject[];
   /** The projects section (heading, search, list) is only shown to someone who can have projects. */
   showProjects?: boolean;
+  /** Optional control rendered inline beside the Projects heading. */
+  projectsHeaderAction?: ReactNode;
   /** True until the list has loaded, so it never reads "No projects yet" too early. */
   projectsLoading?: boolean;
   projectsNotice?: ReactNode;
@@ -171,6 +173,7 @@ export default function ScholarSidebar({
   onDeleteChat,
   projects = [],
   showProjects = true,
+  projectsHeaderAction,
   projectsLoading = false,
   projectsNotice,
   searchQuery,
@@ -450,7 +453,10 @@ export default function ScholarSidebar({
 
             {showProjects && (
               <div className="flex-1 overflow-hidden flex flex-col min-h-0">
-                <h2 className="text-xs font-semibold tracking-wider text-neutral-500 dark:text-neutral-400 uppercase mt-5 mb-2 px-3 flex-shrink-0">Projects</h2>
+                <div className="px-3 flex items-center justify-between gap-2 flex-shrink-0">
+                  <h2 className="text-xs font-semibold tracking-wider text-neutral-500 dark:text-neutral-400 uppercase mt-5 mb-2">Projects</h2>
+                  {projectsHeaderAction && <div className="mt-5 mb-2">{projectsHeaderAction}</div>}
+                </div>
 
                 <div className="relative mb-2.5 w-full h-9 flex-shrink-0">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-neutral-500 pointer-events-none" aria-hidden="true" />

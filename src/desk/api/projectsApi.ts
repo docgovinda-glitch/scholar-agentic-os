@@ -132,20 +132,26 @@ export function saveIntakeAnswers(
   answers: Record<string, unknown>
 ): Promise<ProjectView> {
   const effectiveId = getMigratedDraftRealId(projectId) || projectId;
+  invalidateProjectCache(projectId);
   if (isEphemeralProject(effectiveId)) {
     const updated = updateEphemeralProject(effectiveId, answers);
     if (updated) return Promise.resolve(updated);
   }
   return authedJsonFetch(`/api/projects/${encodeURIComponent(effectiveId)}/intake`, "PATCH", { answers }).then((r) =>
-    json(r)
-  );
+    json<ProjectView>(r)
+  ).then((proj) => {
+    recentProjects.set(effectiveId, { value: proj, expiresAt: Date.now() + PROJECT_CACHE_TTL_MS });
+    return proj;
+  });
 }
 
 export function saveAuthors(projectId: string, authors: Author[]): Promise<ProjectView> {
+  invalidateProjectCache(projectId);
   return authedJsonFetch(`/api/projects/${encodeURIComponent(projectId)}/authors`, "PUT", { authors }).then((r) => json(r));
 }
 
 export function signOffGate(projectId: string, gate: string, actor: string): Promise<ProjectView> {
+  invalidateProjectCache(projectId);
   return authedJsonFetch(
     `/api/projects/${encodeURIComponent(projectId)}/gates/${encodeURIComponent(gate)}/signoff`,
     "POST",
@@ -154,6 +160,7 @@ export function signOffGate(projectId: string, gate: string, actor: string): Pro
 }
 
 export function invalidateGate(projectId: string, gate: string, reason: string): Promise<ProjectView> {
+  invalidateProjectCache(projectId);
   return authedJsonFetch(
     `/api/projects/${encodeURIComponent(projectId)}/gates/${encodeURIComponent(gate)}/invalidate`,
     "POST",
@@ -162,6 +169,18 @@ export function invalidateGate(projectId: string, gate: string, reason: string):
 }
 
 const projectReads = new Map<string, Promise<ProjectView>>();
+const recentProjects = new Map<string, { value: ProjectView; expiresAt: number }>();
+const PROJECT_CACHE_TTL_MS = import.meta.env?.MODE === "test" ? 0 : 2000;
+
+export function invalidateProjectCache(projectId?: string): void {
+  if (!projectId) {
+    recentProjects.clear();
+    return;
+  }
+  recentProjects.delete(projectId);
+  const realId = getMigratedDraftRealId(projectId);
+  if (realId) recentProjects.delete(realId);
+}
 
 export function getProject(projectId: string): Promise<ProjectView> {
   const migratedId = getMigratedDraftRealId(projectId);
@@ -180,11 +199,21 @@ export function getProject(projectId: string): Promise<ProjectView> {
       .then((r) => json<ProjectView>(r))
       .catch(() => Promise.reject(new Error(`Draft project ${projectId} not found in ephemeral memory`)));
   }
+
+  const cached = recentProjects.get(projectId);
+  if (cached && cached.expiresAt > Date.now()) {
+    return Promise.resolve(cached.value);
+  }
+
   // Concurrent readers (route and workspace mounting together) share one request.
   const pending = projectReads.get(projectId);
   if (pending) return pending;
   const read = authedFetch(`/api/projects/${encodeURIComponent(projectId)}`)
     .then((r) => json<ProjectView>(r))
+    .then((proj) => {
+      recentProjects.set(projectId, { value: proj, expiresAt: Date.now() + PROJECT_CACHE_TTL_MS });
+      return proj;
+    })
     .finally(() => projectReads.delete(projectId));
   projectReads.set(projectId, read);
   return read;

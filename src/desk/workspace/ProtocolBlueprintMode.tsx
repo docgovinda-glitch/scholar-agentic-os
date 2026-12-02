@@ -13,6 +13,7 @@ import JournalMatcher, { type SavedJournals } from "../journal/blueprint/Journal
 import { suggestQuestions, writeOutline } from "../journal/blueprintApi";
 import { isAiOutline, rescaleOutline } from "../../domain/journal/aiOutline";
 import { ARTICLE_TYPES, missingForLock, spellingLabel, templateForArticleType, type GroundedGap } from "../../domain/journal/blueprintFunnel";
+import { isPlaceholderTitle } from "../projectNaming";
 
 type Path = "explore" | "own";
 
@@ -74,7 +75,10 @@ export default function ProtocolBlueprintMode() {
     const saved = safeParseAnswerField<string[]>(answers["research_questions"], []);
     return Array.isArray(saved) && saved.length ? saved : answers["primary_research_question"] ? [answers["primary_research_question"]] : [];
   });
-  const [title, setTitle] = useState<string>(() => answers["working_title"] || answers["title"] || "");
+  const [title, setTitle] = useState<string>(() => {
+    const raw = answers["working_title"] || answers["title"] || "";
+    return isPlaceholderTitle(raw) ? "" : raw;
+  });
   const [titleOptions, setTitleOptions] = useState<string[]>(() => parseTitleOptions(answers["title_options"]));
   const [suggesting, setSuggesting] = useState(false);
   const [suggestError, setSuggestError] = useState<string | null>(null);
@@ -113,7 +117,11 @@ export default function ProtocolBlueprintMode() {
     const a = project.answers || {};
     setInterest((v) => v || a["interest_area"] || "");
     setProblem((v) => v || a["core_problem"] || a["thesis_statement"] || "");
-    setTitle((v) => v || a["working_title"] || a["title"] || "");
+    setTitle((v) => {
+      if (v) return v;
+      const raw = a["working_title"] || a["title"] || "";
+      return isPlaceholderTitle(raw) ? "" : raw;
+    });
     setQuestions((v) => {
       if (v.some((q) => q.trim())) return v;
       const saved = safeParseAnswerField<string[]>(a["research_questions"], []);
@@ -596,7 +604,7 @@ export default function ProtocolBlueprintMode() {
             {[
               ["Research gap or problem", Boolean(problem.trim())],
               ["At least one research question", questions.some((q) => q.trim())],
-              ["Working title", Boolean(title.trim())],
+              ["Working title", !isPlaceholderTitle(title)],
               ["Target journal", Boolean(journal)],
               ["Table of contents", Boolean(blueprint?.sections.length)],
             ].map(([label, ok]) => (

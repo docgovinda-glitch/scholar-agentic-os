@@ -16,6 +16,9 @@ const live: LiveModel[] = [
   { id: "acme-legacy-4", deprecated: true },
   { id: "text-embedding-large-3" },
   { id: "acme-tts-2" },
+  { id: "llama-3-groq-70b-tool-use" },
+  { id: "acme-toolcall-8b" },
+  { id: "acme-function-call-v1" },
 ];
 
 describe("model curation", () => {
@@ -32,7 +35,7 @@ describe("model curation", () => {
     expect(ids).toContain("acme-6.1");
     expect(ids).toContain("acme-mini-6.1");
     expect(ids).toContain("acme-pro-7-preview"); // fresh preview, newest generation
-    for (const gone of ["acme-pro-6.1-2026-10-01", "acme-pro-5.5", "acme-mini-5", "acme-ultra-6-preview", "acme-legacy-4", "text-embedding-large-3", "acme-tts-2"]) {
+    for (const gone of ["acme-pro-6.1-2026-10-01", "acme-pro-5.5", "acme-mini-5", "acme-ultra-6-preview", "acme-legacy-4", "text-embedding-large-3", "acme-tts-2", "llama-3-groq-70b-tool-use", "acme-toolcall-8b", "acme-function-call-v1"]) {
       expect(ids).not.toContain(gone);
     }
   });

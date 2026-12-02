@@ -2,7 +2,6 @@ import { ChevronRight, Globe, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isUndersizedForProse } from "../../platform/router/taskAffinity";
 import { routeDecision } from "./aiAccessApi";
-import { QuickStart, providerLabel } from "./AiAccessExtras";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { getLocalRunner } from "../../config/localRunnerCatalog";
 import {
@@ -13,7 +12,7 @@ import {
   type HardwareProfile,
 } from "../../services/hardwareProfiler";
 import ProviderDetail, { Chip } from "./ProviderDetail";
-import { ConfidentialExclusions, FreeTierRecipes, GrantsPanel } from "./AiAccessGuides";
+import { ConfidentialExclusions } from "./AiAccessGuides";
 import { CONFIDENTIAL_PREF, privateTierPref, ROUTING_PREF } from "../../platform/router/privacyPolicy";
 import LocalRunnerDetail from "./LocalRunnerDetail";
 import ManualHardwareForm from "./ManualHardwareForm";
@@ -22,35 +21,30 @@ import { DEFAULT_OLLAMA_ENDPOINT, FALLBACK_OLLAMA_ENDPOINT } from "../../service
 import { canProbeUnprompted, setRunnerReach, useRunnerReach, type RunnerReach } from "../../services/localRunnerReachability";
 import { useAiAccess } from "./useAiAccess";
 import OnboardingProgress from "../setup/OnboardingProgress";
-import {
-} from "./aiAccessApi";
 import CredentialResetNotice from "../security/CredentialResetNotice";
 
 /**
  * AI Access — the single source of truth for a user's AI provider and model configuration.
  *
- * Modernized 4-tab architecture:
- * 1. Overview
- * 2. Providers (Merges Local, Free, and Pro)
- * 3. Premium (coming soon)
- * 4. Preferences (Merges Models and Settings)
+ * 3-tab architecture:
+ * 1. Providers (Quick-Start + More Providers progressive disclosure)
+ * 2. Premium (coming soon)
+ * 3. Preferences (Routing, Active Models, Privacy & Security)
  */
 
-export type SectionId = "overview" | "providers" | "subscription" | "preferences";
+export type SectionId = "providers" | "subscription" | "preferences";
 
-export type AnySectionId = SectionId | "local" | "free" | "byok" | "premium" | "models" | "settings";
+export type AnySectionId = SectionId | "overview" | "local" | "free" | "byok" | "premium" | "models" | "settings";
 
 export function normalizeSectionId(sec?: string): SectionId {
-  if (!sec) return "overview";
-  if (sec === "overview") return "overview";
-  if (sec === "providers" || sec === "local" || sec === "free" || sec === "byok") return "providers";
+  if (!sec) return "providers";
+  if (sec === "overview" || sec === "providers" || sec === "local" || sec === "free" || sec === "byok") return "providers";
   if (sec === "subscription" || sec === "premium") return "subscription";
   if (sec === "preferences" || sec === "models" || sec === "settings") return "preferences";
-  return "overview";
+  return "providers";
 }
 
 const SECTIONS: Array<{ id: SectionId; label: string }> = [
-  { id: "overview", label: "Overview" },
   { id: "providers", label: "Providers" },
   { id: "subscription", label: "Premium" },
   { id: "preferences", label: "Preferences" },
@@ -61,7 +55,7 @@ export default function AiAccessPage({
   mode = "manage",
   onContinue,
   onSkip,
-  initialSection = "overview",
+  initialSection = "providers",
   section: controlledSection,
   onSectionChange,
 }: {
@@ -234,7 +228,6 @@ export default function AiAccessPage({
             onOpen={handleOpenProvider}
             onToggleProvider={handleToggleProvider}
             onCloseProvider={() => setOpenProvider(null)}
-            onGo={go}
           />
         </div>
       </div>
@@ -306,7 +299,6 @@ function SectionPane({
   onOpen,
   onToggleProvider,
   onCloseProvider,
-  onGo,
 }: {
   access: ReturnType<typeof useAiAccess>;
   section: SectionId;
@@ -314,11 +306,8 @@ function SectionPane({
   onOpen: (id: string) => void;
   onToggleProvider: (id: string) => void;
   onCloseProvider: () => void;
-  onGo: (s: SectionId) => void;
 }) {
   switch (section) {
-    case "overview":
-      return <OverviewSection access={access} onGo={onGo} onOpen={onOpen} />;
     case "providers":
       return (
         <ProvidersSection
@@ -336,26 +325,6 @@ function SectionPane({
   }
 }
 
-/**
- * What a saved connection really is. A cloud key works from the server; a local runner is only a preference until
- * this browser has actually reached it, and the server can never reach it.
- */
-function ConnectionBadge({ kind, reach }: { kind: "cloud" | "local"; reach: RunnerReach }) {
-  const ok = kind === "cloud" || reach === "reachable";
-  const label = kind === "cloud" ? "Connected" : reach === "reachable" ? "On this device" : reach === "unreachable" ? "Not reachable" : "Not checked";
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold border whitespace-nowrap ${
-        ok
-          ? "border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
-          : "border-[color:var(--state-warning)] bg-[color:var(--state-warning-subtle)] text-[color:var(--state-warning)]"
-      }`}
-    >
-      {label}
-    </span>
-  );
-}
-
 function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
   return (
     <div className="mb-5 text-left">
@@ -365,173 +334,7 @@ function SectionHeading({ title, blurb }: { title: string; blurb: string }) {
   );
 }
 
-/* ── 1. Overview Section ─────────────────────────────────────────────────── */
-
-function OverviewSection({
-  access,
-  onGo,
-  onOpen,
-}: {
-  access: ReturnType<typeof useAiAccess>;
-  onGo: (s: SectionId) => void;
-  onOpen: (id: string) => void;
-}) {
-  const runnerReach = useRunnerReach();
-  const totalConnected = access.connected.length;
-  const counts = useMemo(
-    () => ({
-      local: access.local.filter((p) => p.connected).length,
-      byok: access.cloud.filter((p) => p.connected && p.tier === "byok").length,
-    }),
-    [access.cloud, access.local]
-  );
-
-  return (
-    <div className="space-y-6 text-left">
-      <SectionHeading
-        title="Overview"
-        blurb="Scholar picks the best available AI for each task from whatever you have connected — you never choose per request."
-      />
-
-      <div className="grid gap-3.5 sm:grid-cols-3">
-        <button
-          type="button"
-          onClick={() => onGo("providers")}
-          className="group rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 sm:p-5 text-left transition-all hover:border-[color:var(--border-strong)] flex flex-col justify-between gap-3 cursor-pointer h-full"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[color:var(--text-primary)]">
-              Providers
-            </span>
-            <span
-              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border ${
-                totalConnected > 0
-                  ? "border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
-                  : "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]"
-              }`}
-            >
-              {totalConnected > 0 ? `${totalConnected} connected` : "None yet"}
-            </span>
-          </div>
-          <p className="text-xs text-[color:var(--text-secondary)] leading-normal">
-            {counts.local} local, {counts.byok} cloud accounts
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onGo("subscription")}
-          className="group rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 sm:p-5 text-left transition-all hover:border-[color:var(--border-strong)] flex flex-col justify-between gap-3 cursor-pointer h-full"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[color:var(--text-primary)]">
-              Premium
-            </span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]">
-              Coming soon
-            </span>
-          </div>
-          <p className="text-xs text-[color:var(--text-secondary)] leading-normal">
-            Platform-managed AI
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onGo("preferences")}
-          className="group rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 sm:p-5 text-left transition-all hover:border-[color:var(--border-strong)] flex flex-col justify-between gap-3 cursor-pointer h-full"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-[color:var(--text-primary)]">
-              Preferences
-            </span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)] whitespace-nowrap shrink-0 capitalize">
-              {access.connected.some((p) => p.id === access.settings.provider) ? providerLabel(access.settings.provider) : "Not set"}
-            </span>
-          </div>
-          <p className="text-xs text-[color:var(--text-secondary)] leading-normal">
-            {access.connected.some((p) => p.id === access.settings.provider) ? "Preferred AI, models & privacy" : "Connect an AI to choose a preferred one"}
-          </p>
-        </button>
-      </div>
-
-      {access.connected.length > 0 ? (
-        <section className="pt-2">
-          <div className="mb-3.5 flex items-center justify-between">
-            <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">
-              Your connections
-            </h3>
-            <button
-              type="button"
-              onClick={() => onGo("providers")}
-              className="text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] flex items-center gap-1 transition-colors cursor-pointer group"
-            >
-              <span>Browse all providers</span>
-              <span aria-hidden className="transition-transform group-hover:translate-x-0.5">→</span>
-            </button>
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-3.5">
-            {access.connected.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onOpen(p.id)}
-                className="group flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3.5 sm:p-4 text-left transition-all hover:border-[color:var(--border-strong)] focus:outline-hidden cursor-pointer"
-              >
-                <div className="flex items-center gap-3.5 min-w-0 flex-1">
-                  <div
-                    aria-hidden
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[color:var(--surface-inset)] border border-[color:var(--border-subtle)] text-lg"
-                    style={p.spec?.color ? { color: p.spec.color } : undefined}
-                  >
-                    {p.icon}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="break-words text-sm font-semibold text-[color:var(--text-primary)]">
-                        {p.name}
-                      </span>
-                      {p.isDefault && (
-                        <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)] border border-[color:var(--border-subtle)] shrink-0">
-                          Default
-                        </span>
-                      )}
-                    </div>
-                    <span className="block truncate text-xs text-[color:var(--text-muted)] mt-0.5">
-                      {p.selectedModel ? p.selectedModel : p.kind === "local" ? "Local Runner" : "Default model"}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0 ml-auto">
-                  <ConnectionBadge kind={p.kind} reach={runnerReach(p.id)} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : (
-        access.loading ? (
-          <p className="text-xs text-[color:var(--text-muted)]" role="status">Checking your connections…</p>
-        ) : (
-        <>
-          <QuickStart onOpen={onOpen} />
-          <p className="text-xs text-[color:var(--text-secondary)]">
-            <button type="button" onClick={() => onGo("providers")} className="underline cursor-pointer">
-              Browse all providers
-            </button>
-            .
-          </p>
-        </>
-        )
-      )}
-
-      <FreeTierRecipes onOpen={onOpen} />
-      <GrantsPanel />
-    </div>
-  );
-}
-
-/* ── 2. Providers Section (Inline Progressive-Disclosure UI) ─────────────── */
+/* ── 1. Providers Section (Inline Progressive-Disclosure UI) ─────────────── */
 
 interface CuratedProviderDef {
   id: string;
@@ -552,19 +355,22 @@ interface CuratedProviderItem {
 const QUICK_START_PROVIDERS: readonly CuratedProviderDef[] = [
   { id: "gemini", kind: "cloud", subtitle: "Highest free quota • ~1,500 req/day & 1M context" },
   { id: "groq", kind: "cloud", subtitle: "200K free tokens/day • Ultra-fast LPU inference" },
-  { id: "cloudflare", kind: "cloud", subtitle: "10,000 free Neurons/day • Open models" },
+  { id: "openai", kind: "cloud", subtitle: "GPT models • Strong reasoning & writing" },
   { id: "openrouter", kind: "cloud", subtitle: "25+ :free models • 1 key for all" },
 ];
 
 const MORE_PROVIDER_CATEGORIES: ReadonlyArray<{
   id: "more-free" | "paid-cloud" | "local-runners";
   label: string;
+  preview: string;
   providers: readonly CuratedProviderDef[];
 }> = [
   {
     id: "more-free",
     label: "More Free Prototyping Tiers",
+    preview: "Cloudflare Workers AI, Hugging Face, NVIDIA NIM, Qwen",
     providers: [
+      { id: "cloudflare", kind: "cloud", subtitle: "10,000 free Neurons/day • Open models" },
       { id: "huggingface", kind: "cloud" },
       { id: "nvidia", kind: "cloud" },
       { id: "qwen", kind: "cloud" },
@@ -573,8 +379,8 @@ const MORE_PROVIDER_CATEGORIES: ReadonlyArray<{
   {
     id: "paid-cloud",
     label: "High-Throughput Paid Cloud",
+    preview: "Anthropic Claude, xAI (Grok), DeepSeek, Mistral AI & more",
     providers: [
-      { id: "openai", kind: "cloud" },
       { id: "claude", kind: "cloud" },
       { id: "xai", kind: "cloud" },
       { id: "deepseek", kind: "cloud" },
@@ -591,6 +397,7 @@ const MORE_PROVIDER_CATEGORIES: ReadonlyArray<{
   {
     id: "local-runners",
     label: "Local Model Runners",
+    preview: "Ollama, LM Studio, llama.cpp server",
     providers: [
       { id: "ollama", kind: "local" },
       { id: "lmstudio", kind: "local" },
@@ -1009,16 +816,16 @@ function ProvidersSection({
             </section>
           )}
 
-          {/* Section 2: More Providers (Minimalist Divided Rows, Collapsed by Default) */}
+          {/* Section 2: More Providers (Polished Progressive-Disclosure Accordion Card) */}
           {visibleCategories.length > 0 && (
             <section aria-labelledby="more-providers-heading" className="pt-2">
               <h3
                 id="more-providers-heading"
-                className="mb-2 text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]"
+                className="mb-3 text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]"
               >
                 More Providers
               </h3>
-              <div className="divide-y divide-[color:var(--border-subtle)] border-y border-[color:var(--border-subtle)]">
+              <div className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] divide-y divide-[color:var(--border-subtle)] overflow-hidden">
                 {visibleCategories.map((cat) => {
                   const hasExpandedChild = cat.visibleItems.some((p) => p.id === expandedProviderId);
                   const isOpen =
@@ -1026,6 +833,7 @@ function ProvidersSection({
                     connectedOnly ||
                     hasExpandedChild ||
                     Boolean(openCategories[cat.id]);
+                  const catConnected = cat.visibleItems.filter((p) => p.connected).length;
 
                   return (
                     <div key={cat.id}>
@@ -1033,24 +841,41 @@ function ProvidersSection({
                         type="button"
                         aria-expanded={isOpen}
                         onClick={() => toggleCategory(cat.id)}
-                        className="w-full flex items-center justify-between py-4 text-left text-sm font-medium text-[color:var(--text-primary)] hover:text-[color:var(--accent-solid)] motion-safe:transition-colors cursor-pointer"
+                        className="w-full flex items-center justify-between gap-3 px-4 py-3.5 text-left hover:bg-[color:var(--surface-hover)]/60 motion-safe:transition-colors cursor-pointer"
                       >
-                        <span>
-                          {cat.label}{" "}
-                          <span className="font-normal text-[color:var(--text-muted)]">
-                            · {cat.visibleItems.length}
-                          </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-semibold text-[color:var(--text-primary)]">
+                              {cat.label}
+                            </span>
+                            <span className="inline-flex items-center rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] px-2 py-0.5 text-[11px] font-medium tabular-nums text-[color:var(--text-secondary)]">
+                              {cat.visibleItems.length}
+                            </span>
+                            {catConnected > 0 && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--state-success)]">
+                                <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--state-success)]" aria-hidden="true" />
+                                {catConnected} connected
+                              </span>
+                            )}
+                          </div>
+                          {!isOpen && (
+                            <p className="mt-0.5 truncate text-xs text-[color:var(--text-muted)]">
+                              {cat.preview}
+                            </p>
+                          )}
+                        </div>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[color:var(--text-muted)]">
+                          <ChevronRight
+                            className={`h-4 w-4 motion-safe:transition-transform ${
+                              isOpen ? "rotate-90" : ""
+                            }`}
+                            aria-hidden="true"
+                          />
                         </span>
-                        <ChevronRight
-                          className={`h-4 w-4 shrink-0 text-[color:var(--text-muted)] motion-safe:transition-transform ${
-                            isOpen ? "rotate-90" : ""
-                          }`}
-                          aria-hidden="true"
-                        />
                       </button>
 
                       {isOpen && (
-                        <div className="pb-5 pt-1">
+                        <div className="border-t border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)]/60 p-4">
                           <ProviderCardGrid
                             items={cat.visibleItems}
                             access={access}

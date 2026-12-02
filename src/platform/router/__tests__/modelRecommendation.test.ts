@@ -7,17 +7,26 @@ const day = 86_400_000;
 const m = (id: string, ageDays: number, extra: Partial<LiveModel> = {}): LiveModel => ({ id, createdAt: NOW - ageDays * day, ...extra });
 
 describe("recommendModels (live list only)", () => {
-  it("recommends the newest balanced model, and offers the most capable and the fastest with reasons", () => {
+  it("recommends the highest-quota fast model first, and offers balanced and flagship options", () => {
     const live = [m("acme-pro-5", 30), m("acme-chat-5", 30), m("acme-chat-4", 400), m("acme-flash-5", 30), m("acme-embed-2", 10)];
     const r = recommendModels("acme", live, { now: NOW });
-    expect(r.recommended?.id).toBe("acme-chat-5");
+    expect(r.recommended?.id).toBe("acme-flash-5");
     expect(r.recommended?.role).toBe("recommended");
-    expect(r.options.map((o) => o.role)).toEqual(expect.arrayContaining(["recommended", "most_capable", "fastest"]));
+    expect(r.options.map((o) => o.role)).toEqual(expect.arrayContaining(["recommended", "most_capable"]));
     expect(r.options.find((o) => o.role === "most_capable")?.id).toBe("acme-pro-5");
-    expect(r.options.find((o) => o.role === "fastest")?.id).toBe("acme-flash-5");
+    expect(r.options.some((o) => o.id === "acme-chat-5")).toBe(true);
     expect(r.options.every((o) => o.why.length > 10)).toBe(true);
     // Non-text models are never offered.
     expect(r.options.some((o) => o.id.includes("embed"))).toBe(false);
+  });
+
+  it("prioritizes free: true models over paid models in the same tier", () => {
+    const live = [
+      m("acme-flash-paid", 5, { free: false }),
+      m("acme-mini-free", 20, { free: true }),
+    ];
+    const r = recommendModels("openrouter", live, { now: NOW });
+    expect(r.recommended?.id).toBe("acme-mini-free");
   });
 
   it("can only recommend what the provider listed: a retired model that is absent never appears", () => {
@@ -25,9 +34,9 @@ describe("recommendModels (live list only)", () => {
     expect(r.options.map((o) => o.id)).toEqual(["acme-chat-6"]);
   });
 
-  it("falls back to the flagship, then the fast tier, when there is no balanced model", () => {
-    expect(recommendModels("acme", [m("acme-pro-5", 5), m("acme-flash-5", 5)], { now: NOW }).recommended?.id).toBe("acme-pro-5");
-    expect(recommendModels("acme", [m("acme-flash-5", 5)], { now: NOW }).recommended?.id).toBe("acme-flash-5");
+  it("falls back to balanced, then flagship, when there is no fast model", () => {
+    expect(recommendModels("acme", [m("acme-pro-5", 5), m("acme-chat-5", 5)], { now: NOW }).recommended?.id).toBe("acme-chat-5");
+    expect(recommendModels("acme", [m("acme-pro-5", 5)], { now: NOW }).recommended?.id).toBe("acme-pro-5");
   });
 
   it("skips models the provider marks deprecated, models too small to use, and excluded (quarantined) ones", () => {

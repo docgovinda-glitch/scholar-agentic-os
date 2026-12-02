@@ -83,6 +83,16 @@ const TITLE_KEYS = ["title", "working_title", "assignment_title"] as const;
 const TOPIC_KEYS = ["researchQuestion", "research_question", "topic", "research_topic"] as const;
 
 /**
+ * True when a title is empty or a default placeholder like "Untitled Project"
+ * (rather than an author-supplied article title).
+ */
+export function isPlaceholderTitle(title?: string | null): boolean {
+  const trimmed = (title || "").trim();
+  if (!trimmed) return true;
+  return /^untitled project(\s+\d+)?$/i.test(trimmed);
+}
+
+/**
  * Extracts the user-visible title from any project representation.
  */
 export function getProjectTitle(p: ProjectTitleItem | null | undefined): string {

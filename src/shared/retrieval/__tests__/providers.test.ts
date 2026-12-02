@@ -58,3 +58,99 @@ describe("titleText", () => {
     expect(titleText("Title IX and campus policy")).toBe("Title IX and campus policy");
   });
 });
+
+describe("searchArxiv, searchDoaj, and searchCore", () => {
+  it("parses Atom XML entries from arXiv into preprint records", async () => {
+    const { searchArxiv } = await import("../providers");
+    const atom = `<?xml version="1.0" encoding="UTF-8"?>
+      <feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+        <entry>
+          <id>http://arxiv.org/abs/2501.01234v1</id>
+          <published>2025-01-03T12:00:00Z</published>
+          <title>Attention Routing in Large Models</title>
+          <summary>We evaluate attention routing across benchmarks.</summary>
+          <author><name>Ada Lovelace</name></author>
+          <arxiv:doi>10.48550/arXiv.2501.01234</arxiv:doi>
+        </entry>
+      </feed>`;
+    const fetchImpl = (async () => new Response(atom, { status: 200 })) as unknown as typeof fetch;
+    const res = await searchArxiv("attention routing", 10, { fetchImpl });
+    expect(res.error).toBeUndefined();
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({
+      title: "Attention Routing in Large Models",
+      url: "https://arxiv.org/abs/2501.01234v1",
+      openAccessUrl: "https://arxiv.org/pdf/2501.01234v1",
+      doi: "10.48550/arXiv.2501.01234",
+      year: 2025,
+      authors: ["Ada Lovelace"],
+      venue: "arXiv",
+      sourceType: "preprint",
+    });
+  });
+
+  it("maps DOAJ article search results", async () => {
+    const { searchDoaj } = await import("../providers");
+    const payload = {
+      results: [
+        {
+          id: "abc123",
+          bibjson: {
+            title: "Open Access Pedagogies",
+            abstract: "An empirical evaluation of open access.",
+            year: "2024",
+            author: [{ name: "Grace Hopper" }],
+            journal: { title: "Journal of Open Education", publisher: "Open Press" },
+            identifier: [{ type: "doi", id: "10.1234/joe.2024.1" }],
+            link: [{ type: "fulltext", url: "https://example.org/oa.pdf" }],
+          },
+        },
+      ],
+    };
+    const fetchImpl = (async () => new Response(JSON.stringify(payload), { status: 200 })) as unknown as typeof fetch;
+    const res = await searchDoaj("open access pedagogies", 10, { fetchImpl });
+    expect(res.error).toBeUndefined();
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]).toMatchObject({
+      title: "Open Access Pedagogies",
+      url: "https://example.org/oa.pdf",
+      doi: "10.1234/joe.2024.1",
+      authors: ["Grace Hopper"],
+      venue: "Journal of Open Education",
+      sourceType: "peer-reviewed article",
+    });
+  });
+
+  it("maps CORE v3 works and surfaces transport failures cleanly", async () => {
+    const { searchCore } = await import("../providers");
+    const payload = {
+      results: [
+        {
+          id: 99,
+          title: "Historiography of Early Computing",
+          abstract: "Archival survey.",
+          yearPublished: 2023,
+          doi: "10.5555/core.99",
+          authors: [{ name: "Alan Turing" }],
+          journals: [{ title: "History of Computing" }],
+          downloadUrl: "https://core.ac.uk/download/pdf/99.pdf",
+        },
+      ],
+    };
+    const okFetch = (async () => new Response(JSON.stringify(payload), { status: 200 })) as unknown as typeof fetch;
+    const ok = await searchCore("historiography computing", 10, { fetchImpl: okFetch, coreApiKey: "k" });
+    expect(ok.error).toBeUndefined();
+    expect(ok.items[0]).toMatchObject({
+      title: "Historiography of Early Computing",
+      url: "https://core.ac.uk/download/pdf/99.pdf",
+      doi: "10.5555/core.99",
+      year: 2023,
+      authors: ["Alan Turing"],
+    });
+
+    const failFetch = (async () => new Response("rate limited", { status: 429 })) as unknown as typeof fetch;
+    const fail = await searchCore("historiography computing", 10, { fetchImpl: failFetch });
+    expect(fail.items).toEqual([]);
+    expect(fail.error).toContain("429");
+  });
+});

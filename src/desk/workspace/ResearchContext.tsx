@@ -83,9 +83,11 @@ export function ResearchProvider({
     if (loadedRef.current !== projectId) setIsLoading(true);
     try {
       const proj = await getProject(projectId);
-      const [rub, doc] = proj.hasDocument 
-        ? await Promise.all([getRubric(projectId), getDocument(projectId)])
-        : [null, null];
+      const [spec, rub, doc] = await Promise.all([
+        getOutputTypeSpec(proj.outputTypeId).catch(() => null),
+        proj.hasDocument ? getRubric(projectId) : Promise.resolve(null),
+        proj.hasDocument ? getDocument(projectId) : Promise.resolve(null),
+      ]);
 
       // Prevent stale remote state from overwriting a newly selected in-flight stage
       if (latestStageRef.current && proj.answers?.["current_stage"] !== latestStageRef.current) {
@@ -99,7 +101,7 @@ export function ResearchProvider({
       setProject(proj);
       setDocument(doc);
       setRubric(rub);
-      setOutputType(await getOutputTypeSpec(proj.outputTypeId).catch(() => null));
+      setOutputType(spec);
 
       const persistedStage = proj.answers?.["current_stage"];
       const targetStage: ResearchStage = (persistedStage && isResearchStage(persistedStage)) ? (persistedStage as ResearchStage) : "definition";

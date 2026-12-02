@@ -1,4 +1,4 @@
-import React, { Suspense, useState } from "react";
+import React, { Component, Suspense, useState } from "react";
 import { JOURNAL_STUDIO_MODES, type ResearchStage } from "./types";
 import ContextPanel from "./ContextPanel";
 import { ResearchProvider, useResearchWorkspace } from "./ResearchContext";
@@ -8,14 +8,99 @@ import { useUnsavedChangesGuard } from "../../hooks/useUnsavedChangesGuard";
 import AppleStudioHeader, { type AppleStudioPhaseId } from "../../components/ui/AppleStudioShell";
 import { studioEvidence } from "../../domain/journal/studioEvidence";
 import { countManuscriptWords, journalTargetWords, readManuscriptMarkdown } from "../../domain/journal/manuscriptText";
-import type { AutosaveState } from "../../components/ui/WorkspaceAutosaveBadge";
-
-import ProtocolBlueprintMode from "./ProtocolBlueprintMode";
-import EvidenceMatrixMode from "./EvidenceMatrixMode";
-import ManuscriptStudioMode from "./ManuscriptStudioMode";
-import RefereeRebuttalMode from "./RefereeRebuttalMode";
-import AuditExportMode from "./AuditExportMode";
+import WorkspaceAutosaveBadge, { type AutosaveState } from "../../components/ui/WorkspaceAutosaveBadge";
 import { getProjectDisplayName } from "../projectNaming";
+import { Minimize2 } from "lucide-react";
+
+const ProtocolBlueprintMode = React.lazy(() => import("./ProtocolBlueprintMode"));
+const EvidenceMatrixMode = React.lazy(() => import("./EvidenceMatrixMode"));
+const ManuscriptStudioMode = React.lazy(() => import("./ManuscriptStudioMode"));
+const RefereeRebuttalMode = React.lazy(() => import("./RefereeRebuttalMode"));
+const AuditExportMode = React.lazy(() => import("./AuditExportMode"));
+
+const CHUNK_RELOAD_KEY = "scholar_chunk_reload";
+
+function isChunkLoadError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk/i.test(msg);
+}
+
+class ChunkErrorBoundary extends Component<
+  { children: React.ReactNode },
+  { hasError: boolean; isChunkError: boolean; message: string }
+> {
+  state = { hasError: false, isChunkError: false, message: "" };
+
+  static getDerivedStateFromError(err: unknown) {
+    const chunk = isChunkLoadError(err);
+    return {
+      hasError: true,
+      isChunkError: chunk,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+
+  componentDidCatch(err: unknown) {
+    if (isChunkLoadError(err) && typeof window !== "undefined") {
+      try {
+        if (!window.sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+          window.sessionStorage.setItem(CHUNK_RELOAD_KEY, "1");
+          window.location.reload();
+        }
+      } catch {
+        /* ignore sessionStorage access errors */
+      }
+    }
+  }
+
+  render() {
+    if (!this.state.hasError) return this.props.children;
+    return (
+      <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6 text-center">
+        <p className="text-sm font-semibold text-[color:var(--text-primary)]">
+          {this.state.isChunkError ? "New version available" : "This view could not load"}
+        </p>
+        <p className="max-w-md text-xs text-[color:var(--text-secondary)]">
+          {this.state.isChunkError
+            ? "A newer build was deployed. Reload to load the latest workspace view."
+            : this.state.message}
+        </p>
+        <button
+          type="button"
+          onClick={() => window.location.reload()}
+          className="rounded-lg bg-[color:var(--accent-solid)] px-4 py-2 text-xs font-semibold text-[color:var(--text-inverse)] hover:bg-[color:var(--accent-hover)] cursor-pointer"
+        >
+          Reload
+        </button>
+      </div>
+    );
+  }
+}
+
+function WorkspaceModeSkeleton({ mode }: { mode: string }) {
+  if (mode === "studio") {
+    return (
+      <div className="flex-1 flex min-h-0 animate-pulse" aria-busy="true" aria-label="Loading Studio">
+        <div className="hidden md:block w-64 border-r border-[color:var(--border-subtle)] p-4 space-y-3">
+          <div className="h-4 w-28 rounded bg-[color:var(--surface-sunken)]" />
+          <div className="h-3 w-40 rounded bg-[color:var(--surface-sunken)]" />
+          <div className="h-3 w-36 rounded bg-[color:var(--surface-sunken)]" />
+        </div>
+        <div className="flex-1 p-6 max-w-3xl mx-auto space-y-4">
+          <div className="h-6 w-56 rounded bg-[color:var(--surface-sunken)]" />
+          <div className="h-48 w-full rounded-xl bg-[color:var(--surface-sunken)]" />
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="flex-1 p-6 max-w-4xl mx-auto w-full space-y-4 animate-pulse" aria-busy="true" aria-label="Loading view">
+      <div className="h-6 w-48 rounded bg-[color:var(--surface-sunken)]" />
+      <div className="h-28 w-full rounded-xl bg-[color:var(--surface-sunken)]" />
+      <div className="h-28 w-full rounded-xl bg-[color:var(--surface-sunken)]" />
+    </div>
+  );
+}
 
 function ResearchWorkspaceInner({
   onClose,
@@ -112,86 +197,111 @@ function ResearchWorkspaceInner({
     );
   }
 
+  const displayTitle = String(project.answers?.["working_title"] || getProjectDisplayName(project));
+
   return (
     <div className="h-screen flex flex-col bg-[color:var(--surface-canvas)] text-[color:var(--text-primary)]">
-      {/* One header: back, title, the five views, save state, and the journal's own controls */}
-      <AppleStudioHeader
-        projectTitle={String(project.answers?.["working_title"] || getProjectDisplayName(project))}
-        activePhase={
-          currentMode === "protocol"
-            ? "blueprint"
-            : currentMode === "evidence"
-            ? "evidence"
-            : currentMode === "studio"
-            ? "studio"
-            : currentMode === "referee"
-            ? "review"
-            : currentMode === "audit" || currentMode === "audit_export"
-            ? "delivery"
-            : "blueprint"
-        }
-        onPhaseSelect={(phase: AppleStudioPhaseId) => {
-          const modeMap: Record<AppleStudioPhaseId, "protocol" | "evidence" | "studio" | "referee" | "audit_export"> = {
-            blueprint: "protocol",
-            evidence: "evidence",
-            studio: "studio",
-            review: "referee",
-            delivery: "audit_export",
-          };
-          setMode(modeMap[phase]);
-        }}
-        onBack={() => {
-          if (onClose) onClose();
-          else if (typeof window !== "undefined") window.location.href = "/projects";
-        }}
-        // Words, sources and the model are shown by the journal's own header controls below.
-        onOpenAiAccess={onOpenAiAccess}
-        aiWorkspace="journal"
-        autosaveStatus={currentMode === "studio" ? studioSaveStatus : "saved"}
-        projectVersion={autosaveVersion}
-        zenMode={isZenMode}
-        onToggleZenMode={() => setIsZenMode((z) => !z)}
-        inspectorOpen={contextPanelOpen}
-        onToggleInspector={() => setContextPanelOpen((o) => !o)}
-        rightActions={
-          <JournalHeaderActions
-            actualWords={actualWords}
-            targetWords={targetWords}
-            sourcesCount={totalVerifiedSourcesAndData}
-            activityOpen={trayOpen}
-            onToggleActivity={() => setTrayOpen((o) => !o)}
-            onOpenVault={onOpenVault}
-          />
-        }
-      />
+      {isZenMode ? (
+        <header className="h-10 shrink-0 px-4 border-b border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] flex items-center justify-between gap-3">
+          <span className="min-w-0 truncate text-xs font-semibold text-[color:var(--text-secondary)]">
+            {displayTitle}
+          </span>
+          <div className="flex items-center gap-2 shrink-0">
+            <WorkspaceAutosaveBadge
+              compactOnSmall
+              status={currentMode === "studio" ? studioSaveStatus : "saved"}
+              version={autosaveVersion}
+            />
+            <button
+              type="button"
+              onClick={() => setIsZenMode(false)}
+              data-testid="zen-mode-toggle"
+              aria-pressed={true}
+              aria-label="Exit Zen Focus Mode"
+              title="Exit Zen Focus Mode (Esc)"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+            >
+              <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Exit Zen</span>
+            </button>
+          </div>
+        </header>
+      ) : (
+        /* One header: back, title, the five views, save state, and the journal's own controls */
+        <AppleStudioHeader
+          projectTitle={displayTitle}
+          activePhase={
+            currentMode === "protocol"
+              ? "blueprint"
+              : currentMode === "evidence"
+              ? "evidence"
+              : currentMode === "studio"
+              ? "studio"
+              : currentMode === "referee"
+              ? "review"
+              : currentMode === "audit" || currentMode === "audit_export"
+              ? "delivery"
+              : "blueprint"
+          }
+          onPhaseSelect={(phase: AppleStudioPhaseId) => {
+            const modeMap: Record<AppleStudioPhaseId, "protocol" | "evidence" | "studio" | "referee" | "audit_export"> = {
+              blueprint: "protocol",
+              evidence: "evidence",
+              studio: "studio",
+              review: "referee",
+              delivery: "audit_export",
+            };
+            setMode(modeMap[phase]);
+          }}
+          onBack={() => {
+            if (onClose) onClose();
+            else if (typeof window !== "undefined") window.location.href = "/projects";
+          }}
+          // Words, sources and the model are shown by the journal's own header controls below.
+          onOpenAiAccess={onOpenAiAccess}
+          aiWorkspace="journal"
+          autosaveStatus={currentMode === "studio" ? studioSaveStatus : "saved"}
+          projectVersion={autosaveVersion}
+          zenMode={isZenMode}
+          onToggleZenMode={() => setIsZenMode((z) => !z)}
+          inspectorOpen={contextPanelOpen}
+          onToggleInspector={() => setContextPanelOpen((o) => !o)}
+          rightActions={
+            <JournalHeaderActions
+              actualWords={actualWords}
+              targetWords={targetWords}
+              sourcesCount={totalVerifiedSourcesAndData}
+              activityOpen={trayOpen}
+              onToggleActivity={() => setTrayOpen((o) => !o)}
+              onOpenVault={onOpenVault}
+            />
+          }
+        />
+      )}
 
       <div className="flex-1 flex overflow-hidden relative">
         {/* The current view of the manuscript */}
         <main className="flex-1 flex flex-col min-w-0 bg-[color:var(--surface-canvas)] h-full overflow-hidden">
-          <Suspense
-            fallback={
-              <div className="flex-1 flex items-center justify-center">
-                <div className="spinner" />
-              </div>
-            }
-          >
-            {currentMode === "evidence" ? (
-              <EvidenceMatrixMode />
-            ) : currentMode === "studio" ? (
-              <ManuscriptStudioMode
-                focus={isZenMode}
-                onToggleFocus={() => setIsZenMode((z) => !z)}
-                onSaveStatusChange={setStudioSaveStatus}
-              />
-            ) : currentMode === "referee" ? (
-              <RefereeRebuttalMode />
-            ) : currentMode === "audit" || currentMode === "audit_export" ? (
-              <AuditExportMode />
-            ) : (
-              // Re-read the plan after a journal profile changes it.
-              <ProtocolBlueprintMode key={project.answers?.["journal_profile_saved_at"] || "blueprint"} />
-            )}
-          </Suspense>
+          <ChunkErrorBoundary>
+            <Suspense fallback={<WorkspaceModeSkeleton mode={currentMode} />}>
+              {currentMode === "evidence" ? (
+                <EvidenceMatrixMode />
+              ) : currentMode === "studio" ? (
+                <ManuscriptStudioMode
+                  focus={isZenMode}
+                  onToggleFocus={() => setIsZenMode((z) => !z)}
+                  onSaveStatusChange={setStudioSaveStatus}
+                />
+              ) : currentMode === "referee" ? (
+                <RefereeRebuttalMode />
+              ) : currentMode === "audit" || currentMode === "audit_export" ? (
+                <AuditExportMode />
+              ) : (
+                // Re-read the plan after a journal profile changes it.
+                <ProtocolBlueprintMode key={project.answers?.["journal_profile_saved_at"] || "blueprint"} />
+              )}
+            </Suspense>
+          </ChunkErrorBoundary>
         </main>
 
         {/* Assistant panel: docked on wide screens, an overlay on phones */}

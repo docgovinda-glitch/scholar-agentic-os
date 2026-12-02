@@ -84,19 +84,19 @@ function renderPage() {
 }
 
 describe("AI Access navigation", () => {
-  it("offers 4 action-oriented tabs: Overview, Providers, Premium, Preferences", async () => {
+  it("offers 3 action-oriented tabs: Providers, Premium, Preferences (no Overview)", async () => {
     renderPage();
-    for (const label of ["Overview", "Providers", "Premium", "Preferences"]) {
+    for (const label of ["Providers", "Premium", "Preferences"]) {
       expect(await screen.findByRole("button", { name: label })).toBeInTheDocument();
     }
+    expect(screen.queryByRole("button", { name: "Overview" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Local AI" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Free AI" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pro / BYOK" })).not.toBeInTheDocument();
   });
 
-  it("shows the 4 Quick-Start Free Cloud providers and 3 collapsed More Providers categories", async () => {
+  it("shows the 4 Quick-Start Free Cloud providers (with OpenAI) and 3 collapsed More Providers categories (with Cloudflare)", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
 
     // Removed redundant filter tabs
     expect(screen.queryByRole("button", { name: "Local Runners" })).not.toBeInTheDocument();
@@ -108,8 +108,8 @@ describe("AI Access navigation", () => {
     expect(screen.getByText("Highest free quota • ~1,500 req/day & 1M context")).toBeInTheDocument();
     expect(screen.getByText("Groq")).toBeInTheDocument();
     expect(screen.getByText("200K free tokens/day • Ultra-fast LPU inference")).toBeInTheDocument();
-    expect(screen.getByText("Cloudflare Workers AI")).toBeInTheDocument();
-    expect(screen.getByText("10,000 free Neurons/day • Open models")).toBeInTheDocument();
+    expect(screen.getByText("OpenAI")).toBeInTheDocument();
+    expect(screen.getByText("GPT models • Strong reasoning & writing")).toBeInTheDocument();
     expect(screen.getByText("OpenRouter")).toBeInTheDocument();
     expect(screen.getByText("25+ :free models • 1 key for all")).toBeInTheDocument();
 
@@ -121,12 +121,17 @@ describe("AI Access navigation", () => {
     expect(paidCloudBtn).toHaveAttribute("aria-expanded", "false");
     expect(localRunnersBtn).toHaveAttribute("aria-expanded", "false");
 
-    // Expanding More Free Prototyping Tiers reveals its 3 providers
+    // Expanding More Free Prototyping Tiers reveals Cloudflare + 3 others
     fireEvent.click(moreFreeBtn);
     expect(moreFreeBtn).toHaveAttribute("aria-expanded", "true");
-    expect(await screen.findByText("Hugging Face")).toBeInTheDocument();
+    expect(await screen.findByText("Cloudflare Workers AI")).toBeInTheDocument();
+    expect(screen.getByText("Hugging Face")).toBeInTheDocument();
     expect(screen.getByText("NVIDIA NIM")).toBeInTheDocument();
     expect(screen.getByText("Qwen (Alibaba)")).toBeInTheDocument();
+
+    // Expanding High-Throughput Paid Cloud reveals Claude and others
+    fireEvent.click(paidCloudBtn);
+    expect(await screen.findByText("Anthropic Claude")).toBeInTheDocument();
 
     // Expanding Local Model Runners reveals the 3 local runners
     fireEvent.click(localRunnersBtn);
@@ -138,7 +143,6 @@ describe("AI Access navigation", () => {
 
   it("offers at least 25 providers with a free tier or trial credit in the catalog and renders the 22-provider search", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
 
     // Providers that dropped their free trial (Together, DeepInfra, Chutes, Moonshot, Nebius) are listed as paid, not counted here.
     expect(freeProviders().length).toBeGreaterThanOrEqual(25);
@@ -147,13 +151,12 @@ describe("AI Access navigation", () => {
 
   it("filters across all 22 providers via search, auto-expanding matching categories and hiding empty ones", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
 
     expect(CLOUD_PROVIDERS.length).toBeGreaterThanOrEqual(35);
     const search = await screen.findByPlaceholderText("Search 22 high-token providers...");
-    fireEvent.change(search, { target: { value: "OpenAI" } });
+    fireEvent.change(search, { target: { value: "Cloudflare" } });
 
-    expect(await screen.findByText("OpenAI")).toBeInTheDocument();
+    expect(await screen.findByText("Cloudflare Workers AI")).toBeInTheDocument();
     expect(screen.queryByText("Google Gemini")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Local Model Runners/i })).not.toBeInTheDocument();
   });
@@ -316,7 +319,7 @@ describe("Per-provider configuration", () => {
 });
 
 describe("Multiple simultaneous connections", () => {
-  it("shows every connected provider at once, across tiers", async () => {
+  it("shows every connected provider at once, across tiers, when Connected filter is active", async () => {
     status.connections = [
       { provider_id: "ollama", tier: "local", status: "connected", models_detected: 2 },
       { provider_id: "groq", tier: "byok", status: "connected", models_detected: 9 },
@@ -324,8 +327,7 @@ describe("Multiple simultaneous connections", () => {
     ];
     renderPage();
 
-    // The old page could only ever say "Not configured" four times; the point
-    // of the rebuild is that these coexist.
+    fireEvent.click(await screen.findByRole("button", { name: "Connected (3)" }));
     expect(await screen.findByText("Ollama")).toBeInTheDocument();
     expect(await screen.findByText("Groq")).toBeInTheDocument();
     expect(await screen.findByText("OpenAI")).toBeInTheDocument();
@@ -404,36 +406,19 @@ describe("Onboarding mode — AI Access as the first destination after login", (
     expect(onContinue).toHaveBeenCalled();
   });
 
-  it("has no 'Guided setup' handoff — every section is already its own guided flow", async () => {
+  it("has no 'Guided setup' handoff — defaults straight to Providers", async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Overview" }));
-    // The empty state is now a quick start with three ways in (was "Nothing connected yet").
-    expect(await screen.findByText(/Connect an AI to get started/i)).toBeInTheDocument();
+    expect(await screen.findByText("Quick-Start Free Cloud")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guided setup" })).not.toBeInTheDocument();
   });
 });
 
 describe("AI Access upgrade: honest status, quick start", () => {
-  it("starts a newcomer with three concrete options, not a bare list of 46", async () => {
-    status.connections = [];
-    renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Overview" }));
-    const start = await screen.findByRole("region", { name: "Get started" });
-    expect(start).toHaveTextContent("Google Gemini");
-    expect(start).toHaveTextContent("Recommended");
-    expect(start).toHaveTextContent("Groq");
-    expect(start).toHaveTextContent("Ollama");
-    expect(screen.getAllByRole("link", { name: /Get a key/ })[0]).toHaveAttribute("href", "https://aistudio.google.com/app/apikey");
-    // A preferred provider with nothing connected is not shown as if it were set up.
-    expect(screen.getByRole("button", { name: /Preferences\s*Not set/ })).toBeInTheDocument();
-  });
-
   it("does not show the removed 'Which AI does what, right now' panel", async () => {
     status.connections = [
       { provider_id: "groq", tier: "byok", status: "connected", models_detected: 9 },
     ];
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Overview" }));
     expect(screen.queryByRole("region", { name: "How tasks are routed now" })).toBeNull();
     expect(screen.queryByText("Which AI does what, right now")).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Preferences" }));

@@ -44,12 +44,11 @@ import { isAssignmentStageId,normalizeAssignmentPhase } from "./assignment/types
 
 
 function normalizeSectionId(sec?: string): SectionId {
-  if (!sec) return "overview";
-  if (sec === "overview") return "overview";
-  if (sec === "providers" || sec === "local" || sec === "free" || sec === "byok") return "providers";
+  if (!sec) return "providers";
+  if (sec === "overview" || sec === "providers" || sec === "local" || sec === "free" || sec === "byok") return "providers";
   if (sec === "subscription" || sec === "premium") return "subscription";
   if (sec === "preferences" || sec === "models" || sec === "settings") return "preferences";
-  return "overview";
+  return "providers";
 }
 
 const DESK_SHELL_VIEWS: readonly DeskShellView[] = ["definition", "requirements", "document", "evidence", "manuscript", "progress", "submissions"];
@@ -444,7 +443,7 @@ function AiAccessRoute() {
       userId={userId}
       userEmail={userEmail}
       aiAccessSection={activeSection}
-      onAiAccessSectionChange={(next) => navigate(next === "overview" ? "/ai-access" : `/ai-access/${next}`)}
+      onAiAccessSectionChange={(next) => navigate(next === "providers" ? "/ai-access" : `/ai-access/${next}`)}
       onOpen={(id) => navigate(`/projects/${id}`)}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
       onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}

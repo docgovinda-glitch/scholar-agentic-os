@@ -139,6 +139,7 @@ import {
   generateInitialDeepResearchPlan,
 } from "./components/DeepResearchWorkflowCard";
 import { AskScholarSettingsPopover } from "./components/AskScholarSettingsPopover";
+import { AiModelSwitcher } from "./ai/AiModelSwitcher";
 
 import {
   type Attachment,
@@ -2219,6 +2220,37 @@ export default function ProjectListScreen({
     handleCreate(tile.id);
   };
 
+  const renderAiModelPill = (testId?: string, compact = false) => {
+    if (!userEmail) return null;
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          if (onOpenAiAccess) onOpenAiAccess();
+          else setActiveView("ai-access");
+        }}
+        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium transition-colors border cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] ${
+          compact ? "px-2 py-0.5 text-[11px]" : "min-h-8 px-2.5 py-1 text-xs"
+        } ${
+          aiStatus?.connected
+            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20"
+            : "border-neutral-200 dark:border-white/10 bg-neutral-100/80 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-white/10"
+        }`}
+        title="AI Access • Click to configure"
+        aria-label={`${aiPillLabel}, AI status`}
+        data-testid={testId}
+      >
+        <span
+          aria-hidden="true"
+          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+            aiStatus?.connected ? "bg-emerald-500 animate-pulse" : "bg-neutral-400"
+          }`}
+        />
+        <span className="truncate max-w-[120px]">{aiPillLabel}</span>
+      </button>
+    );
+  };
+
   const mainPromptForm = (
     <AskPromptBox
       className="pointer-events-auto"
@@ -2251,9 +2283,30 @@ export default function ProjectListScreen({
     >
       {!isAiSidebarOpen && (
         <>
+          {userEmail && (
+            <AiModelSwitcher
+              workspace="ask-scholar"
+              direction="up"
+              testId="active-ai-pill"
+              fallbackLabel={aiPillLabel}
+              connectedOverride={Boolean(aiStatus?.connected)}
+              onOpenAiAccess={() => {
+                if (onOpenAiAccess) onOpenAiAccess();
+                else setActiveView("ai-access");
+              }}
+            />
+          )}
           <CitationStylePicker value={askCitationStyle} onChange={handleUpdateCitationStyle} direction="up" />
           <AskScholarSettingsPopover
             settings={askUserSettings}
+            filters={askFilters}
+            onFiltersChange={setAskFilters}
+            vaultGrounding={{
+              enabled: vaultGroundingOn,
+              itemCount: userVaultItems.length,
+              signedIn: Boolean(userEmail),
+              onToggle: handleToggleVaultGrounding,
+            }}
             direction="up"
             onUpdateSettings={handleAskSettingsUpdate}
           />
@@ -2429,6 +2482,7 @@ export default function ProjectListScreen({
           </>
         }
         showProjects={Boolean(userEmail && projects && projects.length > 0)}
+        projectsHeaderAction={renderAiModelPill("projects-ai-pill", true)}
         projects={isMounted ? recentProjectsList.map((p) => ({ ...p, type: p.outputTypeId === "OT-22" ? "presentation" as const : "document" as const, isPinned: pinnedRecentIds.includes(p.id) })) : []}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -2486,30 +2540,29 @@ export default function ProjectListScreen({
             )}
           </div>
 
-          {/* Top Bar Right: AI Assistant Toggle & Active Provider Status */}
+          {/* Top Bar Right: AI Assistant Toggle & Guest Mode */}
           <div className="flex items-center gap-2.5">
-            {/* One AI status: the server-verified connection. Models are chosen in AI Access. */}
             {userEmail ? (
-              <button
-                type="button"
-                onClick={() => {
-                  if (onOpenAiAccess) onOpenAiAccess();
-                  else setActiveView("ai-access");
-                }}
-                className={`${isAiSidebarOpen ? "hidden 2xl:inline-flex" : "hidden sm:inline-flex"
-                  } items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors border cursor-pointer shadow-2xs ${aiStatus?.connected
-                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20"
-                    : "border-neutral-200 dark:border-white/10 bg-neutral-100/80 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-white/10"
-                  }`}
-                title="AI Access • Click to configure"
-                aria-label={`${aiPillLabel}, AI status`}
-                data-testid="active-ai-pill"
-              >
-                {/* Only an AI that is actually connected is shown as active; a saved
-                    preference with no key behind it is not. */}
-                <span className={`w-1.5 h-1.5 rounded-full ${aiStatus?.connected ? "bg-emerald-500 animate-pulse" : "bg-neutral-400"}`} />
-                <span>{aiPillLabel}</span>
-              </button>
+              activeView !== "projects" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onOpenAiAccess) onOpenAiAccess();
+                    else setActiveView("ai-access");
+                  }}
+                  className={`${isAiSidebarOpen ? "hidden 2xl:inline-flex" : "hidden sm:inline-flex"
+                    } items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors border cursor-pointer shadow-2xs ${aiStatus?.connected
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20"
+                      : "border-neutral-200 dark:border-white/10 bg-neutral-100/80 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-white/10"
+                    }`}
+                  title="AI Access • Click to configure"
+                  aria-label={`${aiPillLabel}, AI status`}
+                  data-testid="active-ai-pill"
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${aiStatus?.connected ? "bg-emerald-500 animate-pulse" : "bg-neutral-400"}`} />
+                  <span>{aiPillLabel}</span>
+                </button>
+              )
             ) : (
               <button
                 type="button"
@@ -3731,7 +3784,20 @@ export default function ProjectListScreen({
                     sendLabel="Send question"
                     inputRef={guideInputRef}
                   >
-                    {/* Citation style and preferences sit cleanly in the composer */}
+                    {/* Active AI model, citation style, and filters sit cleanly in the composer */}
+                    {userEmail && (
+                      <AiModelSwitcher
+                        workspace="ask-scholar"
+                        direction="up"
+                        testId={isAiSidebarOpen ? "active-ai-pill" : undefined}
+                        fallbackLabel={aiPillLabel}
+                        connectedOverride={Boolean(aiStatus?.connected)}
+                        onOpenAiAccess={() => {
+                          if (onOpenAiAccess) onOpenAiAccess();
+                          else setActiveView("ai-access");
+                        }}
+                      />
+                    )}
                     <CitationStylePicker
                       value={askCitationStyle}
                       onChange={handleUpdateCitationStyle}
@@ -3739,6 +3805,14 @@ export default function ProjectListScreen({
                     />
                     <AskScholarSettingsPopover
                       settings={askUserSettings}
+                      filters={askFilters}
+                      onFiltersChange={setAskFilters}
+                      vaultGrounding={{
+                        enabled: vaultGroundingOn,
+                        itemCount: userVaultItems.length,
+                        signedIn: Boolean(userEmail),
+                        onToggle: handleToggleVaultGrounding,
+                      }}
                       direction="up"
                       onUpdateSettings={handleAskSettingsUpdate}
                     />

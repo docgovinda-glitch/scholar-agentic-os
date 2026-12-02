@@ -28,6 +28,7 @@ import StudioEvidencePanel from "../journal/studio/StudioEvidencePanel";
 import StudioSectionEditor from "../journal/studio/StudioSectionEditor";
 import ManuscriptReader from "../journal/studio/ManuscriptReader";
 import PolishDialog from "../journal/studio/PolishDialog";
+import { isPlaceholderTitle } from "../projectNaming";
 import { useManuscriptTexts } from "../journal/studio/useManuscriptTexts";
 import type { SectionEditorHandle } from "../editor/SectionTextEditor";
 
@@ -169,7 +170,11 @@ export default function ManuscriptStudioMode({
     [figureNumbers]
   );
 
-  const canDraft = Boolean((answers["working_title"] || answers["title"] || answers["core_problem"] || "").trim());
+  const canDraft = Boolean(
+    !isPlaceholderTitle(answers["working_title"]) ||
+      !isPlaceholderTitle(answers["title"]) ||
+      (answers["core_problem"] || "").trim()
+  );
 
   const draft = async () => {
     if (!unit || !pid) return;
@@ -262,10 +267,20 @@ export default function ManuscriptStudioMode({
   const showSources = !focus && sourcesOpen;
   const restoreHere = restore && restore.unitId === activeId ? restore : null;
 
+  // Escape key closes the non-modal Sources drawer
+  useEffect(() => {
+    if (!showSources) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSourcesOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showSources]);
+
   return (
     <div className="h-full flex flex-col min-h-0 bg-[color:var(--surface-canvas)]">
       {/* Studio bar: studio views only. On its own it also shows progress, save state, focus and the way to the next mode. */}
-      <div className="shrink-0 border-b border-[color:var(--border-subtle)] px-4 py-1.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="shrink-0 border-b border-[color:var(--border-subtle)] px-3 sm:px-4 py-1 sm:py-1.5 flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1.5">
         <div className="min-w-0 flex-1 flex items-center gap-3 text-xs" aria-live="polite">
           {!inWorkspace && (
             <span className="tabular-nums text-[color:var(--text-secondary)]">
@@ -321,7 +336,7 @@ export default function ManuscriptStudioMode({
       </div>
 
       {isDefaultOutline(units) && !focus && (
-        <p className="shrink-0 px-4 py-1.5 text-xs text-[color:var(--text-muted)] border-b border-[color:var(--border-subtle)] bg-[color:var(--surface-sunken)]">
+        <p className="hidden sm:block shrink-0 px-4 py-1.5 text-xs text-[color:var(--text-muted)] border-b border-[color:var(--border-subtle)] bg-[color:var(--surface-sunken)]">
           These are standard IMRaD sections with a share of your word target.{" "}
           <button type="button" onClick={() => setMode("protocol")} className="font-semibold underline text-[color:var(--text-secondary)] cursor-pointer">
             Set your own outline in Blueprint
@@ -330,7 +345,7 @@ export default function ManuscriptStudioMode({
         </p>
       )}
 
-      <div className="flex-1 flex min-h-0">
+      <div className="flex-1 flex min-h-0 relative">
         {showOutline && (
           <aside className="hidden md:flex w-64 shrink-0 overflow-hidden border-r border-[color:var(--border-subtle)] bg-[color:var(--surface-sunken)]/40 min-h-0">
             <StudioOutline units={units} texts={deferredTexts} activeId={activeId} order={order} onOrderChange={setOrder} onSelect={selectUnit} />
@@ -338,8 +353,8 @@ export default function ManuscriptStudioMode({
         )}
 
         <div className="flex-1 min-w-0 overflow-y-auto">
-          {/* Phones and narrow windows: the outline as a picker */}
-          <div className={`${showOutline ? "md:hidden" : ""} px-4 pt-4`}>
+          {/* Phones, narrow windows, and Zen mode: the outline as a centered picker */}
+          <div className={`${showOutline ? "md:hidden" : ""} max-w-3xl mx-auto px-4 sm:px-8 pt-3 sm:pt-4`}>
             <label htmlFor="studio-section-picker" className="sr-only">Section</label>
             <select
               id="studio-section-picker"
@@ -409,32 +424,29 @@ export default function ManuscriptStudioMode({
         </div>
 
         {showSources && (
-          <>
-            <div className="fixed inset-0 z-[45] bg-black/40 2xl:hidden" aria-hidden="true" onClick={() => setSourcesOpen(false)} />
-            <aside
-              aria-label="Sources panel"
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm flex flex-col bg-[color:var(--surface-canvas)] shadow-2xl 2xl:static 2xl:z-auto 2xl:shadow-none 2xl:w-80 2xl:shrink-0 border-l border-[color:var(--border-subtle)] min-h-0"
-            >
-              <div className="flex items-center justify-between px-3 py-2 border-b border-[color:var(--border-subtle)] 2xl:hidden">
-                <span className="text-xs font-semibold text-[color:var(--text-primary)]">Sources</span>
-                <button type="button" onClick={() => setSourcesOpen(false)} aria-label="Close sources" className="p-1 rounded-md hover:bg-[color:var(--surface-hover)] cursor-pointer">
-                  <X className="w-4 h-4" aria-hidden="true" />
-                </button>
-              </div>
-              <StudioEvidencePanel
-                key={activeId}
-                forUnit={unitEvidence}
-                all={evidence}
-                manuscript={manuscript}
-                onInsert={insertCitation}
-                onGoToEvidence={goToEvidence}
-                figures={figures}
-                onInsertText={insertFigureRef}
-                records={referenceRecords}
-                citationStyle={answers["citation_style"]}
-              />
-            </aside>
-          </>
+          <aside
+            aria-label="Sources panel"
+            className="absolute inset-y-0 right-0 z-30 w-full max-w-sm flex flex-col bg-[color:var(--surface-canvas)] shadow-xl 2xl:static 2xl:z-auto 2xl:shadow-none 2xl:w-80 2xl:shrink-0 border-l border-[color:var(--border-subtle)] min-h-0"
+          >
+            <div className="flex items-center justify-between px-3 py-2 border-b border-[color:var(--border-subtle)] 2xl:hidden">
+              <span className="text-xs font-semibold text-[color:var(--text-primary)]">Sources</span>
+              <button type="button" onClick={() => setSourcesOpen(false)} aria-label="Close sources" className="p-1 rounded-md hover:bg-[color:var(--surface-hover)] cursor-pointer">
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+            <StudioEvidencePanel
+              key={activeId}
+              forUnit={unitEvidence}
+              all={evidence}
+              manuscript={manuscript}
+              onInsert={insertCitation}
+              onGoToEvidence={goToEvidence}
+              figures={figures}
+              onInsertText={insertFigureRef}
+              records={referenceRecords}
+              citationStyle={answers["citation_style"]}
+            />
+          </aside>
         )}
       </div>
 

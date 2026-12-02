@@ -24,7 +24,10 @@ import {
 import type { RawSourceInput } from "../../../src/citation_compliance/cslEngine.ts";
 import {
   scoreRelevance,
+  searchArxiv,
+  searchCore,
   searchCrossref,
+  searchDoaj,
   searchEric,
   searchEuropePmc,
   searchOpenAlex,
@@ -85,6 +88,7 @@ function providerOptions(signal?: AbortSignal): ProviderOptions {
     signal,
     mailto: process.env.OPENALEX_MAILTO,
     openAlexApiKey: process.env.OPENALEX_API_KEY,
+    coreApiKey: process.env.CORE_API_KEY,
   };
 }
 
@@ -161,12 +165,14 @@ export async function retrieveSources(request: RetrievalRequest): Promise<Retrie
       }
       scholarlyJobs.push(searchSemanticScholar(q, perProvider, opts));
     }
-    const d = classification.discipline;
-    if (d === "health" || d === "general" || d === "stem") scholarlyJobs.push(searchEuropePmc(variations[0] ?? query, perProvider, opts));
-    if (d === "education") scholarlyJobs.push(searchEric(variations[0] ?? query, perProvider, opts));
-    if (d === "management_business" || d === "social_sciences" || d === "law") {
-      scholarlyJobs.push(searchWorkingPapers(variations[0] ?? query, perProvider, opts));
-    }
+    const q0 = variations[0] ?? query;
+    const preferred = new Set(classification.disciplineProfile.preferredProviders);
+    if (preferred.has("pubmed_europe_pmc")) scholarlyJobs.push(searchEuropePmc(q0, perProvider, opts));
+    if (preferred.has("eric")) scholarlyJobs.push(searchEric(q0, perProvider, opts));
+    if (preferred.has("ssrn") || preferred.has("repec")) scholarlyJobs.push(searchWorkingPapers(q0, perProvider, opts));
+    if (preferred.has("arxiv")) scholarlyJobs.push(searchArxiv(q0, perProvider, opts));
+    if (preferred.has("doaj")) scholarlyJobs.push(searchDoaj(q0, perProvider, opts));
+    if (preferred.has("core")) scholarlyJobs.push(searchCore(q0, perProvider, opts));
   }
 
   const webJob: Promise<SearchResultItem[]> = wantWeb

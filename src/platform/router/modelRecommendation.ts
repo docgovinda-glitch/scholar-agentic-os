@@ -34,10 +34,13 @@ export interface Recommendation {
 }
 
 const MIN_CONTEXT = 16_000;
-const TIER_PREFERENCE: ModelTier[] = ["balanced", "flagship", "fast"];
+// Quota-first: high-allowance fast models first, then balanced, then scarce flagship models.
+const TIER_PREFERENCE: ModelTier[] = ["fast", "balanced", "flagship"];
 
 const newest = (a: CuratedModel, b: CuratedModel) =>
   (b.createdAt ?? 0) - (a.createdAt ?? 0) || cmp(b.version, a.version);
+const quotaFirst = (a: CuratedModel, b: CuratedModel) =>
+  (b.free ? 1 : 0) - (a.free ? 1 : 0) || newest(a, b);
 function cmp(a: number[], b: number[]) {
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const d = (a[i] ?? -1) - (b[i] ?? -1);
@@ -67,17 +70,17 @@ export function recommendModels(provider: string, live: LiveModel[], opts: { now
   const pool = assignBadges(curate(provider, usable, opts.now));
   if (!pool.length) return { recommended: null, options: [], totalListed: live.length };
 
-  const bestOf = (tier: ModelTier) => pool.filter((m) => m.tier === tier).sort(newest)[0];
+  const bestOf = (tier: ModelTier) => pool.filter((m) => m.tier === tier).sort(quotaFirst)[0];
   const rec = TIER_PREFERENCE.map(bestOf).find(Boolean)!;
   const flagship = bestOf("flagship");
   const fast = bestOf("fast");
 
   const tierWord = (t: ModelTier) => (t === "balanced" ? "balanced" : t === "flagship" ? "most capable" : "fastest");
   const make = (m: CuratedModel, role: ModelRole, why: string): ModelOption => ({ ...m, role, why });
-  const options: ModelOption[] = [make(rec, "recommended", `The newest ${tierWord(rec.tier)}-tier model your account lists. A good default for long, source-grounded writing.`)];
+  const options: ModelOption[] = [make(rec, "recommended", `Highest-quota ${tierWord(rec.tier)}-tier model your account lists. Preserves scarce flagship limits.`)];
   if (flagship && flagship.id !== rec.id) options.push(make(flagship, "most_capable", "The newest flagship-tier model your account lists: strongest reasoning, usually slower."));
   if (fast && fast.id !== rec.id && fast.id !== flagship?.id) options.push(make(fast, "fastest", "The newest fast-tier model your account lists: quickest answers, lighter reasoning."));
-  for (const m of [...pool].sort(newest)) {
+  for (const m of [...pool].sort(quotaFirst)) {
     if (options.length >= 5) break;
     if (!options.some((o) => o.id === m.id)) options.push(make(m, "option", `Listed by your provider (${tierWord(m.tier)} tier).`));
   }

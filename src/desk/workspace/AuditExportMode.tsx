@@ -32,6 +32,7 @@ import { auditCitations, recordsForSources } from "../../domain/journal/referenc
 import { cleanDoi, parseReferenceRecords, type ReferenceRecord } from "../../domain/journal/references";
 import { isNumeric, renderManuscript, styleKey, type StyleKey } from "../../domain/journal/citationStyles";
 import { safeParseAnswerField } from "../../shared/projectStateSchema";
+import { isPlaceholderTitle } from "../projectNaming";
 
 /** The style select's values (kept from before) and their labels. */
 const STYLE_OPTIONS: Array<{ value: string; key: StyleKey; label: string }> = [
@@ -205,8 +206,9 @@ export default function AuditExportMode() {
 
   useEffect(() => {
     if (project) {
-      if (answers["working_title"] || (project as { title?: string })?.title) {
-        setTitle(answers["working_title"] || (project as { title?: string })?.title || "");
+      const rawTitle = answers["working_title"] || (project as { title?: string })?.title || "";
+      if (rawTitle) {
+        setTitle(isPlaceholderTitle(rawTitle) ? "" : rawTitle);
       }
       if (answers["running_head"]) {
         setRunningHead(answers["running_head"]);
@@ -247,7 +249,7 @@ export default function AuditExportMode() {
     [creditEnabled, creditStatement],
     [aiDisclosureEnabled, aiDisclosureStatement],
   ].every(([on, text]) => on && String(text).trim().length > 0);
-  const titlePageComplete = title.trim().length > 0 && checkAuthors(authorList).length === 0;
+  const titlePageComplete = !isPlaceholderTitle(title) && checkAuthors(authorList).length === 0;
   // Text checks pass only when there is text to check.
   const hasText = actualWords > 0;
   const citationsOk = hasText && referenceAudit.blocking === 0;
@@ -667,7 +669,7 @@ export default function AuditExportMode() {
             <h3 className="text-sm font-bold uppercase tracking-wider text-[color:var(--text-secondary)] flex items-center gap-2">
               <span>Pre-submission checks</span>
               <span className="text-xs font-normal normal-case text-[color:var(--text-muted)]">
-                (Word budget, references, verification and declarations)
+                (Word budget, references, verification, declarations &amp; title page)
               </span>
             </h3>
           </div>
@@ -773,26 +775,31 @@ export default function AuditExportMode() {
           {/* 3. Verification */}
           <VerificationChecks markdown={manuscriptMarkdown} figures={figures} />
 
-          {/* Reporting guideline checklist (CONSORT, PRISMA, STROBE, ARRIVE) */}
+          {/* Reporting guideline checklist (optional: CONSORT, PRISMA, STROBE, ARRIVE) */}
           {effectiveProjectId && (
-            <ReportingChecklistPanel
-              stored={parseChecklistState(answers["reporting_checklist"])}
-              suggested={suggestChecklist(
-                String(answers["article_type"] || ""),
-                String(answers["study_design"] || answers["methodology"] || ""),
-                title,
-                Object.entries(sectionsOf(manuscriptMarkdown))
-                  .filter(([t]) => /method|design/i.test(t))
-                  .map(([, text]) => text.slice(0, 2000))
-                  .join(" ")
-              )}
-              sections={Object.keys(sectionsOf(manuscriptMarkdown))}
-              title={title}
-              onSave={async (state: ChecklistState | null) => {
-                const saved = await saveIntakeAnswers(effectiveProjectId, { reporting_checklist: state ? JSON.stringify(state) : "" });
-                setProject(saved);
-              }}
-            />
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-[color:var(--text-muted)] px-1">
+                Optional · Reporting guideline checklist
+              </div>
+              <ReportingChecklistPanel
+                stored={parseChecklistState(answers["reporting_checklist"])}
+                suggested={suggestChecklist(
+                  String(answers["article_type"] || ""),
+                  String(answers["study_design"] || answers["methodology"] || ""),
+                  title,
+                  Object.entries(sectionsOf(manuscriptMarkdown))
+                    .filter(([t]) => /method|design/i.test(t))
+                    .map(([, text]) => text.slice(0, 2000))
+                    .join(" ")
+                )}
+                sections={Object.keys(sectionsOf(manuscriptMarkdown))}
+                title={title}
+                onSave={async (state: ChecklistState | null) => {
+                  const saved = await saveIntakeAnswers(effectiveProjectId, { reporting_checklist: state ? JSON.stringify(state) : "" });
+                  setProject(saved);
+                }}
+              />
+            </div>
           )}
 
           {/* 4. 2026 Publisher Ethical & Provenance Declarations */}
@@ -920,7 +927,7 @@ export default function AuditExportMode() {
                   className="accent-[color:var(--accent)]"
                 />
                 <span className="text-xs font-bold text-[color:var(--text-primary)]">
-                  Transparent Methodology & AI-Assisted Tool Disclosure
+                  Transparent Methodology &amp; AI-Assisted Tool Disclosure
                 </span>
               </label>
               {aiDisclosureEnabled && (
@@ -934,6 +941,33 @@ export default function AuditExportMode() {
                 />
               )}
             </div>
+          </div>
+
+          {/* 5. Title Page & Editorial Metadata status summary */}
+          <div className="p-4 rounded-xl border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] flex items-center justify-between gap-3">
+            <div>
+              <span className="font-bold text-sm text-[color:var(--text-primary)]">
+                5. Title Page &amp; Editorial Metadata
+              </span>
+              <p className="text-xs text-[color:var(--text-muted)] mt-0.5">
+                {isPlaceholderTitle(title) && checkAuthors(authorList).length > 0
+                  ? "Missing full article title and author metadata."
+                  : isPlaceholderTitle(title)
+                  ? "Enter a full article title in Title Page & Editorial Metadata."
+                  : checkAuthors(authorList).length > 0
+                  ? "Complete author & corresponding author details in the Title Page panel."
+                  : "Full article title and author metadata are complete."}
+              </p>
+            </div>
+            <span
+              className={`shrink-0 text-xs font-bold px-2 py-0.5 rounded ${
+                titlePageComplete
+                  ? "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
+                  : "bg-[color:var(--state-warning-subtle)] text-[color:var(--state-warning)]"
+              }`}
+            >
+              {titlePageComplete ? "Complete" : "Incomplete"}
+            </span>
           </div>
         </section>
 
@@ -1124,7 +1158,7 @@ export default function AuditExportMode() {
               </label>
               <input
                 id="meta-keywords"
-                  placeholder="4–6 keywords, separated by commas"
+                  placeholder="5–7 keywords, separated by commas"
                 type="text"
                 value={keywords}
                 onChange={(e) => setKeywords(e.target.value)}
@@ -1144,10 +1178,10 @@ export default function AuditExportMode() {
               type="button"
               disabled={isExporting !== null}
               onClick={handleDownloadDocx}
-              className="w-full py-2.5 px-4 rounded-lg bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] hover:opacity-90 font-bold text-xs flex items-center justify-between transition shadow-sm disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] hover:opacity-90 font-bold text-xs flex items-center justify-between gap-2 text-left transition shadow-sm disabled:opacity-50"
             >
-              <span>Download Journal Manuscript (.docx)</span>
-              <span className="text-xs font-normal px-2 py-0.5 rounded bg-[color:var(--surface-canvas)] text-[color:var(--text-primary)]">
+              <span className="min-w-0">Download Journal Manuscript (.docx)</span>
+              <span className="shrink-0 whitespace-nowrap text-xs font-normal px-2 py-0.5 rounded bg-[color:var(--surface-canvas)] text-[color:var(--text-primary)]">
                 Word AST • Dedicated Title Page
               </span>
             </button>
@@ -1157,10 +1191,10 @@ export default function AuditExportMode() {
               type="button"
               disabled={isExporting !== null}
               onClick={handleDownloadPdf}
-              className="w-full py-2.5 px-4 rounded-lg border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] hover:border-[color:var(--border-strong)] text-[color:var(--text-primary)] font-bold text-xs flex items-center justify-between transition disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] hover:border-[color:var(--border-strong)] text-[color:var(--text-primary)] font-bold text-xs flex items-center justify-between gap-2 text-left transition disabled:opacity-50"
             >
-              <span>Download Camera-Ready Manuscript (.pdf)</span>
-              <span className="text-xs text-[color:var(--text-muted)]">
+              <span className="min-w-0">Download Camera-Ready Manuscript (.pdf)</span>
+              <span className="shrink-0 whitespace-nowrap text-xs text-[color:var(--text-muted)]">
                 Typeset PDF
               </span>
             </button>
@@ -1170,10 +1204,10 @@ export default function AuditExportMode() {
               type="button"
               disabled={isExporting !== null}
               onClick={handleDownloadRefereeLetter}
-              className="w-full py-2.5 px-4 rounded-lg border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] hover:border-[color:var(--border-strong)] text-[color:var(--text-primary)] font-bold text-xs flex items-center justify-between transition disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] hover:border-[color:var(--border-strong)] text-[color:var(--text-primary)] font-bold text-xs flex items-center justify-between gap-2 text-left transition disabled:opacity-50"
             >
-              <span>Download Point-by-Point Referee Response Letter (.docx)</span>
-              <span className="text-xs text-[color:var(--text-muted)]">
+              <span className="min-w-0">Download Point-by-Point Referee Response Letter (.docx)</span>
+              <span className="shrink-0 whitespace-nowrap text-xs text-[color:var(--text-muted)]">
                 Review Rebuttal Letter
               </span>
             </button>

@@ -17,6 +17,8 @@ export interface ProviderOptions {
   mailto?: string;
   /** OpenAlex API key (OPENALEX_API_KEY), optional. */
   openAlexApiKey?: string;
+  /** CORE API key (CORE_API_KEY), optional (increases rate limit). */
+  coreApiKey?: string;
   timeoutMs?: number;
   /** Extra query parameters for search calls (provider filters such as a publication-year floor). */
   extraParams?: Record<string, string>;
@@ -40,6 +42,7 @@ export type ProviderId =
   | "doaj"
   | "datacite"
   | "arxiv"
+  | "core"
   | "repository";
 
 export const CROSSREF_USER_AGENT = "ScholarCore/2.0 (https://scholar.gkshah.com.np; mailto:support@scholar-core.org)";
@@ -643,6 +646,169 @@ export async function searchEric(query: string, rows = 12, options: ProviderOpti
     return { provider: "eric", items };
   } catch (err) {
     return failure("eric", err);
+  }
+}
+
+function xmlTagText(block: string, tag: string): string {
+  const m = block.match(new RegExp(`<${tag}(?:\\s[^>]*)?>([\\s\\S]*?)</${tag}>`, "i"));
+  return m ? m[1].trim() : "";
+}
+
+export async function searchArxiv(query: string, maxResults = 12, options: ProviderOptions = {}): Promise<ProviderResult> {
+  try {
+    const params = new URLSearchParams({
+      search_query: `all:${cleanSearchTopic(query)}`,
+      start: "0",
+      max_results: String(Math.min(40, Math.max(maxResults, 5))),
+      sortBy: "relevance",
+      sortOrder: "descending",
+    });
+    const res = await (options.fetchImpl ?? fetch)(`https://export.arxiv.org/api/query?${params.toString()}`, {
+      signal: withTimeout(options),
+      headers: { Accept: "application/atom+xml, application/xml, text/xml" },
+    });
+    if (!res.ok) throw new Error(`arXiv ${res.status}`);
+    const xml = await res.text();
+    const entries = xml.match(/<entry>[\s\S]*?<\/entry>/gi) ?? [];
+    const items = entries
+      .map((entry): RawSourceInput => {
+        const title = titleText(xmlTagText(entry, "title"));
+        const summary = stripMarkup(xmlTagText(entry, "summary")).slice(0, 1800);
+        const rawId = xmlTagText(entry, "id");
+        const url = rawId.replace(/^http:\/\//i, "https://");
+        const pdfUrl = url ? url.replace("/abs/", "/pdf/") : undefined;
+        const published = xmlTagText(entry, "published");
+        const yearMatch = published.match(/^(\d{4})/);
+        const doi = bareDoi(xmlTagText(entry, "arxiv:doi"));
+        const authors = Array.from(entry.matchAll(/<author>\s*<name>([\s\S]*?)<\/name>/gi))
+          .map((m) => stripMarkup(m[1]))
+          .filter(Boolean);
+        return {
+          title,
+          url,
+          doi,
+          snippet: summary,
+          year: yearMatch ? Number(yearMatch[1]) : undefined,
+          publicationDate: published ? published.slice(0, 10) : undefined,
+          authors,
+          venue: "arXiv",
+          publisher: "arXiv",
+          openAccessUrl: pdfUrl,
+          isOpenAccess: true,
+          sourceType: "preprint",
+        };
+      })
+      .filter((d) => d.title && d.url);
+    return { provider: "arxiv", items };
+  } catch (err) {
+    return failure("arxiv", err);
+  }
+}
+
+export async function searchDoaj(query: string, pageSize = 12, options: ProviderOptions = {}): Promise<ProviderResult> {
+  try {
+    const clean = cleanSearchTopic(query);
+    if (!clean) return { provider: "doaj", items: [] };
+    const params = new URLSearchParams({
+      page: "1",
+      pageSize: String(Math.min(40, Math.max(pageSize, 5))),
+    });
+    const data = await getJson<{
+      results?: Array<{
+        id?: string;
+        bibjson?: {
+          title?: string;
+          abstract?: string;
+          year?: string | number;
+          author?: Array<{ name?: string }>;
+          journal?: { title?: string; publisher?: string };
+          identifier?: Array<{ type?: string; id?: string }>;
+          link?: Array<{ type?: string; url?: string }>;
+        };
+      }>;
+    }>(`https://doaj.org/api/search/articles/${encodeURIComponent(clean)}?${params.toString()}`, options, "DOAJ");
+
+    const items = (data.results ?? [])
+      .map((r): RawSourceInput => {
+        const b = r.bibjson ?? {};
+        const doi = bareDoi(b.identifier?.find((i) => i.type?.toLowerCase() === "doi")?.id);
+        const fulltext = b.link?.find((l) => l.type?.toLowerCase() === "fulltext")?.url ?? b.link?.[0]?.url;
+        const url = fulltext || (doi ? `https://doi.org/${doi}` : r.id ? `https://doaj.org/article/${r.id}` : "");
+        return {
+          title: titleText(b.title || ""),
+          url,
+          doi,
+          snippet: b.abstract ? stripMarkup(b.abstract).slice(0, 1800) : "",
+          year: b.year,
+          authors: (b.author ?? []).map((a) => a.name?.trim()).filter((n): n is string => Boolean(n)),
+          venue: b.journal?.title || undefined,
+          journal: b.journal?.title || undefined,
+          publisher: b.journal?.publisher || undefined,
+          openAccessUrl: fulltext || url || undefined,
+          isOpenAccess: true,
+          sourceType: "peer-reviewed article",
+        };
+      })
+      .filter((d) => d.title && d.url);
+    return { provider: "doaj", items };
+  } catch (err) {
+    return failure("doaj", err);
+  }
+}
+
+export async function searchCore(query: string, limit = 12, options: ProviderOptions = {}): Promise<ProviderResult> {
+  try {
+    const clean = cleanSearchTopic(query);
+    if (!clean) return { provider: "core", items: [] };
+    const params = new URLSearchParams({
+      q: clean,
+      limit: String(Math.min(40, Math.max(limit, 5))),
+    });
+    const headers: Record<string, string> = {};
+    if (options.coreApiKey) headers.Authorization = `Bearer ${options.coreApiKey}`;
+    const data = await getJson<{
+      results?: Array<{
+        id?: number | string;
+        title?: string;
+        abstract?: string;
+        yearPublished?: number | string;
+        publishedDate?: string;
+        doi?: string;
+        authors?: Array<{ name?: string }>;
+        journals?: Array<{ title?: string }>;
+        publisher?: string;
+        downloadUrl?: string;
+        sourceFulltextUrls?: string[];
+        links?: Array<{ type?: string; url?: string }>;
+      }>;
+    }>(`https://api.core.ac.uk/v3/search/works?${params.toString()}`, options, "CORE", headers);
+
+    const items = (data.results ?? [])
+      .map((w): RawSourceInput => {
+        const doi = bareDoi(w.doi);
+        const oaUrl = w.downloadUrl || w.sourceFulltextUrls?.[0] || w.links?.find((l) => l.url)?.url;
+        const url = oaUrl || (doi ? `https://doi.org/${doi}` : w.id ? `https://core.ac.uk/works/${w.id}` : "");
+        const venue = w.journals?.[0]?.title || w.publisher || undefined;
+        return {
+          title: titleText(w.title || ""),
+          url,
+          doi,
+          snippet: w.abstract ? stripMarkup(w.abstract).slice(0, 1800) : "",
+          year: w.yearPublished,
+          publicationDate: w.publishedDate ? w.publishedDate.slice(0, 10) : undefined,
+          authors: (w.authors ?? []).map((a) => a.name?.trim()).filter((n): n is string => Boolean(n)),
+          venue,
+          journal: w.journals?.[0]?.title || undefined,
+          publisher: w.publisher || undefined,
+          openAccessUrl: oaUrl || undefined,
+          isOpenAccess: Boolean(oaUrl),
+          sourceType: "scholarly work",
+        };
+      })
+      .filter((d) => d.title && d.url);
+    return { provider: "core", items };
+  } catch (err) {
+    return failure("core", err);
   }
 }
 

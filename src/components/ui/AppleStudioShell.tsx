@@ -325,7 +325,7 @@ export function AppleStudioHeader({
           </button>
         )}
 
-        {aiWorkspace && <AiModelSwitcher workspace={aiWorkspace} />}
+        {aiWorkspace && <AiModelSwitcher workspace={aiWorkspace} onOpenAiAccess={onOpenAiAccess} />}
         {rightActions}
       </div>
     </div>

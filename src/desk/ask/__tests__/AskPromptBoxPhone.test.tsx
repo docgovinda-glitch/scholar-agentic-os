@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { AskPromptBox } from "../AskPromptBox";
+import { AskScholarSettingsPopover } from "../../components/AskScholarSettingsPopover";
 import { DEFAULT_SCHOLAR_FILTERS } from "../../../domain/ask/scholarFilters";
 
 const phoneScreen = (matches: boolean) => {
@@ -33,6 +34,10 @@ const box = () =>
       onFiltersChange={() => undefined}
     >
       <button type="button">APA 7th</button>
+      <AskScholarSettingsPopover
+        filters={DEFAULT_SCHOLAR_FILTERS}
+        onFiltersChange={() => undefined}
+      />
     </AskPromptBox>
   );
 
@@ -42,7 +47,7 @@ afterEach(() => {
 });
 
 describe("AskPromptBox on a phone", () => {
-  it("keeps one toolbar row: the mode toggle stays, the filters and settings open in an options tray", () => {
+  it("keeps one toolbar row: the mode toggle stays, the citation/filter controls open in an options tray", () => {
     phoneScreen(true);
     box();
     expect(screen.getByRole("button", { name: "Quick" })).toBeInTheDocument();
@@ -52,15 +57,23 @@ describe("AskPromptBox on a phone", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Options" }));
     expect(screen.getByRole("button", { name: "Options" })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("Any year");
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
+    expect(screen.getByTestId("ask-scholar-settings-btn")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("ask-scholar-settings-btn"));
+    expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("Any year");
+    expect(screen.getByTestId("scholar-source-filter")).toBeInTheDocument();
   });
 
-  it("shows everything in one row on a wider screen, with no options button", () => {
+  it("shows mode toggle, citation, and filter controls in one row on a wider screen, with year & sources inside the filter menu", () => {
     phoneScreen(false);
     box();
     expect(screen.queryByRole("button", { name: "Options" })).toBeNull();
-    expect(screen.getByTestId("scholar-year-filter")).toBeInTheDocument();
+    expect(screen.queryByTestId("scholar-year-filter")).toBeNull();
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("ask-scholar-settings-btn"));
+    expect(screen.getByTestId("scholar-year-filter")).toBeInTheDocument();
+    expect(screen.getByTestId("scholar-source-filter")).toBeInTheDocument();
   });
 });

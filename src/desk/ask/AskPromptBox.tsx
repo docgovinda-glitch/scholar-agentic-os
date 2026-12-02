@@ -208,22 +208,21 @@ export function AskPromptBox({
 
       {phone && optionsOpen && (
         <div id="ask-composer-options" className="mt-2 flex flex-wrap items-center gap-1 border-t border-neutral-100 pt-2 dark:border-white/10">
-          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" />}
           {children}
         </div>
       )}
 
       <div className={`mt-2 flex items-center gap-1 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
         <PromptBarActionMenu onAttachFiles={onAttachFiles} />
-        {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part={phone ? "mode" : "all"} />}
-        {phone && (hasFilters || children) && (
+        {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
+        {phone && Boolean(children) && (
           <button
             type="button"
             onClick={() => setOptionsOpen((v) => !v)}
             aria-expanded={optionsOpen}
             aria-controls="ask-composer-options"
             aria-label="Options"
-            title="Year, sources, citation style and settings"
+            title="Citation style, filters and AI model"
             className={`relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
               optionsOpen ? "bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10"
             }`}
