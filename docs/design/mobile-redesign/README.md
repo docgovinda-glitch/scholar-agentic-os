@@ -1,5 +1,7 @@
 # Mobile Interface Assessment & Proposal
 
+**Status: implemented on phones** (except the items noted at the end). See **Implementation** below.
+
 **Scope:** landing/home page, new chat (Ask Scholar conversation), and new-project (format picker) at a phone viewport (< 768px, per `classifyViewport` in `src/hooks/useDeviceClass.ts`).
 
 **Visual mockups:** open [`index.html`](./index.html) — current vs. proposed frames for each screen, with annotated reasoning. Open it in a browser at any width; the phone frames are fixed 390pt-class mockups.
@@ -75,7 +77,23 @@
 
 ---
 
-## Shared mobile rules (applied across all three screens)
+## Implementation status
+
+| Proposal item | State |
+|---|---|
+| Home: greeting H1 replaces the third "Ask Scholar" brand repetition | ✅ `What will you research today?` (`ProjectListScreen.tsx`, phone branch) |
+| Home: hero composer in the reading zone | ✅ `main-prompt-bar-wrapper` moved inside the Ask section; the pinned bottom bar is now desktop-only |
+| Home: one creation path (New Project pill opens the compact picker) | ✅ Workspaces dropdown removed (state, outside-click effect, `handleMobileTilePick`) |
+| Home: action starters instead of FAQ chips for signed-in users | ✅ signed-out visitors keep the FAQ chips |
+| Picker: compact rows, tap-select + enabled `Create <format> →` bar, ✕/title header, ⓘ bottom sheet | ✅ `OutputTypePicker.tsx` phone branch (`useIsPhoneSheet`); desktop keeps the card grid |
+| Picker: details on demand, spec lists off the cards | ✅ bottom sheet with guidance + specs; rows show a one-line summary |
+| Chat: thread identity in the header | ✅ latest user question shown under the Ask Scholar title on phones |
+| Chat: collapsed one-line activity, two-row composer, sources attached to the answer | ✅ already shipped upstream (`mobile-ask-progress` + Details, `AskPromptBox` phone options tray, `SourcesPanel` per message) |
+| Bottom tab bar (Home/Projects/Vault/Settings) | ⏸ deliberately not added — the drawer is the product's chosen phone navigation (tests assert "no bottom bar") |
+
+**Verification:** `npm run typecheck`, `npm run lint`, and the full `vitest run` suite (4,291 tests) pass. New coverage: `OutputTypePickerPhone.test.tsx`; `MobileHome.test.tsx` updated for the greeting + New Project path.
+
+---
 
 1. **One primary action per screen** — a single neutral-900 filled element (send / create / FAB).
 2. **One AI/connection indicator per screen**; transient notices auto-dismiss.

@@ -50,21 +50,27 @@ describe("phone home: Ask Scholar first", () => {
     device.isMobile = true;
   });
 
-  it("puts Ask Scholar, with the AI in use and the question box, with accessible academic workspaces", async () => {
+  it("puts the greeting, the AI in use, the hero question box, and a 1-tap New Project path on the home", async () => {
+    // jsdom has no matchMedia: stand one in for the phone-width query so the
+    // format picker renders its compact phone rows.
+    window.matchMedia = vi.fn(
+      (query: string) => ({ matches: true, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList
+    );
     renderHome();
     const ask = screen.getByRole("region", { name: "Ask Scholar" });
-    // The question box is pinned to the bottom of the screen, outside the Ask region.
+    // The hero question box sits in the reading zone inside the Ask region.
     const promptBar = screen.getByTestId("main-prompt-bar-wrapper");
     expect(within(promptBar).getByRole("textbox", { name: /Research instructions/i })).toBeInTheDocument();
     expect(await within(ask).findByTestId("mobile-ai-status")).toHaveTextContent("Google Gemini");
 
-    const workspacesBtn = screen.getByRole("button", { name: "Academic Workspaces" });
-    expect(workspacesBtn).toBeInTheDocument();
-    fireEvent.click(workspacesBtn);
+    const newProjectBtn = screen.getByTestId("mobile-new-project");
+    expect(newProjectBtn).toBeInTheDocument();
+    fireEvent.click(newProjectBtn);
 
-    const menu = screen.getByRole("menu", { name: "Workspaces" });
-    expect(within(menu).getByRole("menuitem", { name: /Coursework & Essays/ })).toBeInTheDocument();
-    expect(within(menu).getByRole("menuitem", { name: /Journal Article/ })).toBeInTheDocument();
+    const picker = await screen.findByTestId("phone-format-picker");
+    expect(within(picker).getByRole("radio", { name: /Coursework & Essays/ })).toBeInTheDocument();
+    expect(within(picker).getByRole("radio", { name: /Journal Article/ })).toBeInTheDocument();
+    delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
   it("has no bottom bar and exposes Vault, AI Access, and Chats/Projects inside the mobile sidebar drawer", async () => {
@@ -282,7 +288,7 @@ describe("phone Projects tab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     fireEvent.click(within(screen.getByTestId("scholar-sidebar")).getByRole("tab", { name: "Chats" }));
-    expect(await screen.findByRole("heading", { name: "Ask Scholar" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "What will you research today?" })).toBeInTheDocument();
   });
 
   it("opens the Ask home directly from its own address and syncs the sidebar tab to Chats", () => {
