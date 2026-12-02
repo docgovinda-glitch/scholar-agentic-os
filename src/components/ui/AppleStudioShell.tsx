@@ -312,16 +312,15 @@ export function AppleStudioHeader({
             onClick={onToggleInspector}
             data-testid="inspector-toggle"
             aria-pressed={inspectorOpen}
-            aria-label={inspectorOpen ? "Hide Inspector Drawer" : "Show Inspector Drawer"}
-            title={inspectorOpen ? "Hide Inspector" : "Toggle Inspector Drawer"}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-medium border transition-all duration-200 ease-out shrink-0 cursor-pointer ${
+            aria-label={inspectorOpen ? "Close sidebar" : "Open sidebar"}
+            title={inspectorOpen ? "Close sidebar" : "Open sidebar"}
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors shrink-0 cursor-pointer ${
               inspectorOpen
                 ? "bg-accent/15 text-primary border-accent/50"
                 : "bg-surface text-secondary hover:text-primary border-border/70 hover:bg-surface-hover"
             }`}
           >
-            <PanelRight className="w-3.5 h-3.5" />
-            <span className="hidden md:inline text-xs font-semibold">Inspector</span>
+            <PanelRight className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
 

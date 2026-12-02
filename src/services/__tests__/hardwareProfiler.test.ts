@@ -37,15 +37,21 @@ describe("recommendLocalModel", () => {
   });
 
   it("recommends a 3B-4B class for 8 GB", () => {
-    expect(recommendLocalModel(profile({ ramGb: 8 })).sizeClass).toBe("3B–4B quantized");
+    const rec = recommendLocalModel(profile({ ramGb: 8 }));
+    expect(rec.sizeClass).toBe("3B–4B quantized");
+    expect(rec.suggestedModels.map((m) => m.command)).toContain("ollama pull qwen2.5:3b");
   });
 
   it("recommends a 7B-8B class for 16 GB", () => {
-    expect(recommendLocalModel(profile({ ramGb: 16 })).sizeClass).toBe("7B–8B quantized");
+    const rec = recommendLocalModel(profile({ ramGb: 16 }));
+    expect(rec.sizeClass).toBe("7B–8B quantized");
+    expect(rec.suggestedModels.map((m) => m.command)).toContain("ollama pull qwen2.5:7b");
   });
 
   it("recommends a 13B+ class for 32 GB", () => {
-    expect(recommendLocalModel(profile({ ramGb: 32 })).sizeClass).toBe("13B+ quantized");
+    const rec = recommendLocalModel(profile({ ramGb: 32 }));
+    expect(rec.sizeClass).toBe("13B+ quantized");
+    expect(rec.suggestedModels.map((m) => m.command)).toContain("ollama pull qwen2.5:14b");
   });
 
   it("never claims a specific speed — reasoning only describes headroom, not tokens/sec", () => {

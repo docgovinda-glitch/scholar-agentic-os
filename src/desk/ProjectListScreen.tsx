@@ -2220,37 +2220,6 @@ export default function ProjectListScreen({
     handleCreate(tile.id);
   };
 
-  const renderAiModelPill = (testId?: string, compact = false) => {
-    if (!userEmail) return null;
-    return (
-      <button
-        type="button"
-        onClick={() => {
-          if (onOpenAiAccess) onOpenAiAccess();
-          else setActiveView("ai-access");
-        }}
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full font-medium transition-colors border cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] ${
-          compact ? "px-2 py-0.5 text-[11px]" : "min-h-8 px-2.5 py-1 text-xs"
-        } ${
-          aiStatus?.connected
-            ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20"
-            : "border-neutral-200 dark:border-white/10 bg-neutral-100/80 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-white/10"
-        }`}
-        title="AI Access • Click to configure"
-        aria-label={`${aiPillLabel}, AI status`}
-        data-testid={testId}
-      >
-        <span
-          aria-hidden="true"
-          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-            aiStatus?.connected ? "bg-emerald-500 animate-pulse" : "bg-neutral-400"
-          }`}
-        />
-        <span className="truncate max-w-[120px]">{aiPillLabel}</span>
-      </button>
-    );
-  };
-
   const mainPromptForm = (
     <AskPromptBox
       className="pointer-events-auto"
@@ -2482,7 +2451,6 @@ export default function ProjectListScreen({
           </>
         }
         showProjects={Boolean(userEmail && projects && projects.length > 0)}
-        projectsHeaderAction={renderAiModelPill("projects-ai-pill", true)}
         projects={isMounted ? recentProjectsList.map((p) => ({ ...p, type: p.outputTypeId === "OT-22" ? "presentation" as const : "document" as const, isPinned: pinnedRecentIds.includes(p.id) })) : []}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
@@ -2600,6 +2568,20 @@ export default function ProjectListScreen({
               >
                 {theme === "dark" ? <Sun className="w-5 h-5 text-amber-400" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
               </button>
+            )}
+
+            {userEmail && !isPhone && activeView === "projects" && !isAiSidebarOpen && (
+              <AiModelSwitcher
+                workspace="ask-scholar"
+                direction="down"
+                testId="projects-ai-pill"
+                fallbackLabel={aiPillLabel}
+                connectedOverride={Boolean(aiStatus?.connected)}
+                onOpenAiAccess={() => {
+                  if (onOpenAiAccess) onOpenAiAccess();
+                  else setActiveView("ai-access");
+                }}
+              />
             )}
 
             {/* AI Assistant Toggle Button. On a phone it only appears once a chat exists: before that the whole screen is Ask Scholar, so the button had nothing to open. */}
@@ -3163,103 +3145,8 @@ export default function ProjectListScreen({
 
               {/* Chat Canvas (flex-1 overflow-y-auto) */}
               <div ref={chatCanvasRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-sm scholar-scrollbar">
-                {/* On Landing page before chatting begins: render the 4 deliverable cards in full glory */}
-                {isLandingPage && !hasStartedChatting && (
-                  <div className="w-full max-w-5xl mx-auto my-auto py-4 flex flex-col items-center justify-center animate-in fade-in duration-200">
-                    {/* Heading */}
-                    <div className="text-center mb-6 flex flex-col items-center">
-                      <h1 className="text-2xl sm:text-[28px] font-semibold text-neutral-900 dark:text-white tracking-tight leading-tight">
-                        Where will your research begin?
-                      </h1>
-                    </div>
-
-                    {/* 3 workspace cards, centred, one column on phones */}
-                    <div className="w-full hidden sm:block">
-                      <div className="grid w-full max-w-5xl mx-auto gap-5 grid-cols-1 md:grid-cols-3">
-                        {FORMAT_TILES.map((tile) => {
-                          const isBootingThis = creatingFormatId === tile.id;
-                          const isOtherBooting = creating && !isBootingThis;
-                          const tileTheme = getFormatTileTheme(tile.id);
-                          return (
-                            <button
-                              key={tile.id}
-                              type="button"
-                              onClick={() => {
-                                if (creating) return;
-                                if (!userEmail) {
-                                  openAuth("signin", `Sign in to boot your ${tile.label} workspace.`, tile.id);
-                                  return;
-                                }
-                                handleCreate(tile.id);
-                              }}
-                              disabled={isOtherBooting}
-                              className={`group bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 ${tileTheme.hoverBorder} rounded-2xl p-5 transition-all duration-200 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] h-auto text-left relative ${isOtherBooting
-                                ? "opacity-50 cursor-not-allowed"
-                                : isBootingThis
-                                  ? "ring-2 ring-neutral-400 dark:ring-white/20 cursor-wait"
-                                  : ""
-                                }`}
-                            >
-                              {/* Top Row: Clean Category Icon Container & Hover Affordance */}
-                              <div className="flex items-center justify-between w-full">
-                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs ${tileTheme.badgeBg}`}>
-                                  {isBootingThis ? (
-                                    <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                                  ) : (
-                                    <FormatIcon id={tile.id} className="w-4 h-4" />
-                                  )}
-                                </div>
-                                <span
-                                  aria-hidden="true"
-                                  className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 dark:text-neutral-500 group-hover:text-neutral-900 dark:group-hover:text-white group-hover:bg-neutral-100 dark:group-hover:bg-white/10 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200"
-                                >
-                                  <ArrowRight className="w-3.5 h-3.5" />
-                                </span>
-                              </div>
-
-                              {/* Middle Content: Title & Actionable Workflow Guidance */}
-                              <div className="mt-4 mb-2 flex-1 flex flex-col justify-start">
-                                <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white group-hover:text-neutral-700 dark:group-hover:text-neutral-200 transition-colors leading-snug">
-                                  {tile.label}
-                                </h2>
-                                <p className="text-[12.5px] leading-relaxed font-normal text-neutral-600 dark:text-neutral-400 mt-2">
-                                  {tile.guidance}
-                                </p>
-                              </div>
-
-                              {/* Bottom Row: Divider & Actionable Deliverables Spec */}
-                              {/* One spec per line: wrapped "a · b · c" stranded dots at line ends and put the dividers at different heights. */}
-                              <ul className="pt-3.5 mt-2 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-xs sm:text-[11.5px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
-                                {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
-                                  <li key={idx} className="font-medium">{part}</li>
-                                ))}
-                              </ul>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Clean Mobile Landing View: Clean Workspace selector pill */}
-                    <div className="w-full sm:hidden flex flex-col items-center gap-3 py-2 px-2 text-center">
-                      <p className="text-xs text-neutral-600 dark:text-neutral-400 max-w-xs leading-relaxed">
-                        Ask any academic question or paste a topic. Every response is grounded in authentic scholarly sources.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setIsMobileWorkspaceMenuOpen(true)}
-                        className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-xs font-semibold text-neutral-800 dark:text-neutral-200 shadow-2xs active:scale-95 transition-all"
-                      >
-                        <FolderOpen className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />
-                        <span>Academic workspaces</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Chat Canvas (when hasStartedChatting or in non-landing view): 4 cards are COMPLETELY HIDDEN! */}
-                {(!isLandingPage || hasStartedChatting) && (
-                  <div className={isLandingPage ? "w-full max-w-3xl mx-auto space-y-5 py-2" : "space-y-4"}>
+                {/* Chat Canvas: workspace cards belong on Home/Projects, never in Chat */}
+                <div className={isLandingPage ? "w-full max-w-3xl mx-auto space-y-5 py-2" : "space-y-4"}>
                     {guideMessages.map((msg) => (
                       <div
                         key={msg.id}
@@ -3723,8 +3610,7 @@ export default function ProjectListScreen({
                         )}
                       </div>
                     )}
-                  </div>
-                )}
+                </div>
                 {showJumpToLatest && hasStartedChatting && (
                   <div className="sticky bottom-2 h-0 flex justify-center pointer-events-none">
                     <button
@@ -3741,8 +3627,8 @@ export default function ProjectListScreen({
               </div>
 
               {/* Pinned Floating Input Component (Module 3.4) */}
-              <div className="px-3 pt-2 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white dark:bg-ink-800 shrink-0">
-                <div className={isLandingPage ? "w-full max-w-3xl mx-auto" : "w-full"}>
+              <div className="px-3 pt-2 sm:px-6 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white dark:bg-ink-800 shrink-0">
+                <div className="w-full">
                   {/* A notice appears only when something needs attention; a healthy connection is silent. */}
                   {!isOnline ? (
                     <p role="status" className="mb-2 flex items-center gap-1.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400">

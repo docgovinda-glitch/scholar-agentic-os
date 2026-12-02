@@ -64,7 +64,7 @@ vi.mock("../../../services/hardwareProfiler", () => ({
   detectHardwareProfile: vi.fn(async () => null),
   saveHardwareProfile: vi.fn(async () => {}),
   saveManualHardwareProfile: vi.fn(async () => {}),
-  recommendLocalModel: vi.fn(() => ({ sizeClass: "unknown", reasoning: "", warnings: [] })),
+  recommendLocalModel: vi.fn(() => ({ sizeClass: "unknown", reasoning: "", warnings: [], suggestedModels: [] })),
 }));
 
 import AiAccessPage from "../AiAccessPage";
@@ -192,6 +192,46 @@ describe("Manual hardware entry", () => {
     expect(await screen.findByText(/Saved\./)).toBeInTheDocument();
     // Reloads via loadHardwareProfile so the summary card reflects the save immediately.
     expect(hardwareModule.loadHardwareProfile).toHaveBeenCalled();
+  });
+
+  it("supports quick RAM preset buttons and shows suggested pull commands with Install Ollama when no runtime is detected", async () => {
+    const hardwareModule = await import("../../../services/hardwareProfiler");
+    vi.mocked(hardwareModule.loadHardwareProfile).mockResolvedValueOnce({
+      os: "macOS",
+      cpuCores: 8,
+      architecture: "arm64",
+      ramGb: 16,
+      gpuInfo: null,
+      vramGb: null,
+      storageFreeGb: 100,
+      detectedRuntimes: [],
+      detectionMethod: "manual",
+      detectedAt: "2026-01-01T00:00:00Z",
+    });
+    vi.mocked(hardwareModule.recommendLocalModel).mockReturnValueOnce({
+      sizeClass: "7B–8B quantized",
+      reasoning: "16 GB reported RAM gives a good balance.",
+      warnings: ["No local AI runtime detected — install one (e.g. Ollama) before a local model can run at all."],
+      suggestedModels: [
+        { id: "qwen2.5:7b", label: "Qwen 2.5 7B", sizeHint: "~4.7 GB disk", command: "ollama pull qwen2.5:7b" },
+      ],
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Local Model Runners/i }));
+
+    expect(await screen.findByText("ollama pull qwen2.5:7b")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Install Ollama/i })).toHaveAttribute("href", "https://ollama.com/download");
+
+    fireEvent.click(screen.getByRole("button", { name: "24 GB" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save my hardware" }));
+
+    await waitFor(() =>
+      expect(hardwareModule.saveManualHardwareProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ ramGb: 24 })
+      )
+    );
   });
 });
 

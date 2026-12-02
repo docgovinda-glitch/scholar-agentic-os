@@ -262,8 +262,6 @@ function ResearchWorkspaceInner({
           aiWorkspace="journal"
           autosaveStatus={currentMode === "studio" ? studioSaveStatus : "saved"}
           projectVersion={autosaveVersion}
-          zenMode={isZenMode}
-          onToggleZenMode={() => setIsZenMode((z) => !z)}
           inspectorOpen={contextPanelOpen}
           onToggleInspector={() => setContextPanelOpen((o) => !o)}
           rightActions={

@@ -115,10 +115,18 @@ export async function detectHardwareProfile(): Promise<HardwareProfile> {
   };
 }
 
+export interface SuggestedLocalModel {
+  id: string;
+  label: string;
+  sizeHint: string;
+  command: string;
+}
+
 export interface ModelRecommendation {
   sizeClass: string;
   reasoning: string;
   warnings: string[];
+  suggestedModels: SuggestedLocalModel[];
 }
 
 /**
@@ -140,6 +148,7 @@ export function recommendLocalModel(profile: HardwareProfile): ModelRecommendati
       sizeClass: "unknown",
       reasoning: "This browser does not report RAM, so no size recommendation can be made. Free/BYOK cloud providers work regardless of local hardware.",
       warnings,
+      suggestedModels: [],
     };
   }
 
@@ -148,13 +157,17 @@ export function recommendLocalModel(profile: HardwareProfile): ModelRecommendati
   // the browser itself. These are class boundaries, not a promise.
   if (ram <= 4) {
     warnings.push("4 GB or less reported — even small local models are likely to struggle. Free cloud providers are a better fit on this device.");
-    return { sizeClass: "cloud-recommended", reasoning: "Reported memory is low enough that local inference is unlikely to be practical.", warnings };
+    return { sizeClass: "cloud-recommended", reasoning: "Reported memory is low enough that local inference is unlikely to be practical.", warnings, suggestedModels: [] };
   }
   if (ram <= 8) {
     return {
       sizeClass: "3B–4B quantized",
       reasoning: `${ram} GB reported RAM leaves modest headroom after the OS and browser — a 3B–4B class quantized model is the safer fit.`,
       warnings,
+      suggestedModels: [
+        { id: "qwen2.5:3b", label: "Qwen 2.5 3B", sizeHint: "~2.0 GB disk", command: "ollama pull qwen2.5:3b" },
+        { id: "llama3.2:3b", label: "Llama 3.2 3B", sizeHint: "~2.0 GB disk", command: "ollama pull llama3.2:3b" },
+      ],
     };
   }
   if (ram <= 16) {
@@ -162,12 +175,20 @@ export function recommendLocalModel(profile: HardwareProfile): ModelRecommendati
       sizeClass: "7B–8B quantized",
       reasoning: `${ram} GB reported RAM gives a good balance for a 7B–8B class quantized model between capability and headroom.`,
       warnings,
+      suggestedModels: [
+        { id: "qwen2.5:7b", label: "Qwen 2.5 7B", sizeHint: "~4.7 GB disk", command: "ollama pull qwen2.5:7b" },
+        { id: "llama3.1:8b", label: "Llama 3.1 8B", sizeHint: "~4.9 GB disk", command: "ollama pull llama3.1:8b" },
+      ],
     };
   }
   return {
     sizeClass: "13B+ quantized",
     reasoning: `${ram} GB reported RAM comfortably supports a 13B-class quantized model, or larger depending on available disk.`,
     warnings,
+    suggestedModels: [
+      { id: "qwen2.5:14b", label: "Qwen 2.5 14B", sizeHint: "~9.0 GB disk", command: "ollama pull qwen2.5:14b" },
+      { id: "gemma3:12b", label: "Gemma 3 12B", sizeHint: "~8.1 GB disk", command: "ollama pull gemma3:12b" },
+    ],
   };
 }
 

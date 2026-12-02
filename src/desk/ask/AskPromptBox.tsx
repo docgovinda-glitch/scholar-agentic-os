@@ -136,7 +136,7 @@ export function AskPromptBox({
         setDragging(false);
         if (e.dataTransfer.files?.length) onAttachFiles(Array.from(e.dataTransfer.files));
       }}
-      className={`relative flex w-full flex-col rounded-3xl border bg-white p-3 shadow-sm transition-all duration-200 dark:bg-ink-750 focus-within:shadow-md ${
+      className={`relative flex w-full flex-col rounded-2xl border bg-white px-4 pt-3.5 pb-2.5 shadow-sm transition-all duration-200 dark:bg-ink-750 focus-within:shadow-md ${
         dragging
           ? "border-[color:var(--research)] bg-[color:var(--research-subtle)]/30 ring-2 ring-[color:var(--research-border)]"
           : "border-neutral-200/90 focus-within:border-neutral-300 dark:border-white/10 dark:focus-within:border-white/20"
@@ -212,27 +212,29 @@ export function AskPromptBox({
         </div>
       )}
 
-      <div className={`mt-2 flex items-center gap-1 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
-        <PromptBarActionMenu onAttachFiles={onAttachFiles} />
-        {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
-        {phone && Boolean(children) && (
-          <button
-            type="button"
-            onClick={() => setOptionsOpen((v) => !v)}
-            aria-expanded={optionsOpen}
-            aria-controls="ask-composer-options"
-            aria-label="Options"
-            title="Citation style, filters and AI model"
-            className={`relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
-              optionsOpen ? "bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10"
-            }`}
-          >
-            <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-            {filtersActive && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[color:var(--research)]" aria-hidden="true" />}
-          </button>
-        )}
+      <div className={`mt-2.5 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-white/5 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <PromptBarActionMenu onAttachFiles={onAttachFiles} />
+          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
+          {phone && Boolean(children) && (
+            <button
+              type="button"
+              onClick={() => setOptionsOpen((v) => !v)}
+              aria-expanded={optionsOpen}
+              aria-controls="ask-composer-options"
+              aria-label="Options"
+              title="Citation style, filters and AI model"
+              className={`relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
+                optionsOpen ? "bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10"
+              }`}
+            >
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              {filtersActive && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[color:var(--research)]" aria-hidden="true" />}
+            </button>
+          )}
+        </div>
 
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           {!phone && children}
           <div className="relative group shrink-0">
             {stopping ? (

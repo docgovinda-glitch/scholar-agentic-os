@@ -1,4 +1,4 @@
-import { ChevronRight, Globe, Search } from "lucide-react";
+import { Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isUndersizedForProse } from "../../platform/router/taskAffinity";
 import { routeDecision } from "./aiAccessApi";
@@ -652,6 +652,7 @@ function ProvidersSection({
   // Hardware Profiler for Local Runners
   const [hardware, setHardware] = useState<HardwareProfile | null>(null);
   const [detecting, setDetecting] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState<string | null>(null);
   const [localDetected, setLocalDetected] = useState<{ runnerId: string; name: string; modelCount: number } | null>(null);
 
   useEffect(() => {
@@ -901,15 +902,87 @@ function ProvidersSection({
                                     </p>
                                     {(() => {
                                       const rec = recommendLocalModel(hardware);
+                                      const models = rec.suggestedModels ?? [];
                                       return (
-                                        <div className="rounded-[var(--radius-sm)] bg-[color:var(--surface-canvas)] p-3 text-xs text-[color:var(--text-secondary)]">
-                                          <p className="font-medium text-[color:var(--text-primary)]">Recommended: {rec.sizeClass}</p>
-                                          <p className="mt-1">{rec.reasoning}</p>
+                                        <div className="rounded-[var(--radius-sm)] bg-[color:var(--surface-canvas)] p-3 text-xs text-[color:var(--text-secondary)] space-y-2.5">
+                                          <div>
+                                            <p className="font-medium text-[color:var(--text-primary)]">Recommended: {rec.sizeClass}</p>
+                                            <p className="mt-1">{rec.reasoning}</p>
+                                          </div>
+
+                                          {models.length > 0 && (
+                                            <div className="space-y-1.5 pt-1 border-t border-[color:var(--border-subtle)]">
+                                              <p className="text-[11px] font-medium text-[color:var(--text-muted)]">
+                                                Ready-to-run models for your RAM:
+                                              </p>
+                                              {models.map((m) => (
+                                                <div
+                                                  key={m.id}
+                                                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] px-2.5 py-1.5"
+                                                >
+                                                  <div className="min-w-0">
+                                                    <span className="font-medium text-[color:var(--text-primary)]">{m.label}</span>
+                                                    <span className="ml-1.5 text-[11px] text-[color:var(--text-muted)]">({m.sizeHint})</span>
+                                                  </div>
+                                                  <div className="flex items-center gap-1.5">
+                                                    <code className="rounded bg-[color:var(--surface-inset)] px-1.5 py-0.5 font-mono text-[11px] text-[color:var(--text-primary)]">
+                                                      {m.command}
+                                                    </code>
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => {
+                                                        void navigator.clipboard?.writeText(m.command);
+                                                        setCopiedCmd(m.command);
+                                                        setTimeout(() => setCopiedCmd((prev) => (prev === m.command ? null : prev)), 2000);
+                                                      }}
+                                                      aria-label={`Copy ${m.command}`}
+                                                      className="inline-flex items-center gap-1 rounded border border-[color:var(--border-subtle)] px-2 py-0.5 text-[11px] font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+                                                    >
+                                                      {copiedCmd === m.command ? (
+                                                        <>
+                                                          <Check className="h-3 w-3 text-[color:var(--state-success)]" aria-hidden="true" />
+                                                          <span>Copied</span>
+                                                        </>
+                                                      ) : (
+                                                        <>
+                                                          <Copy className="h-3 w-3" aria-hidden="true" />
+                                                          <span>Copy</span>
+                                                        </>
+                                                      )}
+                                                    </button>
+                                                  </div>
+                                                </div>
+                                              ))}
+                                            </div>
+                                          )}
+
                                           {rec.warnings.map((w, i) => (
-                                            <p key={i} className="mt-1 text-[color:var(--state-warning)]">
+                                            <p key={i} className="text-[color:var(--state-warning)]">
                                               {w}
                                             </p>
                                           ))}
+
+                                          {hardware.detectedRuntimes.length === 0 && (
+                                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                                              <a
+                                                href="https://ollama.com/download"
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[color:var(--accent-solid)] px-2.5 py-1 text-[11px] font-medium text-[color:var(--text-inverse)] hover:bg-[color:var(--accent-hover)]"
+                                              >
+                                                <span>Install Ollama</span>
+                                                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                                              </a>
+                                              <button
+                                                type="button"
+                                                onClick={() => void detect()}
+                                                disabled={detecting}
+                                                className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-[11px] font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-60 cursor-pointer"
+                                              >
+                                                {detecting ? "Checking…" : "Re-check"}
+                                              </button>
+                                            </div>
+                                          )}
                                         </div>
                                       );
                                     })()}
@@ -1177,28 +1250,6 @@ function PreferencesSection({
         {access.settings.preferences[CONFIDENTIAL_PREF] === "true" && (
           <ConfidentialExclusions connectedIds={connected.map((p) => p.id)} preferences={access.settings.preferences} />
         )}
-      </section>
-
-      {/* 4. Live Web & Scholarly Search Grounding Section */}
-      <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">
-              <Globe className="inline-block w-3.5 h-3.5 mr-1 align-[-2px]" aria-hidden="true" />Live Web Search Grounding
-            </h3>
-            <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
-              Answers in Ask Scholar are based on the latest search results.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-sky-600 dark:text-sky-400 border border-sky-300 dark:border-sky-800/60 px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/40">
-            Always on
-          </span>
-        </div>
-
-        <p className="text-xs text-[color:var(--text-secondary)] leading-relaxed" data-testid="live-grounding-always-on">
-          Always on for Ask Scholar and the workspace chats: each answer starts from a fresh search of OpenAlex, Crossref and the web, and
-          lists the sources it used. Drafting and other structured AI steps use your own sources instead.
-        </p>
       </section>
     </div>
   );
