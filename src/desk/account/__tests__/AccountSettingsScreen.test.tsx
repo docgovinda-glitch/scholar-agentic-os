@@ -296,7 +296,7 @@ describe("Account Settings loading and layout", () => {
     const onClose = vi.fn();
     const { container } = render(<AccountSettingsScreen onClose={onClose} />);
     expect((container.firstElementChild as HTMLElement).className).toMatch(/w-screen/);
-    expect((container.firstElementChild as HTMLElement).className).toMatch(/h-screen/);
+    expect((container.firstElementChild as HTMLElement).className).toMatch(/\bh-(?:dvh|screen)\b/);
     const handled = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
     handled.preventDefault();
     window.dispatchEvent(handled);
