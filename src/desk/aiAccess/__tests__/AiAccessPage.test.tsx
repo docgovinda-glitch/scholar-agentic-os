@@ -94,32 +94,68 @@ describe("AI Access navigation", () => {
     expect(screen.queryByRole("button", { name: "Pro / BYOK" })).not.toBeInTheDocument();
   });
 
-  it("lists every local runner in the catalogue under Providers", async () => {
+  it("shows the 4 Quick-Start Free Cloud providers and 3 collapsed More Providers categories", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Local Runners" }));
 
-    for (const runner of LOCAL_RUNNERS) {
-      expect(await screen.findByText(runner.name)).toBeInTheDocument();
-    }
+    // Removed redundant filter tabs
+    expect(screen.queryByRole("button", { name: "Local Runners" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cloud Providers" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Free to start" })).not.toBeInTheDocument();
+
+    // Quick-Start Free Cloud 4 providers + subtitles
+    expect(await screen.findByText("Google Gemini")).toBeInTheDocument();
+    expect(screen.getByText("Highest free quota • ~1,500 req/day & 1M context")).toBeInTheDocument();
+    expect(screen.getByText("Groq")).toBeInTheDocument();
+    expect(screen.getByText("200K free tokens/day • Ultra-fast LPU inference")).toBeInTheDocument();
+    expect(screen.getByText("Cloudflare Workers AI")).toBeInTheDocument();
+    expect(screen.getByText("10,000 free Neurons/day • Open models")).toBeInTheDocument();
+    expect(screen.getByText("OpenRouter")).toBeInTheDocument();
+    expect(screen.getByText("25+ :free models • 1 key for all")).toBeInTheDocument();
+
+    // Collapsed More Providers rows
+    const moreFreeBtn = screen.getByRole("button", { name: /More Free Prototyping Tiers/i });
+    const paidCloudBtn = screen.getByRole("button", { name: /High-Throughput Paid Cloud/i });
+    const localRunnersBtn = screen.getByRole("button", { name: /Local Model Runners/i });
+    expect(moreFreeBtn).toHaveAttribute("aria-expanded", "false");
+    expect(paidCloudBtn).toHaveAttribute("aria-expanded", "false");
+    expect(localRunnersBtn).toHaveAttribute("aria-expanded", "false");
+
+    // Expanding More Free Prototyping Tiers reveals its 3 providers
+    fireEvent.click(moreFreeBtn);
+    expect(moreFreeBtn).toHaveAttribute("aria-expanded", "true");
+    expect(await screen.findByText("Hugging Face")).toBeInTheDocument();
+    expect(screen.getByText("NVIDIA NIM")).toBeInTheDocument();
+    expect(screen.getByText("Qwen (Alibaba)")).toBeInTheDocument();
+
+    // Expanding Local Model Runners reveals the 3 local runners
+    fireEvent.click(localRunnersBtn);
+    expect(await screen.findByText("Ollama")).toBeInTheDocument();
+    expect(screen.getByText("LM Studio")).toBeInTheDocument();
+    expect(screen.getByText("llama.cpp server")).toBeInTheDocument();
     expect(LOCAL_RUNNERS.length).toBeGreaterThanOrEqual(8);
   });
 
-  it("offers at least 25 providers with a free tier or trial credit under Providers", async () => {
+  it("offers at least 25 providers with a free tier or trial credit in the catalog and renders the 22-provider search", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
 
     // Providers that dropped their free trial (Together, DeepInfra, Chutes, Moonshot, Nebius) are listed as paid, not counted here.
     expect(freeProviders().length).toBeGreaterThanOrEqual(25);
-    await waitFor(() => expect(screen.getByPlaceholderText(/Search \d+ providers/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByPlaceholderText("Search 22 high-token providers...")).toBeInTheDocument());
   });
 
-  it("lists cloud providers under Providers, including free-tier and pro", async () => {
+  it("filters across all 22 providers via search, auto-expanding matching categories and hiding empty ones", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
-    expect(await screen.findByText("OpenAI")).toBeInTheDocument();
-    expect(await screen.findByText("Google Gemini")).toBeInTheDocument();
+
     expect(CLOUD_PROVIDERS.length).toBeGreaterThanOrEqual(35);
+    const search = await screen.findByPlaceholderText("Search 22 high-token providers...");
+    fireEvent.change(search, { target: { value: "OpenAI" } });
+
+    expect(await screen.findByText("OpenAI")).toBeInTheDocument();
+    expect(screen.queryByText("Google Gemini")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Local Model Runners/i })).not.toBeInTheDocument();
   });
 });
 
@@ -127,7 +163,7 @@ describe("Manual hardware entry", () => {
   it("is always available, independent of whether auto-detection found anything", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Local Runners" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Local Model Runners/i }));
 
     expect(await screen.findByText("Not detected yet.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Enter your hardware manually" })).toBeInTheDocument();
@@ -138,7 +174,7 @@ describe("Manual hardware entry", () => {
     const hardwareModule = await import("../../../services/hardwareProfiler");
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Local Runners" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Local Model Runners/i }));
 
     fireEvent.change(screen.getByLabelText("RAM (GB)"), { target: { value: "32" } });
     const save = screen.getByRole("button", { name: "Save my hardware" });
@@ -160,7 +196,7 @@ describe("Local runner configuration", () => {
   it("keeps the free-text model field behind an Advanced toggle before anything is detected, matching the cloud dropdown's opt-in framing", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Local Runners" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Local Model Runners/i }));
     fireEvent.click(await screen.findByText("Ollama"));
 
     expect(await screen.findByText(/Detect models first, or check Advanced/i)).toBeInTheDocument();
@@ -175,7 +211,7 @@ describe("Local runner configuration", () => {
   it("shows the Ollama origin setup command upfront in Step 2 before testing connection", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Local Runners" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Local Model Runners/i }));
     fireEvent.click(await screen.findByText("Ollama"));
 
     expect(await screen.findByRole("button", { name: /Copy Command/i })).toBeInTheDocument();
@@ -185,16 +221,30 @@ describe("Local runner configuration", () => {
 });
 
 describe("Per-provider configuration", () => {
-  it("opens a configuration surface for the chosen provider, naming that provider — not a shared generic form", async () => {
+  it("expands a provider inline in place (without a slide-over dialog), switches focus cleanly, and collapses via Done", async () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
     fireEvent.click(await screen.findByText("Groq"));
 
-    // Provider-specific: its own steps, its own key page, its own name.
+    // No slide-over dialog
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("expanded-provider-groq")).toBeInTheDocument();
+
+    // Provider-specific: its own steps, its own key page, its own name, and Privacy & advanced accordion.
     expect(await screen.findByRole("heading", { name: "Groq" })).toBeInTheDocument();
     expect(await screen.findByText(/Get a key from Groq/i)).toBeInTheDocument();
     const link = await screen.findByRole("link", { name: /Open Groq's API key page/i });
     expect(link).toHaveAttribute("href", "https://console.groq.com/keys");
+    expect(screen.getByText(/Privacy & advanced/i)).toBeInTheDocument();
+
+    // Clicking another card switches inline expansion to that card
+    fireEvent.click(screen.getByText("OpenRouter"));
+    expect(screen.queryByTestId("expanded-provider-groq")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("expanded-provider-openrouter")).toBeInTheDocument();
+
+    // Clicking Done collapses the inline card
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(screen.queryByTestId("expanded-provider-openrouter")).not.toBeInTheDocument();
   });
 
   it("states cost, key, account and limit facts for the provider", async () => {
@@ -390,15 +440,23 @@ describe("AI Access upgrade: honest status, quick start", () => {
     expect(screen.queryByText("Which AI does what, right now")).toBeNull();
   });
 
-  it("filters providers to free-to-start and connected ones", async () => {
+  it("toggles the Connected pill filter to show only connected providers", async () => {
     status.connections = [{ provider_id: "groq", tier: "byok", status: "connected", models_detected: 9 }];
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Providers" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Connected (1)" }));
+    const connectedBtn = await screen.findByRole("button", { name: "Connected (1)" });
+    expect(connectedBtn).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(connectedBtn);
+    expect(connectedBtn).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByText("Groq")).toBeInTheDocument();
+    expect(screen.queryByText("Google Gemini")).toBeNull();
     expect(screen.queryByText("Ollama")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Free to start" }));
-    expect(await screen.findByText("Ollama")).toBeInTheDocument();
+
+    // Toggling off restores the full Quick-Start grid
+    fireEvent.click(connectedBtn);
+    expect(connectedBtn).toHaveAttribute("aria-pressed", "false");
+    expect(await screen.findByText("Google Gemini")).toBeInTheDocument();
   });
 });
 

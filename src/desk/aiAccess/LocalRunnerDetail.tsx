@@ -31,6 +31,7 @@ export default function LocalRunnerDetail({
   onSetModel,
   onMakeDefault,
   onBack,
+  onDone,
 }: {
   view: ProviderView;
   runner: LocalRunnerSpec;
@@ -40,6 +41,7 @@ export default function LocalRunnerDetail({
   onSetModel: (model: string) => Promise<void>;
   onMakeDefault: () => Promise<void>;
   onBack?: () => void;
+  onDone?: () => void;
 }) {
   const [endpoint, setEndpoint] = useState(savedEndpoint ?? runner.defaultEndpoint);
   const [modelInfos, setModelInfos] = useState<OllamaModelInfo[]>([]);
@@ -195,31 +197,45 @@ export default function LocalRunnerDetail({
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-3">
-          <span aria-hidden className="text-2xl leading-none">
+          <span
+            aria-hidden
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-base leading-none"
+          >
             {runner.icon}
           </span>
           <div className="min-w-0">
-            <h2 className="text-lg font-semibold tracking-tight text-[color:var(--text-primary)] flex items-center gap-2">
-              <span>{runner.name}</span>
+            <h2 className="text-base font-semibold tracking-tight text-[color:var(--text-primary)] flex items-center gap-2">
+              <span className="whitespace-nowrap">{runner.name}</span>
               {reachable === true && (
                 <span className="text-xs px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
                   Online
                 </span>
               )}
             </h2>
-            <p className="mt-0.5 text-sm text-[color:var(--text-secondary)]">{runner.description}</p>
+            <p className="mt-0.5 text-xs text-[color:var(--text-secondary)]">{runner.description}</p>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void handleProbe()}
-          disabled={probing}
-          className="shrink-0 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-60 flex items-center gap-1.5"
-        >
-          <span className={probing ? "animate-spin" : ""}>🔄</span>
-          <span>{probing ? "Checking…" : "Test connection"}</span>
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleProbe()}
+            disabled={probing}
+            className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-60 flex items-center gap-1.5 cursor-pointer"
+          >
+            <span className={probing ? "animate-spin" : ""}>🔄</span>
+            <span>{probing ? "Checking…" : "Test connection"}</span>
+          </button>
+          {onDone && (
+            <button
+              type="button"
+              onClick={onDone}
+              className="rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+            >
+              Done
+            </button>
+          )}
+        </div>
       </header>
 
       <ul className="flex flex-wrap gap-1.5">

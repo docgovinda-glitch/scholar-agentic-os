@@ -1,10 +1,10 @@
-import { Globe } from "lucide-react";
-import { useMemo, useState, useEffect } from "react";
+import { ChevronRight, Globe, Search } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { isUndersizedForProse } from "../../platform/router/taskAffinity";
 import { routeDecision } from "./aiAccessApi";
 import { QuickStart, providerLabel } from "./AiAccessExtras";
-import { getCloudProvider, providerAccessFacts, CLOUD_PROVIDERS } from "../../config/providerCatalog";
-import { getLocalRunner, LOCAL_RUNNERS } from "../../config/localRunnerCatalog";
+import { getCloudProvider } from "../../config/providerCatalog";
+import { getLocalRunner } from "../../config/localRunnerCatalog";
 import {
   detectHardwareProfile,
   loadHardwareProfile,
@@ -96,7 +96,7 @@ export default function AiAccessPage({
     };
   }, [access]);
 
-  /** Provider id whose detail pane is open, or null for the section's list. */
+  /** Provider id whose inline detail card is expanded, or null when collapsed. */
   const [openProvider, setOpenProvider] = useState<string | null>(null);
 
   function go(next: SectionId) {
@@ -105,7 +105,19 @@ export default function AiAccessPage({
     setOpenProvider(null);
   }
 
-  // Handle ESC key to close modal
+  function handleOpenProvider(id: string) {
+    setOpenProvider(id);
+    if (activeSection !== "providers") {
+      if (onSectionChange) onSectionChange("providers");
+      else setInternalSection("providers");
+    }
+  }
+
+  function handleToggleProvider(id: string) {
+    setOpenProvider((prev) => (prev === id ? null : id));
+  }
+
+  // Handle ESC key to collapse expanded provider card
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && openProvider && !e.defaultPrevented) {
@@ -215,42 +227,15 @@ export default function AiAccessPage({
             </div>
           )}
 
-          {/* Unified slide-over modal for provider connection workflow */}
-          {openProvider && (
-            <div
-              className="fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/40 backdrop-blur-xs transition-opacity"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Provider setup"
-              onClick={() => setOpenProvider(null)}
-            >
-              <div
-                className="relative h-full w-full min-w-0 max-w-full sm:max-w-2xl overflow-y-auto overflow-x-hidden overscroll-contain border-l border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 shadow-2xl break-words"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <div className="flex items-center justify-between pb-3 mb-4 border-b border-[color:var(--border-subtle)]">
-                  <button
-                    type="button"
-                    onClick={() => setOpenProvider(null)}
-                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] cursor-pointer"
-                  >
-                    ← Back to providers
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOpenProvider(null)}
-                    className="rounded-full p-1.5 text-sm text-[color:var(--text-muted)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)] focus:outline-none cursor-pointer"
-                    aria-label="Close setup modal"
-                  >
-                    ✕
-                  </button>
-                </div>
-                <DetailPane access={access} providerId={openProvider} />
-              </div>
-            </div>
-          )}
-
-          <SectionPane access={access} section={activeSection} onOpen={setOpenProvider} onGo={go} />
+          <SectionPane
+            access={access}
+            section={activeSection}
+            expandedProviderId={openProvider}
+            onOpen={handleOpenProvider}
+            onToggleProvider={handleToggleProvider}
+            onCloseProvider={() => setOpenProvider(null)}
+            onGo={go}
+          />
         </div>
       </div>
     </div>
@@ -262,9 +247,11 @@ export default function AiAccessPage({
 function DetailPane({
   access,
   providerId,
+  onDone,
 }: {
   access: ReturnType<typeof useAiAccess>;
   providerId: string;
+  onDone?: () => void;
 }) {
   const runner = getLocalRunner(providerId);
   const spec = getCloudProvider(providerId);
@@ -284,6 +271,7 @@ function DetailPane({
         onDisconnect={() => access.disconnect(providerId)}
         onSetModel={(m) => access.setModelFor(providerId, m)}
         onMakeDefault={() => access.setDefaultProvider(providerId)}
+        onDone={onDone}
       />
     );
   }
@@ -299,6 +287,7 @@ function DetailPane({
         onDisconnect={() => access.disconnect(providerId)}
         onSetModel={(m) => access.setModelFor(providerId, m)}
         onMakeDefault={() => access.setDefaultProvider(providerId)}
+        onDone={onDone}
         privateTier={access.settings.preferences[privateTierPref(providerId)] === "true"}
         onPrivateTierChange={(v) => void access.setPreference(privateTierPref(providerId), v ? "true" : "false")}
       />
@@ -313,19 +302,33 @@ function DetailPane({
 function SectionPane({
   access,
   section,
+  expandedProviderId,
   onOpen,
+  onToggleProvider,
+  onCloseProvider,
   onGo,
 }: {
   access: ReturnType<typeof useAiAccess>;
   section: SectionId;
+  expandedProviderId: string | null;
   onOpen: (id: string) => void;
+  onToggleProvider: (id: string) => void;
+  onCloseProvider: () => void;
   onGo: (s: SectionId) => void;
 }) {
   switch (section) {
     case "overview":
       return <OverviewSection access={access} onGo={onGo} onOpen={onOpen} />;
     case "providers":
-      return <ProvidersSection access={access} onOpen={onOpen} />;
+      return (
+        <ProvidersSection
+          access={access}
+          expandedProviderId={expandedProviderId}
+          onOpen={onOpen}
+          onToggleProvider={onToggleProvider}
+          onCloseProvider={onCloseProvider}
+        />
+      );
     case "subscription":
       return <SubscriptionSection />;
     case "preferences":
@@ -528,72 +531,316 @@ function OverviewSection({
   );
 }
 
-/* ── 2. Providers Section (Grid Component & Filter) ───────────────────────── */
+/* ── 2. Providers Section (Inline Progressive-Disclosure UI) ─────────────── */
+
+interface CuratedProviderDef {
+  id: string;
+  kind: "cloud" | "local";
+  subtitle?: string;
+}
+
+interface CuratedProviderItem {
+  id: string;
+  name: string;
+  icon: string;
+  color?: string;
+  kind: "cloud" | "local";
+  connected: boolean;
+  subtitle: string;
+}
+
+const QUICK_START_PROVIDERS: readonly CuratedProviderDef[] = [
+  { id: "gemini", kind: "cloud", subtitle: "Highest free quota • ~1,500 req/day & 1M context" },
+  { id: "groq", kind: "cloud", subtitle: "200K free tokens/day • Ultra-fast LPU inference" },
+  { id: "cloudflare", kind: "cloud", subtitle: "10,000 free Neurons/day • Open models" },
+  { id: "openrouter", kind: "cloud", subtitle: "25+ :free models • 1 key for all" },
+];
+
+const MORE_PROVIDER_CATEGORIES: ReadonlyArray<{
+  id: "more-free" | "paid-cloud" | "local-runners";
+  label: string;
+  providers: readonly CuratedProviderDef[];
+}> = [
+  {
+    id: "more-free",
+    label: "More Free Prototyping Tiers",
+    providers: [
+      { id: "huggingface", kind: "cloud" },
+      { id: "nvidia", kind: "cloud" },
+      { id: "qwen", kind: "cloud" },
+    ],
+  },
+  {
+    id: "paid-cloud",
+    label: "High-Throughput Paid Cloud",
+    providers: [
+      { id: "openai", kind: "cloud" },
+      { id: "claude", kind: "cloud" },
+      { id: "xai", kind: "cloud" },
+      { id: "deepseek", kind: "cloud" },
+      { id: "cerebras", kind: "cloud" },
+      { id: "together", kind: "cloud" },
+      { id: "fireworks", kind: "cloud" },
+      { id: "deepinfra", kind: "cloud" },
+      { id: "sambanova", kind: "cloud" },
+      { id: "mistral", kind: "cloud" },
+      { id: "moonshot", kind: "cloud" },
+      { id: "perplexity", kind: "cloud" },
+    ],
+  },
+  {
+    id: "local-runners",
+    label: "Local Model Runners",
+    providers: [
+      { id: "ollama", kind: "local" },
+      { id: "lmstudio", kind: "local" },
+      { id: "llamacpp", kind: "local" },
+    ],
+  },
+];
+
+function resolveCuratedProvider(
+  def: CuratedProviderDef,
+  access: ReturnType<typeof useAiAccess>
+): CuratedProviderItem | null {
+  if (def.kind === "local") {
+    const spec = getLocalRunner(def.id);
+    if (!spec) return null;
+    const connected = access.local.find((p) => p.id === spec.id)?.connected ?? false;
+    return {
+      id: spec.id,
+      name: spec.name,
+      icon: spec.icon,
+      kind: "local",
+      connected,
+      subtitle: def.subtitle ?? spec.description,
+    };
+  }
+  const spec = getCloudProvider(def.id);
+  if (!spec) return null;
+  const connected = access.cloud.find((p) => p.id === spec.id)?.connected ?? false;
+  return {
+    id: spec.id,
+    name: spec.name,
+    icon: spec.icon,
+    color: spec.color,
+    kind: "cloud",
+    connected,
+    subtitle: def.subtitle ?? spec.description,
+  };
+}
+
+function ProviderStatusDot({
+  item,
+  reach,
+}: {
+  item: CuratedProviderItem;
+  reach: RunnerReach;
+}) {
+  if (item.kind === "local") {
+    if (reach === "reachable") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--state-success)] whitespace-nowrap">
+          <span className="h-2 w-2 rounded-full bg-[color:var(--state-success)]" aria-hidden="true" />
+          <span>{item.connected ? "Connected" : "Available"}</span>
+        </span>
+      );
+    }
+    if (reach === "unreachable") {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--state-warning)] whitespace-nowrap">
+          <span className="h-2 w-2 rounded-full bg-[color:var(--state-warning)]" aria-hidden="true" />
+          <span>Not reachable</span>
+        </span>
+      );
+    }
+    if (item.connected) {
+      return (
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--state-warning)] whitespace-nowrap">
+          <span className="h-2 w-2 rounded-full bg-[color:var(--state-warning)]" aria-hidden="true" />
+          <span>Not checked</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center" title="Not connected">
+        <span className="h-2 w-2 rounded-full bg-[color:var(--border-strong)]" aria-hidden="true" />
+        <span className="sr-only">Not connected</span>
+      </span>
+    );
+  }
+
+  if (item.connected) {
+    return (
+      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--state-success)] whitespace-nowrap">
+        <span className="h-2 w-2 rounded-full bg-[color:var(--state-success)]" aria-hidden="true" />
+        <span>Connected</span>
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center" title="Not connected">
+      <span className="h-2 w-2 rounded-full bg-[color:var(--border-strong)]" aria-hidden="true" />
+      <span className="sr-only">Not connected</span>
+    </span>
+  );
+}
+
+function ProviderCardGrid({
+  items,
+  access,
+  expandedProviderId,
+  runnerReach,
+  onToggleProvider,
+  onCloseProvider,
+}: {
+  items: CuratedProviderItem[];
+  access: ReturnType<typeof useAiAccess>;
+  expandedProviderId: string | null;
+  runnerReach: (id: string) => RunnerReach;
+  onToggleProvider: (id: string) => void;
+  onCloseProvider: () => void;
+}) {
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      {items.map((provider) => {
+        const isExpanded = expandedProviderId === provider.id;
+        if (isExpanded) {
+          return (
+            <div
+              key={provider.id}
+              data-testid={`expanded-provider-${provider.id}`}
+              className="col-span-full rounded-[var(--radius-md)] border border-[color:var(--border-strong)] bg-[color:var(--surface-raised)] p-5 shadow-xs motion-safe:transition-all"
+            >
+              <DetailPane access={access} providerId={provider.id} onDone={onCloseProvider} />
+            </div>
+          );
+        }
+
+        return (
+          <button
+            key={provider.id}
+            type="button"
+            aria-expanded={false}
+            onClick={() => onToggleProvider(provider.id)}
+            className="group flex flex-col gap-2.5 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 text-left motion-safe:transition-all hover:border-[color:var(--border-strong)] hover:shadow-2xs focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-solid)] cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <span
+                  aria-hidden
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-base leading-none"
+                  style={provider.color ? { color: provider.color } : undefined}
+                >
+                  {provider.icon}
+                </span>
+                <span className="whitespace-nowrap text-sm font-semibold text-[color:var(--text-primary)] group-hover:text-[color:var(--accent-solid)] motion-safe:transition-colors">
+                  {provider.name}
+                </span>
+              </div>
+              <div className="shrink-0">
+                <ProviderStatusDot item={provider} reach={runnerReach(provider.id)} />
+              </div>
+            </div>
+            <p className="truncate text-xs text-[color:var(--text-secondary)]">
+              {provider.subtitle}
+            </p>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function ProvidersSection({
   access,
+  expandedProviderId,
   onOpen,
+  onToggleProvider,
+  onCloseProvider,
 }: {
   access: ReturnType<typeof useAiAccess>;
+  expandedProviderId: string | null;
   onOpen: (id: string) => void;
+  onToggleProvider: (id: string) => void;
+  onCloseProvider: () => void;
 }) {
   const runnerReach = useRunnerReach();
-  const [filter, setFilter] = useState<"all" | "free" | "local" | "cloud" | "connected">("all");
+  const [connectedOnly, setConnectedOnly] = useState(false);
   const [query, setQuery] = useState("");
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const localItems = useMemo(() => {
-    return LOCAL_RUNNERS.map((r) => {
-      const isConnected = access.local.find((p) => p.id === r.id)?.connected ?? false;
-      return {
-        id: r.id,
-        name: r.name,
-        icon: r.icon,
-        color: undefined,
-        kind: "local" as const,
-        connected: isConnected,
-        tierBadge: "Local",
-      };
-    });
-  }, [access.local]);
-
-  const cloudItems = useMemo(() => {
-    return CLOUD_PROVIDERS.map((s) => {
-      const view = access.cloud.find((p) => p.id === s.id);
-      const isConnected = view?.connected ?? false;
-      const facts = providerAccessFacts(s);
-      return {
-        id: s.id,
-        name: s.name,
-        icon: s.icon,
-        color: s.color,
-        kind: "cloud" as const,
-        connected: isConnected,
-        tierBadge: facts.usableWithoutPaying ? "Free" : "Pro",
-      };
-    });
-  }, [access.cloud]);
-
-  const allItems = useMemo(() => {
-    return [...localItems, ...cloudItems];
-  }, [localItems, cloudItems]);
-
-  const displayedItems = useMemo(() => {
-    let items =
-      filter === "local"
-        ? localItems
-        : filter === "cloud"
-        ? cloudItems
-        : filter === "free"
-        ? [...cloudItems.filter((p) => p.tierBadge === "Free"), ...localItems]
-        : filter === "connected"
-        ? allItems.filter((p) => p.connected)
-        : allItems;
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
-      items = items.filter((p) => p.name.toLowerCase().includes(q));
+  useEffect(() => {
+    function handleShortcut(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
     }
-    return items;
-  }, [filter, localItems, cloudItems, allItems, query]);
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  }, []);
+
+  const quickStartItems = useMemo(
+    () =>
+      QUICK_START_PROVIDERS.map((d) => resolveCuratedProvider(d, access)).filter(
+        (item): item is CuratedProviderItem => item !== null
+      ),
+    [access]
+  );
+
+  const categoryItems = useMemo(
+    () =>
+      MORE_PROVIDER_CATEGORIES.map((cat) => ({
+        ...cat,
+        items: cat.providers
+          .map((d) => resolveCuratedProvider(d, access))
+          .filter((item): item is CuratedProviderItem => item !== null),
+      })),
+    [access]
+  );
+
+  const allCuratedItems = useMemo(
+    () => [...quickStartItems, ...categoryItems.flatMap((c) => c.items)],
+    [quickStartItems, categoryItems]
+  );
+
+  const connectedCount = useMemo(
+    () => allCuratedItems.filter((p) => p.connected).length,
+    [allCuratedItems]
+  );
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const isSearching = normalizedQuery.length > 0;
+
+  const filterItem = (item: CuratedProviderItem) => {
+    if (connectedOnly && !item.connected) return false;
+    if (isSearching) {
+      return (
+        item.name.toLowerCase().includes(normalizedQuery) ||
+        item.subtitle.toLowerCase().includes(normalizedQuery) ||
+        item.id.toLowerCase().includes(normalizedQuery)
+      );
+    }
+    return true;
+  };
+
+  const visibleQuickStart = quickStartItems.filter(filterItem);
+  const visibleCategories = categoryItems
+    .map((cat) => ({
+      ...cat,
+      visibleItems: cat.items.filter(filterItem),
+    }))
+    .filter((cat) => (!isSearching && !connectedOnly) || cat.visibleItems.length > 0);
+
+  const hasAnyVisible =
+    visibleQuickStart.length > 0 || visibleCategories.some((c) => c.visibleItems.length > 0);
+
+  function toggleCategory(id: string) {
+    setOpenCategories((prev) => ({ ...prev, [id]: !prev[id] }));
+  }
 
   // Hardware Profiler for Local Runners
   const [hardware, setHardware] = useState<HardwareProfile | null>(null);
@@ -642,7 +889,7 @@ function ProvidersSection({
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <SectionHeading
         title="Providers"
         blurb="Connect an AI that runs on your computer or a cloud provider you have a key for."
@@ -672,173 +919,201 @@ function ProvidersSection({
         </button>
       )}
 
-      {/* Filter and Search Bar */}
+      {/* Single Minimal Control Row: Search (left) + Connected Pill Toggle (right) */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Segmented Pill Filter */}
-        <div className="flex items-center gap-1 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] p-1">
-          <button
-            type="button"
-            onClick={() => setFilter("all")}
-            className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              filter === "all"
-                ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-xs font-semibold"
-                : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]"
-            }`}
-          >
-            All
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("local")}
-            className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              filter === "local"
-                ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-xs font-semibold"
-                : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]"
-            }`}
-          >
-            Local Runners
-          </button>
-          <button
-            type="button"
-            onClick={() => setFilter("cloud")}
-            className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-              filter === "cloud"
-                ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-xs font-semibold"
-                : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]"
-            }`}
-          >
-            Cloud Providers
-          </button>
-          {(["free", "connected"] as const).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              title={f === "free" ? "Cloud providers with a free tier, plus local runners (always free)" : "Providers you have connected"}
-              className={`rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                filter === f
-                  ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-xs font-semibold"
-                  : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)]"
-              }`}
-            >
-              {f === "free" ? "Free to start" : (access.loading ? "Connected" : `Connected (${allItems.filter((p) => p.connected).length})`)}
-            </button>
-          ))}
-        </div>
-
-        {/* Search input */}
-        <div className="sm:w-64">
+        <div className="relative flex-1 sm:max-w-md">
+          <Search
+            className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[color:var(--text-muted)]"
+            aria-hidden="true"
+          />
           <input
+            ref={searchInputRef}
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search ${allItems.length} providers…`}
-            aria-label="Search providers"
-            className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-1.5 text-xs text-[color:var(--text-primary)] placeholder-[color:var(--text-muted)]"
+            placeholder="Search 22 high-token providers..."
+            aria-label="Search 22 high-token providers"
+            className="w-full rounded-[var(--radius-md)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] pl-9 pr-14 py-2 text-xs text-[color:var(--text-primary)] placeholder-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-solid)]"
           />
+          {!query && (
+            <kbd
+              aria-hidden="true"
+              className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] px-1.5 py-0.5 font-sans text-[10px] font-medium text-[color:var(--text-muted)]"
+            >
+              ⌘ /
+            </kbd>
+          )}
         </div>
+
+        <button
+          type="button"
+          aria-pressed={connectedOnly}
+          onClick={() => setConnectedOnly((v) => !v)}
+          className={`inline-flex items-center gap-2 self-start sm:self-auto rounded-full border px-3.5 py-1.5 text-xs font-medium motion-safe:transition-colors cursor-pointer whitespace-nowrap ${
+            connectedOnly
+              ? "border-[color:var(--state-success)] bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)] font-semibold"
+              : "border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] hover:border-[color:var(--border-strong)] hover:text-[color:var(--text-primary)]"
+          }`}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${
+              connectedOnly || connectedCount > 0 ? "bg-[color:var(--state-success)]" : "bg-[color:var(--border-strong)]"
+            }`}
+            aria-hidden="true"
+          />
+          <span>{access.loading ? "Connected" : `Connected (${connectedCount})`}</span>
+        </button>
       </div>
 
-      {/* Responsive 3-column CSS Grid: ONLY Logo, Name, Tier Badge. No sentences! */}
-      {displayedItems.length === 0 ? (
-        <p className="text-sm text-[color:var(--text-muted)] py-6 text-center">
-          No providers found matching “{query}”.
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {displayedItems.map((provider) => {
-            const isDefault = access.settings.provider === provider.id;
-            return (
-              <button
-                key={provider.id}
-                type="button"
-                onClick={() => onOpen(provider.id)}
-                className="group flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3.5 text-left transition-all hover:border-[color:var(--border-strong)] hover:shadow-2xs focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-solid)] cursor-pointer"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <span
-                    aria-hidden
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[color:var(--surface-canvas)] text-lg shadow-2xs"
-                    style={provider.color ? { color: provider.color } : undefined}
-                  >
-                    {provider.icon}
-                  </span>
-                  <span className="min-w-0 break-words text-sm font-medium text-[color:var(--text-primary)] group-hover:text-[color:var(--accent-solid)] transition-colors">
-                    {provider.name}
-                  </span>
-                </div>
-                <div className="shrink-0 ml-auto flex items-center gap-1.5">
-                  {isDefault && provider.connected && (provider.kind === "cloud" || runnerReach(provider.id) === "reachable") && (
-                    <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-primary)]">
-                      Default
-                    </span>
-                  )}
-                  {provider.connected ? (
-                    <ConnectionBadge kind={provider.kind} reach={runnerReach(provider.id)} />
-                  ) : (
-                    <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium border ${
-                        provider.tierBadge === "Free"
-                          ? "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]"
-                          : provider.tierBadge === "Local"
-                          ? "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]"
-                          : "border-[color:var(--state-warning)] bg-[color:var(--state-warning-subtle)] text-[color:var(--state-warning)]"
-                      }`}
-                    >
-                      {provider.tierBadge}
-                    </span>
-                  )}
-                </div>
-              </button>
-            );
-          })}
+      {!hasAnyVisible ? (
+        <div className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] py-10 px-4 text-center space-y-2">
+          <p className="text-sm text-[color:var(--text-secondary)]">
+            {isSearching
+              ? `No providers found matching “${query}”.`
+              : "No connected providers yet."}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setConnectedOnly(false);
+            }}
+            className="text-xs font-medium text-[color:var(--accent-solid)] hover:underline cursor-pointer"
+          >
+            {isSearching && connectedOnly
+              ? "Clear search & filter"
+              : isSearching
+              ? "Clear search"
+              : "Show all 22 providers"}
+          </button>
         </div>
-      )}
+      ) : (
+        <>
+          {/* Section 1: Quick-Start Free Cloud (Always Expanded — 2x2 Grid) */}
+          {visibleQuickStart.length > 0 && (
+            <section aria-labelledby="quick-start-heading">
+              <h3
+                id="quick-start-heading"
+                className="mb-3 text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]"
+              >
+                Quick-Start Free Cloud
+              </h3>
+              <ProviderCardGrid
+                items={visibleQuickStart}
+                access={access}
+                expandedProviderId={expandedProviderId}
+                runnerReach={runnerReach}
+                onToggleProvider={onToggleProvider}
+                onCloseProvider={onCloseProvider}
+              />
+            </section>
+          )}
 
-      {/* Hardware Profile & Manual Entry for Local Runners */}
-      {(filter === "local" || filter === "all") && (
-        <div className="mt-8 pt-6 border-t border-[color:var(--border-subtle)] space-y-4">
-          <div className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4">
-            <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">Your hardware</h3>
-            <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-              Estimated from what your browser reports — not a guaranteed measurement.
-            </p>
-            {hardware ? (
-              <div className="mt-3 space-y-2">
-                <p className="text-xs text-[color:var(--text-secondary)]">
-                  {hardware.os ?? "Unknown OS"} · {hardware.cpuCores ?? "?"} cores · {hardware.ramGb ?? "?"} GB RAM (
-                  {hardware.detectionMethod === "manual" ? "your entry" : "browser estimate"})
-                </p>
-                {(() => {
-                  const rec = recommendLocalModel(hardware);
+          {/* Section 2: More Providers (Minimalist Divided Rows, Collapsed by Default) */}
+          {visibleCategories.length > 0 && (
+            <section aria-labelledby="more-providers-heading" className="pt-2">
+              <h3
+                id="more-providers-heading"
+                className="mb-2 text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]"
+              >
+                More Providers
+              </h3>
+              <div className="divide-y divide-[color:var(--border-subtle)] border-y border-[color:var(--border-subtle)]">
+                {visibleCategories.map((cat) => {
+                  const hasExpandedChild = cat.visibleItems.some((p) => p.id === expandedProviderId);
+                  const isOpen =
+                    isSearching ||
+                    connectedOnly ||
+                    hasExpandedChild ||
+                    Boolean(openCategories[cat.id]);
+
                   return (
-                    <div className="rounded-[var(--radius-sm)] bg-[color:var(--surface-canvas)] p-3 text-xs text-[color:var(--text-secondary)]">
-                      <p className="font-medium text-[color:var(--text-primary)]">Recommended: {rec.sizeClass}</p>
-                      <p className="mt-1">{rec.reasoning}</p>
-                      {rec.warnings.map((w, i) => (
-                        <p key={i} className="mt-1 text-[color:var(--state-warning)]">
-                          {w}
-                        </p>
-                      ))}
+                    <div key={cat.id}>
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleCategory(cat.id)}
+                        className="w-full flex items-center justify-between py-4 text-left text-sm font-medium text-[color:var(--text-primary)] hover:text-[color:var(--accent-solid)] motion-safe:transition-colors cursor-pointer"
+                      >
+                        <span>
+                          {cat.label}{" "}
+                          <span className="font-normal text-[color:var(--text-muted)]">
+                            · {cat.visibleItems.length}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className={`h-4 w-4 shrink-0 text-[color:var(--text-muted)] motion-safe:transition-transform ${
+                            isOpen ? "rotate-90" : ""
+                          }`}
+                          aria-hidden="true"
+                        />
+                      </button>
+
+                      {isOpen && (
+                        <div className="pb-5 pt-1">
+                          <ProviderCardGrid
+                            items={cat.visibleItems}
+                            access={access}
+                            expandedProviderId={expandedProviderId}
+                            runnerReach={runnerReach}
+                            onToggleProvider={onToggleProvider}
+                            onCloseProvider={onCloseProvider}
+                          />
+
+                          {/* Hardware Profile & Manual Entry inside Local Model Runners */}
+                          {cat.id === "local-runners" && !isSearching && (
+                            <div className="mt-5 pt-5 border-t border-[color:var(--border-subtle)] space-y-4">
+                              <div className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4">
+                                <h4 className="text-sm font-semibold text-[color:var(--text-primary)]">Your hardware</h4>
+                                <p className="mt-1 text-xs text-[color:var(--text-muted)]">
+                                  Estimated from what your browser reports — not a guaranteed measurement.
+                                </p>
+                                {hardware ? (
+                                  <div className="mt-3 space-y-2">
+                                    <p className="text-xs text-[color:var(--text-secondary)]">
+                                      {hardware.os ?? "Unknown OS"} · {hardware.cpuCores ?? "?"} cores · {hardware.ramGb ?? "?"} GB RAM (
+                                      {hardware.detectionMethod === "manual" ? "your entry" : "browser estimate"})
+                                    </p>
+                                    {(() => {
+                                      const rec = recommendLocalModel(hardware);
+                                      return (
+                                        <div className="rounded-[var(--radius-sm)] bg-[color:var(--surface-canvas)] p-3 text-xs text-[color:var(--text-secondary)]">
+                                          <p className="font-medium text-[color:var(--text-primary)]">Recommended: {rec.sizeClass}</p>
+                                          <p className="mt-1">{rec.reasoning}</p>
+                                          {rec.warnings.map((w, i) => (
+                                            <p key={i} className="mt-1 text-[color:var(--state-warning)]">
+                                              {w}
+                                            </p>
+                                          ))}
+                                        </div>
+                                      );
+                                    })()}
+                                  </div>
+                                ) : (
+                                  <p className="mt-2 text-sm text-[color:var(--text-muted)]">Not detected yet.</p>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => void detect()}
+                                  disabled={detecting}
+                                  className="mt-3 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-60 cursor-pointer"
+                                >
+                                  {detecting ? "Detecting…" : "Detect my hardware"}
+                                </button>
+                              </div>
+
+                              <ManualHardwareForm onSaved={() => void loadHardwareProfile().then(setHardware)} />
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
-                })()}
+                })}
               </div>
-            ) : (
-              <p className="mt-2 text-sm text-[color:var(--text-muted)]">Not detected yet.</p>
-            )}
-            <button
-              type="button"
-              onClick={() => void detect()}
-              disabled={detecting}
-              className="mt-3 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-60 cursor-pointer"
-            >
-              {detecting ? "Detecting…" : "Detect my hardware"}
-            </button>
-          </div>
-
-          <ManualHardwareForm onSaved={() => void loadHardwareProfile().then(setHardware)} />
-        </div>
+            </section>
+          )}
+        </>
       )}
     </div>
   );

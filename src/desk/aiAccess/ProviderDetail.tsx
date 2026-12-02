@@ -1,4 +1,4 @@
-import { XCircle, Zap } from "lucide-react";
+import { ChevronDown, XCircle, Zap } from "lucide-react";
 import { useState } from "react";
 import { providerAccessFacts, type CloudProviderSpec } from "../../config/providerCatalog";
 import BackupKeys from "./BackupKeys";
@@ -34,6 +34,7 @@ export default function ProviderDetail({
   onSetModel,
   onMakeDefault,
   onBack,
+  onDone,
   privateTier = false,
   onPrivateTierChange,
 }: {
@@ -48,6 +49,7 @@ export default function ProviderDetail({
   onSetModel: (model: string) => Promise<void>;
   onMakeDefault: () => Promise<void>;
   onBack?: () => void;
+  onDone?: () => void;
 }) {
   const facts = providerAccessFacts(spec);
   const tier: ConnectionTier = tierProp ?? view.tier ?? "byok";
@@ -160,26 +162,35 @@ export default function ProviderDetail({
         </button>
       )}
 
-      <header className="flex items-start gap-3">
-        <span
-          aria-hidden
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-xl leading-none"
-          style={{ color: spec.color }}
-        >
-          {spec.icon}
-        </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold tracking-tight text-[color:var(--text-primary)]">{spec.name}</h2>
-            <Chip tone={view.connected ? "good" : "neutral"}>
-              {view.connected ? "Connected" : "Not connected"}
-            </Chip>
+      <header className="flex items-start justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <span
+            aria-hidden
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-base leading-none"
+            style={{ color: spec.color }}
+          >
+            {spec.icon}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-base font-semibold tracking-tight whitespace-nowrap text-[color:var(--text-primary)]">{spec.name}</h2>
+              <Chip tone={view.connected ? "good" : "neutral"}>
+                {view.connected ? "Connected" : "Not connected"}
+              </Chip>
+            </div>
+            <p className="mt-0.5 text-xs text-[color:var(--text-secondary)]">{spec.description}</p>
           </div>
-          <p className="mt-0.5 text-sm text-[color:var(--text-secondary)]">{spec.description}</p>
         </div>
+        {onDone && (
+          <button
+            type="button"
+            onClick={onDone}
+            className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+          >
+            Done
+          </button>
+        )}
       </header>
-
-      <FactRow facts={facts} />
 
       {/* Connected view: calm unified card matching app surface tokens */}
       {view.connected ? (
@@ -260,8 +271,6 @@ export default function ProviderDetail({
             </div>
           </section>
 
-          <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
-
           {error && (
             <p role="alert" className="rounded-[var(--radius-md)] border border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
               {error}
@@ -273,12 +282,15 @@ export default function ProviderDetail({
             </p>
           )}
 
-          {/* Backup keys + get-new-key link + disconnect in a clean, un-nested details drawer */}
-          <details className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3.5">
-            <summary className="cursor-pointer text-xs font-semibold text-[color:var(--text-primary)]">
-              Backup keys &amp; advanced
+          {/* Privacy notice, facts, backup keys, get-new-key link + disconnect collapsed under Privacy & advanced */}
+          <details className="group/adv pt-2 border-t border-[color:var(--border-subtle)]">
+            <summary className="flex items-center gap-1.5 cursor-pointer list-none select-none text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] [&::-webkit-details-marker]:hidden">
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 motion-safe:transition-transform -rotate-90 group-open/adv:rotate-0" aria-hidden="true" />
+              <span>Privacy &amp; advanced</span>
             </summary>
-            <div className="mt-3 space-y-3">
+            <div className="mt-3 space-y-3 pt-3 border-t border-[color:var(--border-subtle)]">
+              <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
+              <FactRow facts={facts} />
               <div>
                 <p className="text-xs text-[color:var(--text-secondary)]">{facts.costNote}</p>
                 {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
@@ -307,8 +319,6 @@ export default function ProviderDetail({
       ) : (
         /* Not-connected view: numbered steps */
         <>
-          <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
-
           <ol className="space-y-3">
             <Step n={1} title={`Get a key from ${spec.name}`}>
               <p className="text-sm text-[color:var(--text-secondary)]">{facts.costNote}</p>
@@ -431,6 +441,17 @@ export default function ProviderDetail({
               {result}
             </p>
           )}
+
+          <details className="group/adv pt-2 border-t border-[color:var(--border-subtle)]">
+            <summary className="flex items-center gap-1.5 cursor-pointer list-none select-none text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] [&::-webkit-details-marker]:hidden">
+              <ChevronDown className="h-3.5 w-3.5 shrink-0 motion-safe:transition-transform -rotate-90 group-open/adv:rotate-0" aria-hidden="true" />
+              <span>Privacy &amp; advanced</span>
+            </summary>
+            <div className="mt-3 space-y-3 pt-3 border-t border-[color:var(--border-subtle)]">
+              <DataPolicy spec={spec} privateTier={privateTier} onChange={onPrivateTierChange} />
+              <FactRow facts={facts} />
+            </div>
+          </details>
         </>
       )}
     </div>
