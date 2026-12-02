@@ -1086,16 +1086,22 @@ export default function ProjectListScreen({
     setActiveAskThreadId(`thread-${Date.now()}`);
     setAskThreadFiles([]);
     setGuideMessages([]);
-    // On a phone an empty full-screen chat is a second, different landing page. Go back to the real one.
+    setChoosing(false);
+    // On a phone an empty full-screen chat is a second, different landing page. Go back to the real Ask Scholar home
+    // (updating /projects -> /projects?tab=ask so PhoneProjectsList never covers the Ask Scholar prompt box).
     if (isPhone) {
+      setSidebarTab("chats");
       setIsAiSidebarOpen(false);
+      if (location.pathname === "/projects" && new URLSearchParams(location.search).get("tab") !== "ask") {
+        navigate("/projects?tab=ask");
+      }
       window.setTimeout(() => guideTextareaRef.current?.focus(), 150);
     } else {
       setSidebarTab("chats");
       setIsAiSidebarOpen(true);
       window.setTimeout(() => guideInputRef.current?.focus(), 100);
     }
-  }, [isPhone]);
+  }, [isPhone, location.pathname, location.search, navigate]);
 
   const handleSaveSourceToVault = useCallback(
     async (src: {
@@ -2289,14 +2295,31 @@ export default function ProjectListScreen({
           if (nextTab === "chats") {
             setChoosing(false);
             setActiveView("projects");
-            setIsAiSidebarOpen(true);
-            window.setTimeout(() => guideInputRef.current?.focus(), 100);
+            if (isPhone) {
+              if (!hasStartedChatting) {
+                setIsAiSidebarOpen(false);
+                if (location.pathname === "/projects" && new URLSearchParams(location.search).get("tab") !== "ask") {
+                  navigate("/projects?tab=ask");
+                }
+                window.setTimeout(() => guideTextareaRef.current?.focus(), 100);
+              } else {
+                setIsAiSidebarOpen(true);
+                window.setTimeout(() => guideInputRef.current?.focus(), 100);
+              }
+            } else {
+              setIsAiSidebarOpen(true);
+              window.setTimeout(() => guideInputRef.current?.focus(), 100);
+            }
           } else {
             setIsAiSidebarOpen(false);
+            if (isPhone && location.pathname === "/projects" && new URLSearchParams(location.search).get("tab") === "ask") {
+              navigate("/projects");
+            }
           }
         }}
         onNewChat={() => {
           setMobileMenuOpen(false);
+          setChoosing(false);
           setActiveView("projects");
           handleStartNewAskThread();
         }}
@@ -2338,6 +2361,9 @@ export default function ProjectListScreen({
           setSidebarTab("projects");
           setIsAiSidebarOpen(false);
           setActiveView("projects");
+          if (isPhone && location.pathname === "/projects" && new URLSearchParams(location.search).get("tab") === "ask") {
+            navigate("/projects");
+          }
           if (!userEmail) {
             openAuth("signin", "Sign in or create an account to start a new research project.");
             return;

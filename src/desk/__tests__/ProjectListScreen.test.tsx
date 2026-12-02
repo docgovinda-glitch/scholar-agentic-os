@@ -1144,10 +1144,10 @@ describe("distinct academic format USPs & specs", () => {
 
     // Mode switch: the one toggle
     const modeGroup = screen.getAllByRole("group", { name: /Answer mode/i })[0];
-    fireEvent.click(within(modeGroup).getByRole("button", { name: "Deep Research" }));
-    expect(within(modeGroup).getByRole("button", { name: "Deep Research" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(within(modeGroup).getByRole("button", { name: "Quick Scholar" }));
-    expect(within(modeGroup).getByRole("button", { name: "Quick Scholar" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(modeGroup).getByRole("button", { name: "Research" }));
+    expect(within(modeGroup).getByRole("button", { name: "Research" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(modeGroup).getByRole("button", { name: "Quick" }));
+    expect(within(modeGroup).getByRole("button", { name: "Quick" })).toHaveAttribute("aria-pressed", "true");
 
     // Simulate file attachment
     const testFile = new File(["syllabus content"], "syllabus_brief.pdf", { type: "application/pdf" });

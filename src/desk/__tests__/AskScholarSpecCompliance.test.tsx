@@ -241,7 +241,7 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
 
     // Section 12: Switch to Deep Research with the mode toggle and submit to propose the editable plan (no redundant Propose Plan button)
     const modeGroups = screen.getAllByRole("group", { name: /Answer mode/i });
-    fireEvent.click(within(modeGroups[modeGroups.length - 1]).getByRole("button", { name: "Deep Research" }));
+    fireEvent.click(within(modeGroups[modeGroups.length - 1]).getByRole("button", { name: "Research" }));
     expect(screen.queryByTestId("propose-deep-research-plan-btn")).toBeNull();
     expect(screen.queryByRole("button", { name: "Vault Grounding" })).toBeNull();
 

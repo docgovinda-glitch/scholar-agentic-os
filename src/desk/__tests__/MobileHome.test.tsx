@@ -288,4 +288,19 @@ describe("phone Projects tab", () => {
     at("/projects?tab=ask");
     expect(screen.getByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
   });
+
+  it("clicking New Chat from the sidebar drawer at /projects opens the Ask Scholar prompt box instead of the Projects list", async () => {
+    at("/projects");
+    expect(screen.getByTestId("phone-projects")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const drawer = screen.getByTestId("scholar-sidebar");
+    fireEvent.click(within(drawer).getByRole("tab", { name: "Chats" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "New Chat" }));
+
+    expect(screen.queryByTestId("phone-projects")).toBeNull();
+    expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
+    const promptBar = screen.getByTestId("main-prompt-bar-wrapper");
+    expect(within(promptBar).getByRole("textbox", { name: /Research instructions/i })).toBeInTheDocument();
+  });
 });
