@@ -1,4 +1,4 @@
-import { useState, Fragment } from "react";
+import { useState } from "react";
 import type { OutputTypeSummary } from "../types";
 import { FORMAT_TILES, getFormatTileTheme } from "./constants";
 
@@ -75,7 +75,7 @@ export function ChooseOutputType({
           <div className="w-8 h-8 border-2 border-neutral-400 dark:border-white/40 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="space-y-6">
           {/* Accessible hidden select to ensure test & screen reader compatibility */}
           <select
             id="output-type"
@@ -111,7 +111,7 @@ export function ChooseOutputType({
                   key={tile.id}
                   onClick={() => setSelected(tile.id)}
                   onDoubleClick={() => onPick(tile.id)}
-                  className={`group bg-neutral-50/80 dark:bg-white/5 border border-neutral-200 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 ${tileTheme.hoverBorder} rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5 shadow-xs hover:shadow cursor-pointer flex flex-col justify-between h-56 text-left relative ${
+                  className={`group bg-neutral-50/80 dark:bg-white/5 border border-neutral-200 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 ${tileTheme.hoverBorder} rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5 shadow-xs hover:shadow cursor-pointer flex flex-col justify-between min-h-[15.5rem] text-left relative ${
                     isSelected
                       ? "ring-2 ring-neutral-400 dark:ring-white/30 border-neutral-400 dark:border-white/30"
                       : ""
@@ -122,37 +122,41 @@ export function ChooseOutputType({
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs ${tileTheme.badgeBg}`}>
                         <FormatIcon id={tile.id} className="w-4 h-4" />
                       </div>
-                      <div className="w-6 h-6 rounded-full flex items-center justify-center text-neutral-400 group-hover:text-neutral-900 dark:group-hover:text-neutral-100 transition-colors">
-                        <svg className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                      <button
+                        type="button"
+                        disabled={creating}
+                        aria-label={`Start ${tile.label}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPick(tile.id);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-neutral-900/5 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-900 transition-colors cursor-pointer disabled:opacity-40"
+                      >
+                        <span>Start</span>
+                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M17 7H7M17 7V17" />
                         </svg>
-                      </div>
+                      </button>
                     </div>
                     <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 leading-snug">
                       {tile.label}
                     </h3>
-                    <p className="text-[12px] leading-relaxed font-normal text-neutral-500 dark:text-neutral-400 mt-1.5 line-clamp-2">
+                    <p className="text-[12px] leading-relaxed font-normal text-neutral-500 dark:text-neutral-400 mt-1.5">
                       {tile.guidance || tile.usp}
                     </p>
                   </div>
-                  <div className="pt-3 border-t border-neutral-100 dark:border-white/5 flex items-center justify-between gap-2 text-[12px] text-neutral-500 dark:text-neutral-400 font-sans">
-                    <span className="font-medium text-neutral-500 dark:text-neutral-400 truncate">
-                      {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
-                        <Fragment key={idx}>
-                          {idx > 0 && <span className="mx-1 text-neutral-400 dark:text-neutral-500 opacity-60">·</span>}
-                          <span>{part}</span>
-                        </Fragment>
-                      ))}
-                    </span>
-                    <span className="font-semibold text-neutral-700 dark:text-neutral-300">Select</span>
-                  </div>
+                  <ul className="pt-3 mt-3 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-[12px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
+                    {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
+                      <li key={idx} className="font-medium">{part}</li>
+                    ))}
+                  </ul>
                 </div>
               );
             })}
           </div>
 
-          {/* Action Bar */}
-          <div className="pt-4 border-t border-neutral-200 dark:border-white/10 flex items-center justify-end font-sans">
+          {/* Sticky Action Bar (stays visible on phones without scrolling past all 3 cards) */}
+          <div className="sticky bottom-0 z-10 -mx-4 px-4 py-3 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-4 bg-paper-cool/90 dark:bg-ink-850/90 sm:bg-transparent dark:sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-t border-neutral-200 dark:border-white/10 flex items-center justify-end font-sans">
             <button
               onClick={() => onPick(selected)}
               disabled={!selected || creating}

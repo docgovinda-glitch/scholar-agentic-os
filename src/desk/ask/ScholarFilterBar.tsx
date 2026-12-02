@@ -136,7 +136,7 @@ const yearText = ({ yearPreset, yearFrom, yearTo }: ScholarFilters) => {
 };
 
 /**
- * The composer's answer-mode toggle (Quick Scholar | Deep Research) and its two filter menus, Year and
+ * The composer's answer-mode toggle (Quick | Research) and its two filter menus, Year and
  * Sources. Renders a fragment so the controls sit in the prompt box's one toolbar row.
  */
 export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all" }: ScholarFilterBarProps) {
@@ -180,8 +180,8 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
       {showMode && (
       <div role="group" aria-label="Answer mode" className="flex shrink-0 rounded-full bg-neutral-100 p-0.5 dark:bg-white/5">
         {([
-          ["auto", "Quick Scholar"],
-          ["deep_research", "Deep Research"],
+          ["auto", "Quick"],
+          ["deep_research", "Research"],
         ] as const).map(([id, label]) => {
           const active = id === "deep_research" ? deep : !deep;
           return (
@@ -189,21 +189,18 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
               key={id}
               type="button"
               aria-pressed={active}
-              // The full name; phones show its first word ("Quick", "Deep"), which it contains.
               aria-label={label}
               onClick={() => onModeChange(id)}
               className={`min-h-9 cursor-pointer whitespace-nowrap rounded-full px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-[color:var(--research)] sm:min-h-7 ${
                 active
                   ? id === "deep_research"
-                    ? // Deep Research wears its indigo, so the mode a question will run in is visible at a glance.
+                    ? // Research wears its indigo, so the mode a question will run in is visible at a glance.
                       "bg-[color:var(--research-subtle)] font-semibold text-[color:var(--research)] shadow-xs ring-1 ring-[color:var(--research-border)]"
                     : "bg-white font-semibold text-neutral-900 shadow-xs ring-1 ring-neutral-200 dark:bg-white/15 dark:text-white dark:ring-white/10"
                   : "font-medium text-neutral-600 hover:text-neutral-900 dark:text-neutral-300 dark:hover:text-white"
               }`}
             >
-              {/* Phones show "Quick" / "Deep" so the composer keeps to one toolbar row. */}
-              {label.split(" ")[0]}
-              <span className="hidden sm:inline">{` ${label.split(" ").slice(1).join(" ")}`}</span>
+              {label}
             </button>
           );
         })}

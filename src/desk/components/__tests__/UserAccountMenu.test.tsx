@@ -90,9 +90,9 @@ describe("UserAccountMenu — Task 1: Scholar Profile UI Card", () => {
 });
 
 describe("UserAccountMenu — Task 2: Minimal Dropdown Menu", () => {
-  it("opens dropdown and shows Settings, Switch Accounts, and Sign Out without Help & Support", async () => {
+  it("omits duplicate Settings in sidebar variant (where Settings sits next to the theme toggle) and keeps Settings in bar variant", async () => {
     const onOpenAccountSettings = vi.fn();
-    render(
+    const { unmount } = render(
       <UserAccountMenu
         userEmail="ada@example.com"
         userFullName="Ada Lovelace"
@@ -101,23 +101,27 @@ describe("UserAccountMenu — Task 2: Minimal Dropdown Menu", () => {
       />
     );
 
-    // Open dropdown
-    const trigger = screen.getByRole("button", { name: /Ada Lovelace/i });
-    fireEvent.click(trigger);
+    // Open dropdown in sidebar variant: Settings is NOT duplicated inside the profile menu
+    fireEvent.click(screen.getByRole("button", { name: /Ada Lovelace/i }));
+    expect(screen.queryByRole("button", { name: /^Settings$/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Help & Support/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/See plans and pricing/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Sign Out/i })).toBeInTheDocument();
+    unmount();
 
-    // Options present: Settings duplicate access point and Sign Out
-    const settingsButton = screen.getByRole("button", { name: /^Settings/i });
-    expect(settingsButton).toBeInTheDocument();
+    // In top-bar variant, Settings remains accessible from the account dropdown
+    render(
+      <UserAccountMenu
+        userEmail="ada@example.com"
+        userFullName="Ada Lovelace"
+        onOpenAccountSettings={onOpenAccountSettings}
+        variant="bar"
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Ada Lovelace/i }));
+    const settingsButton = screen.getByRole("button", { name: /^Settings$/i });
     fireEvent.click(settingsButton);
     expect(onOpenAccountSettings).toHaveBeenCalledTimes(1);
-
-    // Help & Support removed; Sign Out remains
-    expect(screen.queryByRole("button", { name: /Help & Support/i })).not.toBeInTheDocument();
-
-    // Verify "See plans and pricing" / subscription is NOT present
-    expect(screen.queryByText(/See plans and pricing/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/subscription/i)).not.toBeInTheDocument();
-    expect(screen.queryByText(/pricing/i)).not.toBeInTheDocument();
   });
 
   it("consolidates multi-account functionality (+ Add another account, switch, and sign out)", async () => {

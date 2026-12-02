@@ -117,13 +117,17 @@ describe("the document-type format selector", () => {
     expect(createProject).toHaveBeenCalledWith("OT-10");
   });
 
-  it("shows every format tile enabled and ready to boot", async () => {
+  it("shows every format tile enabled and supports 1-tap Start directly on any card", async () => {
     await openChooser();
+    createProject.mockResolvedValue({ projectId: "proj-direct-1" });
 
     expect(screen.getByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Coursework & Essays" }));
+    expect(createProject).toHaveBeenCalledWith("OT-01");
   });
 });
 
@@ -1144,10 +1148,10 @@ describe("distinct academic format USPs & specs", () => {
 
     // Mode switch: the one toggle
     const modeGroup = screen.getAllByRole("group", { name: /Answer mode/i })[0];
-    fireEvent.click(within(modeGroup).getByRole("button", { name: "Deep Research" }));
-    expect(within(modeGroup).getByRole("button", { name: "Deep Research" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(within(modeGroup).getByRole("button", { name: "Quick Scholar" }));
-    expect(within(modeGroup).getByRole("button", { name: "Quick Scholar" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(modeGroup).getByRole("button", { name: "Research" }));
+    expect(within(modeGroup).getByRole("button", { name: "Research" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(modeGroup).getByRole("button", { name: "Quick" }));
+    expect(within(modeGroup).getByRole("button", { name: "Quick" })).toHaveAttribute("aria-pressed", "true");
 
     // Simulate file attachment
     const testFile = new File(["syllabus content"], "syllabus_brief.pdf", { type: "application/pdf" });
