@@ -57,7 +57,6 @@ import { CommandPalette } from "./components/CommandPalette";
 import PhoneProjectsList from "./components/PhoneProjectsList";
 import {
   Plus,
-  FolderOpen,
   ArrowRight,
   ArrowDown,
   ChevronLeft,
@@ -71,7 +70,6 @@ import {
   Loader2,
   Sparkles,
   Copy,
-  ChevronDown,
   PanelLeftOpen,
   MessageSquare,
 } from "lucide-react";
@@ -628,8 +626,6 @@ export default function ProjectListScreen({
   const [researchActivity, setResearchActivity] = useState<ResearchActivityItem[]>([]);
   /** The answer being produced is a Deep Research run (its card, steps and feed are shown on every screen). */
   const isDeepResearchRun = sidebarAiMode === "deep_research" || researchActivity.length > 0;
-  const [isMobileWorkspaceMenuOpen, setIsMobileWorkspaceMenuOpen] = useState(false);
-  const mobileWorkspaceMenuRef = useRef<HTMLDivElement>(null);
   const chatCanvasRef = useRef<HTMLDivElement | null>(null);
   // What Ask Scholar is doing for the current question: searching (with live stage detail), then writing.
   const [askPhase, setAskPhase] = useState<{ step: "searching" | "writing"; found?: number; detail?: string } | null>(null);
@@ -810,27 +806,6 @@ export default function ProjectListScreen({
     if (typeof canvas.scrollTo === "function") canvas.scrollTo({ top: next, behavior: "auto" });
     else canvas.scrollTop = next;
   }, [streamingGuideText, isGuideThinking, askPhase?.step, askPhase?.detail, guideMessages.length, scrollMessageToTop]);
-
-  // Handle outside clicks to close the mobile academic workspace dropdown
-  useEffect(() => {
-    if (!isMobileWorkspaceMenuOpen) return;
-    const handleClick = (e: Event) => {
-      if (mobileWorkspaceMenuRef.current && !mobileWorkspaceMenuRef.current.contains(e.target as Node)) {
-        setIsMobileWorkspaceMenuOpen(false);
-      }
-    };
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsMobileWorkspaceMenuOpen(false);
-    };
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("touchstart", handleClick, { passive: true });
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("touchstart", handleClick);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [isMobileWorkspaceMenuOpen]);
 
   // Sync active Ask Scholar thread to multi-thread history in localStorage and server
   useEffect(() => {
@@ -2210,15 +2185,8 @@ export default function ProjectListScreen({
   const hasReturningContent = Boolean(resumeTarget) || landingRecents.length > 0;
   const visibleRecents = landingRecents.slice(0, resumeTarget ? 1 : 2);
 
-  // Shared by the phone Workspaces menu and the "Start a workspace" cards.
-  const handleMobileTilePick = (tile: (typeof FORMAT_TILES)[number]) => {
-    if (creating) return;
-    if (!userEmail) {
-      openAuth("signin", `Sign in to boot your ${tile.label} workspace.`, tile.id);
-      return;
-    }
-    handleCreate(tile.id);
-  };
+  // The full-screen chat header shows what the thread is about, under the Ask Scholar title.
+  const lastUserQuestion = guideMessages.filter((m) => m.sender === "user").slice(-1)[0]?.text ?? "";
 
   const mainPromptForm = (
     <AskPromptBox
@@ -2712,70 +2680,27 @@ export default function ProjectListScreen({
                   <>
                     <section aria-label="Ask Scholar" className="w-full">
                       <div className="flex flex-col gap-3 mb-3">
-                        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white flex items-center gap-2.5">
-                          <span className="w-8 h-8 rounded-xl bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 flex items-center justify-center">
-                            <Lightbulb className="w-4 h-4 stroke-[2.1]" aria-hidden="true" />
-                          </span>
-                          Ask Scholar
+                        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white">
+                          What will you research today?
                         </h1>
 
                         <div className="flex items-center gap-2 min-w-0">
-                          {/* Clean Mobile Workspaces Dropdown (anchored to the button's left edge so it never leaves the viewport) */}
-                          <div className="relative shrink-0" ref={mobileWorkspaceMenuRef}>
-                            <button
-                              type="button"
-                              onClick={() => setIsMobileWorkspaceMenuOpen((prev) => !prev)}
-                              className="inline-flex items-center gap-1.5 min-h-9 px-3 rounded-full text-xs font-semibold bg-neutral-100 dark:bg-white/10 text-neutral-800 dark:text-neutral-200 border border-neutral-200/80 dark:border-white/10 cursor-pointer shadow-2xs hover:bg-neutral-200/60 dark:hover:bg-white/15 active:scale-95 transition-all"
-                              aria-expanded={isMobileWorkspaceMenuOpen}
-                              aria-haspopup="menu"
-                              aria-label="Academic Workspaces"
-                            >
-                              <FolderOpen className="w-3.5 h-3.5 text-neutral-600 dark:text-neutral-300" />
-                              <span>Workspaces</span>
-                              <ChevronDown className={`w-3 h-3 opacity-60 transition-transform duration-150 ${isMobileWorkspaceMenuOpen ? "rotate-180" : ""}`} />
-                            </button>
-                            {isMobileWorkspaceMenuOpen && (
-                              <div
-                                role="menu"
-                                aria-label="Workspaces"
-                                className="absolute left-0 top-full mt-2 w-[min(18rem,calc(100vw-2rem))] p-1.5 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/15 shadow-2xl z-50 animate-in fade-in slide-in-from-top-2 duration-150 space-y-0.5"
-                              >
-                                <div className="px-2 py-1 text-xs font-bold uppercase tracking-wider text-neutral-400">
-                                  Academic Workspaces
-                                </div>
-                                {FORMAT_TILES.map((tile) => {
-                                  const tileTheme = getFormatTileTheme(tile.id);
-                                  const length = (tile.specs || tile.footer).split(" · ").pop();
-                                  return (
-                                    <button
-                                      key={tile.id}
-                                      type="button"
-                                      role="menuitem"
-                                      onClick={() => {
-                                        setIsMobileWorkspaceMenuOpen(false);
-                                        handleMobileTilePick(tile);
-                                      }}
-                                      className="w-full min-h-12 flex items-center gap-3 px-2.5 py-2 rounded-xl text-left hover:bg-neutral-100 dark:hover:bg-white/5 active:bg-neutral-100 dark:active:bg-white/10 transition-colors cursor-pointer group"
-                                    >
-                                      <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${tileTheme.badgeBg}`}>
-                                        <FormatIcon id={tile.id} className="w-4 h-4" />
-                                      </div>
-                                      <div className="min-w-0 flex-1">
-                                        <span className="block text-[13px] font-semibold text-neutral-900 dark:text-neutral-100 truncate group-hover:text-neutral-700 dark:group-hover:text-white">
-                                          {tile.label}
-                                        </span>
-                                        {length && (
-                                          <span className="block text-xs text-neutral-600 dark:text-neutral-400">
-                                            {length}
-                                          </span>
-                                        )}
-                                      </div>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            )}
-                          </div>
+                          {/* One creation path on phones: the compact format picker, shared with the Projects tab */}
+                          <button
+                            type="button"
+                            data-testid="mobile-new-project"
+                            onClick={() => {
+                              if (!userEmail) {
+                                openAuth("signin", "Sign in or create an account to start a new research project.");
+                                return;
+                              }
+                              setChoosing(true);
+                            }}
+                            className="inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 cursor-pointer shadow-2xs active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
+                          >
+                            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>New Project</span>
+                          </button>
 
                           {userEmail && (
                             <button
@@ -2808,6 +2733,11 @@ export default function ProjectListScreen({
                         </p>
                       )}
 
+                      {/* Hero composer: the prompt box lives in the reading zone, not pinned under two lists */}
+                      <div data-testid="main-prompt-bar-wrapper" className="mb-4 w-full">
+                        {mainPromptForm}
+                      </div>
+
                       {visibleRecents.length === 0 && resumeChatRow("mb-4")}
 
                       {!hasReturningContent && (
@@ -2817,20 +2747,40 @@ export default function ProjectListScreen({
                           aria-label="Suggested questions"
                           className="-mx-4 px-4 scroll-pl-4 flex gap-2 overflow-x-auto scrollbar-hide snap-x snap-proximity overscroll-x-contain [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]"
                         >
-                          {WEBSITE_ASSISTANT_FAQS.map((faq, idx) => (
-                            <button
-                              key={idx}
-                              type="button"
-                              onClick={() => {
-                                setIsAiSidebarOpen(true);
-                                handleSendGuideMessage(faq.question);
-                              }}
-                              className="snap-start inline-flex items-center gap-1.5 min-h-9 rounded-full bg-white dark:bg-white/5 border border-neutral-200/80 dark:border-white/10 text-neutral-700 dark:text-neutral-300 px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0 active:scale-95 transition-transform"
-                            >
-                              <Sparkles className="w-3 h-3 text-neutral-400" aria-hidden="true" />
-                              {faq.shortLabel}
-                            </button>
-                          ))}
+                          {userEmail
+                            ? ASK_RESEARCH_STARTERS.map((starter) => (
+                                <button
+                                  key={starter.label}
+                                  type="button"
+                                  onClick={() => {
+                                    setMainPromptInput(starter.text);
+                                    requestAnimationFrame(() => {
+                                      const el = guideTextareaRef.current;
+                                      if (!el) return;
+                                      el.focus();
+                                      el.setSelectionRange(el.value.length, el.value.length);
+                                    });
+                                  }}
+                                  className="snap-start inline-flex items-center gap-1.5 min-h-9 rounded-full bg-white dark:bg-white/5 border border-neutral-200/80 dark:border-white/10 text-neutral-700 dark:text-neutral-300 px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0 active:scale-95 transition-transform"
+                                >
+                                  <Sparkles className="w-3 h-3 text-neutral-400" aria-hidden="true" />
+                                  {starter.label}
+                                </button>
+                              ))
+                            : WEBSITE_ASSISTANT_FAQS.map((faq, idx) => (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => {
+                                    setIsAiSidebarOpen(true);
+                                    handleSendGuideMessage(faq.question);
+                                  }}
+                                  className="snap-start inline-flex items-center gap-1.5 min-h-9 rounded-full bg-white dark:bg-white/5 border border-neutral-200/80 dark:border-white/10 text-neutral-700 dark:text-neutral-300 px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0 active:scale-95 transition-transform"
+                                >
+                                  <Sparkles className="w-3 h-3 text-neutral-400" aria-hidden="true" />
+                                  {faq.shortLabel}
+                                </button>
+                              ))}
                           <span aria-hidden="true" className="shrink-0 w-4" />
                         </div>
                       </div>
@@ -3007,19 +2957,22 @@ export default function ProjectListScreen({
               </div>
             </div>
 
-            {/* Main AI Prompt Bar — Hidden when Ask Scholar drawer is open so two prompt bars never compete visually */}
-              <div
-                data-testid="main-prompt-bar-wrapper"
-                className={
-                  isAiSidebarOpen
-                    ? "hidden"
-                    : "sticky bottom-0 z-20 w-full relative pointer-events-none flex flex-col justify-start bg-gradient-to-t from-paper-cool dark:from-ink-850 via-paper-cool/95 dark:via-ink-850/95 to-transparent px-4 sm:px-6 pb-3.5"
-                }
-              >
-                <div className="w-full max-w-3xl mx-auto relative pointer-events-auto flex flex-col items-center">
-                  {mainPromptForm}
+            {/* Main AI Prompt Bar (desktop/tablet) — phones get the hero composer inside the reading flow.
+                Hidden when Ask Scholar drawer is open so two prompt bars never compete visually */}
+              {!isPhone && (
+                <div
+                  data-testid="main-prompt-bar-wrapper"
+                  className={
+                    isAiSidebarOpen
+                      ? "hidden"
+                      : "sticky bottom-0 z-20 w-full relative pointer-events-none flex flex-col justify-start bg-gradient-to-t from-paper-cool dark:from-ink-850 via-paper-cool/95 dark:via-ink-850/95 to-transparent px-4 sm:px-6 pb-3.5"
+                  }
+                >
+                  <div className="w-full max-w-3xl mx-auto relative pointer-events-auto flex flex-col items-center">
+                    {mainPromptForm}
+                  </div>
                 </div>
-              </div>
+              )}
           </>
         )}
 
@@ -3102,16 +3055,23 @@ export default function ProjectListScreen({
                           <span>Open Sidebar</span>
                         </button>
                   )}
-                  <div className="min-w-0 flex items-center gap-2">
-                    <h2 className="text-base sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight whitespace-nowrap truncate">
-                      Ask Scholar
-                    </h2>
-                    <span
-                      role="img"
-                      aria-label={aiStatus?.connected ? "AI connected" : "No AI connected"}
-                      title={aiStatus?.connected ? "AI connected" : "No AI connected"}
-                      className={`w-2 h-2 rounded-full shrink-0 ${aiStatus?.connected ? "bg-emerald-500" : "bg-neutral-400"}`}
-                    />
+                  <div className="min-w-0 flex flex-col items-start gap-0.5">
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight whitespace-nowrap truncate">
+                        Ask Scholar
+                      </h2>
+                      <span
+                        role="img"
+                        aria-label={aiStatus?.connected ? "AI connected" : "No AI connected"}
+                        title={aiStatus?.connected ? "AI connected" : "No AI connected"}
+                        className={`w-2 h-2 rounded-full shrink-0 ${aiStatus?.connected ? "bg-emerald-500" : "bg-neutral-400"}`}
+                      />
+                    </div>
+                    {isPhone && hasStartedChatting && lastUserQuestion && (
+                      <p className="max-w-full truncate text-[11px] text-neutral-500 dark:text-neutral-400">
+                        {lastUserQuestion}
+                      </p>
+                    )}
                   </div>
                 </div>
 
