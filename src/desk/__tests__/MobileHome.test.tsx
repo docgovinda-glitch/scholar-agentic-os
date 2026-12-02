@@ -195,7 +195,8 @@ describe("phone home: Ask Scholar first", () => {
 
     it("New Chat returns to the landing instead of a second, different empty state", async () => {
       startChat("What is a literature review?");
-      fireEvent.click(await screen.findByRole("button", { name: "New Chat" }));
+      const conv = await screen.findByRole("region", { name: "Ask Scholar conversation" });
+      fireEvent.click(await within(conv).findByRole("button", { name: "New Chat" }));
       expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
       expect(screen.queryByText("Where will your research begin?")).toBeNull();
     });
@@ -284,9 +285,12 @@ describe("phone Projects tab", () => {
     expect(await screen.findByRole("heading", { name: "Ask Scholar" })).toBeInTheDocument();
   });
 
-  it("opens the Ask home directly from its own address", () => {
+  it("opens the Ask home directly from its own address and syncs the sidebar tab to Chats", () => {
     at("/projects?tab=ask");
     expect(screen.getByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const drawer = screen.getByTestId("scholar-sidebar");
+    expect(within(drawer).getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("clicking New Chat from the sidebar drawer at /projects opens the Ask Scholar prompt box instead of the Projects list", async () => {
@@ -295,6 +299,7 @@ describe("phone Projects tab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     const drawer = screen.getByTestId("scholar-sidebar");
+    expect(within(drawer).getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(within(drawer).getByRole("tab", { name: "Chats" }));
     fireEvent.click(within(drawer).getByRole("button", { name: "New Chat" }));
 
@@ -302,5 +307,18 @@ describe("phone Projects tab", () => {
     expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
     const promptBar = screen.getByTestId("main-prompt-bar-wrapper");
     expect(within(promptBar).getByRole("textbox", { name: /Research instructions/i })).toBeInTheDocument();
+  });
+
+  it("offers a 1-tap Ask Scholar button in the header on /projects and hides the background theme button while the drawer is open", async () => {
+    at("/projects");
+    expect(screen.getByTestId("phone-projects")).toBeInTheDocument();
+
+    const askBtn = screen.getByRole("button", { name: "Ask Scholar" });
+    fireEvent.click(askBtn);
+    expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: /Switch to (light|dark) mode/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.queryByRole("button", { name: /Switch to (light|dark) mode/ })).toBeNull();
   });
 });

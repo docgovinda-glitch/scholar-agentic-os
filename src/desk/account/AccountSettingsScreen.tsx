@@ -191,7 +191,7 @@ export default function AccountSettingsScreen({
 
   return (
     <div
-      className="fixed inset-0 w-screen h-screen z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+      className="fixed inset-0 w-screen h-dvh z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-200"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -200,7 +200,7 @@ export default function AccountSettingsScreen({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
-        className="relative w-full max-w-3xl md:h-[640px] max-h-[90vh] rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] shadow-2xl flex flex-col overflow-hidden text-[color:var(--text-primary)] animate-in zoom-in-95 duration-150"
+        className="relative w-full max-w-3xl md:h-[640px] max-h-[90dvh] rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] shadow-2xl flex flex-col overflow-hidden text-[color:var(--text-primary)] animate-in zoom-in-95 duration-150"
       >
         {/* Modal Header */}
         <header className="flex items-center justify-between px-6 py-4 border-b border-[color:var(--border-subtle)] flex-shrink-0 bg-[color:var(--surface-canvas)]">

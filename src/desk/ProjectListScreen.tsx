@@ -656,7 +656,13 @@ export default function ProjectListScreen({
   const [editingUserMsgId, setEditingUserMsgId] = useState<string | null>(null);
   const [editingUserMsgText, setEditingUserMsgText] = useState("");
   const [activeAskThreadId, setActiveAskThreadId] = useState<string>(() => `thread-${Date.now()}`);
-  const [sidebarTab, setSidebarTab] = useState<"chats" | "projects">("projects");
+  const [sidebarTab, setSidebarTab] = useState<"chats" | "projects">(() =>
+    isPhone && !phoneProjectsOpen ? "chats" : "projects"
+  );
+  useEffect(() => {
+    if (!isPhone) return;
+    setSidebarTab(phoneProjectsOpen && !isAiSidebarOpen ? "projects" : "chats");
+  }, [isPhone, phoneProjectsOpen, isAiSidebarOpen]);
   // Documents attached anywhere in this conversation: kept for every follow-up and handed to workspaces.
   const [askThreadFiles, setAskThreadFiles] = useState<AskScholarAttachedFile[]>([]);
   const [askThreads, setAskThreads] = useState<AskScholarConversationThread[]>(() => loadLocalAskScholarThreads(userEmail));
@@ -2517,8 +2523,22 @@ export default function ProjectListScreen({
               </button>
             )}
 
-            {/* Phones: theme switch lives in the header (the sidebar one is a swipe away) */}
-            {isPhone && (
+            {/* Phones on the Projects list: 1-tap shortcut to Ask Scholar so starting a chat never requires opening the drawer */}
+            {isPhone && phoneProjectsOpen && !choosing && !isAiSidebarOpen && (
+              <button
+                type="button"
+                onClick={handleStartNewAskThread}
+                aria-label="Ask Scholar"
+                title="Ask Scholar"
+                className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-full text-xs font-semibold cursor-pointer border bg-white dark:bg-white/5 border-neutral-200/90 dark:border-white/10 text-neutral-700 dark:text-neutral-200 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
+              >
+                <Lightbulb className="w-4 h-4 stroke-[2]" aria-hidden="true" />
+                <span>Ask Scholar</span>
+              </button>
+            )}
+
+            {/* Phones: theme switch lives in the header (hidden while the drawer is open so two Moon/Sun icons aren't stacked visually) */}
+            {isPhone && !mobileMenuOpen && (
               <button
                 type="button"
                 onClick={toggleTheme}

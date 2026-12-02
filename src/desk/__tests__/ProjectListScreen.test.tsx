@@ -117,13 +117,17 @@ describe("the document-type format selector", () => {
     expect(createProject).toHaveBeenCalledWith("OT-10");
   });
 
-  it("shows every format tile enabled and ready to boot", async () => {
+  it("shows every format tile enabled and supports 1-tap Start directly on any card", async () => {
     await openChooser();
+    createProject.mockResolvedValue({ projectId: "proj-direct-1" });
 
     expect(screen.getByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Start Coursework & Essays" }));
+    expect(createProject).toHaveBeenCalledWith("OT-01");
   });
 });
 

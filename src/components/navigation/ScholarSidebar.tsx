@@ -515,9 +515,6 @@ export default function ScholarSidebar({
                       </button>
                       {onProjectAction && (
                         <span className={`flex items-center gap-0.5 flex-shrink-0 ${rowActionReveal} ${isMenuOpen ? "!opacity-100" : ""}`}>
-                          <button type="button" aria-label="Trash project" title="Delete project" onClick={() => act("delete", project)} className={`${iconButton} hover:!text-red-600`}>
-                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          </button>
                           <button type="button" aria-label="More options" aria-expanded={isMenuOpen} onClick={() => setMenuFor(isMenuOpen ? null : project.id)} className={iconButton}>
                             <MoreVertical className="w-4 h-4" aria-hidden="true" />
                           </button>
