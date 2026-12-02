@@ -214,7 +214,7 @@ describe("POST /api/ai/verify", () => {
 
   it("lists the live models, tests one with a real request and recommends the one that answered", async () => {
     setLiveModelsFetch(liveList(["acme-pro-5", "acme-chat-5", "acme-flash-5"], { prompt: "0", completion: "0" }));
-    const res = await verify(appWith(picky(["acme-chat-5"])), { providerId: "openrouter" });
+    const res = await verify(appWith(picky(["acme-flash-5"])), { providerId: "openrouter" });
     expect(res.body.ok).toBe(true);
     expect(res.body.tested.model).toBe("acme-pro-5");
     expect(res.body.options.map((o: { id: string }) => o.id)).toEqual(expect.arrayContaining(["acme-chat-5", "acme-pro-5", "acme-flash-5"]));
@@ -257,7 +257,7 @@ describe("POST /api/ai/verify", () => {
 
   it("a free tier that refuses some models (429) still connects on a listed model that answers", async () => {
     // Google's free tier, for example, gives no quota to its newest flagships but serves flash models.
-    setLiveModelsFetch(liveList(["acme-ultra-6", "acme-pro-6", "acme-flash-5"]));
+    setLiveModelsFetch(liveList(["zen-flash-5.1", "acme-pro-6", "acme-flash-5"]));
     const seen: string[] = [];
     const freeTier: ProviderAdapter = {
       async *stream(c) {
