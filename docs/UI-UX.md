@@ -44,7 +44,7 @@ Defined in `src/index.css`:
 | Sidebar (one component for the main screen and Presentation Studio) | `src/components/navigation/ScholarSidebar.tsx`; theme switch `src/hooks/useTheme.ts` |
 | Document titles and unknown addresses | `src/desk/documentTitle.tsx` (workspaces publish the project name with `useProjectDocumentTitle`; nothing else writes `document.title` in the Desk app), `src/desk/NotFoundScreen.tsx` |
 | Generic project shell | `src/desk/DeskShell.tsx` with regions in `src/desk/regions/` (`Header`, `Rail`, `Primary`, `Aside`, `Tray`, `StatusBar`, `StudioPanel`, `GlobalSearchModal`) |
-| Workspaces | `src/desk/assignment/`, `src/desk/workspace/` (journal), `src/desk/thesis/`, `src/desk/proposal/`, `src/desk/presentation/` |
+| Workspaces | `src/desk/assignment/`, `src/desk/workspace/` (journal), `src/desk/thesis/`, `src/desk/presentation/` |
 | Account, Vault, AI Access | `src/desk/account/AccountSettingsScreen.tsx`, `src/desk/vault/`, `src/desk/aiAccess/` |
 | Admin | `src/admin/AdminApp.tsx` (lazy, `/admin/*`) |
 
