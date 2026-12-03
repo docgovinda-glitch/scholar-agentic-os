@@ -129,8 +129,8 @@ export async function saveThreads(userId: string, incoming: AskThread[]): Promis
       })),
       "user_id,id"
     );
-    // Keep only the newest MAX_THREADS_PER_USER: drop the oldest beyond the cap.
-    const all = await t.select(`user_id=eq.${encodeURIComponent(userId)}&select=id,updated_at&order=updated_at.desc`);
+    // Keep only the newest MAX_THREADS_PER_USER active threads: never count or delete tombstoned rows.
+    const all = await t.select(`user_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null&select=id,updated_at&order=updated_at.desc`);
     for (const stale of all.slice(MAX_THREADS_PER_USER)) {
       await t.delete(`user_id=eq.${encodeURIComponent(userId)}&id=eq.${encodeURIComponent(stale.id)}`);
     }

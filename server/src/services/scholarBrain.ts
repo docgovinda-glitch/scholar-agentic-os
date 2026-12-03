@@ -311,10 +311,10 @@ export const scholarBrain = {
   priorSectionsContext,
 
   /** System prompt for AskScholar answers (search-grounded or general). One owner for the text, every surface shares it. */
-  askSystemPrompt(opts: { kind: "search"; style: string; length: string } | { kind: "general"; base: string; style: string; length: string }): string {
+  askSystemPrompt(opts: { kind: "search"; style: string } | { kind: "general"; base: string; style: string }): string {
     return opts.kind === "search"
-      ? buildAskSearchPrompt({ style: opts.style, length: opts.length })
-      : buildAskGeneralPrompt({ base: opts.base, style: opts.style, length: opts.length });
+      ? buildAskSearchPrompt({ style: opts.style })
+      : buildAskGeneralPrompt({ base: opts.base, style: opts.style });
   },
 
   /**

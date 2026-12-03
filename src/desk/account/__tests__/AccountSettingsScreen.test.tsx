@@ -191,7 +191,7 @@ describe("AccountSettingsScreen — password", () => {
 
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "correct horse battery staple" } });
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "correct horse battery staple" } });
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
 
     await waitFor(() => expect(updatePassword).toHaveBeenCalledWith("correct horse battery staple"));
     expect(await screen.findByText("Password changed.")).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe("AccountSettingsScreen — password", () => {
 
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "correct horse battery staple" } });
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "something else entirely" } });
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
 
     expect(await screen.findByText(/don't match/i)).toBeInTheDocument();
     expect(updatePassword).not.toHaveBeenCalled();
@@ -215,7 +215,7 @@ describe("AccountSettingsScreen — password", () => {
 
     fireEvent.change(screen.getByLabelText("New password"), { target: { value: "short" } });
     fireEvent.change(screen.getByLabelText("Confirm new password"), { target: { value: "short" } });
-    fireEvent.click(screen.getByRole("button", { name: "Change password" }));
+    fireEvent.click(screen.getByRole("button", { name: "Update password" }));
 
     expect(await screen.findByText(/at least 8 characters/i)).toBeInTheDocument();
     expect(updatePassword).not.toHaveBeenCalled();

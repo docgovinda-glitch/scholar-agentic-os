@@ -95,4 +95,35 @@ describe("Deep Research stream", () => {
     const options = executeDeepResearch.mock.calls.at(-1)![7] as { excludedSources: unknown[] };
     expect(options.excludedSources).toEqual([{ title: "Offensive Realism Revisited", doi: "10.1017/b2", url: undefined }]);
   });
+
+  it("forwards discipline, filters, abort signal, and yearless pinned preview sources to the engine", async () => {
+    executeDeepResearch.mockReset();
+    executeDeepResearch.mockResolvedValue({
+      topic: "t", plan: [], researchPlan: { topic: "t", objectives: [], subQuestions: [] }, stages: [], evidence: [],
+      consensusClaims: [], divergentClaims: [], synthesizedReport: "Summary [1].",
+      allCitations: [], followUps: [], completedAt: "2026-12-03T00:00:00Z",
+    });
+    await request(app())
+      .post("/api/ai/agent")
+      .set("Accept", "text/event-stream")
+      .send({
+        prompt: "Gagan Kumar Thapa political career",
+        mode: "deep-research",
+        discipline: "social_sciences",
+        filters: { yearPreset: "2020-2026", scopes: ["peer_reviewed"] },
+        preRetrievedSources: [
+          { title: "Pinned undated biography", url: "https://example.org/bio", isPinned: true },
+        ],
+      });
+    const options = executeDeepResearch.mock.calls.at(-1)![7] as {
+      discipline?: string;
+      filters?: { yearPreset?: string; scopes?: string[] };
+      signal?: AbortSignal;
+      preRetrievedSources?: Array<{ title: string }>;
+    };
+    expect(options.discipline).toBe("social_sciences");
+    expect(options.filters).toMatchObject({ yearPreset: "2020-2026", scopes: ["peer_reviewed"] });
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    expect(options.preRetrievedSources?.some((s) => s.title === "Pinned undated biography")).toBe(true);
+  });
 });

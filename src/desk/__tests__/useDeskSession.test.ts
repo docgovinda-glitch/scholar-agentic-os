@@ -38,12 +38,14 @@ const USER = { id: "u1", email: "amara@example.com" };
 const ORIGINAL_HREF = window.location.href;
 
 beforeEach(() => {
+  vi.stubEnv("VITE_LOCAL_DEV_AUTH_BYPASS", "");
   vi.clearAllMocks();
   authChangeHandler = null;
   mockGetSession.mockResolvedValue({ data: { session: null } });
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   window.history.replaceState(null, "", ORIGINAL_HREF);
 });
 

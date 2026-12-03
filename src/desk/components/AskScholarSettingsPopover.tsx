@@ -6,7 +6,6 @@ import {
   loadAskScholarSettings,
   saveAskScholarSettings,
   type AcademicDiscipline,
-  type AnswerLengthPreference,
   type AskScholarUserSettings,
 } from "../../config/askScholarConfig";
 import {
@@ -274,28 +273,6 @@ export function AskScholarSettingsPopover({
         </select>
       </div>
 
-      {/* Answer Length Preference */}
-      <div className="space-y-1">
-        <span className="block text-xs font-semibold text-neutral-600 dark:text-neutral-300">Answer Length Preference</span>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-          {(["concise", "standard", "detailed"] as AnswerLengthPreference[]).map((len) => (
-            <button
-              key={len}
-              type="button"
-              data-testid={`pref-length-${len}`}
-              onClick={() => updateSetting("answerLengthPreference", len)}
-              className={`py-1.5 rounded-lg text-xs font-semibold capitalize border transition-colors cursor-pointer ${
-                settings.answerLengthPreference === len
-                  ? "bg-white text-neutral-900 border-neutral-300 shadow-xs dark:bg-white/15 dark:text-white dark:border-white/20"
-                  : "bg-neutral-50 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 border-neutral-200 dark:border-white/10"
-              }`}
-            >
-              {len}
-            </button>
-          ))}
-        </div>
-      </div>
-
     </div>
   );
 
@@ -311,7 +288,7 @@ export function AskScholarSettingsPopover({
             ? "bg-neutral-900/5 text-neutral-900 ring-1 ring-neutral-300 dark:bg-white/15 dark:text-white dark:ring-white/20"
             : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
         }`}
-        title="Filters & preferences: years, sources, discipline, and answer length"
+        title="Filters & preferences: years, sources, and discipline"
       >
         <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
         {hasActiveFilterBadge && (

@@ -12,6 +12,7 @@
  */
 
 import { isSameWork } from "../../../src/shared/retrieval/identity.ts";
+import { applyScholarFilters, type ScholarFilters } from "../../../src/domain/ask/scholarFilters.ts";
 import { z } from "zod";
 import { executeWebSearch, sanitizeUntrustedExternalText, type SearchResultItem } from "./webSearchEngine.ts";
 import { retrieveSources, retrievedToSearchItem } from "../retrieval/retrievalService.ts";
@@ -34,7 +35,7 @@ export const FULL_TEXT_MAX_SOURCES = 6;
 const FULL_TEXT_BUDGET_MS = 35_000;
 
 const reportRank = (c: SearchResultItem): number =>
-  (c.sourceType === "vault" ? 3 : 0) + (c.sourceType === "scholarly" || c.sourceType === "official" ? 2 : 0) + (c.isPrimary ? 1 : 0) + ((c.snippet || "").length >= 200 ? 1 : 0);
+  (c.isPinned ? 10 : 0) + (c.sourceType === "vault" ? 3 : 0) + (c.sourceType === "scholarly" || c.sourceType === "official" ? 2 : 0) + (c.isPrimary ? 1 : 0) + ((c.snippet || "").length >= 200 ? 1 : 0);
 
 /** Retry size when the full report prompt is too large for every connected model. */
 export const REPORT_RETRY_SOURCES = 12;
@@ -110,7 +111,7 @@ export interface ResearchStageTelemetry {
   id: "planning" | "discovery" | "retrieval" | "analysis" | "iteration" | "synthesis" | "followup";
   stageNumber: number;
   label: string;
-  status: "completed" | "skipped";
+  status: "running" | "completed" | "skipped";
   detail: string;
   queriesExecuted?: string[];
   sourcesFound?: number;
@@ -160,7 +161,8 @@ export type ResearchLlm = (
   responseFormat: "json" | "text",
   images?: ResearchImage[],
   /** The report call streams: each token as the model writes it, and a reset when the router switched model. */
-  live?: { onToken?: (text: string) => void; onReset?: () => void }
+  live?: { onToken?: (text: string) => void; onReset?: () => void },
+  options?: { maxOutputTokens?: number; task?: "fast" | "reasoning"; signal?: AbortSignal }
 ) => Promise<string>;
 
 /** One step of the research as it happens, for the live activity feed: a search sent, a source read, a check run. */
@@ -170,70 +172,50 @@ export interface ResearchActivity {
 }
 
 /**
- * Stage 1: Formulate a multi-vector research plan from user topic, Vault sources, and attachments.
+ * Stage 1: Formulate a compact, topic-anchored research plan from user topic, Vault sources, and attachments.
  */
 export async function formulateResearchPlan(
   topic: string,
   llm: ResearchLlm,
   files?: Array<{ name: string; text?: string; type?: string }>,
   images?: ResearchImage[],
-  vaultSources?: DeepResearchVaultSource[]
+  vaultSources?: DeepResearchVaultSource[],
+  options?: { discipline?: string; signal?: AbortSignal }
 ): Promise<ResearchPlan> {
-  const systemPrompt = `You are the Scholar Core Deep Research Planning Agent.
-Analyze the user's research question and decompose it into a rigorous, multi-dimensional research plan.
-Return a STRICT JSON object with this exact shape:
-{
-  "topic": "${topic.replace(/"/g, '\\"')}",
-  "scope": "Concise 1-sentence analytical and temporal scope of the investigation",
-  "objectives": ["Objective 1", "Objective 2", "Objective 3"],
-  "subQuestions": [
-    {
-      "question": "Specific analytical sub-question 1 (Historical / Structural / Theoretical Foundations)",
-      "rationale": "Why this dimension is essential",
-      "searchQuery": "focused search query string (4-7 words)"
-    },
-    {
-      "question": "Specific analytical sub-question 2 (Empirical Evidence / Treaties / Policy / Data)",
-      "rationale": "Why this dimension is essential",
-      "searchQuery": "focused search query string (4-7 words)"
-    },
-    {
-      "question": "Specific analytical sub-question 3 (Competing Interpretations / Divergent Perspectives / Contemporary Developments)",
-      "rationale": "Why this dimension is essential",
-      "searchQuery": "focused search query string (4-7 words)"
-    }
-  ]
-}
-Provide 3 to 4 focused subQuestions that cover foundational history/theory, primary empirical/policy developments, competing scholarly or regional viewpoints, and contemporary implications.`;
+  const disciplineHint = options?.discipline && options.discipline !== "auto" && options.discipline !== "general"
+    ? ` Focus through the lens of ${options.discipline.replace(/_/g, " ")}.`
+    : "";
+  const systemPrompt = `Decompose the research question into 3 to 4 distinct sub-questions anchored specifically to the topic.${disciplineHint}
+Return STRICT JSON:
+{"subQuestions":[{"question":"Specific sub-question explicitly naming the topic","searchQuery":"4-7 word search query naming the topic"}]}
+Keep each question concise and directly about "${topic.replace(/"/g, '\\"')}". Every searchQuery must name the core subject.`;
 
   let attachmentDetails = "";
   if (vaultSources && vaultSources.length > 0) {
     attachmentDetails +=
-      "\nInternal Knowledge Vault Sources Available:\n" +
+      "\nVault: " +
       vaultSources
-        .slice(0, 25)
-        .map((v) => `- "${v.title}" (${v.year || "n.d."})`)
-        .join("\n");
+        .slice(0, 10)
+        .map((v) => `"${v.title}" (${v.year || "n.d."})`)
+        .join("; ");
   }
   if (files && files.length > 0) {
     attachmentDetails +=
-      "\nAttached User Documents:\n" +
-      files.map((f) => `- ${f.name} (${f.text ? f.text.slice(0, 240) + "..." : "Document"})`).join("\n");
+      "\nFiles: " +
+      files.map((f) => `${f.name} (${f.text ? f.text.slice(0, 160) : "doc"})`).join("; ");
   }
   if (images && images.length > 0) {
-    attachmentDetails +=
-      "\nAttached User Visual Media:\n" +
-      images.map((img, i) => `- Image ${i + 1}: ${img.name || "visual attachment"}`).join("\n");
+    attachmentDetails += `\nImages: ${images.map((img, i) => img.name || `Image ${i + 1}`).join(", ")}`;
   }
 
-  const userPrompt = `Research Question: ${topic}${
-    attachmentDetails
-      ? `\n\nInternal Context:${attachmentDetails}\n\nFormulate the research plan to integrate both internal documents/Vault sources and external scholarly, official, and web sources.`
-      : ""
-  }\n\nGenerate the structured research plan in JSON.`;
+  const userPrompt = `Topic: ${topic}${attachmentDetails}\nReturn JSON only.`;
 
   try {
-    const raw = await llm(systemPrompt, userPrompt, "json");
+    const raw = await llm(systemPrompt, userPrompt, "json", images, undefined, {
+      maxOutputTokens: 320,
+      task: images?.length || files?.length ? "reasoning" : "fast",
+      signal: options?.signal,
+    });
     const jsonMatch = raw.match(/\{[\s\S]*\}/);
     const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : raw);
     if (parsed.subQuestions && Array.isArray(parsed.subQuestions) && parsed.subQuestions.length > 0) {
@@ -312,15 +294,23 @@ function buildHeuristicResearchPlan(topic: string): ResearchPlan {
 
 export function buildApprovedResearchPlan(topic: string, approvedSubQuestions: string[]): ResearchPlan {
   const cleanApproved = approvedSubQuestions.map((q) => String(q || "").trim()).filter(Boolean);
+  const cleanTopic = topic.replace(/[?.,!]/g, "").trim();
   return {
     topic,
     scope: `User-approved multi-dimensional investigation of ${topic}`,
     objectives: cleanApproved.map((sq) => `Investigate and synthesize empirical and theoretical evidence on: ${sq}`),
-    subQuestions: cleanApproved.map((sq, idx) => ({
-      question: sq,
-      rationale: `User-approved analytical dimension ${idx + 1}`,
-      searchQuery: sq.replace(/[?.,!]/g, "").trim(),
-    })),
+    subQuestions: cleanApproved.map((sq, idx) => {
+      const baseQuery = sq.replace(/[?.,!]/g, "").trim();
+      const searchQuery =
+        cleanTopic && !sharesQueryTerm(topic, baseQuery)
+          ? `${cleanTopic} ${baseQuery}`.trim()
+          : baseQuery;
+      return {
+        question: sq,
+        rationale: `User-approved analytical dimension ${idx + 1}`,
+        searchQuery,
+      };
+    }),
   };
 }
 
@@ -355,6 +345,9 @@ function cachedDeepWebSearch(query: string, maxResults: number): Promise<Awaited
 export interface DeepResearchExecutionOptions {
   approvedSubQuestions?: string[];
   preRetrievedSources?: SearchResultItem[];
+  discipline?: string;
+  filters?: ScholarFilters;
+  signal?: AbortSignal;
   forceBrowserHandOff?: boolean;
   verifyAndReadBrowserResult?: (systemPrompt: string, userPrompt: string) => string | null;
   /** Called with everything Stages 1-5 found, before synthesis starts, so a failed synthesis never loses the sources. */
@@ -461,7 +454,8 @@ async function analyseEvidence(
   topic: string,
   citations: SearchResultItem[],
   evidence: SubQuestionEvidence[],
-  llm: ResearchLlm
+  llm: ResearchLlm,
+  signal?: AbortSignal
 ): Promise<EvidenceAnalysis | null> {
   const registry = citations
     .slice(0, DEEP_REPORT_MAX_SOURCES)
@@ -482,7 +476,7 @@ Return STRICT JSON: {"consensus": string[], "contradictions": string[], "gaps": 
 - followUpQuestions: up to 3 plain-text questions the user could ask next (do NOT include [n] citation numbers).
 Do not invent facts, numbers or sources. Empty arrays are correct when nothing qualifies.`;
   try {
-    const raw = await llm(system, `Research question: ${topic}\n\nSub-questions:\n${dimensions}\n\nSources:\n${registry}`, "json");
+    const raw = await llm(system, `Research question: ${topic}\n\nSub-questions:\n${dimensions}\n\nSources:\n${registry}`, "json", undefined, undefined, { signal });
     const json = raw.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
     const parsed = evidenceAnalysisSchema.safeParse(JSON.parse(json));
     if (!parsed.success) return null;
@@ -515,6 +509,26 @@ export async function executeDeepResearch(
   citationStyle: string = "apa",
   options?: DeepResearchExecutionOptions
 ): Promise<DeepResearchResult> {
+  const signal = options?.signal;
+  const checkAborted = () => {
+    if (signal?.aborted) {
+      const err = new Error("Research stopped.");
+      err.name = "AbortError";
+      throw err;
+    }
+  };
+  const vaultOnly = Boolean(options?.filters?.scopes?.includes("vault_only"));
+  const filterSources = (items: SearchResultItem[]): SearchResultItem[] => {
+    if (!options?.filters) return items;
+    return applyScholarFilters(
+      items.map((item) => ({
+        ...item,
+        publicationDate: item.publishedDate,
+        credibilityLevel: item.authorityBadge?.toLowerCase().includes("preprint") ? "preprint - not peer-reviewed" : undefined,
+      })),
+      options.filters
+    );
+  };
   const stages: ResearchStageTelemetry[] = [];
   const allCitations: SearchResultItem[] = [];
   const seenUrls = new Set<string>();
@@ -534,9 +548,17 @@ export async function executeDeepResearch(
     return true;
   };
 
+  checkAborted();
   // ── STAGE 1: RESEARCH PLANNING ──
   const s1Start = Date.now();
-  onProgress?.("Breaking the question into sub-questions…");
+  onProgress?.("Breaking the question into sub-questions…", {
+    id: "planning",
+    stageNumber: 1,
+    label: "Plan the questions",
+    status: "running",
+    detail: "Breaking the question into sub-questions…",
+    durationMs: 0,
+  });
   const cleanApproved = Array.isArray(options?.approvedSubQuestions)
     ? options!.approvedSubQuestions.map((q) => String(q || "").trim()).filter(Boolean)
     : [];
@@ -545,7 +567,10 @@ export async function executeDeepResearch(
       ? buildApprovedResearchPlan(topic, cleanApproved)
       : options?.forceBrowserHandOff || options?.verifyAndReadBrowserResult
       ? buildHeuristicResearchPlan(topic)
-      : await formulateResearchPlan(topic, llm, files, images, vaultSources);
+      : await formulateResearchPlan(topic, llm, files, images, vaultSources, {
+          discipline: options?.discipline,
+          signal,
+        });
   const s1Telemetry: ResearchStageTelemetry = {
     id: "planning",
     stageNumber: 1,
@@ -558,16 +583,31 @@ export async function executeDeepResearch(
   stages.push(s1Telemetry);
   onProgress?.(s1Telemetry.detail, s1Telemetry);
 
+  checkAborted();
   // ── STAGE 2: MULTI-SOURCE DISCOVERY (Internal Vault + Pre-Retrieved Scholarly + Live Web + Scholarly + Official) ──
   const s2Start = Date.now();
-  onProgress?.("Searching scholarly indexes, the web and your Vault…");
+  onProgress?.(
+    vaultOnly
+      ? "Searching your Knowledge Vault and attached documents…"
+      : "Searching scholarly indexes, the web and your Vault…",
+    {
+      id: "discovery",
+      stageNumber: 2,
+      label: "Search the literature",
+      status: "running",
+      detail: vaultOnly
+        ? "Searching your Knowledge Vault and attached documents…"
+        : "Searching scholarly indexes, the web and your Vault…",
+      durationMs: 0,
+    }
+  );
 
   // 2a. Register Internal Knowledge Vault sources and pre-retrieved scholarly sources first
   const vaultItems = convertVaultSourcesToRegistryItems(vaultSources);
   for (const vItem of vaultItems) {
     registerSource(vItem);
   }
-  if (Array.isArray(options?.preRetrievedSources)) {
+  if (!vaultOnly && Array.isArray(options?.preRetrievedSources)) {
     for (const preSrc of options!.preRetrievedSources) {
       if (preSrc && preSrc.title) {
         registerSource(preSrc);
@@ -591,23 +631,35 @@ export async function executeDeepResearch(
       if (++shown >= max) break;
     }
   };
-  const searchOutputs = await Promise.all(
-    researchPlan.subQuestions.map(async (sq) => {
-      activity?.({ kind: "search", text: sq.searchQuery });
-      const [webRes, scholarly] = await Promise.all([
-        cachedDeepWebSearch(sq.searchQuery, 10),
-        retrieveSources({ query: sq.searchQuery, mode: "scholarly", limit: 10 })
-          .then((r) => r.results.map(retrievedToSearchItem))
-          .catch(() => [] as SearchResultItem[]),
-      ]);
-      // A web page that shares no meaningful word with its search is off topic (a search engine's loose match):
-      // it is dropped, so it is neither read, nor shown in the feed, nor offered to the report.
-      const onTopic = webRes.results.filter((r) => sharesQueryTerm(sq.searchQuery, `${r.title} ${r.snippet}`));
-      const results = [...onTopic, ...scholarly];
-      announceReads(results, 3);
-      return { sq, results };
-    })
-  );
+  const searchOutputs = vaultOnly
+    ? researchPlan.subQuestions.map((sq) => ({ sq, results: [] as SearchResultItem[] }))
+    : await Promise.all(
+        researchPlan.subQuestions.map(async (sq) => {
+          activity?.({ kind: "search", text: sq.searchQuery });
+          const [webRes, scholarly] = await Promise.all([
+            cachedDeepWebSearch(sq.searchQuery, 10),
+            retrieveSources({
+              query: sq.searchQuery,
+              mode: "scholarly",
+              limit: 10,
+              discipline: options?.discipline,
+              signal,
+            })
+              .then((r) => r.results.map(retrievedToSearchItem))
+              .catch(() => [] as SearchResultItem[]),
+          ]);
+          // Keep only results that actually match the topic/sub-question terms so off-topic hits never pollute the run.
+          const isRelevant = (r: SearchResultItem) => {
+            const hay = `${r.title} ${r.snippet}`;
+            return sharesQueryTerm(topic, hay) && sharesQueryTerm(sq.searchQuery, hay);
+          };
+          const onTopicWeb = webRes.results.filter(isRelevant);
+          const onTopicScholarly = scholarly.filter(isRelevant);
+          const results = filterSources([...onTopicWeb, ...onTopicScholarly]);
+          announceReads(results, 3);
+          return { sq, results };
+        })
+      );
 
   for (const { sq, results } of searchOutputs) {
     evidence.push({
@@ -634,6 +686,7 @@ export async function executeDeepResearch(
   stages.push(s2Telemetry);
   onProgress?.(s2Telemetry.detail, s2Telemetry);
 
+  checkAborted();
   // ── STAGE 3: SOURCE RETRIEVAL & DEEP READING ──
   const s3Start = Date.now();
   // The strongest open-access sources are read in full (PubMed Central, arXiv, publishers' article pages): their
@@ -646,21 +699,32 @@ export async function executeDeepResearch(
     .slice(0, FULL_TEXT_MAX_SOURCES * 2)
     .map((picked) => allCitations.find((c) => sourceKey(c) === sourceKey(picked)))
     .filter((c): c is SearchResultItem => Boolean(c));
+  const s3StartMsg =
+    toRead.length > 0
+      ? `Looking for open full texts of the ${toRead.length} strongest sources…`
+      : "Reading source abstracts and retrieved passages…";
+  onProgress?.(s3StartMsg, {
+    id: "retrieval",
+    stageNumber: 3,
+    label: "Read the sources",
+    status: "running",
+    detail: s3StartMsg,
+    durationMs: 0,
+  });
   if (toRead.length > 0) {
-    onProgress?.(`Looking for open full texts of the ${toRead.length} strongest sources…`);
     let open = true;
     const queue = [...toRead];
     // One batched PubMed Central lookup for every candidate's DOI, shared by the readers below.
     const pmcLookup = lookupPmcIdsByDoi(
       toRead.map((c) => c.doi || "").filter(Boolean),
-      { timeoutMs: 20_000 }
+      { timeoutMs: 20_000, signal }
     );
     const findPmcid = async (doi: string) => (await pmcLookup).get(doi.toLowerCase());
     const worker = async () => {
-      for (let source = queue.shift(); source && open; source = queue.shift()) {
+      for (let source = queue.shift(); source && open && !signal?.aborted; source = queue.shift()) {
         if (fullTexts.size >= FULL_TEXT_MAX_SOURCES) break;
         const found = await readFullText(source, fetchPmcFullText, findPmcid).catch(() => null);
-        if (!found || !open || fullTexts.size >= FULL_TEXT_MAX_SOURCES) continue;
+        if (!found || !open || signal?.aborted || fullTexts.size >= FULL_TEXT_MAX_SOURCES) continue;
         fullTexts.set(sourceKey(source), found.text);
         source.snippet = relevantPassages(found.text, fullTextQuestion, DEEP_REPORT_FULL_TEXT_EXCERPT_CHARS);
         source.fullTextRead = found.via;
@@ -689,27 +753,42 @@ export async function executeDeepResearch(
   stages.push(s3Telemetry);
   onProgress?.(s3Telemetry.detail, s3Telemetry);
 
+  checkAborted();
   // ── STAGE 4: CRITICAL ANALYSIS & GAP DETECTION ──
   const s4Start = Date.now();
   const sparseDimensions = evidence.filter((ev) => ev.sources.length < 2);
   const hasScholarlyOrOfficial = allCitations.some((c) => c.sourceType === "scholarly" || c.sourceType === "official");
   const gapQueries: string[] = [];
 
-  if (sparseDimensions.length > 0) {
-    for (const dim of sparseDimensions) {
-      gapQueries.push(`${topic.replace(/[?.,!]/g, "").slice(0, 60)} ${dim.searchQuery.split(" ").slice(0, 3).join(" ")}`);
+  if (!vaultOnly) {
+    if (sparseDimensions.length > 0) {
+      for (const dim of sparseDimensions) {
+        gapQueries.push(`${topic.replace(/[?.,!]/g, "").slice(0, 60)} ${dim.searchQuery.split(" ").slice(0, 3).join(" ")}`);
+      }
+    } else if (!hasScholarlyOrOfficial && allCitations.length < 6) {
+      gapQueries.push(`${topic.replace(/[?.,!]/g, "").slice(0, 70)} academic study official report`);
     }
-  } else if (!hasScholarlyOrOfficial && allCitations.length < 6) {
-    gapQueries.push(`${topic.replace(/[?.,!]/g, "").slice(0, 70)} academic study official report`);
   }
 
   // The analysis needs the server model. When the answer is being produced in the user's browser
   // (hand-off), this stage is reported as skipped rather than pretending it ran.
   const canAnalyse = !options?.forceBrowserHandOff && !options?.verifyAndReadBrowserResult && allCitations.length > 0;
-  if (canAnalyse) activity?.({ kind: "check", text: `${allCitations.length} sources for agreement, contradictions and gaps` });
-  const analysis = canAnalyse ? await analyseEvidence(topic, allCitations, evidence, llm) : null;
-  for (const q of analysis?.followUpSearches ?? []) {
-    if (gapQueries.length < 4 && !gapQueries.includes(q)) gapQueries.push(q);
+  if (canAnalyse) {
+    onProgress?.("Checking sources for agreement, contradictions, and gaps…", {
+      id: "analysis",
+      stageNumber: 4,
+      label: "Check the evidence",
+      status: "running",
+      detail: "Checking sources for agreement, contradictions, and gaps…",
+      durationMs: 0,
+    });
+    activity?.({ kind: "check", text: `${allCitations.length} sources for agreement, contradictions and gaps` });
+  }
+  const analysis = canAnalyse ? await analyseEvidence(topic, allCitations, evidence, llm, signal) : null;
+  if (!vaultOnly) {
+    for (const q of analysis?.followUpSearches ?? []) {
+      if (gapQueries.length < 4 && !gapQueries.includes(q)) gapQueries.push(q);
+    }
   }
 
   const s4Telemetry: ResearchStageTelemetry = {
@@ -725,11 +804,20 @@ export async function executeDeepResearch(
   stages.push(s4Telemetry);
   onProgress?.(s4Telemetry.detail, s4Telemetry);
 
+  checkAborted();
   // ── STAGE 5: ITERATIVE RESEARCH (Targeted Follow-Up Search Pass) ──
   const s5Start = Date.now();
   let iterativeAddedCount = 0;
-  if (gapQueries.length > 0) {
-    onProgress?.(`Searching again to fill ${gapQueries.length} gap${gapQueries.length === 1 ? "" : "s"} in the evidence…`);
+  if (gapQueries.length > 0 && !vaultOnly) {
+    const s5Msg = `Searching again to fill ${gapQueries.length} gap${gapQueries.length === 1 ? "" : "s"} in the evidence…`;
+    onProgress?.(s5Msg, {
+      id: "iteration",
+      stageNumber: 5,
+      label: "Fill the gaps",
+      status: "running",
+      detail: s5Msg,
+      durationMs: 0,
+    });
     const followUpResults = await Promise.all(
       gapQueries.slice(0, 4).map((q) => {
         activity?.({ kind: "search", text: q });
@@ -737,7 +825,12 @@ export async function executeDeepResearch(
       })
     );
     followUpResults.forEach((res, idx) => {
-      res.results = res.results.filter((r) => r.sourceType === "scholarly" || sharesQueryTerm(gapQueries[idx] ?? topic, `${r.title} ${r.snippet}`));
+      res.results = filterSources(
+        res.results.filter((r) => {
+          const hay = `${r.title} ${r.snippet}`;
+          return sharesQueryTerm(topic, hay) && (r.sourceType === "scholarly" || sharesQueryTerm(gapQueries[idx] ?? topic, hay));
+        })
+      );
       announceReads(res.results, 2);
     });
     followUpResults.forEach((res, idx) => {
@@ -758,7 +851,7 @@ export async function executeDeepResearch(
     id: "iteration",
     stageNumber: 5,
     label: "Fill the gaps",
-    status: gapQueries.length > 0 ? "completed" : "completed",
+    status: "completed",
     detail:
       gapQueries.length > 0
         ? `Searched again ${gapQueries.length} time${gapQueries.length === 1 ? "" : "s"} for the gaps, adding ${iterativeAddedCount} source${iterativeAddedCount === 1 ? "" : "s"}.`
@@ -770,6 +863,7 @@ export async function executeDeepResearch(
   stages.push(s5Telemetry);
   onProgress?.(s5Telemetry.detail, s5Telemetry);
 
+  checkAborted();
   // ── STAGE 6: REPORT GENERATION ──
   const s6Start = Date.now();
 
@@ -787,7 +881,16 @@ export async function executeDeepResearch(
   allCitations.splice(0, allCitations.length, ...reportSources);
 
   options?.onSourcesRetrieved?.([...allCitations], [...stages]);
-  onProgress?.(`Writing the report from ${allCitations.length} sources…`);
+  const s6Msg = `Writing the report from ${allCitations.length} sources…`;
+  onProgress?.(s6Msg, {
+    id: "synthesis",
+    stageNumber: 6,
+    label: "Write the report",
+    status: "running",
+    detail: s6Msg,
+    sourcesFound: allCitations.length,
+    durationMs: 0,
+  });
 
   // The evidence digest is built from the current allCitations, so the report can be rebuilt with
   // fewer sources (see the retry below) and [n] still maps 1-to-1 to the citations returned.
@@ -942,8 +1045,9 @@ Write the report now.`;
       activity?.({ kind: "write", text: `the report from ${allCitations.length} sources` });
       let reduced = false;
       for (let attempt = 1; ; attempt++) {
+        checkAborted();
         try {
-          rawSynthesizedReport = await llm(synthesisSystemPrompt, synthesisUserPrompt, "text", images, reportLive);
+          rawSynthesizedReport = await llm(synthesisSystemPrompt, synthesisUserPrompt, "text", images, reportLive, { signal });
           break;
         } catch (reportErr: any) {
           const waitMs = reportRateLimitWaitMs(reportErr);

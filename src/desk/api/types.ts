@@ -33,7 +33,7 @@ export interface AiOperationalStatus {
 export interface ResearchStageTelemetry {
   id: "planning" | "discovery" | "retrieval" | "analysis" | "iteration" | "synthesis" | "followup" | string;
   label: string;
-  status: "completed" | "skipped" | string;
+  status: "running" | "completed" | "skipped" | string;
   summary?: string;
   sourcesCount?: number;
   stageNumber?: number;
@@ -45,7 +45,14 @@ export interface AgenticQueryRequest {
   systemPrompt?: string;
   mode?: "normal" | "search" | "deep-research";
   citationStyle?: string;
-  answerLength?: "concise" | "standard" | "detailed";
+  discipline?: string;
+  filters?: {
+    yearPreset?: "any" | "2020-2026" | "custom";
+    yearFrom?: number;
+    yearTo?: number;
+    scopes?: string[];
+  };
+  signal?: AbortSignal;
   approvedSubQuestions?: string[];
   /** Works the researcher excluded in the Deep Research plan step. */
   excludedSources?: Array<{ title?: string; doi?: string; url?: string }>;

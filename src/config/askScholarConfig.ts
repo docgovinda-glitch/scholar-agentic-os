@@ -32,8 +32,6 @@ export type AskScholarDisciplineId =
 
 export type AcademicDiscipline = AskScholarDisciplineId | "auto";
 
-export type AnswerLengthPreference = "concise" | "standard" | "detailed";
-
 export type ScholarlyProviderId =
   | "openalex"
   | "crossref"
@@ -103,19 +101,13 @@ export interface ResolvedSourceBudget {
 }
 
 /**
- * Resolves the concrete source budget for a request type and user's answer length preference.
+ * Resolves the concrete source budget for a request type.
  */
 export function resolveSourceBudget(
-  requestType: AskScholarRequestType,
-  lengthPreference: AnswerLengthPreference = "standard"
+  requestType: AskScholarRequestType
 ): ResolvedSourceBudget {
   const cfg = SOURCE_BUDGET_CONFIG[requestType] || SOURCE_BUDGET_CONFIG.standard_academic;
-  const factor =
-    lengthPreference === "concise"
-      ? 0.0
-      : lengthPreference === "detailed"
-        ? 1.0
-        : 0.5;
+  const factor = 0.5;
 
   const targetCandidates = Math.round(
     cfg.candidatesRetrieved.min +
@@ -139,7 +131,7 @@ export function resolveSourceBudget(
 }
 
 export interface DisciplineProfile {
-  id: AskScholarDisciplineId;
+  id: AcademicDiscipline;
   label: string;
   preferredSourceTypes: string[];
   preferredProviders: ScholarlyProviderId[];
@@ -150,7 +142,30 @@ export interface DisciplineProfile {
 /**
  * Discipline Configuration Profiles (Section 7).
  */
-export const DISCIPLINE_PROFILES: Record<AskScholarDisciplineId, DisciplineProfile> = {
+export const DISCIPLINE_PROFILES: Record<AcademicDiscipline, DisciplineProfile> = {
+  auto: {
+    id: "auto",
+    label: "Auto-detect from question",
+    preferredSourceTypes: [
+      "peer-reviewed article",
+      "systematic review",
+      "government report",
+      "institutional report",
+      "academic book",
+    ],
+    preferredProviders: [
+      "openalex",
+      "crossref",
+      "semantic_scholar",
+      "pubmed_europe_pmc",
+      "core",
+      "doaj",
+      "authoritative_web",
+    ],
+    evidenceStandards:
+      "Automatically match source standards to the discipline detected in the question.",
+    queryExpansionTerms: ["empirical study", "systematic analysis", "peer-reviewed", "institutional report"],
+  },
   stem: {
     id: "stem",
     label: "STEM (Science, Technology, Engineering & Mathematics)",
@@ -349,7 +364,6 @@ export function classifyResearchPrompt(
     | {
         isDeepResearch?: boolean;
         preferredDiscipline?: AskScholarDisciplineId | "auto";
-        lengthPreference?: AnswerLengthPreference;
       } = {}
 ): PromptClassification {
   const options =
@@ -472,7 +486,7 @@ export function classifyResearchPrompt(
     requestType = "simple_factual";
   }
 
-  const sourceBudget = resolveSourceBudget(requestType, options.lengthPreference || "standard");
+  const sourceBudget = resolveSourceBudget(requestType);
   const disciplineProfile = DISCIPLINE_PROFILES[discipline] || DISCIPLINE_PROFILES.general;
 
   return {
@@ -549,15 +563,13 @@ export function generateQueryVariations(
 export interface AskScholarUserSettings {
   preferredCitationStyle: "apa" | "mla" | "chicago" | "chicago-notes" | "harvard" | "ieee" | "vancouver";
   preferredDiscipline: AcademicDiscipline;
-  answerLengthPreference: AnswerLengthPreference;
 }
 
 const SETTINGS_STORAGE_KEY = "scholar_ask_user_settings_v1";
 
 export const DEFAULT_ASK_SCHOLAR_SETTINGS: AskScholarUserSettings = {
   preferredCitationStyle: "apa",
-  preferredDiscipline: "general",
-  answerLengthPreference: "standard",
+  preferredDiscipline: "auto",
 };
 
 export function loadAskScholarSettings(): AskScholarUserSettings {
@@ -569,7 +581,6 @@ export function loadAskScholarSettings(): AskScholarUserSettings {
         return {
           preferredCitationStyle: parsed.preferredCitationStyle || DEFAULT_ASK_SCHOLAR_SETTINGS.preferredCitationStyle,
           preferredDiscipline: parsed.preferredDiscipline || DEFAULT_ASK_SCHOLAR_SETTINGS.preferredDiscipline,
-          answerLengthPreference: parsed.answerLengthPreference || DEFAULT_ASK_SCHOLAR_SETTINGS.answerLengthPreference,
         };
       }
     }

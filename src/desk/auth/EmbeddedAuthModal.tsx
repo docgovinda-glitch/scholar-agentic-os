@@ -14,7 +14,6 @@ import {
   removeSavedAccount,
   type StoredAccountProfile,
 } from "../../services/auth/multiAccountService";
-import { createEphemeralProject } from "../ephemeralProjectStore";
 
 export interface EmbeddedAuthModalProps {
   isOpen: boolean;
@@ -185,31 +184,6 @@ export default function EmbeddedAuthModal({
               <span className="font-medium">{initialMessage}</span>
             </div>
           )}
-
-          {/* Guest Quick-Access for testing without compulsory login */}
-          <div className="mb-3.5 px-3 py-2 rounded-md bg-neutral-50 dark:bg-ink-750/90 border border-neutral-200/90 dark:border-white/10 flex items-center justify-between gap-2">
-            <div className="flex flex-col text-left min-w-0">
-              <span className="text-[11.5px] font-semibold text-neutral-800 dark:text-neutral-200 flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
-                <span className="sm:hidden">Local mode — sign-in optional</span>
-                <span className="hidden sm:inline">Testing locally? Sign-in is optional</span>
-              </span>
-              <span className="hidden sm:block text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 truncate">
-                Open {selectedFormatId === "OT-22" ? "Slides & Keynotes" : "workspace"} immediately as guest
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const draft = createEphemeralProject(selectedFormatId || "OT-22", "Academic Presentation Deck");
-                onClose();
-                navigate(`/projects/${draft.projectId}`);
-              }}
-              className="px-2.5 py-1.5 rounded-sm bg-white hover:bg-neutral-100 dark:bg-ink-700 dark:hover:bg-ink-650 border border-neutral-300 dark:border-white/15 active:scale-[0.99] text-neutral-900 dark:text-white font-semibold text-[11.5px] transition-all shadow-2xs shrink-0 cursor-pointer whitespace-nowrap"
-            >
-              Try as Guest →
-            </button>
-          </div>
 
           {/* Embedded Auth Screens */}
           {screen === "signin" && (

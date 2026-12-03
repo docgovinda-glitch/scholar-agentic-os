@@ -86,17 +86,25 @@ export const LiveResearchTrajectoryVisualizer: React.FC<LiveResearchTrajectoryVi
 
   // Elapsed time only: it is shown as a clock and never moves the steps (those follow the server's stages).
   useEffect(() => {
-    if (!isLive) return;
+    if (!isLive) {
+      setSecondsElapsed(0);
+      return;
+    }
     const interval = setInterval(() => setSecondsElapsed((s) => s + 1), 1000);
     return () => clearInterval(interval);
   }, [isLive]);
 
   const stepMap = deep ? STAGE_TO_STEP : QUICK_STAGE_TO_STEP;
-  const stepIndex =
+  const stageStep =
     activeStage?.stageNumber && activeStage.stageNumber > 0
       ? stepMap[Math.min(stepMap.length - 1, activeStage.stageNumber)]
-      : currentStep === "writing"
-        ? (deep ? 4 : 2)
+      : undefined;
+  const writeStep = deep ? 4 : 2;
+  const stepIndex =
+    currentStep === "writing"
+      ? writeStep
+      : stageStep !== undefined
+        ? stageStep
         : currentStep === "searching"
           ? (deep ? 1 : 0)
           : 0;
@@ -152,7 +160,15 @@ export const LiveResearchTrajectoryVisualizer: React.FC<LiveResearchTrajectoryVi
             return (
               <li key={step.id} aria-current={current ? "step" : undefined} title={step.label} className="min-w-0">
                 <span
-                  className={`block h-1 rounded-full ${done || current ? accentFill : "bg-[color:var(--surface-sunken)]"} ${current ? "animate-pulse" : ""}`}
+                  className={`block h-1.5 rounded-full transition-colors ${
+                    current
+                      ? deep
+                        ? "scholar-bar-active"
+                        : `${accentFill} animate-pulse`
+                      : done
+                        ? accentFill
+                        : "bg-[color:var(--surface-sunken)]"
+                  }`}
                   aria-hidden="true"
                 />
                 <span

@@ -1,5 +1,11 @@
-import { describe, it, expect } from "vitest";
-import { DEEP_REPORT_MAX_SOURCES, selectReportSources } from "../deepResearchEngine";
+import { describe, it, expect, vi } from "vitest";
+import {
+  buildApprovedResearchPlan,
+  DEEP_REPORT_MAX_SOURCES,
+  executeDeepResearch,
+  selectReportSources,
+  type ResearchStageTelemetry,
+} from "../deepResearchEngine";
 import type { SearchResultItem } from "../webSearchEngine";
 
 const make = (i: number, over: Partial<SearchResultItem> = {}): SearchResultItem =>
@@ -31,6 +37,16 @@ describe("Deep Research report budget", () => {
     const picked = selectReportSources([make(1), make(2), make(3)]);
     expect(picked.map((s) => s.title)).toEqual(["Source 1", "Source 2", "Source 3"]);
   });
+
+  it("prioritizes user-pinned sources inside the 22-source report budget even ahead of scholarly items", () => {
+    const all = [
+      ...Array.from({ length: 30 }, (_, i) => make(i, { sourceType: "scholarly", isPrimary: true })),
+      make(999, { sourceType: "web", snippet: "Short pinned note", isPinned: true }),
+    ];
+    const picked = selectReportSources(all);
+    expect(picked).toHaveLength(DEEP_REPORT_MAX_SOURCES);
+    expect(picked[0].title).toBe("Source 999");
+  });
 });
 
 describe("a report refused by a per-minute cap", () => {
@@ -60,6 +76,131 @@ describe("extractStudyMetadataTag", () => {
         snippet: "Preprint / Version 1 Cohort of 120 patients.",
       })
     ).toBe("Preprint (not peer-reviewed) | Cohort | N=120");
+  });
+});
+
+describe("Deep Research topic anchoring, stage-start telemetry, filters, and abort", () => {
+  it("anchors approved sub-questions that omit the topic so search queries never drift off-topic", () => {
+    const plan = buildApprovedResearchPlan("Gagan Kumar Thapa", [
+      "Political career and ministerial tenure",
+      "Methodological limits and open gaps",
+    ]);
+    expect(plan.subQuestions[0].searchQuery).toContain("Gagan Kumar Thapa");
+    expect(plan.subQuestions[1].searchQuery).toContain("Gagan Kumar Thapa");
+  });
+
+  it("emits running stage telemetry at Stage 3 (Read) and Stage 6 (Write) start, respects vault_only, and aborts when signal is aborted", async () => {
+    const events: ResearchStageTelemetry[] = [];
+    const llm = vi.fn(async () => "Report text [1].");
+    const result = await executeDeepResearch(
+      "Test topic",
+      llm,
+      (_status, stage) => {
+        if (stage) events.push(stage);
+      },
+      undefined,
+      undefined,
+      [{ id: "v1", title: "Test topic internal brief", authors: ["Doe, J."], year: 2025, summary: "Vault evidence for Test topic." }],
+      "apa",
+      {
+        approvedSubQuestions: ["Test topic overview"],
+        filters: { yearPreset: "any", scopes: ["vault_only"] },
+      }
+    );
+    expect(result.synthesizedReport).toContain("Report text");
+    expect(events.some((e) => e.stageNumber === 3 && e.status === "running")).toBe(true);
+    expect(events.some((e) => e.stageNumber === 6 && e.status === "running")).toBe(true);
+
+    const aborted = new AbortController();
+    aborted.abort();
+    await expect(
+      executeDeepResearch("Test topic", llm, undefined, undefined, undefined, undefined, "apa", { signal: aborted.signal })
+    ).rejects.toThrow(/stopped/i);
+  });
+
+  it("filters off-topic scholarly results during Stage 2 discovery", async () => {
+    const retrieval = await import("../../retrieval/retrievalService.ts");
+    const spy = vi.spyOn(retrieval, "retrieveSources").mockResolvedValue({
+      results: [
+        {
+          title: "Premenstrual Exacerbations of Mood Disorders",
+          url: "https://example.org/off-topic",
+          snippet: "Randomized clinical trial of mood disorders.",
+          authors: ["Smith, A."],
+          year: 2024,
+          provider: "openalex",
+          kind: "scholarly",
+          relevance: 0.9,
+        },
+        {
+          title: "Gagan Kumar Thapa and Health Governance Reforms in Nepal",
+          url: "https://example.org/on-topic",
+          snippet: "Analysis of health policy reforms led by Gagan Kumar Thapa.",
+          authors: ["Adhikari, R."],
+          year: 2023,
+          provider: "openalex",
+          kind: "scholarly",
+          relevance: 0.95,
+        },
+      ],
+      searchedCount: 2,
+      queriesExecuted: ["Gagan Kumar Thapa"],
+      providers: [],
+      complexity: "deep_research",
+      discipline: "social_sciences",
+      retrievedAt: new Date().toISOString(),
+    });
+    const llm = vi.fn(async () => "Synthesis [1].");
+    const result = await executeDeepResearch("Gagan Kumar Thapa", llm, undefined, undefined, undefined, undefined, "apa", {
+      approvedSubQuestions: ["Gagan Kumar Thapa policy contributions"],
+    });
+    spy.mockRestore();
+    expect(result.allCitations.some((c) => c.title.includes("Gagan Kumar Thapa"))).toBe(true);
+    expect(result.allCitations.some((c) => c.title.includes("Premenstrual"))).toBe(false);
+  });
+
+  it("enriches Wikipedia results via MediaWiki extracts API instead of scraping Wikipedia HTML", async () => {
+    const ssrf = await import("../../../utils/ssrfGuard.ts");
+    const ssrfSpy = vi.spyOn(ssrf, "safeFetchHtml").mockResolvedValue(null);
+    const seenUrls: string[] = [];
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      seenUrls.push(url);
+      if (url.includes("en.wikipedia.org/w/api.php") && url.includes("list=search")) {
+        return new Response(
+          JSON.stringify({ query: { search: [{ title: "Gagan Thapa", snippet: "Nepalese politician." }] } }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      if (url.includes("en.wikipedia.org/w/api.php") && url.includes("prop=extracts")) {
+        return new Response(
+          JSON.stringify({
+            query: {
+              pages: {
+                "123": {
+                  extract:
+                    "Gagan Kumar Thapa is a Nepalese politician and former Minister of Health and Population of Nepal.",
+                },
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("", { status: 404 });
+    }) as typeof fetch;
+    try {
+      const { executeWebSearch } = await import("../webSearchEngine.ts");
+      const out = await executeWebSearch("Gagan Thapa", { maxResults: 4, fetchFullContent: true, includeScholarly: false });
+      const wiki = out.results.find((r) => r.url.includes("wikipedia.org"));
+      expect(wiki?.snippet).toContain("Minister of Health and Population");
+      expect(seenUrls.some((u) => u.includes("prop=extracts"))).toBe(true);
+      expect(ssrfSpy).not.toHaveBeenCalledWith(expect.stringContaining("wikipedia.org"), expect.anything());
+    } finally {
+      globalThis.fetch = origFetch;
+      ssrfSpy.mockRestore();
+    }
   });
 });
 

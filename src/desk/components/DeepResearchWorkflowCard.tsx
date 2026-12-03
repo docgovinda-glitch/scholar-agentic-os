@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Compass, Loader2, Pin, Play, Plus, Trash2, X } from "lucide-react";
 import {
   classifyResearchPrompt,
-  generateQueryVariations,
 } from "../../config/askScholarConfig";
 
 export type DeepResearchWorkflowState =
@@ -37,39 +36,21 @@ export interface ProposedDeepResearchPlan {
   disciplineLabel: string;
   subQuestions: string[];
   sourceTypes: string[];
-  budgetLabel: string;
-}
-
-function shortSubject(question: string): string {
-  const trimmed = question.replace(/[?.,!]+$/, "").trim();
-  if (trimmed.length <= 56) return trimmed;
-  return trimmed.slice(0, 56).replace(/\s+\S*$/, "") + "…";
 }
 
 export function buildProposedDeepResearchPlan(question: string): ProposedDeepResearchPlan {
   const classification = classifyResearchPrompt(question, "deep_research");
-  const variations = generateQueryVariations(question, classification);
-  const subject = shortSubject(question);
-
-  const subQuestions = [
-    variations[0] || question,
-    `Foundational context and mechanisms for ${subject}`,
-    `Empirical evidence, effect sizes, and comparative trials`,
-    `Methodological limits, conflicting findings, and open gaps`,
-  ];
 
   return {
     question,
     disciplineLabel: classification.disciplineProfile.label,
-    subQuestions,
+    subQuestions: [],
     sourceTypes: classification.disciplineProfile.preferredSourceTypes,
-    // Matches deepResearchEngine DEEP_REPORT_MAX_SOURCES (focused budget cuts token waste).
-    budgetLabel: "Up to 22 sources go into the report",
   };
 }
 
-export function generateInitialDeepResearchPlan(question: string): string[] {
-  return buildProposedDeepResearchPlan(question).subQuestions;
+export function generateInitialDeepResearchPlan(_question: string): string[] {
+  return [];
 }
 
 export interface DeepResearchWorkflowCardProps {
@@ -87,16 +68,17 @@ export interface DeepResearchWorkflowCardProps {
   onSetSourceChoice?: (index: number, choice: SourceChoice) => void;
   onApprovePlan: (approvedPlanOrQuestions: any) => void;
   onCancel?: () => void;
-  /** Who wrote the sub-questions shown: the model, the built-in starter, or the researcher. */
-  planSource?: "loading" | "ai" | "starter" | "edited";
-  /** Optional on-demand trigger to refine starter questions with AI (avoids burning LLM tokens automatically). */
+  /** Who wrote the sub-questions shown: loading from AI, the model, AI unavailable, or edited by the researcher. */
+  planSource?: "loading" | "ai" | "unavailable" | "starter" | "edited";
+  /** Optional on-demand trigger to generate or retry research questions with AI. */
   onRefineWithAi?: () => void;
 }
 
 const PLAN_SOURCE_NOTE: Record<NonNullable<DeepResearchWorkflowCardProps["planSource"]>, string> = {
-  loading: "Refining plan with AI…",
+  loading: "Generating tailored research questions with AI…",
   ai: "Drafted by AI from your question. Edit before starting.",
-  starter: "Starter plan, not written by AI (0 tokens). Edit or refine with AI.",
+  unavailable: "AI is currently unavailable to generate research questions—please add or edit your questions manually.",
+  starter: "AI is currently unavailable to generate research questions—please add or edit your questions manually.",
   edited: "Your edited plan.",
 };
 
@@ -144,36 +126,37 @@ export function DeepResearchWorkflowCard({
       subQuestions && subQuestions.length > 0 ? subQuestions[0] : "Deep Research Inquiry"
     );
   const initialQuestions =
-    subQuestions && subQuestions.length > 0 ? subQuestions : resolvedPlan.subQuestions;
+    subQuestions !== undefined ? subQuestions : resolvedPlan.subQuestions;
+  const initialQuestionsKey = initialQuestions.join("\0");
 
   const [editableSubQuestions, setEditableSubQuestions] = useState<string[]>(initialQuestions);
   const [newSubQuestion, setNewSubQuestion] = useState("");
 
+  useEffect(() => {
+    setEditableSubQuestions(initialQuestions);
+    // Sync whenever parent updates subQuestions or plan.subQuestions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuestionsKey]);
+
   const handleUpdateSubQuestion = (idx: number, val: string) => {
-    setEditableSubQuestions((prev) => {
-      const next = prev.map((q, i) => (i === idx ? val : q));
-      onUpdateSubQuestions?.(next);
-      return next;
-    });
+    const next = editableSubQuestions.map((q, i) => (i === idx ? val : q));
+    setEditableSubQuestions(next);
+    onUpdateSubQuestions?.(next);
   };
 
   const handleRemoveSubQuestion = (idx: number) => {
     if (editableSubQuestions.length <= 1) return;
-    setEditableSubQuestions((prev) => {
-      const next = prev.filter((_, i) => i !== idx);
-      onUpdateSubQuestions?.(next);
-      return next;
-    });
+    const next = editableSubQuestions.filter((_, i) => i !== idx);
+    setEditableSubQuestions(next);
+    onUpdateSubQuestions?.(next);
   };
 
   const handleAddSubQuestion = () => {
     const clean = newSubQuestion.trim();
     if (!clean) return;
-    setEditableSubQuestions((prev) => {
-      const next = [...prev, clean];
-      onUpdateSubQuestions?.(next);
-      return next;
-    });
+    const next = [...editableSubQuestions, clean];
+    setEditableSubQuestions(next);
+    onUpdateSubQuestions?.(next);
     setNewSubQuestion("");
   };
 
@@ -236,8 +219,11 @@ export function DeepResearchWorkflowCard({
               {DEEP_RESEARCH_STATE_LABELS[effectiveState]}
             </span>
           </div>
-          {/* The budget only: the discipline is a keyword guess, and a wrong one on display costs trust. */}
-          <p className="mt-0.5 text-[13px] text-[color:var(--text-secondary)]">{resolvedPlan.budgetLabel}</p>
+          <p className="mt-0.5 text-[13px] text-[color:var(--text-secondary)]">
+            {proposing
+              ? "Review or edit the research questions below, then start."
+              : "Multi-stage scholarly and web investigation"}
+          </p>
         </div>
       </div>
 
@@ -249,9 +235,13 @@ export function DeepResearchWorkflowCard({
           return (
             <li key={st.id} data-testid={`dr-step-${st.id}`} aria-current={current ? "step" : undefined} className="min-w-0">
               <span
-                className={`block h-1 rounded-full ${
-                  done || current ? "bg-[color:var(--research-solid)]" : "bg-[color:var(--surface-sunken)]"
-                } ${current && !proposing ? "animate-pulse" : ""}`}
+                className={`block h-1.5 rounded-full transition-colors ${
+                  current && !proposing
+                    ? "scholar-bar-active"
+                    : done || current
+                      ? "bg-[color:var(--research-solid)]"
+                      : "bg-[color:var(--surface-sunken)]"
+                }`}
                 aria-hidden="true"
               />
               <span
@@ -280,18 +270,36 @@ export function DeepResearchWorkflowCard({
                   <p data-testid="deep-research-plan-source" role="status" className="text-xs text-[color:var(--text-muted)]">
                     {PLAN_SOURCE_NOTE[planSource]}
                   </p>
-                  {onRefineWithAi && (planSource === "starter" || planSource === "edited") && (
+                  {onRefineWithAi && (planSource === "unavailable" || planSource === "starter" || planSource === "edited") && (
                     <button
                       type="button"
                       onClick={onRefineWithAi}
                       className="cursor-pointer text-xs font-medium text-[color:var(--research)] hover:underline"
                     >
-                      Refine with AI
+                      {planSource === "unavailable" || planSource === "starter" ? "Retry with AI" : "Refine with AI"}
                     </button>
                   )}
                 </div>
               )}
             </div>
+            {planSource === "loading" && editableSubQuestions.length === 0 ? (
+              <div data-testid="deep-research-plan-loading" className="mt-2 space-y-2" aria-busy="true">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex items-center gap-2">
+                    <span className="h-5 w-5 shrink-0 rounded-full bg-[color:var(--surface-sunken)] animate-pulse" />
+                    <span className="h-9 flex-1 rounded-xl bg-[color:var(--surface-sunken)] animate-pulse" />
+                  </div>
+                ))}
+              </div>
+            ) : editableSubQuestions.length === 0 && (planSource === "unavailable" || planSource === "starter") ? (
+              <div
+                data-testid="deep-research-plan-unavailable"
+                role="status"
+                className="mt-2 rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] px-3 py-2.5 text-xs text-[color:var(--text-secondary)]"
+              >
+                AI is currently unavailable to generate research questions—please add or edit your questions manually.
+              </div>
+            ) : (
             <ol className="mt-2 space-y-2">
               {editableSubQuestions.map((sq, idx) => (
                 <li key={idx} className="group flex items-start gap-2">
@@ -317,6 +325,7 @@ export function DeepResearchWorkflowCard({
                 </li>
               ))}
             </ol>
+            )}
             <div className="mt-2 flex items-center gap-2 pl-7">
               <input
                 type="text"
@@ -349,9 +358,9 @@ export function DeepResearchWorkflowCard({
             <section data-testid="plan-source-preview" aria-labelledby="dr-sources-label">
               <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
                 <h4 id="dr-sources-label" className="text-[13px] font-semibold text-[color:var(--text-primary)]">
-                  Sources found so far
+                  Suggested starting sources
                 </h4>
-                <p className="text-xs text-[color:var(--text-muted)]">Pin to keep · exclude to drop</p>
+                <p className="text-xs text-[color:var(--text-muted)]">Optional preview · pin to keep or exclude to drop</p>
               </div>
               {previewStatus === "loading" && (
                 <p className="mt-2 flex items-center gap-1.5 text-[13px] text-[color:var(--text-secondary)]">
@@ -425,8 +434,10 @@ export function DeepResearchWorkflowCard({
             <button
               type="button"
               data-testid="approve-deep-research-plan-btn"
+              disabled={editableSubQuestions.every((s) => s.trim().length === 0)}
               onClick={() => {
                 const cleaned = editableSubQuestions.filter((s) => s.trim().length > 0);
+                if (cleaned.length === 0) return;
                 if (plan) {
                   onApprovePlan({
                     ...resolvedPlan,
@@ -436,7 +447,7 @@ export function DeepResearchWorkflowCard({
                   onApprovePlan(cleaned);
                 }
               }}
-              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[color:var(--research-solid)] px-4 text-[14px] font-semibold text-[color:var(--research-on-solid)] shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--research)] sm:w-auto"
+              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[color:var(--research-solid)] px-4 text-[14px] font-semibold text-[color:var(--research-on-solid)] shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--research)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
               Start research

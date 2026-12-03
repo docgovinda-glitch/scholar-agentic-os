@@ -33,7 +33,8 @@ export async function executeAgenticQuery(
     systemPrompt: req.systemPrompt,
     mode: req.mode,
     citationStyle: req.citationStyle,
-    answerLength: req.answerLength,
+    discipline: req.discipline,
+    filters: req.filters,
     approvedSubQuestions: req.approvedSubQuestions,
     excludedSources: req.excludedSources,
     preRetrievedSources: req.preRetrievedSources,
@@ -54,6 +55,7 @@ export async function executeAgenticQuery(
     method: "POST",
     headers,
     body: JSON.stringify(payload),
+    signal: req.signal,
   });
 
   if (!res.ok) {
@@ -642,9 +644,17 @@ export async function auditThesisChapters(
 }
 
 /** The model's own Deep Research plan for a question; `fromModel: false` when no model could write one. */
-export async function fetchDeepResearchPlan(question: string): Promise<{ fromModel: boolean; subQuestions: string[] }> {
+export async function fetchDeepResearchPlan(
+  question: string,
+  options?: { discipline?: string; signal?: AbortSignal }
+): Promise<{ fromModel: boolean; subQuestions: string[] }> {
   try {
-    const res = await authedJsonFetch("/api/ai/deep-research/plan", "POST", { question }, { skipLlmFallback: true });
+    const res = await authedJsonFetch(
+      "/api/ai/deep-research/plan",
+      "POST",
+      { question, discipline: options?.discipline },
+      { skipLlmFallback: true, signal: options?.signal }
+    );
     if (!res.ok) return { fromModel: false, subQuestions: [] };
     const data = (await res.json()) as { fromModel?: unknown; subQuestions?: unknown };
     const subQuestions = Array.isArray(data.subQuestions)

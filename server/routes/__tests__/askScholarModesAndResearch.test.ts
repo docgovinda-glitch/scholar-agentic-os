@@ -165,6 +165,25 @@ Classical realism and neorealism share core assumptions regarding anarchy, survi
       expect(res.body.reason).toBe("rate_limit");
       expect(res.body.error).toMatch(/per-minute limit was reached\. Wait a few seconds/);
     });
+
+    it("emits an SSE error event and closes the stream if an error occurs after answerStream.sse opens", async () => {
+      vi.spyOn(scholarBrain, "complete").mockImplementation(async (opts) => {
+        opts.onToken?.("Partial ");
+        return { text: "   ", rawResponse: "", provider: "groq", model: "m", wordCount: 0 } as Awaited<ReturnType<typeof scholarBrain.complete>>;
+      });
+      const res = await request(app)
+        .post("/api/ai/agent")
+        .set(keyringHeader("groq", "test-model", "test-key"))
+        .send({ prompt: "Explain realism in international relations", mode: "normal", streamTokens: true });
+      expect(res.status).toBe(200);
+      expect(res.headers["content-type"]).toContain("text/event-stream");
+      const events = res.text
+        .split("\n\n")
+        .filter((b) => b.startsWith("data: "))
+        .map((b) => JSON.parse(b.slice(6)));
+      expect(events.map((e) => e.type)).toEqual(["token", "error"]);
+      expect(events[1].message).toMatch(/empty answer/i);
+    });
   });
 
   describe("Test 2 — Live Web Search Mode: Nepal-India Diplomatic & Economic Developments", () => {

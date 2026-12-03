@@ -1048,3 +1048,21 @@ aside :focus-visible {
     page-break-after: avoid;
   }
 }
+
+@keyframes scholar-bar-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.scholar-bar-active {
+  background-image: linear-gradient(
+    90deg,
+    var(--research-solid) 0%,
+    var(--research-solid) 35%,
+    color-mix(in srgb, var(--research-solid) 55%, #ffffff) 50%,
+    var(--research-solid) 65%,
+    var(--research-solid) 100%
+  );
+  background-size: 200% 100%;
+  animation: scholar-bar-shimmer 1.6s ease-in-out infinite;
+}

@@ -39,6 +39,8 @@ export interface SearchResultItem {
   doi?: string;
   venue?: string;
   isPrimary?: boolean;
+  /** User explicitly pinned this source in the Deep Research plan preview. */
+  isPinned?: boolean;
   stance?: "supporting" | "contradicting" | "mentioning";
   /** A free full-text copy (open access), when the index reported one. */
   openAccessUrl?: string;
@@ -598,7 +600,10 @@ export async function searchWikipedia(query: string, maxResults = 4): Promise<Se
 
     const res = await fetch(
       `https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(effective)}&format=json&origin=*`,
-      { signal: controller.signal }
+      {
+        headers: { "User-Agent": "ScholarCoreResearch/1.0 (https://scholarcore.app)" },
+        signal: controller.signal,
+      }
     ).finally(() => clearTimeout(timer));
 
     if (!res.ok) return [];
@@ -1140,11 +1145,37 @@ export async function executeWebSearch(
   }
 
   // If full content is requested, safely fetch & parse the top 4 web pages via SSRF-guarded safeFetchHtml
+  // (using the MediaWiki extracts API for Wikipedia so Wikimedia doesn't block HTML scraping).
   if (options.fetchFullContent && selected.length > 0) {
     const topItems = selected.filter((item) => !item.url.includes("news.google.com/rss/")).slice(0, 4);
     await Promise.all(
       topItems.map(async (item) => {
         try {
+          const wikiMatch = item.url.match(/^https?:\/\/([a-z-]+\.wikipedia\.org)\/wiki\/([^#?]+)/i);
+          if (wikiMatch) {
+            const [, wikiHost, encodedTitle] = wikiMatch;
+            const title = decodeURIComponent(encodedTitle).replace(/_/g, " ");
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 4200);
+            const apiRes = await fetch(
+              `https://${wikiHost}/w/api.php?action=query&prop=extracts&explaintext=true&exchars=2200&titles=${encodeURIComponent(title)}&format=json&origin=*`,
+              {
+                headers: { "User-Agent": "ScholarCoreResearch/1.0 (https://scholarcore.app)" },
+                signal: controller.signal,
+              }
+            ).finally(() => clearTimeout(timer));
+            if (apiRes.ok) {
+              const payload = (await apiRes.json()) as {
+                query?: { pages?: Record<string, { extract?: string }> };
+              };
+              const pages = payload.query?.pages ? Object.values(payload.query.pages) : [];
+              const extractText = (pages[0]?.extract || "").replace(/\s+/g, " ").trim().slice(0, 2200);
+              if (extractText.length > item.snippet.length + 40) {
+                item.snippet = extractText;
+              }
+            }
+            return;
+          }
           const fetchRes = await safeFetchHtml(item.url, { timeoutMs: 4200, maxBytes: 500_000 });
           if (fetchRes && fetchRes.body) {
             const meta = extractPageMetadataFromHtml(fetchRes.body);

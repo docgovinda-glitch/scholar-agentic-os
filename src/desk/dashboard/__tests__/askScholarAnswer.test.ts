@@ -44,10 +44,10 @@ describe("Ask Scholar answers", () => {
     expect(askFailureMessage(new Error("No AI providers are configured"), 0, true).kind).toBe("no-ai");
   });
 
-  it("builds the answer prompt from the shared rules: style, length, real sources only", () => {
-    const prompt = buildAskGeneralPrompt({ base: ASK_BASE_IDENTITY, style: "harvard", length: "concise" });
+  it("builds the answer prompt from the shared rules: style, natural length, real sources only", () => {
+    const prompt = buildAskGeneralPrompt({ base: ASK_BASE_IDENTITY, style: "harvard" });
     expect(prompt).toMatch(/Harvard/);
-    expect(prompt).toMatch(/180-320 words/);
+    expect(prompt).toMatch(/Adapt length and depth naturally/i);
     expect(prompt).toMatch(/Never invent authors, years, titles, venues, DOIs or URLs/);
     expect(prompt).toMatch(/never add a DOI to a source that has none/);
   });

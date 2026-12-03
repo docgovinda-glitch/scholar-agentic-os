@@ -25,6 +25,30 @@ describe("LiveResearchTrajectoryVisualizer", () => {
     expect(current).toHaveTextContent("Check");
   });
 
+  it("advances to Read on running stage 3 and to Write as soon as writing starts even if activeStage lags at stage 5", () => {
+    const { rerender } = render(
+      <LiveResearchTrajectoryVisualizer
+        isLive
+        mode="deep-research"
+        currentStep="searching"
+        liveDetail="Looking for open full texts of the 10 strongest sources…"
+        activeStage={{ id: "retrieval", stageNumber: 3, label: "Read the sources", status: "running", detail: "" } as never}
+      />
+    );
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Read");
+
+    rerender(
+      <LiveResearchTrajectoryVisualizer
+        isLive
+        mode="deep-research"
+        currentStep="writing"
+        liveDetail="Writing the report from 22 sources…"
+        activeStage={{ id: "iteration", stageNumber: 5, label: "Fill the gaps", status: "completed", detail: "" } as never}
+      />
+    );
+    expect(screen.getByRole("listitem", { current: "step" })).toHaveTextContent("Write");
+  });
+
   it("has a real Stop button (not nested in another control), and shows the activity feed inside the card", () => {
     const onStop = vi.fn();
     render(

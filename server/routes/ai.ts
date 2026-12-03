@@ -34,14 +34,17 @@ import { buildConversationContext, normalizeAskHistory } from "../../src/shared/
 import { applyScholarGuardrails } from "../../src/shared/scholarGuardrails.ts";
 import { ASK_BASE_IDENTITY, askStyleDescription, platformFactsFor } from "../../src/shared/askPrompts.ts";
 import { ASK_QUICK_MAX_SOURCES, budgetSourcesForPrompt } from "../../src/shared/askBudget.ts";
+import type { ScholarFilters } from "../../src/domain/ask/scholarFilters.ts";
 import { deleteThread, listDeletedThreadIds, listThreads, parseThreads, saveThreads } from "../src/askThreads/threadStore.ts";
 
 /** Deep research runs each of its AI steps through the request's router chain. */
-const researchLlm = (req: Request): ResearchLlm => (systemPrompt, userPrompt, _format, images, live) =>
+const researchLlm = (req: Request, signal?: AbortSignal): ResearchLlm => (systemPrompt, userPrompt, _format, images, live, opts) =>
   brainRun(req, {
-    task: "reasoning",
+    task: opts?.task ?? "reasoning",
     systemPrompt,
     userPrompt,
+    maxOutputTokens: opts?.maxOutputTokens,
+    signal: opts?.signal ?? signal,
     images: images?.filter((i) => i.data).map((i) => ({ mediaType: i.mimeType ?? "image/jpeg", data: i.data as string })),
     ...(live
       ? {
@@ -142,11 +145,12 @@ function normalizePreRetrievedSources(raw: unknown): SearchResultItem[] {
       ? [rec.author.trim()]
       : [];
     const filteredAuthors = rawAuthors.filter((a: string) => !/^unknown(\s+author)?$/i.test(a));
+    const isPinned = rec.isPinned === true || rec.choice === "pinned";
     const venue = String(rec.venue || rec.journal || rec.publisher || "").trim();
     const rawYear = rec.year !== undefined && rec.year !== null ? String(rec.year).trim() : "";
     const validYear = /^(18|19|20)\d{2}$/.test(rawYear) ? rawYear : "";
-    if (filteredAuthors.length === 0 && !venue) continue;
-    if (!validYear) continue;
+    if (!isPinned && filteredAuthors.length === 0 && !venue) continue;
+    if (!isPinned && !validYear) continue;
     const doi = typeof rec.doi === "string" && rec.doi.trim() ? rec.doi.trim() : undefined;
     const url =
       (typeof rec.openAccessUrl === "string" && rec.openAccessUrl.trim()) ||
@@ -160,7 +164,7 @@ function normalizePreRetrievedSources(raw: unknown): SearchResultItem[] {
     try {
       domain = new URL(url).hostname.replace(/^www\./, "");
     } catch {}
-    const snippet = String(rec.snippet || rec.abstract || "").trim() || `${title} (${venue || domain}, ${validYear}).`;
+    const snippet = String(rec.snippet || rec.abstract || "").trim() || `${title} (${venue || domain}${validYear ? `, ${validYear}` : ""}).`;
     items.push({
       title,
       url,
@@ -172,12 +176,13 @@ function normalizePreRetrievedSources(raw: unknown): SearchResultItem[] {
       authorityTier: "A",
       authorityBadge: String(rec.authorityBadge || rec.provider || "Peer-Reviewed Literature"),
       score: Number(rec.authorityScore || rec.score || 92),
-      publishedDate: validYear,
-      year: Number(validYear),
-      author: filteredAuthors[0] || venue,
-      authors: filteredAuthors.length > 0 ? filteredAuthors : [venue],
+      publishedDate: validYear || undefined,
+      year: validYear ? Number(validYear) : undefined,
+      author: filteredAuthors[0] || venue || domain,
+      authors: filteredAuthors.length > 0 ? filteredAuthors : [venue || domain],
       doi,
       isPrimary: true,
+      ...(isPinned ? { isPinned: true } : {}),
     });
   }
   return items;
@@ -343,14 +348,24 @@ export function registerAIRoutes(
    * run. `fromModel: false` means no model could write it (the browser then keeps its starter plan,
    * labelled as not written by AI); nothing is presented as AI-written unless it was.
    */
-  const planBody = z.object({ question: z.string().trim().min(3).max(2000) });
+  const planBody = z.object({
+    question: z.string().trim().min(3).max(2000),
+    discipline: z.string().max(40).optional(),
+  });
   router.post("/deep-research/plan", requireAuth, async (req: Request, res: Response) => {
     const parsed = planBody.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "A question of 3 to 2,000 characters is required." });
-    const where = await aiAvailability(req, "reasoning").catch(() => "server" as const);
+    const where = await aiAvailability(req, "fast").catch(() => "server" as const);
     if (where !== "server") return res.json({ fromModel: false, subQuestions: [] });
     try {
-      const plan = await formulateResearchPlan(parsed.data.question, researchLlm(req));
+      const plan = await formulateResearchPlan(
+        parsed.data.question,
+        researchLlm(req),
+        undefined,
+        undefined,
+        undefined,
+        { discipline: parsed.data.discipline }
+      );
       return res.json({
         fromModel: Boolean(plan.fromModel),
         subQuestions: plan.fromModel ? plan.subQuestions.map((q) => q.question) : [],
@@ -383,6 +398,7 @@ export function registerAIRoutes(
    * Handles text, files, images, web search, deep research, conversation context, and failover.
    */
   router.post("/agent", requireAuth, async (req: Request, res: Response) => {
+    let activeAnswerStream: SseStream | null = null;
     try {
       const {
         prompt,
@@ -514,7 +530,28 @@ export function registerAIRoutes(
         isGreeting(String(req.body?.prompt || "")) ? [] : normalizePreRetrievedSources(req.body?.preRetrievedSources),
         effectivePrompt
       );
-      const answerLength = String(req.body?.answerLength || "standard").toLowerCase();
+      const requestDiscipline =
+        typeof req.body?.discipline === "string" && req.body.discipline.trim()
+          ? req.body.discipline.trim()
+          : undefined;
+      const rawFilters = req.body?.filters;
+      const requestFilters: ScholarFilters | undefined =
+        rawFilters && typeof rawFilters === "object"
+          ? {
+              yearPreset:
+                rawFilters.yearPreset === "2020-2026" || rawFilters.yearPreset === "custom"
+                  ? rawFilters.yearPreset
+                  : "any",
+              yearFrom: typeof rawFilters.yearFrom === "number" ? rawFilters.yearFrom : undefined,
+              yearTo: typeof rawFilters.yearTo === "number" ? rawFilters.yearTo : undefined,
+              scopes: Array.isArray(rawFilters.scopes)
+                ? rawFilters.scopes.filter(
+                    (s: unknown): s is ScholarFilters["scopes"][number] =>
+                      s === "peer_reviewed" || s === "full_text_oa" || s === "vault_only"
+                  )
+                : [],
+            }
+          : undefined;
 
       if (mode === "deep-research") {
         const where = await aiAvailability(req, "reasoning").catch(() => "server" as const);
@@ -532,11 +569,23 @@ export function registerAIRoutes(
         // heartbeat during long stages, abort when the client goes away). Once
         // the stream is open, a failure is an `{ type: "error" }` event.
         const sse = wantsSse ? openSse(res) : undefined;
+        const deepAbort = new AbortController();
+        const abortDeep = () => {
+          if (!deepAbort.signal.aborted) deepAbort.abort();
+        };
+        if (sse) {
+          if (sse.signal.aborted) abortDeep();
+          else sse.signal.addEventListener("abort", abortDeep, { once: true });
+        } else {
+          res.on("close", () => {
+            if (!res.writableEnded) abortDeep();
+          });
+        }
 
         try {
           const research = await executeDeepResearch(
             effectivePrompt,
-            researchLlm(req),
+            researchLlm(req, deepAbort.signal),
             sse ? (status, stage) => sse.send({ type: "stage", status, stage }) : undefined,
             files,
             normalizedImages,
@@ -546,6 +595,9 @@ export function registerAIRoutes(
               approvedSubQuestions,
               excludedSources: normalizeExcludedSources(req.body?.excludedSources),
               preRetrievedSources: normalizedPreRetrieved,
+              discipline: requestDiscipline,
+              filters: requestFilters,
+              signal: deepAbort.signal,
               onSourcesRetrieved: sse ? (citations, stages) => sse.send({ type: "sources", citations, stages }) : undefined,
               // The live feed (each search, source read and check) and the report's words as they are written.
               onActivity: sse ? (a) => sse.send({ type: "activity", kind: a.kind, text: a.text }) : undefined,
@@ -610,6 +662,10 @@ export function registerAIRoutes(
           }
           if (deepErr instanceof InvalidLlmChallengeError) {
             throw deepErr;
+          }
+          if (deepAbort.signal.aborted) {
+            if (!res.writableEnded) res.end();
+            return;
           }
           return sendAiFailure(res, deepErr, "Deep research");
         }
@@ -716,9 +772,9 @@ export function registerAIRoutes(
       if (useStrictVaultLedger && (isSubstantive || canonicalSources.length > 0)) {
         effectiveSystemPrompt = buildGroundedAskScholarSystemPrompt(canonicalSources, deliverableIntent, cleanStyle);
       } else if (mode === "search") {
-        effectiveSystemPrompt = scholarBrain.askSystemPrompt({ kind: "search", style: cleanStyle, length: answerLength });
+        effectiveSystemPrompt = scholarBrain.askSystemPrompt({ kind: "search", style: cleanStyle });
       } else {
-        effectiveSystemPrompt = scholarBrain.askSystemPrompt({ kind: "general", base: systemPrompt, style: cleanStyle, length: answerLength });
+        effectiveSystemPrompt = scholarBrain.askSystemPrompt({ kind: "general", base: systemPrompt, style: cleanStyle });
       }
 
       let assembledUserPrompt = "";
@@ -798,6 +854,7 @@ export function registerAIRoutes(
         if (answerStream.sse) return answerStream.sse;
         const sse = openSse(res);
         answerStream.sse = sse;
+        activeAnswerStream = sse;
         res.json = ((body: unknown) => {
           const b = body as { ok?: boolean; error?: unknown } | null;
           if (b && b.ok) sse.send({ type: "complete", payload: b });
@@ -860,6 +917,11 @@ export function registerAIRoutes(
       }
 
       if (!result.text || !result.text.trim()) {
+        if (answerStream.sse) {
+          answerStream.sse.send({ type: "error", message: "The AI returned an empty answer." });
+          answerStream.sse.close();
+          return;
+        }
         return sendAiFailure(res, new Error("The AI returned an empty answer."), "The answer");
       }
 
@@ -985,6 +1047,18 @@ export function registerAIRoutes(
       }
       console.error("Agent execution error:", err);
       const message = err instanceof Error ? err.message : String(err);
+      if (activeAnswerStream) {
+        activeAnswerStream.send({ type: "error", message: message || "Failed to generate AI response." });
+        activeAnswerStream.close();
+        return;
+      }
+      if (res.headersSent) {
+        if (!res.writableEnded) {
+          res.write(`data: ${JSON.stringify({ type: "error", message: message || "Failed to generate AI response." })}\n\n`);
+          res.end();
+        }
+        return;
+      }
       res.status(500).json({
         ok: false,
         error: message || "Failed to generate AI response.",

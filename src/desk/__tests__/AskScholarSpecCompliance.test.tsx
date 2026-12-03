@@ -12,13 +12,21 @@ const executeAgenticQuery = vi.fn();
 const getAiOperationalStatus = vi.fn();
 const executeLiveSearch = vi.fn();
 
+const fetchDeepResearchPlan = vi.fn().mockResolvedValue({
+  fromModel: true,
+  subQuestions: [
+    "Clinical safety and off-target indels in CRISPR base editing",
+    "Comparative base editor fidelity across preclinical trials",
+  ],
+});
+
 vi.mock("../api", () => ({
   createProject: (...a: unknown[]) => createProject(...a),
   listOutputTypes: vi.fn().mockResolvedValue({ items: [] }),
   listProjects: vi.fn().mockResolvedValue({ items: [] }),
   deleteProject: vi.fn(),
   saveIntakeAnswers: (...a: unknown[]) => saveIntakeAnswers(...a),
-  fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
+  fetchDeepResearchPlan: (...a: unknown[]) => fetchDeepResearchPlan(...a),
   executeAgenticQuery: (...a: unknown[]) => executeAgenticQuery(...a),
   fetchAskSearchPlan: () => Promise.resolve(null),
   getAiOperationalStatus: (...a: unknown[]) => getAiOperationalStatus(...a),
@@ -230,8 +238,13 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
     const popover = await screen.findByTestId("ask-scholar-settings-popover");
     expect(popover).toBeInTheDocument();
 
-    // Change answer length preference to "detailed"
-    fireEvent.click(within(popover).getByTestId("pref-length-detailed"));
+    // Answer length preference is removed: Quick and Research modes determine depth naturally.
+    expect(within(popover).queryByTestId("pref-length-concise")).toBeNull();
+    expect(within(popover).queryByTestId("pref-length-standard")).toBeNull();
+    expect(within(popover).queryByTestId("pref-length-detailed")).toBeNull();
+    const disciplineSelect = within(popover).getByLabelText(/Preferred Discipline/i) as HTMLSelectElement;
+    expect(disciplineSelect).toBeInTheDocument();
+    expect(within(disciplineSelect).getByRole("option", { name: "Auto-detect from question" })).toBeInTheDocument();
 
     // Reference import lives in the Knowledge Vault's Add Source dialog, not in Ask preferences
     expect(within(popover).queryByLabelText(/Import References to Vault/i)).toBeNull();
@@ -255,12 +268,12 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
 
     fireEvent.click(screen.getByRole("button", { name: "Send question" }));
 
-    // Verify DeepResearchWorkflowCard appears in `plan_proposed` state with editable sub-questions
+    // Verify DeepResearchWorkflowCard appears in `plan_proposed` state with AI-drafted editable sub-questions
     const workflowCard = await screen.findByTestId("deep-research-workflow-card");
     expect(workflowCard).toHaveAttribute("data-workflow-state", "plan_proposed");
     expect(within(workflowCard).getByTestId("deep-research-state-badge")).toHaveTextContent("Ready to start");
 
-    const subQ1 = within(workflowCard).getByLabelText("Sub-question 1") as HTMLTextAreaElement;
+    const subQ1 = (await within(workflowCard).findByLabelText("Sub-question 1")) as HTMLTextAreaElement;
     fireEvent.change(subQ1, {
       target: { value: "Edited sub-question: Clinical safety and off-target indels in base editing" },
     });

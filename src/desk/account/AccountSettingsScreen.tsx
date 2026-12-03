@@ -6,6 +6,8 @@ import { EDUCATION_LEVELS, USER_TYPES } from "../../config/accountSchema";
 import { Field, PhoneField, SelectField } from "../auth/AuthLayout";
 import { e164Problem, preferredCountryIso2, findCountry } from "../../config/countries";
 import CredentialResetNotice from "../security/CredentialResetNotice";
+import { Fingerprint, Check, KeyRound, ShieldCheck } from "lucide-react";
+import { isPasskeySupported, registerPasskey } from "../../services/passkeyService";
 
 export type SettingsTab = "personal" | "security" | "subscription";
 
@@ -62,6 +64,11 @@ export default function AccountSettingsScreen({
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSaved, setPasswordSaved] = useState(false);
+
+  const [biometricBusy, setBiometricBusy] = useState(false);
+  const [biometricError, setBiometricError] = useState<string | null>(null);
+  const [biometricSaved, setBiometricSaved] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState<boolean>(false);
 
 
   const [reloadKey, setReloadKey] = useState(0);
@@ -189,6 +196,28 @@ export default function AccountSettingsScreen({
     }
   }
 
+  async function handleEnableBiometric() {
+    setBiometricError(null);
+    setBiometricSaved(false);
+    setBiometricBusy(true);
+    try {
+      const result = await registerPasskey();
+      if (!result.success) {
+        setBiometricError(result.error ?? "Could not set up biometric sign-in.");
+        return;
+      }
+      if (profile?.email && typeof window !== "undefined") {
+        localStorage.setItem(`scholar_passkey_prompted_${profile.email}`, "enabled");
+      }
+      setBiometricEnabled(true);
+      setBiometricSaved(true);
+    } catch (e) {
+      setBiometricError((e as Error).message || "Could not set up biometric sign-in.");
+    } finally {
+      setBiometricBusy(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 w-screen h-dvh z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6 pb-[max(0.75rem,env(safe-area-inset-bottom))] overflow-y-auto animate-in fade-in duration-200"
@@ -298,6 +327,18 @@ export default function AccountSettingsScreen({
               </div>
               <span className="text-xs px-1.5 py-0.2 rounded font-semibold bg-[color:var(--surface-raised)] text-[color:var(--text-muted)]">FREE</span>
             </button>
+
+            <div className="hidden md:block md:mt-auto pt-4">
+              <div className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] p-3 space-y-1.5">
+                <div className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[color:var(--text-primary)] flex-shrink-0" aria-hidden="true" />
+                  <span className="text-[11px] font-semibold text-[color:var(--text-primary)]">Authentication & Sessions</span>
+                </div>
+                <p className="text-[11px] text-[color:var(--text-muted)] leading-relaxed">
+                  Encrypted JWT tokens stored locally in your browser.
+                </p>
+              </div>
+            </div>
           </nav>
 
           {/* Tab Content & Action Wrapper */}
@@ -462,63 +503,155 @@ export default function AccountSettingsScreen({
                 </p>
               </div>
 
-              <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 space-y-4">
-                <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">Change Password</h3>
-                <div className="space-y-4">
-                  <Field
-                    id="account-new-password"
-                    label="New password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={newPassword}
-                    onChange={setNewPassword}
-                    required={false}
-                    showPasswordToggle
-                  />
-                  <Field
-                    id="account-confirm-password"
-                    label="Confirm new password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={setConfirmPassword}
-                    required={false}
-                    showPasswordToggle
-                  />
+              <section className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] overflow-hidden">
+                <div className="p-4 sm:p-5 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-colors ${
+                        biometricEnabled
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                          : "bg-neutral-900/5 dark:bg-white/10 text-[color:var(--text-primary)]"
+                      }`}
+                    >
+                      <Fingerprint className="w-5 h-5" aria-hidden="true" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">
+                          Biometric Sign-In
+                        </h3>
+                        {biometricEnabled && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                            <Check className="w-3 h-3" aria-hidden="true" />
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-[color:var(--text-muted)] leading-relaxed">
+                        Face ID, Touch ID, Windows Hello, or device screen lock
+                      </p>
+                    </div>
+                  </div>
+
+                  {isPasskeySupported() && (
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={biometricEnabled}
+                      aria-label="Enable Biometric Sign-In"
+                      onClick={() => void handleEnableBiometric()}
+                      disabled={biometricBusy || !profile?.email}
+                      aria-busy={biometricBusy}
+                      className={`relative inline-flex h-6 w-11 flex-shrink-0 items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 dark:focus-visible:ring-white disabled:opacity-40 cursor-pointer ${
+                        biometricEnabled
+                          ? "bg-emerald-600 dark:bg-emerald-500"
+                          : "bg-neutral-300 dark:bg-neutral-700"
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-xs transition-transform ${
+                          biometricEnabled ? "translate-x-6" : "translate-x-1"
+                        }`}
+                      />
+                    </button>
+                  )}
+                </div>
+
+                {(!isPasskeySupported() || !profile?.email || biometricError || biometricSaved || biometricEnabled) && (
+                  <div className="px-4 sm:px-5 py-2.5 bg-[color:var(--surface-canvas)]/60 border-t border-[color:var(--border-subtle)] flex items-center justify-between gap-3 flex-wrap">
+                    {!isPasskeySupported() ? (
+                      <p className="text-xs text-[color:var(--text-muted)]">
+                        Biometric passkeys are not supported in this browser or device.
+                      </p>
+                    ) : !profile?.email ? (
+                      <p className="text-xs text-[color:var(--text-muted)]">
+                        Sign in to enable biometric sign-in on this device.
+                      </p>
+                    ) : biometricError ? (
+                      <p role="alert" className="text-xs font-medium text-[color:var(--state-danger)]">
+                        {biometricError}
+                      </p>
+                    ) : biometricSaved ? (
+                      <p role="status" className="text-xs font-medium text-[color:var(--state-success)]">
+                        Biometric sign-in enabled on this device.
+                      </p>
+                    ) : (
+                      <p className="text-xs text-[color:var(--text-muted)]">
+                        Passkey registered on this device.
+                      </p>
+                    )}
+
+                    {isPasskeySupported() && profile?.email && biometricEnabled && (
+                      <button
+                        type="button"
+                        onClick={() => void handleEnableBiometric()}
+                        disabled={biometricBusy}
+                        className="text-xs font-medium text-[color:var(--text-primary)] hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        {biometricBusy ? "Setting up…" : "+ Add another device"}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+
+              <section className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] overflow-hidden">
+                <div className="px-4 py-3.5 sm:px-5 border-b border-[color:var(--border-subtle)] flex items-center gap-2.5">
+                  <KeyRound className="w-4 h-4 text-[color:var(--text-muted)]" aria-hidden="true" />
+                  <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">Password</h3>
+                </div>
+                <div className="p-4 sm:p-5 space-y-4">
+                  <div className="space-y-4">
+                    <Field
+                      id="account-new-password"
+                      label="New password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={setNewPassword}
+                      required={false}
+                      showPasswordToggle
+                    />
+                    <Field
+                      id="account-confirm-password"
+                      label="Confirm new password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={setConfirmPassword}
+                      required={false}
+                      showPasswordToggle
+                    />
+                  </div>
                   {passwordError && (
-                    <p role="alert" className="text-sm text-[color:var(--state-danger)]">
+                    <p role="alert" className="text-xs font-medium text-[color:var(--state-danger)] rounded-lg bg-red-500/5 border border-red-500/20 px-3 py-2">
                       {passwordError}
                     </p>
                   )}
                   {passwordSaved && (
-                    <p role="status" className="text-sm text-[color:var(--state-success)]">
+                    <p role="status" className="text-xs font-medium text-[color:var(--state-success)] rounded-lg bg-emerald-500/5 border border-emerald-500/20 px-3 py-2">
                       Password changed.
                     </p>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => void handleChangePassword()}
-                    disabled={passwordBusy || !newPassword || !confirmPassword}
-                    aria-busy={passwordBusy}
-                    className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-4 py-2 text-sm font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-60 cursor-pointer inline-flex items-center justify-center gap-2 transition-colors"
-                  >
-                    {passwordBusy ? (
-                      <>
-                        <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin flex-shrink-0" />
-                        <span>Changing…</span>
-                      </>
-                    ) : (
-                      "Change password"
-                    )}
-                  </button>
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => void handleChangePassword()}
+                      disabled={passwordBusy || !newPassword || !confirmPassword}
+                      aria-busy={passwordBusy}
+                      className="w-full sm:w-auto rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-4 py-2 text-xs font-semibold text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      {passwordBusy ? (
+                        <>
+                          <span className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin flex-shrink-0" />
+                          <span>Updating…</span>
+                        </>
+                      ) : (
+                        "Update password"
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </section>
-
-              <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4">
-                <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">Authentication & Sessions</h3>
-                <p className="mt-1 text-xs text-[color:var(--text-muted)] leading-relaxed">
-                  Your Scholar session uses encrypted JWT tokens stored locally in your browser. Linking multiple accounts enables instantaneous role and organization switching.
-                </p>
               </section>
             </div>
 
