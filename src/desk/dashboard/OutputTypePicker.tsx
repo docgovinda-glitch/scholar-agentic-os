@@ -1,8 +1,6 @@
 import { useState } from "react";
-import { X, Info } from "lucide-react";
 import type { OutputTypeSummary } from "../types";
 import { FORMAT_TILES, getFormatTileTheme } from "./constants";
-import { useIsPhoneSheet } from "../components/usePhoneSheet";
 
 /** Modern wireframe icon for academic formats */
 export function FormatIcon({ id, className = "w-4 h-4" }: { id: string; className?: string }) {
@@ -52,201 +50,6 @@ export function ChooseOutputType({
   onCancel: () => void;
 }) {
   const [selected, setSelected] = useState("");
-  const [detailsTileId, setDetailsTileId] = useState("");
-  const phone = useIsPhoneSheet();
-
-  const commit = (id: string) => {
-    if (id) onPick(id);
-  };
-
-  /*
-   * Phone layout: compact selectable rows so every format fits one screen,
-   * tap = select with the pinned bar committing, full details on demand via
-   * a bottom sheet instead of printed on each card.
-   */
-  if (phone) {
-    const detailsTile = FORMAT_TILES.find((t) => t.id === detailsTileId);
-    return (
-      <div className="w-full animate-fade-in font-sans" data-testid="phone-format-picker">
-        <div className="flex items-center gap-3 pt-4 pb-1">
-          <button
-            type="button"
-            onClick={onCancel}
-            aria-label="Back to projects"
-            className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-neutral-200 text-neutral-600 transition-colors hover:bg-neutral-100 active:scale-95 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold tracking-tight text-neutral-900 dark:text-neutral-100">New project</h2>
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">What will you create?</p>
-          </div>
-        </div>
-
-        {!types ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="h-8 w-8 animate-spin rounded-full border-2 border-neutral-400 border-t-transparent dark:border-white/40" />
-          </div>
-        ) : (
-          <>
-            <select
-              id="output-type"
-              aria-label="Target Publication Type"
-              value={selected}
-              onChange={(e) => {
-              const v = e.target.value;
-              setSelected(v);
-              if (v && !creating) onPick(v);
-            }}
-              className="sr-only"
-            >
-              <option value="" disabled>Choose a format...</option>
-              {FORMAT_TILES.map((tile) => (
-                <option key={tile.id} value={tile.id}>
-                  {tile.label}
-                </option>
-              ))}
-              {types
-                .filter((t) => t.id !== "OT-07" && !FORMAT_TILES.some((f) => f.id === t.id))
-                .map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-            </select>
-
-            <div role="radiogroup" aria-label="Target Publication Type" className="mt-4 pb-4">
-              {FORMAT_TILES.map((tile) => {
-                const isSelected = selected === tile.id;
-                return (
-                  <button
-                    key={tile.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={isSelected}
-                    onClick={() => setSelected(tile.id)}
-                    className={`flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left transition-all active:scale-[0.99] cursor-pointer ${
-                      isSelected
-                        ? "border-neutral-900 bg-white ring-1 ring-neutral-900 dark:border-white/70 dark:bg-ink-750 dark:ring-white/50"
-                        : "border-neutral-200 bg-white dark:border-white/10 dark:bg-ink-750"
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${
-                        isSelected ? "border-neutral-900 dark:border-white" : "border-neutral-300 dark:border-white/30"
-                      }`}
-                    >
-                      {isSelected && <span className="h-2.5 w-2.5 rounded-full bg-neutral-900 dark:bg-white" />}
-                    </span>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200">
-                      <FormatIcon id={tile.id} className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-neutral-900 dark:text-neutral-100">{tile.label}</span>
-                      <span className="block truncate text-xs text-neutral-500 dark:text-neutral-400">
-                        {(tile.specs || tile.footer).split(" · ").slice(0, 2).join(" · ")}
-                      </span>
-                    </span>
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`About ${tile.label}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDetailsTileId(tile.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          setDetailsTileId(tile.id);
-                        }
-                      }}
-                      className="flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-700 dark:hover:bg-white/10 dark:hover:text-neutral-200"
-                    >
-                      <Info className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="sticky bottom-0 z-10 -mx-4 border-t border-neutral-200 bg-paper-cool/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur-md dark:border-white/10 dark:bg-ink-850/95">
-              <button
-                type="button"
-                onClick={() => commit(selected)}
-                disabled={!selected || creating}
-                className="flex w-full items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900"
-              >
-                {creating ? (
-                  <>
-                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                    <span>Initializing Workspace...</span>
-                  </>
-                ) : (
-                  <>
-                    <span>{selected ? `Create ${FORMAT_TILES.find((t) => t.id === selected)?.label || "project"}` : "Choose a format"}</span>
-                    {selected && <span aria-hidden="true" className="text-base font-bold">→</span>}
-                  </>
-                )}
-              </button>
-            </div>
-          </>
-        )}
-
-        {detailsTile && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`About ${detailsTile.label}`}
-            className="fixed inset-0 z-50 flex items-end bg-black/50 backdrop-blur-xs animate-in fade-in duration-150"
-            onClick={() => setDetailsTileId("")}
-          >
-            <div
-              className="w-full rounded-t-3xl border border-neutral-200 bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom duration-200 dark:border-white/15 dark:bg-ink-750"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-neutral-200 dark:bg-white/20" aria-hidden="true" />
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${getFormatTileTheme(detailsTile.id).badgeBg}`}>
-                    <FormatIcon id={detailsTile.id} className="h-5 w-5" />
-                  </span>
-                  <h3 className="text-base font-bold text-neutral-900 dark:text-neutral-100">{detailsTile.label}</h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDetailsTileId("")}
-                  aria-label="Close details"
-                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-100 dark:hover:bg-white/10"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <p className="mt-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{detailsTile.guidance || detailsTile.usp}</p>
-              <ul className="mt-4 space-y-1.5 border-t border-neutral-100 pt-3 text-xs font-medium text-neutral-600 dark:border-white/5 dark:text-neutral-400">
-                {(detailsTile.specs || detailsTile.footer).split(" · ").map((part, idx) => (
-                  <li key={idx}>{part}</li>
-                ))}
-              </ul>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelected(detailsTile.id);
-                  setDetailsTileId("");
-                }}
-                className="mt-5 w-full cursor-pointer rounded-full bg-neutral-900 px-6 py-2.5 text-sm font-semibold text-white transition-transform active:scale-95 dark:bg-white dark:text-neutral-900"
-              >
-                Select {detailsTile.label}
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-    );
-  }
-
   return (
     <div className="max-w-6xl mx-auto py-6 animate-fade-in font-sans">
       <button
@@ -312,11 +115,10 @@ export function ChooseOutputType({
                   disabled={creating}
                   aria-label={`Start ${tile.label}`}
                   onClick={() => !creating && onPick(tile.id)}
-                  className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] text-left relative ${
-                    isSelected
-                      ? "ring-2 ring-neutral-400 dark:ring-white/30 border-neutral-400 dark:border-white/30"
-                      : ""
-                  }`}
+                  className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] text-left relative ${isSelected
+                    ? "ring-2 ring-neutral-400 dark:ring-white/30 border-neutral-400 dark:border-white/30"
+                    : ""
+                    }`}
                 >
                   <div>
                     <div className="flex items-center justify-between w-full mb-3">

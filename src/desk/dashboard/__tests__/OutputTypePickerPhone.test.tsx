@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { ChooseOutputType } from "../OutputTypePicker";
 
@@ -21,49 +21,26 @@ afterEach(() => {
 });
 
 describe("ChooseOutputType on a phone", () => {
-  it("renders compact selectable rows that all fit one screen, with a proper close header", () => {
+  it("renders the unified carousel cards on phone screens with a Back to projects button", () => {
     phoneScreen(true);
     renderPicker();
 
     expect(screen.getByRole("button", { name: "Back to projects" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "New project" })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Coursework & Essays/ })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Journal Article/ })).toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: /Slides & Keynotes/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start Coursework & Essays" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start Journal Article" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start Slides & Keynotes" })).toBeInTheDocument();
   });
 
-  it("cannot commit before a format is chosen, then commits in one tap after selecting a row", () => {
+  it("creates a project in one tap when a format card is clicked on phone", () => {
     phoneScreen(true);
     const onPick = vi.fn();
     renderPicker(onPick);
 
-    const cta = screen.getByRole("button", { name: "Choose a format" });
-    expect(cta).toBeDisabled();
-
-    fireEvent.click(screen.getByRole("radio", { name: /Journal Article/ }));
-    expect(screen.getByRole("radio", { name: /Journal Article/ })).toHaveAttribute("aria-checked", "true");
-
-    const commit = screen.getByRole("button", { name: /Create Journal Article/ });
-    expect(commit).toBeEnabled();
-    fireEvent.click(commit);
+    fireEvent.click(screen.getByRole("button", { name: "Start Journal Article" }));
     expect(onPick).toHaveBeenCalledWith("OT-10");
   });
 
-  it("shows full details in a bottom sheet on demand instead of printing them on every row", () => {
-    phoneScreen(true);
-    renderPicker();
-
-    fireEvent.click(screen.getByRole("button", { name: "About Coursework & Essays" }));
-    const sheet = screen.getByRole("dialog", { name: "About Coursework & Essays" });
-    expect(within(sheet).getByText(/well-structured essay/i)).toBeInTheDocument();
-    expect(within(sheet).getByRole("button", { name: "Select Coursework & Essays" })).toBeInTheDocument();
-
-    fireEvent.click(within(sheet).getByRole("button", { name: "Select Coursework & Essays" }));
-    expect(screen.queryByRole("dialog", { name: "About Coursework & Essays" })).toBeNull();
-    expect(screen.getByRole("radio", { name: /Coursework & Essays/ })).toHaveAttribute("aria-checked", "true");
-  });
-
-  it("keeps the desktop card grid on larger screens", () => {
+  it("keeps the desktop card carousel on larger screens", () => {
     phoneScreen(false);
     renderPicker();
 

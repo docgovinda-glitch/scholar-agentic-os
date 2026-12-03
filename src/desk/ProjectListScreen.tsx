@@ -55,7 +55,6 @@ const KnowledgeVault = lazy(() => import("./vault/KnowledgeVault"));
 const AiAccessPage = lazy(() => import("./aiAccess/AiAccessPage"));
 import type { SectionId } from "./aiAccess/AiAccessPage";
 import { CommandPalette } from "./components/CommandPalette";
-import PhoneProjectsList from "./components/PhoneProjectsList";
 import {
   Plus,
   ArrowRight,
@@ -2513,18 +2512,64 @@ export default function ProjectListScreen({
               </button>
             )}
 
-            {/* Phones on the Projects list: 1-tap shortcut to Ask Scholar so starting a chat never requires opening the drawer */}
-            {isPhone && phoneProjectsOpen && !choosing && !isAiSidebarOpen && (
-              <button
-                type="button"
-                onClick={handleStartNewAskThread}
-                aria-label="Ask Scholar"
-                title="Ask Scholar"
-                className="inline-flex items-center gap-1.5 min-h-11 px-3.5 rounded-full text-xs font-semibold cursor-pointer border bg-white dark:bg-white/5 border-neutral-200/90 dark:border-white/10 text-neutral-700 dark:text-neutral-200 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
+            {/* Phones: Option C Top Pill Switcher (Home | Chat | New) */}
+            {isPhone && !mobileMenuOpen && (
+              <div
+                role="tablist"
+                aria-label="Mobile view switcher"
+                className="inline-flex items-center p-0.5 rounded-full bg-neutral-100 dark:bg-white/5 border border-neutral-200/80 dark:border-white/10"
               >
-                <Lightbulb className="w-4 h-4 stroke-[2]" aria-hidden="true" />
-                <span>Ask Scholar</span>
-              </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!choosing && !isAiSidebarOpen}
+                  onClick={() => {
+                    setChoosing(false);
+                    setIsAiSidebarOpen(false);
+                    navigate("/projects");
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    !choosing && !isAiSidebarOpen
+                      ? "bg-white dark:bg-ink-700 text-neutral-900 dark:text-white shadow-2xs"
+                      : "text-neutral-500 dark:text-neutral-400"
+                  }`}
+                >
+                  Home
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isAiSidebarOpen}
+                  onClick={handleStartNewAskThread}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    isAiSidebarOpen
+                      ? "bg-white dark:bg-ink-700 text-neutral-900 dark:text-white shadow-2xs"
+                      : "text-neutral-500 dark:text-neutral-400"
+                  }`}
+                >
+                  Chat
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={choosing}
+                  onClick={() => {
+                    if (!userEmail) {
+                      openAuth("signin", "Sign in or create an account to start a new research project.");
+                      return;
+                    }
+                    setIsAiSidebarOpen(false);
+                    setChoosing(true);
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                    choosing
+                      ? "bg-white dark:bg-ink-700 text-neutral-900 dark:text-white shadow-2xs"
+                      : "text-neutral-500 dark:text-neutral-400"
+                  }`}
+                >
+                  New
+                </button>
+              </div>
             )}
 
             {/* Phones: theme switch lives in the header (hidden while the drawer is open so two Moon/Sun icons aren't stacked visually) */}
@@ -2604,25 +2649,6 @@ export default function ProjectListScreen({
               />
             </div>
           </div>
-        ) : isPhone && phoneProjectsOpen && !isAiSidebarOpen ? (
-          <PhoneProjectsList
-            projects={isMounted ? recentProjectsList : []}
-            loading={sessionPending || (Boolean(userEmail) && projects === null && !projectsLoadError)}
-            error={userEmail ? projectsLoadError : null}
-            onRetry={load}
-            signedIn={sessionPending || Boolean(userEmail)}
-            onSignIn={() => openAuth("signin", "Sign in to see your projects.")}
-            searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
-            onOpen={onOpen}
-            onNewProject={() => {
-              if (!userEmail) {
-                openAuth("signin", "Sign in or create an account to start a new research project.");
-                return;
-              }
-              setChoosing(true);
-            }}
-          />
         ) : (
           <>
             {/* Scrollable / Flexible Center Area */}
