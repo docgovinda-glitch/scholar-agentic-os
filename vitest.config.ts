@@ -8,7 +8,7 @@ const IGNORED_DIRS = new Set(['node_modules', 'dist', 'e2e', '.claude', '.git', 
 const TEST_FILE_RE = /\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const JSDOM_DIRECTIVE_RE = /@(?:vitest|jest)-environment\s+jsdom\b/;
 const REQUIRES_ISOLATION_RE =
-  /\bvi\.(?:mock|doMock|resetModules|hoisted|stubGlobal|unstubAllGlobals|stubEnv|spyOn|useFakeTimers)\b|process\.env\.[A-Z0-9_]+\s*=|delete\s+process\.env|(?:globalThis|global|window)\.fetch\s*=|Object\.defineProperty\(\s*(?:window|globalThis|navigator|document)\b/;
+  /\bvi\.(?:mock|doMock|resetModules|hoisted|stubGlobal|unstubAllGlobals|stubEnv)\b|process\.env\.[A-Z0-9_]+\s*=|delete\s+process\.env|(?:globalThis|global|window)\.fetch\s*=|Object\.defineProperty\(\s*(?:window|globalThis|navigator|document)\b/;
 
 function partitionTestSuites(rootDir: string): {
   nodeShared: string[];
@@ -31,7 +31,6 @@ function partitionTestSuites(rootDir: string): {
       if (entry.isDirectory()) {
         walk(full, rel);
       } else if (entry.isFile() && TEST_FILE_RE.test(entry.name)) {
-        if (rel.startsWith('server/')) continue;
         let src = '';
         try {
           src = fs.readFileSync(full, 'utf8');

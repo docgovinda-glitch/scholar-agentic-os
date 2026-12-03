@@ -66,6 +66,7 @@ vi.mock("../../services/supabaseClient", () => ({
           // here since these tests are about the nav/routing shell, not the
           // form's own content (that's AccountSettingsScreen's own coverage).
           single: async () => ({ data: { username: "u", full_name: "Scholar", phone: "", affiliation: "", user_type: "student", education_level: "undergraduate", field_of_study: "Science" }, error: null }),
+          order: async () => ({ data: [], error: null }),
         }),
       }),
     }),
