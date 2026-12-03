@@ -7,6 +7,7 @@ import { AriaLiveAnnouncer, announcePolite } from "../AriaLiveAnnouncer";
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("AriaLiveAnnouncer", () => {

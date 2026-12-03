@@ -12,8 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    name: Lint, test, build, audit
+  lint-build-audit:
+    name: Lint, audit, build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -26,10 +26,52 @@ jobs:
         run: npm run lint
       - name: Dependency audit (production deps, high/critical)
         run: npm audit --omit=dev --audit-level=high
-      - name: Unit tests
-        run: npm test
       - name: Build
         run: npm run build
         env:
           VITE_SUPABASE_URL: https://ci-placeholder.supabase.co
           VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+
+  test-unit:
+    name: Unit tests (shared pool)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Run unit tests
+        run: npm run test:unit
+
+  test-isolated:
+    name: Isolated tests (shard ${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Run isolated tests (shard ${{ matrix.shard }}/2)
+        run: npx vitest run --project isolated --shard=${{ matrix.shard }}/2
+
+  # Preserves the exact check-run name expected by branch protection and deploy.yml's precheck.
+  checks:
+    name: Lint, test, build, audit
+    needs: [lint-build-audit, test-unit, test-isolated]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all quality gates succeeded
+        run: |
+          if [ "${{ needs.lint-build-audit.result }}" != "success" ] || [ "${{ needs.test-unit.result }}" != "success" ] || [ "${{ needs.test-isolated.result }}" != "success" ]; then
+            echo "One or more quality gates failed (lint-build-audit=${{ needs.lint-build-audit.result }}, test-unit=${{ needs.test-unit.result }}, test-isolated=${{ needs.test-isolated.result }})."
+            exit 1
+          fi

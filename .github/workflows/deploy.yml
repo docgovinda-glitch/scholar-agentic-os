@@ -43,8 +43,8 @@ jobs:
             fi
           done
 
-  verify:
-    name: Verify Quality Gates
+  verify-build:
+    name: Lint, audit, build
     needs: precheck
     if: needs.precheck.outputs.already_verified != 'true'
     runs-on: ubuntu-latest
@@ -67,9 +67,6 @@ jobs:
       - name: Dependency audit (production deps, high/critical)
         run: npm audit --omit=dev --audit-level=high
 
-      - name: Run Test Suite
-        run: npm test
-
       - name: Compile Client & Server Production Bundles
         run: |
           if [ -z "$VITE_SUPABASE_URL" ] || [ -z "$VITE_SUPABASE_ANON_KEY" ]; then
@@ -81,6 +78,65 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+
+  verify-unit:
+    name: Unit tests (shared pool)
+    needs: precheck
+    if: needs.precheck.outputs.already_verified != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Unit Test Suite
+        run: npm run test:unit
+
+  verify-isolated:
+    name: Isolated tests (shard ${{ matrix.shard }}/2)
+    needs: precheck
+    if: needs.precheck.outputs.already_verified != 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Isolated Test Suite (shard ${{ matrix.shard }}/2)
+        run: npx vitest run --project isolated --shard=${{ matrix.shard }}/2
+
+  verify:
+    name: Verify Quality Gates
+    needs: [precheck, verify-build, verify-unit, verify-isolated]
+    if: ${{ !cancelled() && needs.precheck.result == 'success' && needs.precheck.outputs.already_verified != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all quality gates succeeded
+        run: |
+          if [ "${{ needs.verify-build.result }}" != "success" ] || [ "${{ needs.verify-unit.result }}" != "success" ] || [ "${{ needs.verify-isolated.result }}" != "success" ]; then
+            echo "One or more quality gates failed (verify-build=${{ needs.verify-build.result }}, verify-unit=${{ needs.verify-unit.result }}, verify-isolated=${{ needs.verify-isolated.result }})."
+            exit 1
+          fi
 
   deploy:
     name: Deploy to Production

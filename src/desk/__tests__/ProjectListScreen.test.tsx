@@ -41,6 +41,13 @@ vi.mock("../../services/supabaseClient", () => ({
       getUser: vi.fn().mockResolvedValue({ data: { user: null } }),
       onAuthStateChange: vi.fn(() => ({ data: { subscription: { unsubscribe: vi.fn() } } })),
     },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          order: async () => ({ data: [], error: null }),
+        }),
+      }),
+    }),
   }),
   isSupabaseConfigured: () => true,
 }));

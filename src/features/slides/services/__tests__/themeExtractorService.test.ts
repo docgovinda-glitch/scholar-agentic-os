@@ -112,7 +112,7 @@ describe('themeExtractorService', () => {
 
     it('says whether the theme was saved, and does not claim it when storage refuses', () => {
       expect(saveCustomThemeToStorage(good())).toBe(true);
-      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
         throw new DOMException('full', 'QuotaExceededError');
       });
       vi.spyOn(console, 'error').mockImplementation(() => {});
