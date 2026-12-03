@@ -136,7 +136,7 @@ export function ChooseOutputType({
                     >
                       {isSelected && <span className="h-2.5 w-2.5 rounded-full bg-neutral-900 dark:bg-white" />}
                     </span>
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${tileTheme.badgeBg}`}>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-200">
                       <FormatIcon id={tile.id} className="h-4 w-4" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -256,8 +256,8 @@ export function ChooseOutputType({
         <span>Back to projects</span>
       </button>
 
-      <div className="mb-8">
-        <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 font-sans mb-1.5">
+      <div className="sr-only">
+        <h2>
           Select Output Format
         </h2>
       </div>
@@ -292,18 +292,20 @@ export function ChooseOutputType({
               ))}
           </select>
 
-          {/* Interactive Format Tiles Grid */}
-          <div className="grid w-full grid-cols-1 md:grid-cols-3 gap-5 max-w-5xl mx-auto">
+          {/* Interactive Format Tiles Carousel */}
+          <div className="flex w-full gap-5 max-w-5xl mx-auto overflow-x-auto snap-x snap-mandatory pb-2">
             {FORMAT_TILES.map((tile) => {
               const isSelected = selected === tile.id;
               const tileTheme = getFormatTileTheme(tile.id);
 
               return (
-                <div
+                <button
                   key={tile.id}
-                  onClick={() => setSelected(tile.id)}
-                  onDoubleClick={() => onPick(tile.id)}
-                  className={`group bg-neutral-50/80 dark:bg-white/5 border border-neutral-200 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 ${tileTheme.hoverBorder} rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5 shadow-xs hover:shadow cursor-pointer flex flex-col justify-between min-h-[15.5rem] text-left relative ${
+                  type="button"
+                  disabled={creating}
+                  aria-label={`Start ${tile.label}`}
+                  onClick={() => !creating && onPick(tile.id)}
+                  className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] text-left relative ${
                     isSelected
                       ? "ring-2 ring-neutral-400 dark:ring-white/30 border-neutral-400 dark:border-white/30"
                       : ""
@@ -314,21 +316,6 @@ export function ChooseOutputType({
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs ${tileTheme.badgeBg}`}>
                         <FormatIcon id={tile.id} className="w-4 h-4" />
                       </div>
-                      <button
-                        type="button"
-                        disabled={creating}
-                        aria-label={`Start ${tile.label}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onPick(tile.id);
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-neutral-900/5 dark:bg-white/10 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-900 hover:text-white dark:hover:bg-white dark:hover:text-neutral-900 transition-colors cursor-pointer disabled:opacity-40"
-                      >
-                        <span>Start</span>
-                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M17 7H7M17 7V17" />
-                        </svg>
-                      </button>
                     </div>
                     <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 leading-snug">
                       {tile.label}
@@ -337,18 +324,25 @@ export function ChooseOutputType({
                       {tile.guidance || tile.usp}
                     </p>
                   </div>
-                  <ul className="pt-3 mt-3 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-[12px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
-                    {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
-                      <li key={idx} className="font-medium">{part}</li>
-                    ))}
-                  </ul>
-                </div>
+                  <div>
+                    <ul className="pt-3 mt-3 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-[12px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
+                      {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
+                        <li key={idx} className="font-medium">{part}</li>
+                      ))}
+                    </ul>
+                    <div className="mt-3 pt-2.5 border-t border-neutral-100 dark:border-white/5 flex items-center justify-between text-xs font-semibold text-neutral-900 dark:text-white">
+                      <span>Start project</span>
+                      <svg className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-7-7 7 7-7 7" />
+                      </svg>
+                    </div>
+                  </div>
+                </button>
               );
             })}
           </div>
 
-          {/* Sticky Action Bar (stays visible on phones without scrolling past all 3 cards) */}
-          <div className="sticky bottom-0 z-10 -mx-4 px-4 py-3 sm:static sm:mx-0 sm:px-0 sm:py-0 sm:pt-4 bg-paper-cool/90 dark:bg-ink-850/90 sm:bg-transparent dark:sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none border-t border-neutral-200 dark:border-white/10 flex items-center justify-end font-sans">
+          <div className="hidden" aria-hidden="true">
             <button
               onClick={() => onPick(selected)}
               disabled={!selected || creating}

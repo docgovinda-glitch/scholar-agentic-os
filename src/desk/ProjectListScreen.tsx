@@ -2643,6 +2643,11 @@ export default function ProjectListScreen({
                           Select an academic workspace to begin, or upload reference PDFs to your Vault.
                         </p>
                       </div>
+                      <div className="flex items-center justify-center gap-1.5 mt-2" aria-hidden="true">
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 dark:bg-white" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 dark:bg-white/25" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 dark:bg-white/25" />
+                      </div>
                     </div>
                     <button
                       aria-label="Dismiss"
@@ -2853,14 +2858,14 @@ export default function ProjectListScreen({
                   </>
                 ) : !isAiSidebarOpen ? (
                   <>
-                    <div className="text-center mb-6 flex flex-col items-center">
-                      <h1 className="text-2xl sm:text-[32px] font-semibold text-neutral-900 dark:text-white tracking-tight leading-tight">
+                    <div className="sr-only">
+                      <h1>
                         Where will your research begin?
                       </h1>
                     </div>
 
-                    <div className="w-full">
-                      <div className="grid w-full max-w-5xl mx-auto gap-5 transition-all duration-300 grid-cols-1 md:grid-cols-3">
+                    <div className="w-full max-w-5xl mx-auto">
+                      <div className="flex w-full gap-5 overflow-x-auto snap-x snap-mandatory pb-2 transition-all duration-300">
                         {FORMAT_TILES.map((tile) => {
                           const isBootingThis = creatingFormatId === tile.id;
                           const isOtherBooting = creating && !isBootingThis;
@@ -2878,33 +2883,24 @@ export default function ProjectListScreen({
                                 handleCreate(tile.id);
                               }}
                               disabled={isOtherBooting}
-                              className={`apple-card group bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 ${tileTheme.hoverBorder} rounded-2xl p-5 transition-all duration-200 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] h-auto text-left relative ${isOtherBooting
+                              className={`apple-card group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 rounded-2xl p-5 transition-all duration-200 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] text-left relative ${isOtherBooting
                                 ? "opacity-50 cursor-not-allowed"
                                 : isBootingThis
                                   ? "ring-2 ring-neutral-400 dark:ring-white/20 cursor-wait"
                                   : ""
                                 }`}
                             >
-                              {/* Top Row: Clean Category Icon Container & Hover Affordance */}
-                              <div className="flex items-center justify-between w-full">
-                                <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs ${tileTheme.badgeBg}`}>
-                                  {isBootingThis ? (
-                                    <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                                  ) : (
-                                    <FormatIcon id={tile.id} className="w-4 h-4" />
-                                  )}
+                              <div>
+                                <div className="flex items-center justify-between w-full">
+                                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs ${tileTheme.badgeBg}`}>
+                                    {isBootingThis ? (
+                                      <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                                    ) : (
+                                      <FormatIcon id={tile.id} className="w-4 h-4" />
+                                    )}
+                                  </div>
                                 </div>
-                                <span
-                                  aria-hidden="true"
-                                  className="w-7 h-7 rounded-full flex items-center justify-center text-neutral-400 dark:text-neutral-500 group-hover:text-neutral-900 dark:group-hover:text-white group-hover:bg-neutral-100 dark:group-hover:bg-white/10 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200"
-                                >
-                                  <ArrowRight className="w-3.5 h-3.5" />
-                                </span>
-                              </div>
-
-                              {/* Middle Content: Title & Actionable Workflow Guidance */}
-                              <div className="mt-4 mb-2 flex-1 flex flex-col justify-start">
-                                <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white group-hover:text-neutral-700 dark:group-hover:text-neutral-200 transition-colors leading-snug">
+                                <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white leading-snug mt-4">
                                   {tile.label}
                                 </h2>
                                 <p className="text-[12.5px] leading-relaxed font-normal text-neutral-600 dark:text-neutral-400 mt-2">
@@ -2912,16 +2908,25 @@ export default function ProjectListScreen({
                                 </p>
                               </div>
 
-                              {/* Bottom Row: Divider & Actionable Deliverables Spec */}
-                              {/* One spec per line: wrapped "a · b · c" stranded dots at line ends and put the dividers at different heights. */}
-                              <ul className="pt-3.5 mt-2 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-xs sm:text-[11.5px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
-                                {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
-                                  <li key={idx} className="font-medium">{part}</li>
-                                ))}
-                              </ul>
+                              <div>
+                                <ul className="pt-3.5 mt-3 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-xs sm:text-[11.5px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
+                                  {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
+                                    <li key={idx} className="font-medium">{part}</li>
+                                  ))}
+                                </ul>
+                                <div className="mt-3 pt-2.5 border-t border-neutral-100 dark:border-white/5 flex items-center justify-between text-xs font-semibold text-neutral-900 dark:text-white">
+                                  <span>Start project</span>
+                                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
+                                </div>
+                              </div>
                             </button>
                           );
                         })}
+                      </div>
+                      <div className="flex items-center justify-center gap-1.5 mt-2" aria-hidden="true">
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 dark:bg-white" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 dark:bg-white/25" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 dark:bg-white/25" />
                       </div>
                     </div>
                   </>

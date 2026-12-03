@@ -250,27 +250,6 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
             ))}
             <div className="my-1 border-t border-neutral-200/80 dark:border-white/10" />
             <div className="px-2 py-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Knowledge Vault</div>
-            {vaultGrounding && (
-              <button
-                type="button"
-                aria-pressed={vaultGrounding.enabled}
-                aria-label="Ground in my Vault"
-                data-testid="sources-vault-grounding-toggle"
-                onClick={vaultGrounding.onToggle}
-                className="flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2 text-left text-xs font-medium text-neutral-800 hover:bg-neutral-100 dark:text-neutral-100 dark:hover:bg-white/5 sm:min-h-8"
-              >
-                <span className="flex items-center gap-2">
-                  <Check className={`h-3.5 w-3.5 shrink-0 ${vaultGrounding.enabled ? "text-[color:var(--research)]" : "opacity-0"}`} aria-hidden="true" />
-                  <Database className="h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden="true" />
-                  <span>Ground in my Vault</span>
-                </span>
-                {vaultGrounding.signedIn && vaultGrounding.itemCount > 0 && (
-                  <span className="text-xs tabular-nums text-neutral-500 dark:text-neutral-400">
-                    {vaultGrounding.itemCount}
-                  </span>
-                )}
-              </button>
-            )}
             <Option selected={filters.scopes.includes("vault_only")} onClick={() => toggleScope("vault_only")}>
               My Vault only
             </Option>

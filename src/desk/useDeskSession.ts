@@ -66,12 +66,19 @@ function isEmailVerificationUrl(): boolean {
 }
 
 export function useDeskSession(): SessionState {
+  const isLocalDevBypass =
+    import.meta.env.DEV && import.meta.env.VITE_LOCAL_DEV_AUTH_BYPASS === "1";
+
   const [state, setState] = useState<SessionState>(() =>
-    isSupabaseConfigured() ? { status: "loading" } : { status: "unconfigured" }
+    isLocalDevBypass
+      ? { status: "signed-in", userId: "00000000-0000-0000-0000-000000000000", email: "localhost@scholar.ink" }
+      : isSupabaseConfigured()
+        ? { status: "loading" }
+        : { status: "unconfigured" }
   );
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
+    if (isLocalDevBypass || !isSupabaseConfigured()) return;
 
     const supabase = getSupabaseClient();
     let active = true;

@@ -41,8 +41,11 @@ export default function EmbeddedAuthModal({
   const [switchError, setSwitchError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 
+  const wasSignedInOnOpenRef = useRef(false);
+
   useEffect(() => {
     if (isOpen) {
+      wasSignedInOnOpenRef.current = session.status === "signed-in";
       setScreen(initialMode);
       setSwitchError(null);
       setSavedAccounts(getSavedAccounts());
@@ -68,15 +71,20 @@ export default function EmbeddedAuthModal({
 
   // When session flips to signed-in, auto-close the modal and handle redirects/format booting
   useEffect(() => {
-    if (isOpen && session.status === "signed-in") {
-      onClose();
-      const params = new URLSearchParams(location.search);
-      const redirect = params.get("redirect");
-      if (redirect) {
-        navigate(decodeURIComponent(redirect), { replace: true });
-      } else if (selectedFormatId) {
-        navigate(`/projects?newFormat=${selectedFormatId}`, { replace: true });
-      }
+    if (!isOpen) return;
+    if (session.status !== "signed-in") {
+      wasSignedInOnOpenRef.current = false;
+      return;
+    }
+    if (wasSignedInOnOpenRef.current) return;
+
+    onClose();
+    const params = new URLSearchParams(location.search);
+    const redirect = params.get("redirect");
+    if (redirect) {
+      navigate(decodeURIComponent(redirect), { replace: true });
+    } else if (selectedFormatId) {
+      navigate(`/projects?newFormat=${selectedFormatId}`, { replace: true });
     }
   }, [session.status, isOpen, onClose, selectedFormatId, navigate, location.search]);
 

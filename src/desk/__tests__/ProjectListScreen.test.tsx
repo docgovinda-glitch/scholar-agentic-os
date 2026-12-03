@@ -96,24 +96,11 @@ describe("the document-type format selector", () => {
     expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
   });
 
-  it("cannot continue before a format is chosen", async () => {
-    await openChooser();
-    expect(screen.getByRole("button", { name: /Choose a format/i })).toBeDisabled();
-  });
-
-  it("creates the project for the selected format when Boot button is pressed", async () => {
+  it("creates the project directly when a format card is clicked", async () => {
     await openChooser();
     createProject.mockResolvedValue({ projectId: "proj-1" });
 
-    // Click the Journal Article card
-    const journalCard = screen.getByRole("heading", { name: "Journal Article" });
-    fireEvent.click(journalCard);
-
-    expect(createProject).not.toHaveBeenCalled();
-    const bootBtn = screen.getByRole("button", { name: /Create Journal Article/i });
-    expect(bootBtn).toBeEnabled();
-
-    fireEvent.click(bootBtn);
+    fireEvent.click(screen.getByRole("button", { name: "Start Journal Article" }));
     expect(createProject).toHaveBeenCalledWith("OT-10");
   });
 
@@ -1053,28 +1040,28 @@ describe("distinct academic format USPs & specs", () => {
     // 1. Coursework & Essays
     expect(screen.getByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Guides you through thesis formulation, marking rubric alignment, critical argument synthesis, and citation formatting\./i)
+      screen.getByText(/Turn your assignment brief into a well-structured essay that meets your grading rubric/i)
     ).toBeInTheDocument();
-    expect(screen.getByText("Outline from your brief")).toBeInTheDocument();
-    expect(screen.getByText("Marking criteria")).toBeInTheDocument();
+    expect(screen.getByText("Matches your brief")).toBeInTheDocument();
+    expect(screen.getByText("Grading rubric check")).toBeInTheDocument();
     expect(screen.getByText("Any word limit")).toBeInTheDocument();
 
     // 2. Journal Article
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Structures formal IMRaD manuscripts with deep literature synthesis, methodology validation, and peer-review readiness\./i)
+      screen.getByText(/Write a publication-ready research paper with structured sections, literature review, and peer-review checks\./i)
     ).toBeInTheDocument();
-    expect(screen.getByText("IMRaD Architecture")).toBeInTheDocument();
-    expect(screen.getByText("Peer Review")).toBeInTheDocument();
+    expect(screen.getByText("Standard paper format")).toBeInTheDocument();
+    expect(screen.getByText("Peer-review ready")).toBeInTheDocument();
     expect(screen.getByText("4,000 – 10,000 words")).toBeInTheDocument();
 
     // 3. Slides & Keynotes
     expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Converts academic papers into visual presentation slides with scripted speaker notes and executive takeaways\./i)
+      screen.getByText(/Turn your research or paper into clean presentation slides with speaker notes and key takeaways\./i)
     ).toBeInTheDocument();
-    expect(screen.getByText("Slide Deck Outline")).toBeInTheDocument();
-    expect(screen.getByText("Scripted Speaker Notes")).toBeInTheDocument();
+    expect(screen.getByText("Slide outline")).toBeInTheDocument();
+    expect(screen.getByText("Speaker notes")).toBeInTheDocument();
     expect(screen.getByText("6 – 15 slides")).toBeInTheDocument();
   });
 
@@ -1085,7 +1072,7 @@ describe("distinct academic format USPs & specs", () => {
     const essayHeading = screen.getByRole("heading", { name: "Coursework & Essays" });
     const card = essayHeading.closest("button")!;
     const specs = Array.from(card.querySelectorAll("ul li")).map((li) => li.textContent);
-    expect(specs).toEqual(["Outline from your brief", "Marking criteria", "Any word limit"]);
+    expect(specs).toEqual(["Matches your brief", "Grading rubric check", "Any word limit"]);
     expect(card.textContent).not.toContain("·");
   });
 

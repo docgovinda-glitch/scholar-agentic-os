@@ -235,6 +235,15 @@ async function isAccountBlocked(userId: string): Promise<boolean> {
 }
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
+  if (process.env.NODE_ENV !== "production" && process.env.LOCAL_DEV_AUTH_BYPASS === "1") {
+    (req as Request & { user?: AuthenticatedUser }).user = {
+      id: "00000000-0000-0000-0000-000000000000",
+      email: "localhost@scholar.ink",
+    };
+    next();
+    return;
+  }
+
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
     res.status(401).json({ error: "Missing or invalid authorization header" });
