@@ -93,7 +93,10 @@ describe('themeExtractorService', () => {
   describe('storage that is damaged or unavailable', () => {
     const KEY = 'scholar_os_custom_slide_themes';
     const good = () => compileSlideTheme(generateThemeFromPrompt('Minimal Dark Cyber HUD'), 'good-1');
-    afterEach(() => vi.restoreAllMocks());
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
 
     it('leaves out saved entries that are not usable themes instead of breaking the library', () => {
       const ok = good();
@@ -112,8 +115,18 @@ describe('themeExtractorService', () => {
 
     it('says whether the theme was saved, and does not claim it when storage refuses', () => {
       expect(saveCustomThemeToStorage(good())).toBe(true);
-      vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
-        throw new DOMException('full', 'QuotaExceededError');
+      const backing = globalThis.localStorage;
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => backing.getItem(k),
+        setItem: () => {
+          throw new DOMException('full', 'QuotaExceededError');
+        },
+        removeItem: (k: string) => backing.removeItem(k),
+        clear: () => backing.clear(),
+        key: (i: number) => backing.key(i),
+        get length() {
+          return backing.length;
+        },
       });
       vi.spyOn(console, 'error').mockImplementation(() => {});
       expect(saveCustomThemeToStorage({ ...good(), id: 'another' })).toBe(false);
