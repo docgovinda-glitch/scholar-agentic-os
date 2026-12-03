@@ -152,9 +152,9 @@ export default function UserAccountMenu({
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="w-full flex items-center gap-2.5 px-1.5 py-1 rounded-lg hover:bg-neutral-900/5 dark:hover:bg-white/5 text-[var(--theme-fg)] transition-colors cursor-pointer text-left group"
+          className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-neutral-50/70 dark:bg-white/[0.03] border border-neutral-200/70 dark:border-white/10 hover:bg-neutral-100/80 dark:hover:bg-white/5 text-[var(--theme-fg)] transition-colors cursor-pointer text-left group"
         >
-          <span className="w-7 h-7 rounded-full bg-[color:var(--accent-subtle)] border border-[color:var(--border-default)] text-[color:var(--text-primary)] flex items-center justify-center font-semibold text-xs flex-shrink-0">
+          <span className="w-7 h-7 rounded-full bg-[color:var(--accent-subtle)] ring-1 ring-neutral-200/80 dark:ring-white/10 text-[color:var(--text-primary)] flex items-center justify-center font-semibold text-xs flex-shrink-0">
             {initial}
           </span>
           <div className="flex flex-col min-w-0 flex-1">
