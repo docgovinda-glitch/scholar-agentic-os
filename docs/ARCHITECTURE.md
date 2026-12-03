@@ -142,7 +142,7 @@ Coursework state lives in `AssignmentContext` and is saved as keyed answers thro
 
 ## 5. Security model
 
-- **Authentication**: Supabase Auth. Sign-up requires a Turnstile token verified server-side; `/api/auth/login` accepts email, username or phone and answers failures with one uniform message.
+- **Authentication**: Supabase Auth + WebAuthn Passkeys (`@simplewebauthn/server` & `@simplewebauthn/browser`, `/api/auth/passkey/*`, `user_passkeys` table). `/api/auth/login` accepts email, username or phone and answers failures with one uniform message; Google Sign-In and Face ID / Fingerprint passkeys are supported alongside password login.
 - **Authorization**: `requireAuth` on every project, vault, AI-access, search, presentation, drafting and studio route; project ownership checked per request; admin routes require an admin roster entry and the relevant scope.
 - **CSP** (development and production, `server.ts`): `connect-src` allows self, the Supabase origin (https and wss), direct-call provider origins from the provider catalog, `localhost`/`127.0.0.1` for local runners (plus loopback `ws:` outside production for Vite HMR), the scholarly APIs (OpenAlex, Crossref, DataCite, EuropePMC, DOAJ, Semantic Scholar, arXiv), World Bank and OECD, Cloudflare challenges, Google Fonts and Google accounts. `script-src` is self, Turnstile, Google accounts and the hashed inline theme script (`INLINE_THEME_SCRIPT_CSP_HASH`, plus `VITE_REACT_REFRESH_CSP_HASH` outside production; both checked by `npm run verify:csp-hash`). `frame-src` is self, Turnstile and Google accounts.
 - **Supabase proxy**: only `/auth/v1`, `/rest/v1`, `/storage/v1`, `/functions/v1` and `/realtime/v1` are forwarded; fails closed when no upstream is configured.
