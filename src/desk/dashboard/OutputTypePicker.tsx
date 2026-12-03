@@ -93,7 +93,11 @@ export function ChooseOutputType({
               id="output-type"
               aria-label="Target Publication Type"
               value={selected}
-              onChange={(e) => setSelected(e.target.value)}
+              onChange={(e) => {
+              const v = e.target.value;
+              setSelected(v);
+              if (v && !creating) onPick(v);
+            }}
               className="sr-only"
             >
               <option value="" disabled>Choose a format...</option>
@@ -272,7 +276,11 @@ export function ChooseOutputType({
             id="output-type"
             aria-label="Target Publication Type"
             value={selected}
-            onChange={(e) => setSelected(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value;
+              setSelected(v);
+              if (v && !creating) onPick(v);
+            }}
             className="sr-only"
           >
             <option value="" disabled>Choose a format...</option>

@@ -55,7 +55,7 @@ describe("ChooseOutputType on a phone", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "About Coursework & Essays" }));
     const sheet = screen.getByRole("dialog", { name: "About Coursework & Essays" });
-    expect(within(sheet).getByText(/thesis formulation/i)).toBeInTheDocument();
+    expect(within(sheet).getByText(/well-structured essay/i)).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: "Select Coursework & Essays" })).toBeInTheDocument();
 
     fireEvent.click(within(sheet).getByRole("button", { name: "Select Coursework & Essays" }));

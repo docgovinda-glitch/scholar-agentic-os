@@ -209,7 +209,6 @@ describe("Desk — project list", () => {
 
     fireEvent.click(await screen.findByText("New Project"));
     fireEvent.change(await screen.findByLabelText("Target Publication Type"), { target: { value: "OT-06" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
 
     fireEvent.click(await screen.findByRole("button", { name: "Document" }));
     expect(await screen.findByRole("heading", { name: "Draft your Manuscript" })).toBeInTheDocument();
