@@ -2718,7 +2718,7 @@ export default function ProjectListScreen({
                                 handleCreate(tile.id);
                               }}
                               disabled={isOtherBooting}
-                              className={`apple-card group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 rounded-2xl p-5 transition-all duration-200 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] text-left relative ${isOtherBooting
+                              className={`apple-card group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isOtherBooting
                                 ? "opacity-50 cursor-not-allowed"
                                 : isBootingThis
                                   ? "ring-2 ring-neutral-400 dark:ring-white/20 cursor-wait"
@@ -2734,6 +2734,7 @@ export default function ProjectListScreen({
                                       <FormatIcon id={tile.id} className="w-4 h-4" />
                                     )}
                                   </div>
+                                  <ArrowRight className="w-4 h-4 text-neutral-400 dark:text-neutral-500 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200" aria-hidden="true" />
                                 </div>
                                 <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white leading-snug mt-4">
                                   {tile.label}
@@ -2743,17 +2744,11 @@ export default function ProjectListScreen({
                                 </p>
                               </div>
 
-                              <div>
-                                <ul className="pt-3.5 mt-3 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-xs sm:text-[11.5px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
-                                  {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
-                                    <li key={idx} className="font-medium">{part}</li>
-                                  ))}
-                                </ul>
-                                <div className="mt-3 pt-2.5 border-t border-neutral-100 dark:border-white/5 flex items-center justify-between text-xs font-semibold text-neutral-900 dark:text-white">
-                                  <span>Start project</span>
-                                  <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
-                                </div>
-                              </div>
+                              <ul className="pt-3.5 mt-4 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-1 text-xs sm:text-[11.5px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
+                                {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
+                                  <li key={idx} className="font-medium">{part}</li>
+                                ))}
+                              </ul>
                             </button>
                           );
                         })}

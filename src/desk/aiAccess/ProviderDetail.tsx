@@ -319,15 +319,13 @@ export default function ProviderDetail({
       ) : (
         /* Not-connected view: numbered steps */
         <>
-          <ol className="space-y-3">
+          <ol className="space-y-2">
             <Step n={1} title={`Get a key from ${spec.name}`}>
-              <p className="text-sm text-[color:var(--text-secondary)]">{facts.costNote}</p>
-              {facts.usageLimits && <p className="mt-1 text-xs text-[color:var(--text-muted)]">Limits: {facts.usageLimits}</p>}
               <a
                 href={spec.getKeyUrl}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="mt-2 inline-block text-sm font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80"
+                className="inline-block text-xs font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80"
               >
                 Open {spec.name}'s API key page →
               </a>
@@ -345,11 +343,8 @@ export default function ProviderDetail({
                 placeholder="Paste your key"
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
+                className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-1.5 text-sm text-[color:var(--text-primary)]"
               />
-              <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-                Encrypted and saved to your account. Models are chosen automatically per task.
-              </p>
               {spec.requiresCustomBaseUrl && (
                 <div className="mt-3">
                   <label className="text-xs font-medium text-[color:var(--text-primary)]" htmlFor={`baseurl-${spec.id}`}>
@@ -460,14 +455,14 @@ export default function ProviderDetail({
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <li className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4">
-      <div className="flex items-baseline gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color:var(--accent-subtle)] text-xs font-semibold text-[color:var(--text-primary)]">
+    <li className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-2.5 sm:p-3">
+      <div className="flex items-center gap-2">
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[color:var(--accent-subtle)] text-[11px] font-semibold text-[color:var(--text-primary)]">
           {n}
         </span>
-        <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">{title}</h3>
+        <h3 className="text-xs font-semibold text-[color:var(--text-primary)]">{title}</h3>
       </div>
-      <div className="mt-2 pl-7">{children}</div>
+      <div className="mt-1.5 pl-6">{children}</div>
     </li>
   );
 }

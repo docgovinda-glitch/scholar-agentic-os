@@ -13,7 +13,6 @@ import {
 } from "../../services/ollamaService";
 import { checkLocalRuntimeConnectivity } from "../../services/localRuntimeConnectivity";
 import { setRunnerReach } from "../../services/localRunnerReachability";
-import { Chip } from "./ProviderDetail";
 import type { ProviderView } from "./useAiAccess";
 
 /**
@@ -56,6 +55,7 @@ export default function LocalRunnerDetail({
   const [makeDefault, setMakeDefault] = useState(!view.connected);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [copiedReport, setCopiedReport] = useState(false);
   const [selectedFilter, setSelectedFilter] = useState<"all" | "local" | "coding">("all");
@@ -145,13 +145,16 @@ export default function LocalRunnerDetail({
   async function handleSave() {
     setSaving(true);
     setSaved(null);
+    setSaveError(null);
     try {
       const outcome = await onConnect(resolveRunnerEndpoint(runner, endpoint), model.trim(), models.length, makeDefault);
       if (!outcome.ok) {
-        setProbeError(outcome.error ?? "Could not save this runner.");
+        setSaveError(outcome.error ?? "Could not save this runner.");
         return;
       }
       setSaved("Saved. Scholar can now use this runner.");
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Could not save this runner. Please sign in and try again.");
     } finally {
       setSaving(false);
     }
@@ -188,7 +191,7 @@ export default function LocalRunnerDetail({
   }
 
   return (
-    <div className="min-w-0 max-w-full space-y-5">
+    <div className="min-w-0 max-w-full space-y-3">
       {onBack && (
         <button type="button" onClick={onBack} className="text-sm font-medium text-[color:var(--accent-solid)] hover:underline">
           ← Back
@@ -238,15 +241,6 @@ export default function LocalRunnerDetail({
         </div>
       </header>
 
-      <ul className="flex flex-wrap gap-1.5">
-        <li><Chip tone="good">Completely free</Chip></li>
-        <li><Chip tone="good">Runs on your computer</Chip></li>
-        <li><Chip tone="neutral">No API key needed</Chip></li>
-        <li><Chip tone="neutral">No account needed</Chip></li>
-        <li><Chip tone="neutral">Setup: {runner.difficulty}</Chip></li>
-        <li><Chip tone={view.connected ? "good" : "neutral"}>{view.connected ? "Connected" : "Not connected"}</Chip></li>
-      </ul>
-
       {/* Live Diagnostic Status Matrix */}
       {diagnosis && (
         <div className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 space-y-3">
@@ -274,45 +268,36 @@ export default function LocalRunnerDetail({
 
       <ol className="space-y-4">
         <Step n={1} title={`Install and start ${runner.name}`}>
-          <p className="text-sm text-[color:var(--text-secondary)]">{runner.installGuidance}</p>
           <a
             href={runner.installUrl}
             target="_blank"
             rel="noreferrer noopener"
-            className="mt-2 inline-block text-sm font-medium text-[color:var(--accent-solid)] hover:underline"
+            className="inline-block text-xs font-medium text-[color:var(--accent-solid)] hover:underline"
           >
             Open the {runner.name} install page →
           </a>
         </Step>
 
         <Step n={2} title="Allow this page to reach it">
-          <div className="space-y-2">
-            <p className="text-sm text-[color:var(--text-secondary)]">{runner.corsGuidance}</p>
-
-            {originSetupCommand && originSetupOs && (
-              <div className="min-w-0 max-w-full rounded-lg bg-neutral-900 text-neutral-100 p-3 text-xs font-mono relative group">
-                <div className="flex items-center justify-between mb-1 text-xs text-neutral-400">
-                  <span className="uppercase font-bold">{originSetupOs} Command</span>
-                  <button
-                    type="button"
-                    onClick={() => handleCopyCommand(originSetupCommand)}
-                    className="text-emerald-400 hover:text-emerald-300 font-sans font-bold flex items-center gap-1"
-                  >
-                    {copiedCmd ? "✓ Copied!" : "Copy Command"}
-                  </button>
-                </div>
-                <div className="max-w-full overflow-x-auto whitespace-pre-wrap break-all text-emerald-400">
-                  {originSetupCommand}
-                </div>
+          {originSetupCommand && originSetupOs ? (
+            <div className="min-w-0 max-w-full rounded-lg bg-neutral-900 text-neutral-100 p-2.5 text-xs font-mono relative group">
+              <div className="flex items-center justify-between mb-1 text-xs text-neutral-400">
+                <span className="uppercase font-bold">{originSetupOs} Command</span>
+                <button
+                  type="button"
+                  onClick={() => handleCopyCommand(originSetupCommand)}
+                  className="text-emerald-400 hover:text-emerald-300 font-sans font-bold flex items-center gap-1"
+                >
+                  {copiedCmd ? "✓ Copied!" : "Copy Command"}
+                </button>
               </div>
-            )}
-
-            <div className="mt-2 rounded-lg bg-[color:var(--surface-sunken)] p-3 border border-[color:var(--border-subtle)]">
-              <p className="text-xs text-[color:var(--text-muted)]">
-                <strong className="text-[color:var(--text-primary)]">Why is this required?</strong> Modern browsers block public websites from secretly scanning your local network (Private Network Access). You must explicitly configure {runner.name} to allow Scholar Core to connect. This cannot be automated for your security.
-              </p>
+              <div className="max-w-full overflow-x-auto whitespace-pre-wrap break-all text-emerald-400">
+                {originSetupCommand}
+              </div>
             </div>
-          </div>
+          ) : (
+            <p className="text-xs text-[color:var(--text-secondary)]">Enable CORS in {runner.name} settings.</p>
+          )}
         </Step>
 
         <Step n={3} title="Check the address">
@@ -320,11 +305,8 @@ export default function LocalRunnerDetail({
             value={endpoint}
             onChange={(e) => setEndpoint(e.target.value)}
             spellCheck={false}
-            className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
+            className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-1.5 text-sm text-[color:var(--text-primary)]"
           />
-          <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-            Default for {runner.name} is {runner.defaultEndpoint}. Change it only if you started it on a different port.
-          </p>
           {remoteEndpoint && (
             <p className="mt-1 text-xs text-[color:var(--text-secondary)]" data-testid="remote-runner-note">
               This is a public https address (for example a Cloudflare Tunnel to a free GPU). Scholar&apos;s server calls it directly, so
@@ -460,27 +442,29 @@ export default function LocalRunnerDetail({
             <input type="checkbox" checked={makeDefault} onChange={(e) => setMakeDefault(e.target.checked)} />
             Make this my default provider
           </label>
-          <button
-            type="button"
-            onClick={() => void handleSave()}
-            disabled={saving || (reachable !== true && !(remoteEndpoint && model.trim()))}
-            className="mt-3 rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] px-4 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-60"
-          >
-            {saving ? "Saving…" : "Save connection"}
-          </button>
-          {reachable !== true && (
-            <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-              Test the connection first — saving a runner Scholar cannot reach would just make it fail later.
-            </p>
-          )}
-          {view.connected && model && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => void handleSaveModel()}
-              className="mt-2 ml-2 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)]"
+              onClick={() => void handleSave()}
+              disabled={saving || (reachable !== true && !(remoteEndpoint && model.trim()))}
+              className="rounded-[var(--radius-md)] bg-[color:var(--accent-solid)] px-4 py-2 text-sm font-semibold text-[color:var(--text-inverse)] disabled:opacity-60 cursor-pointer"
             >
-              Save model only
+              {saving ? "Saving…" : "Save connection"}
             </button>
+            {view.connected && model && (
+              <button
+                type="button"
+                onClick={() => void handleSaveModel()}
+                className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-2 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+              >
+                Save model only
+              </button>
+            )}
+          </div>
+          {saveError && (
+            <p role="alert" className="mt-2 rounded-[var(--radius-md)] border border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-xs text-[color:var(--state-danger)]">
+              {saveError}
+            </p>
           )}
         </Step>
       </ol>
@@ -553,14 +537,14 @@ export default function LocalRunnerDetail({
 
 function Step({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <li className="min-w-0 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-3 sm:p-4">
-      <div className="flex items-baseline gap-2">
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color:var(--accent-subtle)] text-xs font-semibold text-[color:var(--text-primary)]">
+    <li className="min-w-0 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-2.5 sm:p-3">
+      <div className="flex items-center gap-2">
+        <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[color:var(--accent-subtle)] text-[11px] font-semibold text-[color:var(--text-primary)]">
           {n}
         </span>
-        <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">{title}</h3>
+        <h3 className="text-xs font-semibold text-[color:var(--text-primary)]">{title}</h3>
       </div>
-      <div className="mt-2 min-w-0 pl-0 sm:pl-7">{children}</div>
+      <div className="mt-1.5 min-w-0 pl-0 sm:pl-6">{children}</div>
     </li>
   );
 }

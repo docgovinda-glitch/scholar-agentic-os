@@ -33,7 +33,16 @@ export async function registerPasskey(friendlyName?: string): Promise<{ success:
     return { success: false, error: optData.error || "Could not start passkey registration." };
   }
 
-  const credential = await startRegistration({ optionsJSON: optData.options as Parameters<typeof startRegistration>[0]["optionsJSON"] });
+  const rawOptions = optData.options as Parameters<typeof startRegistration>[0]["optionsJSON"];
+  const optionsJSON = {
+    ...rawOptions,
+    authenticatorSelection: {
+      ...(rawOptions.authenticatorSelection ?? {}),
+      authenticatorAttachment: "platform" as const,
+      userVerification: "required" as const,
+    },
+  };
+  const credential = await startRegistration({ optionsJSON });
 
   const verifyRes = await fetch("/api/auth/passkey/register-verify", {
     method: "POST",

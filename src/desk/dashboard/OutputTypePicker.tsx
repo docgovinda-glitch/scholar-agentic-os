@@ -115,7 +115,7 @@ export function ChooseOutputType({
                   disabled={creating}
                   aria-label={`Start ${tile.label}`}
                   onClick={() => !creating && onPick(tile.id)}
-                  className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300 dark:hover:border-white/20 rounded-2xl p-5 transition-all duration-150 hover:-translate-y-0.5 shadow-[0_1px_3px_rgba(0,0,0,0.05)] hover:shadow-md cursor-pointer flex flex-col justify-between min-h-[16.5rem] text-left relative ${isSelected
+                  className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isSelected
                     ? "ring-2 ring-neutral-400 dark:ring-white/30 border-neutral-400 dark:border-white/30"
                     : ""
                     }`}
@@ -125,6 +125,9 @@ export function ChooseOutputType({
                       <div className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs ${tileTheme.badgeBg}`}>
                         <FormatIcon id={tile.id} className="w-4 h-4" />
                       </div>
+                      <svg className="w-4 h-4 text-neutral-400 dark:text-neutral-500 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-7-7 7 7-7 7" />
+                      </svg>
                     </div>
                     <h3 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-neutral-100 leading-snug">
                       {tile.label}
@@ -133,19 +136,11 @@ export function ChooseOutputType({
                       {tile.guidance || tile.usp}
                     </p>
                   </div>
-                  <div>
-                    <ul className="pt-3 mt-3 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-0.5 text-[12px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
-                      {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
-                        <li key={idx} className="font-medium">{part}</li>
-                      ))}
-                    </ul>
-                    <div className="mt-3 pt-2.5 border-t border-neutral-100 dark:border-white/5 flex items-center justify-between text-xs font-semibold text-neutral-900 dark:text-white">
-                      <span>Start project</span>
-                      <svg className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 12h14m-7-7 7 7-7 7" />
-                      </svg>
-                    </div>
-                  </div>
+                  <ul className="pt-3.5 mt-4 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-1 text-[12px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
+                    {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
+                      <li key={idx} className="font-medium">{part}</li>
+                    ))}
+                  </ul>
                 </button>
               );
             })}
