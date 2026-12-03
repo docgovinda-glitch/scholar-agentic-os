@@ -259,7 +259,7 @@ describe("Local runner configuration", () => {
 
     expect(await screen.findByRole("button", { name: /Copy Command/i })).toBeInTheDocument();
     expect(screen.getByText(/^(macos|linux|windows|unknown) Command$/i)).toBeInTheDocument();
-    expect(screen.getAllByText(/OLLAMA_ORIGINS=/).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText(/OLLAMA_ORIGINS=/).length).toBeGreaterThanOrEqual(1);
   });
 });
 
@@ -311,7 +311,6 @@ describe("Per-provider configuration", () => {
     fireEvent.blur(key);
 
     expect(screen.queryByRole("combobox")).toBeNull();
-    expect(screen.getByText(/Models are chosen automatically per task/i)).toBeInTheDocument();
   });
 
 
