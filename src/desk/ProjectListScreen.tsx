@@ -48,6 +48,7 @@ import ScholarSidebar, { type ScholarSidebarAction, type ScholarSidebarChat, typ
 import { applyTheme, useTheme } from "../hooks/useTheme";
 import { showAppToast, requestAppPrompt } from "../components/ui/FeedbackSystem";
 import UserAccountMenu from "./components/UserAccountMenu";
+import BiometricPromptBanner from "./auth/BiometricPromptBanner";
 import EmbeddedAuthModal from "./auth/EmbeddedAuthModal";
 // Heavy screens that are not part of the first paint of the landing page.
 const KnowledgeVault = lazy(() => import("./vault/KnowledgeVault"));
@@ -3762,6 +3763,8 @@ export default function ProjectListScreen({
         initialMessage={authModalMessage}
         selectedFormatId={pendingFormatId}
       />
+
+      <BiometricPromptBanner userEmail={userEmail} />
 
       {/* Citation graph over the chat */}
       {isDiscoveryOpen && (
