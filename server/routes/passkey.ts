@@ -69,6 +69,10 @@ interface PasskeyRow {
 }
 
 router.post("/register-options", async (req: Request, res: Response) => {
+  const authHeader = req.get("authorization") || "";
+  if (!authHeader.startsWith("Bearer ") || !authHeader.slice(7).trim()) {
+    return res.status(401).json({ success: false, error: "Authentication required." });
+  }
   const config = getSupabaseConfig();
   if (!config) return res.status(503).json({ success: false, error: "Auth service not configured." });
 
@@ -108,6 +112,10 @@ router.post("/register-options", async (req: Request, res: Response) => {
 });
 
 router.post("/register-verify", async (req: Request, res: Response) => {
+  const authHeader = req.get("authorization") || "";
+  if (!authHeader.startsWith("Bearer ") || !authHeader.slice(7).trim()) {
+    return res.status(401).json({ success: false, error: "Authentication required." });
+  }
   const config = getSupabaseConfig();
   if (!config) return res.status(503).json({ success: false, error: "Auth service not configured." });
 
