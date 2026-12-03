@@ -114,7 +114,6 @@ export function ChooseOutputType({
             <div role="radiogroup" aria-label="Target Publication Type" className="mt-4 pb-4">
               {FORMAT_TILES.map((tile) => {
                 const isSelected = selected === tile.id;
-                const tileTheme = getFormatTileTheme(tile.id);
                 return (
                   <button
                     key={tile.id}

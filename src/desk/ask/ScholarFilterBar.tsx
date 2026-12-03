@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Calendar, Check, ChevronDown, Database, ListFilter } from "lucide-react";
+import { Calendar, Check, ChevronDown, ListFilter } from "lucide-react";
 import { DEFAULT_SCHOLAR_FILTERS, type ScholarFilters, type SourceScope } from "../../domain/ask/scholarFilters";
 import type { PromptMode } from "../PromptBarActionMenu";
 import { PHONE_SHEET_CLASSES, useIsPhoneSheet } from "../components/usePhoneSheet";
