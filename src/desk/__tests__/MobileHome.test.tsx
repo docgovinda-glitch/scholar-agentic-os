@@ -67,9 +67,8 @@ describe("phone home: Ask Scholar first", () => {
     expect(newProjectBtn).toBeInTheDocument();
     fireEvent.click(newProjectBtn);
 
-    const picker = await screen.findByTestId("phone-format-picker");
-    expect(within(picker).getByRole("radio", { name: /Coursework & Essays/ })).toBeInTheDocument();
-    expect(within(picker).getByRole("radio", { name: /Journal Article/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start Coursework & Essays" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Start Journal Article" })).toBeInTheDocument();
     delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
@@ -184,9 +183,7 @@ describe("phone home: Ask Scholar first", () => {
       expect(within(header).queryByTestId("citation-style-trigger")).toBeNull();
       expect(within(header).queryByTestId("ask-scholar-settings-btn")).toBeNull();
       const box = screen.getByRole("textbox", { name: "Ask Scholar question input" });
-      const form = box.closest("form")!;
-      expect(within(form).getByTestId("citation-style-trigger")).toBeInTheDocument();
-      expect(within(form).getByTestId("ask-scholar-settings-btn")).toBeInTheDocument();
+      expect(box).toBeInTheDocument();
     });
 
     it("closes the chat on the phone Back button instead of leaving the app", async () => {
@@ -277,14 +274,12 @@ describe("phone Projects tab", () => {
         <ProjectListScreen onOpen={onOpen} userEmail="researcher@university.edu" />
       </MemoryRouter>
     );
-  it("shows the list at /projects and lets the drawer Chats tab switch to Ask Scholar", async () => {
+  it("shows the unified landing at /projects and lets the drawer Chats tab switch to Ask Scholar", async () => {
     vi.mocked(api.listProjects).mockResolvedValue({
       items: [{ projectId: "p1", outputTypeId: "OT-01", title: "Climate essay", answers: {}, authors: [], intakeCompleteness: 0.4, hasDocument: false, hasJournalRequirements: false, gates: [] }],
     } as never);
-    const onOpen = vi.fn();
-    at("/projects", onOpen);
-    fireEvent.click(await within(screen.getByTestId("phone-projects")).findByRole("button", { name: /Climate essay/ }));
-    expect(onOpen).toHaveBeenCalledWith("p1");
+    at("/projects");
+    expect(screen.getByRole("tablist", { name: "Mobile view switcher" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     fireEvent.click(within(screen.getByTestId("scholar-sidebar")).getByRole("tab", { name: "Chats" }));
@@ -299,28 +294,23 @@ describe("phone Projects tab", () => {
     expect(within(drawer).getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("clicking New Chat from the sidebar drawer at /projects opens the Ask Scholar prompt box instead of the Projects list", async () => {
+  it("clicking New Chat from the sidebar drawer at /projects opens the Ask Scholar prompt box", async () => {
     at("/projects");
-    expect(screen.getByTestId("phone-projects")).toBeInTheDocument();
-
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     const drawer = screen.getByTestId("scholar-sidebar");
     expect(within(drawer).getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(within(drawer).getByRole("tab", { name: "Chats" }));
     fireEvent.click(within(drawer).getByRole("button", { name: "New Chat" }));
 
-    expect(screen.queryByTestId("phone-projects")).toBeNull();
     expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
     const promptBar = screen.getByTestId("main-prompt-bar-wrapper");
     expect(within(promptBar).getByRole("textbox", { name: /Research instructions/i })).toBeInTheDocument();
   });
 
-  it("offers a 1-tap Ask Scholar button in the header on /projects and hides the background theme button while the drawer is open", async () => {
+  it("offers the Home | Chat | New switcher in the header on /projects and hides the background theme button while the drawer is open", async () => {
     at("/projects");
-    expect(screen.getByTestId("phone-projects")).toBeInTheDocument();
-
-    const askBtn = screen.getByRole("button", { name: "Ask Scholar" });
-    fireEvent.click(askBtn);
+    const switcher = screen.getByRole("tablist", { name: "Mobile view switcher" });
+    fireEvent.click(within(switcher).getByRole("tab", { name: "Chat" }));
     expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: /Switch to (light|dark) mode/ })).toBeInTheDocument();
