@@ -105,7 +105,7 @@ export default function UserAccountMenu({
       }
       await supabase?.auth?.signOut?.();
     } catch {}
-    window.location.href = "/";
+    window.location.href = "/signin";
   }
 
   const otherAccounts = savedAccounts.filter((a) => a.email !== userEmail);
@@ -205,7 +205,7 @@ export default function UserAccountMenu({
           } rounded-2xl bg-[var(--theme-bg)] border border-[var(--theme-fg)]/15 shadow-xl p-2 z-50 text-xs animate-in fade-in duration-150`}
         >
           {error && (
-            <div className="mb-2 p-2 bg-red-50/80 border border-red-200 text-red-700 text-xs rounded-xl">
+            <div className="mb-2 p-2 bg-red-50/80 border border-red-200 text-red-700 text-xs rounded-xl break-words [overflow-wrap:anywhere]">
               {error}
             </div>
           )}

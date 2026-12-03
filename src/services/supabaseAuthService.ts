@@ -10,7 +10,6 @@
 
 import { getSupabaseClient, isSupabaseConfigured } from "./supabaseClient";
 import { storeProviderKey, forgetProviderKey } from "./userAiSettings";
-import { getCaptchaConfig } from "./captchaService";
 import {
   detectIdentifierType,
   INVALID_IDENTIFIER_MESSAGE,
@@ -82,24 +81,12 @@ export function safeAuthErrorMessage(error: { message?: string; status?: number 
  * could use it.
  */
 export async function signUp(input: SignUpInput): Promise<ServiceResult> {
-  const captcha = getCaptchaConfig();
-
-  if (captcha.enabled) {
-    if (!input.captchaToken) {
-      return { success: false, error: "Please complete the CAPTCHA challenge before creating your account." };
-    }
-    // The token is validated server-side by Supabase. We no longer verify it here
-    // as Cloudflare Turnstile tokens are single-use and doing so would burn the
-    // token before Supabase can consume it.
-  }
-
   const supabase = getSupabaseClient();
 
   const { data, error } = await supabase.auth.signUp({
     email: input.email,
     password: input.password,
     options: {
-      captchaToken: input.captchaToken,
       // Sends the confirmation link to the app's own /verify-email route
       // rather than the bare origin, so the URL itself (not just Supabase's
       // type=signup query param) tells the app which screen to show — see
@@ -196,7 +183,6 @@ export async function signIn(input: SignInInput): Promise<SignInResult> {
       body: JSON.stringify({
         identifier,
         password: input.password,
-        captchaToken: input.captchaToken,
       }),
     });
 

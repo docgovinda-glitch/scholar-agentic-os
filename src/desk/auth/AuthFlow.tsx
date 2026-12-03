@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useLocation, type Location } from "react-router-dom";
+import { Fingerprint } from "lucide-react";
+import { isPasskeySupported, signInWithPasskey } from "../../services/passkeyService";
 import { getProfile,
   sendPasswordResetEmail,
   signIn,
@@ -13,7 +15,6 @@ import { getProfile,
 } from "../../services/supabaseAuthService";
 import { useDeskSession } from "../useDeskSession";
 import { SessionBoundaryFallback } from "../DeskAuthGate";
-import CaptchaWidget, { type CaptchaWidgetHandle } from "./CaptchaWidget";
 import {
   AuthError,
   AuthForm,
@@ -36,7 +37,6 @@ import {
 } from "./authScreens";
 import { EDUCATION_LEVELS, USER_TYPES, usernameProblem, emailProblem } from "../../config/accountSchema";
 import { normalizeE164, e164Problem } from "../../config/countries";
-import { getCaptchaConfig } from "../../services/captchaService";
 
 /**
  * Desk's unauthenticated surface: sign in, register, recover a password.
@@ -171,8 +171,6 @@ export function SignInScreen({
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const captchaRef = useRef<CaptchaWidgetHandle>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -184,14 +182,26 @@ export function SignInScreen({
     setBusy(true);
     setError(null);
     try {
-      const result = await signIn({ username: username.trim(), password, captchaToken: captchaToken || undefined });
+      const result = await signIn({ username: username.trim(), password });
       if (result.success) return; // useDeskSession flips to "signed-in"; PublicOnly (DeskAuthGate.tsx) notices and follows ?redirect=.
 
-      // The token was spent on this attempt, so a retry needs a fresh challenge.
-      captchaRef.current?.reset();
       setError(result.error ?? "Could not sign you in.");
     } catch (e) {
-      captchaRef.current?.reset();
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePasskeySignIn() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await signInWithPasskey();
+      if (!result.success) {
+        setError(result.error ?? "Biometric sign-in failed.");
+      }
+    } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -225,7 +235,6 @@ export function SignInScreen({
             <AuthLink onClick={onForgot}>Forgot your password?</AuthLink>
           </div>
         </div>
-        <CaptchaWidget ref={captchaRef} onTokenReady={setCaptchaToken} />
         {error && <AuthError>{error}</AuthError>}
         <SubmitButton busy={busy} busyLabel="Signing in…" disabled={false}>
           Sign in
@@ -236,6 +245,17 @@ export function SignInScreen({
         <AuthDivider />
       </div>
       <div className="mt-3.5">
+        {isPasskeySupported() && (
+          <button
+            type="button"
+            onClick={handlePasskeySignIn}
+            disabled={busy}
+            className="w-full mb-2.5 h-10 px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-800 text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+          >
+            <Fingerprint className="w-4 h-4 text-stone-600" aria-hidden="true" />
+            Sign in with Face ID / Fingerprint
+          </button>
+        )}
         <GoogleIdentityButton onError={(msg) => setError(msg)} />
       </div>
       <div className="mt-5 pt-4 border-t border-neutral-200/80 dark:border-white/10 text-center">
@@ -274,8 +294,6 @@ export function SignUpScreen({
   const [fields, setFields] = useState<SignUpFields>(EMPTY_SIGN_UP);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const captchaRef = useRef<CaptchaWidgetHandle>(null);
   const [usernameAvailability, setUsernameAvailability] = useState<Availability>(null);
   const [emailAvailability, setEmailAvailability] = useState<Availability>(null);
   const [phoneAvailability, setPhoneAvailability] = useState<Availability>(null);
@@ -322,7 +340,6 @@ export function SignUpScreen({
     setPhoneAvailability({ checkedValue: e164, status: available ? "available" : "taken" });
   }
 
-  const captchaRequired = getCaptchaConfig().enabled;
   const problem =
     signUpProblem(fields) ??
     (usernameStatus?.status === "taken" ? USERNAME_TAKEN_MESSAGE : null) ??
@@ -330,8 +347,7 @@ export function SignUpScreen({
     (phoneStatus?.status === "taken" ? PHONE_TAKEN_MESSAGE : null) ??
     (usernameStatus?.status === "checking" || emailStatus?.status === "checking" || phoneStatus?.status === "checking"
       ? "Checking availability…"
-      : null) ??
-    (captchaRequired && !captchaToken ? "Complete the CAPTCHA challenge." : null);
+      : null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -371,17 +387,13 @@ export function SignUpScreen({
         ...fields,
         username,
         email,
-        captchaToken: captchaToken || undefined,
       });
       if (!result.success) {
-        // The token was spent on this attempt; a retry needs a fresh challenge.
-        captchaRef.current?.reset();
         setError(result.error ?? "Registration failed.");
         return;
       }
       onDone(email);
     } catch (e) {
-      captchaRef.current?.reset();
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -481,7 +493,6 @@ export function SignUpScreen({
           />
         </div>
 
-        <CaptchaWidget ref={captchaRef} onTokenReady={setCaptchaToken} />
         {error && <AuthError>{error}</AuthError>}
         <SubmitButton busy={busy} busyLabel="Creating account…" disabled={problem !== null}>
           Create account
@@ -516,22 +527,18 @@ export function ForgotScreen({
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const captchaRef = useRef<CaptchaWidgetHandle>(null);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const result = await sendPasswordResetEmail(email.trim(), captchaToken || undefined);
+      const result = await sendPasswordResetEmail(email.trim());
       if (result.success) setSent(true);
       else {
-        captchaRef.current?.reset();
         setError(result.error ?? "Could not send the reset email.");
       }
     } catch (e) {
-      captchaRef.current?.reset();
       setError((e as Error).message);
     } finally {
       setBusy(false);
@@ -558,7 +565,6 @@ export function ForgotScreen({
       <AuthHeading title="Reset your password" subtitle="We will email you a link to set a new one." inDialog={embedded} />
       <AuthForm onSubmit={handleSubmit}>
         <Field id="reset-email" label="Email" type="email" value={email} onChange={setEmail} autoComplete="email" autoFocus />
-        <CaptchaWidget ref={captchaRef} onTokenReady={setCaptchaToken} />
         {error && <AuthError>{error}</AuthError>}
         <SubmitButton busy={busy} busyLabel="Sending…" disabled={!email.trim()}>
           Send reset link

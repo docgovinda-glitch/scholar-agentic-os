@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import express from "express";
+import passkeyRouter from "./passkey.ts";
 import { getBaseIp, rateLimit } from "../src/middleware/rateLimit.ts";
 import { revokeAccessToken } from "../src/middleware/tokenCacheStore.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
@@ -102,23 +103,6 @@ export function registerAuthRoutes(app: express.Express): void {
       return res.status(400).json({
         success: false,
         error: INVALID_IDENTIFIER_MESSAGE,
-      });
-    }
-
-    // Cloudflare Turnstile tokens are single-use (see src/services/supabaseAuthService.ts:85-88).
-    // Do NOT consume the token via verifyCaptchaToken() in Express before calling GoTrue,
-    // because GoTrue validates gotrue_meta_security.captcha_token itself when Supabase Auth
-    // Attack Protection is enabled. Only fail fast here if a site key is configured and no
-    // token was provided at all.
-    const captchaRequired = Boolean(
-      process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY ||
-        process.env.CAPTCHA_SECRET_KEY ||
-        process.env.VITE_CAPTCHA_SITE_KEY
-    );
-    if (captchaRequired && !captchaToken) {
-      return res.status(400).json({
-        success: false,
-        error: "CAPTCHA token is required",
       });
     }
 
@@ -393,4 +377,6 @@ export function registerAuthRoutes(app: express.Express): void {
 
     return res.json({ success: true, revoked: true });
   });
+
+  app.use("/api/auth/passkey", passkeyRouter);
 }
