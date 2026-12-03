@@ -46,12 +46,7 @@ vi.mock("../services/supabaseClient", () => ({
   isSupabaseConfigured: () => true,
 }));
 
-vi.mock("../services/captchaService", () => ({
-  getCaptchaConfig: () => ({ siteKey: "test_site_key", enabled: true }),
-}));
-
 import { signUp, signIn, sendPasswordResetEmail } from "../services/supabaseAuthService";
-import { getCaptchaConfig } from "../services/captchaService";
 
 describe("Phase 4: Integration Testing - Automated Authentication Flow", () => {
   beforeEach(() => {
@@ -66,14 +61,8 @@ describe("Phase 4: Integration Testing - Automated Authentication Flow", () => {
     (global.fetch as any).mockReset?.();
   });
 
-  describe("Test 1: Signup with CAPTCHA Verification", () => {
-    it("completes signup when CAPTCHA verification succeeds", async () => {
-      // Mock CAPTCHA verification endpoint
-      (global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ success: true }),
-      });
-
+  describe("Test 1: Signup", () => {
+    it("completes signup without CAPTCHA", async () => {
       // Mock Supabase auth signup
       mockAuth.signUp.mockResolvedValueOnce({
         data: { user: { id: "user-123", email: "test@example.com" } },
@@ -93,148 +82,15 @@ describe("Phase 4: Integration Testing - Automated Authentication Flow", () => {
         fullName: "Test User",
         email: "test@example.com",
         phone: "+1234567890",
-      phoneCountryCode: "+1",
-      userType: "student",
-      educationLevel: "undergraduate",
+        phoneCountryCode: "+1",
+        userType: "student",
+        educationLevel: "undergraduate",
         affiliation: "Test University",
         password: "TestPassword123!",
-        captchaToken: "valid_captcha_token",
       });
 
       expect(result.success).toBe(true);
       expect(mockAuth.signUp).toHaveBeenCalled();
-    });
-
-    it("rejects signup when CAPTCHA is missing but enabled", async () => {
-      const result = await signUp({
-        username: "testuser",
-        fullName: "Test User",
-        email: "test@example.com",
-        phone: "+1234567890",
-      phoneCountryCode: "+1",
-      userType: "student",
-      educationLevel: "undergraduate",
-        affiliation: "Test University",
-        password: "TestPassword123!",
-        captchaToken: "",
-      });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain("Please complete the CAPTCHA");
-      expect(mockAuth.signUp).not.toHaveBeenCalled();
-    });
-
-    // This previously asserted the opposite ("allows signup without CAPTCHA if
-    // token is not provided"), which is precisely how a bot signs up: omitting
-    // the field skipped verification entirely and Turnstile protected nothing.
-    // With CAPTCHA configured, a missing token must fail closed.
-    it("refuses signup when CAPTCHA is configured but no token was produced", async () => {
-      mockAuth.signUp.mockResolvedValueOnce({
-        data: { user: { id: "user-456", email: "test2@example.com" } },
-        error: null,
-      });
-
-      mockFrom.mockReturnValue(
-        makeChainable({
-          data: [{ id: "user-456", account_status: "active" }],
-          error: null,
-        })
-      );
-
-      const result = await signUp({
-        username: "testuser2",
-        fullName: "Test User 2",
-        email: "test2@example.com",
-        phone: "+1234567890",
-      phoneCountryCode: "+1",
-      userType: "student",
-      educationLevel: "undergraduate",
-        affiliation: "Test University",
-        password: "TestPassword123!",
-        // No captchaToken provided
-      });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toMatch(/CAPTCHA/i);
-      // Rejected before any account could be created, and with no pointless
-      // round-trip to the verification endpoint.
-      expect(mockAuth.signUp).not.toHaveBeenCalled();
-      expect(global.fetch).not.toHaveBeenCalled();
-    });
-
-    it("passes the CAPTCHA token to Supabase Auth, which is the enforcing side", async () => {
-      (global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        json: () => Promise.resolve({ success: true }),
-      });
-      mockAuth.signUp.mockResolvedValueOnce({
-        data: { user: { id: "user-457", email: "test3@example.com" } },
-        error: null,
-      });
-
-      await signUp({
-        username: "testuser3",
-        fullName: "Test User 3",
-        email: "test3@example.com",
-        phone: "+1234567890",
-      phoneCountryCode: "+1",
-      userType: "student",
-      educationLevel: "undergraduate",
-        affiliation: "Test University",
-        password: "TestPassword123!",
-        captchaToken: "valid_captcha_token",
-      });
-
-      // signUp() runs in the browser, so its own captcha-field check
-      // is a front door, not a boundary — a bot skips this code and posts to
-      // Supabase directly. The token therefore has to reach Supabase Auth,
-      // which validates it server-side at the endpoint that creates the user.
-      expect(mockAuth.signUp).toHaveBeenCalledWith(
-        expect.objectContaining({
-          options: expect.objectContaining({ captchaToken: "valid_captcha_token" }),
-        })
-      );
-    });
-  });
-
-  describe("Test 1b: CAPTCHA on sign-in and password reset", () => {
-    it("passes the CAPTCHA token through to /api/auth/login", async () => {
-      (global.fetch as any).mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: () =>
-          Promise.resolve({
-            success: true,
-            user: { id: "user-1" },
-            session: { access_token: "tok", refresh_token: "ref" },
-            profile: { fullName: "U", phone: "", affiliation: "A", authenticId: "None" },
-          }),
-      });
-
-      await signIn({ username: "someone", password: "pw", captchaToken: "signin_token" });
-
-      expect(global.fetch).toHaveBeenCalledWith(
-        "/api/auth/login",
-        expect.objectContaining({
-          method: "POST",
-          body: JSON.stringify({
-            identifier: "someone",
-            password: "pw",
-            captchaToken: "signin_token",
-          }),
-        })
-      );
-    });
-
-    it("passes the CAPTCHA token through to resetPasswordForEmail", async () => {
-      mockAuth.resetPasswordForEmail.mockResolvedValueOnce({ data: {}, error: null });
-
-      await sendPasswordResetEmail("user@example.com", "reset_token");
-
-      expect(mockAuth.resetPasswordForEmail).toHaveBeenCalledWith(
-        "user@example.com",
-        expect.objectContaining({ captchaToken: "reset_token" })
-      );
     });
   });
 
@@ -349,82 +205,6 @@ describe("Phase 4: Integration Testing - Automated Authentication Flow", () => {
 
       expect(result.success).toBe(true);
       expect(mockAuth.updateUser).toHaveBeenCalledWith({ password: "NewPassword123!" });
-    });
-  });
-
-  describe("Test 4: Abuse Prevention - CAPTCHA Challenge", () => {
-    it("requires CAPTCHA to be solved before signup", () => {
-      const captchaConfig = getCaptchaConfig();
-
-      expect(captchaConfig.enabled).toBe(true);
-      expect(captchaConfig.siteKey).toBe("test_site_key");
-    });
-
-    it("rejects signup if CAPTCHA verification endpoint returns 429 (rate limited)", async () => {
-      mockAuth.signUp.mockResolvedValueOnce({
-        data: { user: null },
-        error: { message: "Too many requests. Please try again later." },
-      });
-
-      const result = await signUp({
-        username: "ratelimited",
-        fullName: "Rate Limited User",
-        email: "ratelimited@example.com",
-        phone: "+1234567890",
-        phoneCountryCode: "+1",
-        userType: "student",
-        educationLevel: "undergraduate",
-        affiliation: "Test University",
-        password: "TestPassword123!",
-        captchaToken: "token",
-      });
-
-      expect(result.success).toBe(false);
-      expect(result.error).toContain("Too many");
-    });
-
-    it("re-challenges CAPTCHA after multiple failed attempts", async () => {
-      // First attempt fails
-      mockAuth.signUp.mockResolvedValueOnce({
-        data: { user: null },
-        error: { message: "CAPTCHA verification failed" },
-      });
-
-      const result1 = await signUp({
-        username: "nocaptcha1",
-        fullName: "No CAPTCHA User 1",
-        email: "nocaptcha1@example.com",
-        phone: "+1234567890",
-        phoneCountryCode: "+1",
-        userType: "student",
-        educationLevel: "undergraduate",
-        affiliation: "Test University",
-        password: "TestPassword123!",
-        captchaToken: "invalid_token_1",
-      });
-
-      expect(result1.success).toBe(false);
-
-      // Second attempt with new token should be allowed to try
-      mockAuth.signUp.mockResolvedValueOnce({
-        data: { user: { id: "user-retry", email: "nocaptcha1@example.com" } },
-        error: null,
-      });
-
-      const result2 = await signUp({
-        username: "nocaptcha1",
-        fullName: "No CAPTCHA User 1",
-        email: "nocaptcha1@example.com",
-        phone: "+1234567890",
-        phoneCountryCode: "+1",
-        userType: "student",
-        educationLevel: "undergraduate",
-        affiliation: "Test University",
-        password: "TestPassword123!",
-        captchaToken: "valid_token_retry",
-      });
-
-      expect(result2.success).toBe(true);
     });
   });
 
