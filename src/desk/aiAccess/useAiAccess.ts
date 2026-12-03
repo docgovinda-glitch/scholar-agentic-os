@@ -255,6 +255,7 @@ export function useAiAccess() {
       const runner = getLocalRunner(runnerId);
       if (!runner) return { ok: false, error: `Unknown local runner "${runnerId}".` };
 
+      await addConnection(runnerId, "local", modelsDetected);
       const next: UserAiSettings = {
         provider: makeDefault ? runnerId : settings.provider,
         preferences: {
@@ -265,17 +266,9 @@ export function useAiAccess() {
           ...(model ? { [`${runnerId}Model`]: model } : {}),
         },
       };
-
-      try {
-        await addConnection(runnerId, "local", modelsDetected);
-        await saveUserAiSettings(next);
-        setSettings(next);
-        await refresh();
-      } catch {
-        // Local runners work 100% offline on localhost; if the backend/Supabase is unreachable,
-        // still apply the local settings in-memory so the user can use Ollama immediately.
-        setSettings(next);
-      }
+      await saveUserAiSettings(next);
+      setSettings(next);
+      await refresh();
       return { ok: true };
     },
     [settings, refresh]
