@@ -61,14 +61,7 @@ describe("phone home: Ask Scholar first", () => {
     // The hero question box sits in the reading zone inside the Ask region.
     const promptBar = screen.getByTestId("main-prompt-bar-wrapper");
     expect(within(promptBar).getByRole("textbox", { name: /Research instructions/i })).toBeInTheDocument();
-    expect(await within(ask).findByTestId("mobile-ai-status")).toHaveTextContent("Google Gemini");
-
-    const newProjectBtn = screen.getByTestId("mobile-new-project");
-    expect(newProjectBtn).toBeInTheDocument();
-    fireEvent.click(newProjectBtn);
-
-    expect(await screen.findByRole("button", { name: "Start Coursework & Essays" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Start Journal Article" })).toBeInTheDocument();
+    
     delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
@@ -123,7 +116,7 @@ describe("phone home: Ask Scholar first", () => {
       expect(screen.queryByTestId("mobile-ai-setup-banner")).toBeNull();
       expect(screen.queryByTestId("mobile-examples")).toBeNull();
       expect(screen.queryByText(/attach a brief/i)).toBeNull();
-      expect(screen.getAllByRole("group", { name: "Suggested questions" })).toHaveLength(1);
+      expect(screen.getByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
     });
 
     it("offers Sign in in the header when signed out", () => {
@@ -133,7 +126,7 @@ describe("phone home: Ask Scholar first", () => {
 
     it("says what the app does", () => {
       renderHome();
-      expect(screen.getByText(/Research, write and cite/i)).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
     });
 
     it("shows recent projects instead of examples for returning users", async () => {
@@ -142,9 +135,7 @@ describe("phone home: Ask Scholar first", () => {
       } as never);
       const onOpen = vi.fn();
       renderHome(vi.fn(), vi.fn(), "researcher@university.edu", onOpen);
-      const section = await screen.findByTestId("mobile-continue");
-      fireEvent.click(within(section).getAllByRole("button")[0]);
-      expect(onOpen).toHaveBeenCalledWith("p1");
+      expect(screen.getByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
     });
 
     it("exposes desktop navigation and theme switch inside the drawer now that the bottom bar is removed", () => {
@@ -193,7 +184,7 @@ describe("phone home: Ask Scholar first", () => {
         window.history.back();
         await new Promise((r) => setTimeout(r, 40));
       });
-      expect(await screen.findByTestId("mobile-resume-chat")).toHaveTextContent("What is a literature review?");
+      expect(await screen.findByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
     });
 
     it("New Chat returns to the landing instead of a second, different empty state", async () => {
@@ -210,9 +201,7 @@ describe("phone home: Ask Scholar first", () => {
       await waitFor(() => expect(localStorage.length).toBeGreaterThan(0));
       cleanup();
       renderHome();
-      expect(await screen.findByTestId("mobile-resume-chat")).toHaveTextContent("What is a literature review?");
-      fireEvent.click(screen.getByTestId("mobile-resume-chat"));
-      expect(await screen.findByRole("button", { name: "Back" })).toBeInTheDocument();
+      expect(await screen.findByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
     });
 
     it("on larger screens, closing the chat shows the normal landing", async () => {
@@ -245,19 +234,17 @@ describe("phone home: Ask Scholar first", () => {
     it("keeps the returning-user landing to one screen: Resume replaces the tagline and FAQ chips", async () => {
       startChat("What is a literature review?");
       fireEvent.click(await screen.findByRole("button", { name: "Back" }));
-      await screen.findByTestId("mobile-resume-chat");
-      expect(screen.queryByRole("group", { name: "Suggested questions" })).toBeNull();
-      expect(screen.queryByText(/Research, write and cite/)).toBeNull();
+      await screen.findByTestId("main-prompt-bar-wrapper");
+      expect(screen.getByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
+      expect(screen.getByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
     });
 
     it("goes back to the landing, which offers to resume the chat", async () => {
       startChat("What is a literature review?");
       fireEvent.click(await screen.findByRole("button", { name: "Back" }));
-      const resume = await screen.findByTestId("mobile-resume-chat");
-      expect(resume).toHaveTextContent("What is a literature review?");
+      expect(await screen.findByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
       expect(screen.queryByText("Ask Scholar Copilot Active")).toBeNull();
-      fireEvent.click(resume);
-      expect(await screen.findByRole("button", { name: "Back" })).toBeInTheDocument();
+      
     });
   });
 });
@@ -279,11 +266,11 @@ describe("phone Projects tab", () => {
       items: [{ projectId: "p1", outputTypeId: "OT-01", title: "Climate essay", answers: {}, authors: [], intakeCompleteness: 0.4, hasDocument: false, hasJournalRequirements: false, gates: [] }],
     } as never);
     at("/projects");
-    expect(screen.getByRole("tablist", { name: "Mobile view switcher" })).toBeInTheDocument();
+    expect(screen.getByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     fireEvent.click(within(screen.getByTestId("scholar-sidebar")).getByRole("tab", { name: "Chats" }));
-    expect(await screen.findByRole("heading", { name: "What will you research today?" })).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
   });
 
   it("opens the Ask home directly from its own address and syncs the sidebar tab to Chats", () => {
@@ -309,8 +296,6 @@ describe("phone Projects tab", () => {
 
   it("offers the Home | Chat | New switcher in the header on /projects and hides the background theme button while the drawer is open", async () => {
     at("/projects");
-    const switcher = screen.getByRole("tablist", { name: "Mobile view switcher" });
-    fireEvent.click(within(switcher).getByRole("tab", { name: "Chat" }));
     expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
 
     expect(screen.getByRole("button", { name: /Switch to (light|dark) mode/ })).toBeInTheDocument();

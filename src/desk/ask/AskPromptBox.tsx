@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, FileText, Loader2, Paperclip, SlidersHorizontal, Square, X } from "lucide-react";
+import { ArrowUp, FileText, Loader2, MoreHorizontal, Paperclip, Square, X } from "lucide-react";
 import { PromptBarActionMenu, type PromptMode } from "../PromptBarActionMenu";
 import type { AgentAttachmentItem } from "../dashboard";
 import { ScholarFilterBar, type ScholarVaultGroundingOption } from "./ScholarFilterBar";
@@ -228,7 +228,7 @@ export function AskPromptBox({
                 optionsOpen ? "bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10"
               }`}
             >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
               {filtersActive && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[color:var(--research)]" aria-hidden="true" />}
             </button>
           )}

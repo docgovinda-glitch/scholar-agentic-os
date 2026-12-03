@@ -672,7 +672,7 @@ describe("landing workspace hero & academic workspace cards", () => {
     const sharedParent = promptForm.parentElement!;
 
     expect(sharedParent.className).toContain("w-full");
-    expect(sharedParent.className).toContain("max-w-3xl");
+    expect(sharedParent.className).toContain("max-w-5xl");
     expect(sharedParent.className).toContain("mx-auto");
     expect(sharedParent.className).toContain("flex-col");
     expect(sharedParent.className).toContain("items-center");

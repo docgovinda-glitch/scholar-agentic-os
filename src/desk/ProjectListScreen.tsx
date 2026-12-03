@@ -134,7 +134,6 @@ import { SourceTransparencyPanel } from "./components/SourceTransparencyPanel";
 import { PostResponseActionBar } from "./components/PostResponseActionBar";
 import {
   DeepResearchWorkflowCard,
-  generateInitialDeepResearchPlan,
 } from "./components/DeepResearchWorkflowCard";
 import { AskScholarSettingsPopover } from "./components/AskScholarSettingsPopover";
 import { AiModelSwitcher } from "./ai/AiModelSwitcher";
@@ -621,11 +620,14 @@ export default function ProjectListScreen({
   const [isGuideThinking, setIsGuideThinking] = useState(false);
   const [streamingGuideText, setStreamingGuideText] = useState("");
   const askAbortRef = useRef<boolean>(false);
+  const askAbortControllerRef = useRef<AbortController | null>(null);
+  const planAbortControllerRef = useRef<AbortController | null>(null);
   const [activeResearchStage, setActiveResearchStage] = useState<ResearchStageTelemetry | null>(null);
   /** Deep Research's live feed for the answer being produced (searches, sources read, checks). */
   const [researchActivity, setResearchActivity] = useState<ResearchActivityItem[]>([]);
+  const [activeRunMode, setActiveRunMode] = useState<"normal" | "search" | "deep-research" | null>(null);
   /** The answer being produced is a Deep Research run (its card, steps and feed are shown on every screen). */
-  const isDeepResearchRun = sidebarAiMode === "deep_research" || researchActivity.length > 0;
+  const isDeepResearchRun = activeRunMode === "deep-research" || sidebarAiMode === "deep_research" || researchActivity.length > 0;
   const chatCanvasRef = useRef<HTMLDivElement | null>(null);
   // What Ask Scholar is doing for the current question: searching (with live stage detail), then writing.
   const [askPhase, setAskPhase] = useState<{ step: "searching" | "writing"; found?: number; detail?: string } | null>(null);
@@ -807,7 +809,8 @@ export default function ProjectListScreen({
     else canvas.scrollTop = next;
   }, [streamingGuideText, isGuideThinking, askPhase?.step, askPhase?.detail, guideMessages.length, scrollMessageToTop]);
 
-  // Sync active Ask Scholar thread to multi-thread history in localStorage and server
+  // Sync active Ask Scholar thread to multi-thread history in localStorage immediately and debounce server sync
+  const threadSyncTimerRef = useRef<number | null>(null);
   useEffect(() => {
     const userMsgs = guideMessages.filter((m) => m.sender === "user");
     // Saved from the first question on, not only after a good answer: a failed reply
@@ -820,21 +823,51 @@ export default function ProjectListScreen({
     setAskThreads((prev) => {
       // Opening a saved conversation changes nothing: no new timestamp, no reorder, no upload.
       const existing = prev.find((t) => t.id === activeAskThreadId);
-      if (existing && JSON.stringify([existing.messages, existing.files ?? []]) === JSON.stringify([guideMessages, askThreadFiles])) {
+      if (
+        existing &&
+        existing.citationStyle === askCitationStyle &&
+        JSON.stringify([existing.messages, existing.files ?? []]) === JSON.stringify([guideMessages, askThreadFiles])
+      ) {
         return prev;
       }
       const filtered = prev.filter((t) => t.id !== activeAskThreadId);
-      const next: AskScholarConversationThread[] = [
-        { id: activeAskThreadId, title, updatedAt, updatedAtIso, messages: guideMessages, files: askThreadFiles },
-        ...filtered,
-      ].slice(0, 30);
+      const updatedThread: AskScholarConversationThread = {
+        id: activeAskThreadId,
+        title,
+        updatedAt,
+        updatedAtIso,
+        citationStyle: askCitationStyle,
+        messages: guideMessages,
+        files: askThreadFiles,
+      };
+      const next: AskScholarConversationThread[] = [updatedThread, ...filtered].slice(0, 30);
       saveLocalAskScholarThreads(next, userEmail);
       if (userEmail) {
-        void syncAskScholarThreadsToServer([next[0]], userEmail);
+        if (threadSyncTimerRef.current !== null) {
+          window.clearTimeout(threadSyncTimerRef.current);
+          threadSyncTimerRef.current = null;
+        }
+        const lastMsg = guideMessages[guideMessages.length - 1];
+        const isEditingOpenPlan =
+          Boolean(lastMsg && isResearchPlanMessage(lastMsg) && lastMsg.deepResearchState?.phase === "plan_proposed" && lastMsg.deepResearchState?.planSource === "edited");
+        if (isEditingOpenPlan) {
+          threadSyncTimerRef.current = window.setTimeout(() => {
+            threadSyncTimerRef.current = null;
+            void syncAskScholarThreadsToServer([updatedThread], userEmail);
+          }, 700);
+        } else {
+          void syncAskScholarThreadsToServer([updatedThread], userEmail);
+        }
       }
       return next;
     });
-  }, [guideMessages, activeAskThreadId, userEmail, askThreadFiles]);
+  }, [guideMessages, activeAskThreadId, userEmail, askThreadFiles, askCitationStyle]);
+
+  useEffect(() => {
+    return () => {
+      if (threadSyncTimerRef.current !== null) window.clearTimeout(threadSyncTimerRef.current);
+    };
+  }, []);
 
   const [aiStatus, setAiStatus] = useState<AiOperationalStatus | null>(null);
   const isOnline = useOnlineStatus();
@@ -1015,6 +1048,8 @@ export default function ProjectListScreen({
 
   const handleStopGuideGeneration = useCallback(() => {
     askAbortRef.current = true;
+    askAbortControllerRef.current?.abort();
+    askAbortControllerRef.current = null;
     setStreamingGuideText((partial) => {
       if (partial.trim()) {
         const stoppedMsg: WebsiteAssistantMessage = {
@@ -1022,15 +1057,18 @@ export default function ProjectListScreen({
           sender: "assistant",
           text: `${partial.trim()}\n\n*(Generation stopped)*`,
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          mode: sidebarAiMode === "deep_research" ? "deep-research" : "chat",
+          mode: activeRunMode === "deep-research" || sidebarAiMode === "deep_research" ? "deep-research" : "chat",
         };
         setGuideMessages((prev) => [...prev, stoppedMsg]);
       }
       return "";
     });
+    setResearchActivity([]);
+    setActiveResearchStage(null);
+    setActiveRunMode(null);
     setIsGuideThinking(false);
     setAskPhase(null);
-  }, [sidebarAiMode]);
+  }, [activeRunMode, sidebarAiMode]);
 
   // Opening Ask Scholar on a narrow screen folds the sidebar away; closing it puts the sidebar back.
   const sidebarWasOpenRef = useRef(false);
@@ -1059,8 +1097,13 @@ export default function ProjectListScreen({
 
   const handleStartNewAskThread = useCallback(() => {
     askAbortRef.current = true;
+    askAbortControllerRef.current?.abort();
+    askAbortControllerRef.current = null;
+    planAbortControllerRef.current?.abort();
+    planAbortControllerRef.current = null;
     setStreamingGuideText("");
     setResearchActivity([]);
+    setActiveRunMode(null);
     setIsGuideThinking(false);
     setAskPhase(null);
     setActiveResearchStage(null);
@@ -1271,7 +1314,6 @@ export default function ProjectListScreen({
   const handleProposeDeepResearchPlan = useCallback((rawQuery: string, prePinnedSources?: WebsiteCitationItem[]) => {
     const query = rawQuery.trim();
     if (!query) return;
-    const subQuestions = generateInitialDeepResearchPlan(query);
     const userMsg: WebsiteAssistantMessage = {
       id: `user-${Date.now()}`,
       sender: "user",
@@ -1301,19 +1343,45 @@ export default function ProjectListScreen({
       originatingQuestion: query,
       deepResearchState: {
         phase: "plan_proposed",
-        subQuestions,
-        // Instant deterministic starter plan (0 AI tokens); user can optionally refine with AI.
-        planSource: "starter",
+        subQuestions: [],
+        planSource: "loading",
         previewStatus: "loading",
         previewSources: pinnedPreview,
       },
     };
     setGuideMessages((prev) => [...prev, userMsg, planMsg]);
     setGuideInput("");
-    const patchPreview = (patch: Partial<NonNullable<WebsiteAssistantMessage["deepResearchState"]>>) =>
+    const patchPlan = (patch: Partial<NonNullable<WebsiteAssistantMessage["deepResearchState"]>>) =>
       setGuideMessages((prev) =>
         prev.map((m) => (m.id === planMsg.id && m.deepResearchState ? { ...m, deepResearchState: { ...m.deepResearchState, ...patch } } : m))
       );
+
+    planAbortControllerRef.current?.abort();
+    const planAbort = new AbortController();
+    planAbortControllerRef.current = planAbort;
+    // Generate concise topic-anchored sub-questions via low-token AI call; never inject unrelated static templates on failure.
+    void fetchDeepResearchPlan(query, { discipline: askUserSettings.preferredDiscipline, signal: planAbort.signal })
+      .then((aiPlan) =>
+        setGuideMessages((prev) =>
+          prev.map((m) => {
+            if (m.id !== planMsg.id || !m.deepResearchState || m.deepResearchState.phase !== "plan_proposed") return m;
+            if (m.deepResearchState.planSource === "edited") return m;
+            return aiPlan.fromModel && aiPlan.subQuestions.length > 0
+              ? { ...m, deepResearchState: { ...m.deepResearchState, subQuestions: aiPlan.subQuestions, planSource: "ai" } }
+              : { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } };
+          })
+        )
+      )
+      .catch(() =>
+        setGuideMessages((prev) =>
+          prev.map((m) =>
+            m.id === planMsg.id && m.deepResearchState && m.deepResearchState.planSource !== "edited"
+              ? { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } }
+              : m
+          )
+        )
+      );
+
     // A preview of likely sources, so the researcher can pin or exclude before the run.
     void executeLiveSearch(query, { discipline: askUserSettings.preferredDiscipline, filters: askFilters, limit: 12 })
       .then((found) => {
@@ -1334,12 +1402,12 @@ export default function ProjectListScreen({
             source: f.source,
             sourceType: f.sourceType,
           }));
-        patchPreview({
+        patchPlan({
           previewStatus: "ready",
           previewSources: [...pinnedPreview, ...discovered],
         });
       })
-      .catch(() => patchPreview({ previewStatus: pinnedPreview.length > 0 ? "ready" : "failed" }));
+      .catch(() => patchPlan({ previewStatus: pinnedPreview.length > 0 ? "ready" : "failed" }));
   }, [askFilters, askUserSettings.preferredDiscipline]);
 
   const handleRefineDeepResearchPlan = useCallback((planMsgId: string, query: string) => {
@@ -1350,14 +1418,14 @@ export default function ProjectListScreen({
           : m
       )
     );
-    void fetchDeepResearchPlan(query)
+    void fetchDeepResearchPlan(query, { discipline: askUserSettings.preferredDiscipline })
       .then((aiPlan) =>
         setGuideMessages((prev) =>
           prev.map((m) => {
             if (m.id !== planMsgId || !m.deepResearchState || m.deepResearchState.phase !== "plan_proposed") return m;
             return aiPlan.fromModel && aiPlan.subQuestions.length > 0
               ? { ...m, deepResearchState: { ...m.deepResearchState, subQuestions: aiPlan.subQuestions, planSource: "ai" } }
-              : { ...m, deepResearchState: { ...m.deepResearchState, planSource: "starter" } };
+              : { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } };
           })
         )
       )
@@ -1365,20 +1433,19 @@ export default function ProjectListScreen({
         setGuideMessages((prev) =>
           prev.map((m) =>
             m.id === planMsgId && m.deepResearchState
-              ? { ...m, deepResearchState: { ...m.deepResearchState, planSource: "starter" } }
+              ? { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } }
               : m
           )
         )
       );
-  }, []);
+  }, [askUserSettings.preferredDiscipline]);
 
   const handleApproveDeepResearchPlan = useCallback(
     async (planMsgId: string, approvedSubQuestions: string[]) => {
       const targetMsg = guideMessages.find((m) => m.id === planMsgId);
       const baseQuery = targetMsg?.originatingQuestion || "Deep Research Inquiry";
-      // Transition through plan_approved -> searching -> reading -> synthesizing
       const updatePhase = (
-        phase: "plan_approved" | "searching" | "reading" | "synthesizing" | "report_ready"
+        phase: "plan_proposed" | "plan_approved" | "searching" | "reading" | "synthesizing" | "report_ready"
       ) => {
         setGuideMessages((prev) =>
           prev.map((m) =>
@@ -1395,17 +1462,20 @@ export default function ProjectListScreen({
           )
         );
       };
-      updatePhase("searching");
       const selection = selectionFrom(targetMsg?.deepResearchState?.previewSources ?? []);
-      // The send rebuilds the thread from the list it is given: give it the plan already marked as running, or the
-      // plan would reappear ready to start (and could be started twice) while the research runs.
+      // Mark the plan as running immediately so the prompt text hides and the user cannot start it twice.
       const withPlanRunning = guideMessages.map((m) =>
         m.id === planMsgId
           ? { ...m, deepResearchState: { ...(m.deepResearchState || { subQuestions: approvedSubQuestions }), phase: "searching" as const, subQuestions: approvedSubQuestions } }
           : m
       );
-      await handleSendGuideMessage(baseQuery, undefined, "deep-research", withPlanRunning, approvedSubQuestions, selection);
-      updatePhase("report_ready");
+      setGuideMessages(withPlanRunning);
+      const succeeded = await handleSendGuideMessage(baseQuery, undefined, "deep-research", withPlanRunning, approvedSubQuestions, selection);
+      if (succeeded) {
+        updatePhase("report_ready");
+      } else if (askAbortRef.current) {
+        updatePhase("plan_proposed");
+      }
     },
     [guideMessages]
   );
@@ -1417,7 +1487,7 @@ export default function ProjectListScreen({
     baseMessagesOverride?: WebsiteAssistantMessage[],
     approvedSubQuestionsOverride?: string[],
     sourceSelection?: { pinned: PreviewSource[]; excluded: PreviewSource[] }
-  ) {
+  ): Promise<boolean> {
     const isSidebarDirect = textToSend === undefined;
     const rawQuery = (textToSend !== undefined ? textToSend : guideInput).trim();
     const currentAttachments = attachmentsToSend !== undefined ? [...attachmentsToSend] : [...sidebarAttachments];
@@ -1428,7 +1498,7 @@ export default function ProjectListScreen({
           ? "deep-research"
           : "normal";
 
-    if (!rawQuery && currentAttachments.length === 0) return;
+    if (!rawQuery && currentAttachments.length === 0) return false;
 
     if (targetMode === "deep-research") {
       // Warn (never block) when the model that will lead is small or code-tuned.
@@ -1446,7 +1516,7 @@ export default function ProjectListScreen({
     if (targetMode === "deep-research" && !approvedSubQuestionsOverride && currentAttachments.length === 0 && rawQuery) {
       handleProposeDeepResearchPlan(rawQuery);
       if (textToSend === undefined) setGuideInput("");
-      return;
+      return false;
     }
 
     // Documents stay with the conversation: new uploads join the ones already attached.
@@ -1478,12 +1548,17 @@ export default function ProjectListScreen({
       setSidebarAttachments([]);
     }
     askAbortRef.current = false;
+    askAbortControllerRef.current?.abort();
+    const requestAbortController = new AbortController();
+    askAbortControllerRef.current = requestAbortController;
+    setActiveRunMode(targetMode);
     setStreamingGuideText("");
     setResearchActivity([]);
     setIsGuideThinking(true);
     setActiveResearchStage(null);
     // Sources found for this question, kept so a failed answer still shows them.
     let sourcesFound: LiveSearchResult[] = [];
+    let succeeded = false;
 
     try {
       if (!userEmail && !aiStatus?.connected) {
@@ -1512,7 +1587,6 @@ export default function ProjectListScreen({
         const systemPrompt = buildAskGeneralPrompt({
           base: ASK_BASE_IDENTITY,
           style: askCitationStyle,
-          length: askUserSettings.answerLengthPreference,
         });
 
         // Smart auto-grounding:
@@ -1559,7 +1633,14 @@ export default function ProjectListScreen({
             }
           });
           try {
-            liveRetrievedSources = await executeLiveSearch(searchPlan?.search ? searchPlan.query : buildRetrievalQuery(query, previousQuestions), { discipline: askUserSettings.preferredDiscipline, filters: askFilters });
+            liveRetrievedSources = await executeLiveSearch(
+              searchPlan?.search ? searchPlan.query : buildRetrievalQuery(query, previousQuestions),
+              {
+                discipline: askUserSettings.preferredDiscipline,
+                filters: askFilters,
+                signal: requestAbortController.signal,
+              }
+            );
             sourcesFound = liveRetrievedSources;
           } catch {
             // The answer still comes, marked as not based on a search.
@@ -1572,14 +1653,14 @@ export default function ProjectListScreen({
             step: "searching",
             detail:
               targetMode === "deep-research"
-                ? "Executing multi-stage Deep Research discovery and source verification…"
+                ? "Breaking the question into sub-questions…"
                 : "Searching scholarly and open-web providers…",
           });
         } else {
           setAskPhase({ step: "writing", found: 0 });
         }
 
-        if (askAbortRef.current) return;
+        if (askAbortRef.current) return false;
 
         const matchingVault = userEmail && userVaultItems.length > 0 ? searchVaultItems(userVaultItems, query) : [];
         const selectedVaultSources = ((isVaultGroundingActive || askFilters.scopes.includes("vault_only")) && userEmail && userVaultItems.length > 0)
@@ -1608,10 +1689,17 @@ export default function ProjectListScreen({
               prompt: query,
               mode: targetMode,
               citationStyle: askCitationStyle,
-              answerLength: askUserSettings.answerLengthPreference,
+              discipline: askUserSettings.preferredDiscipline,
+              filters: askFilters,
+              signal: requestAbortController.signal,
               approvedSubQuestions: approvedSubQuestionsOverride,
               excludedSources: sourceSelection?.excluded.map((e) => ({ title: e.title, doi: e.doi, url: e.url })),
-              preRetrievedSources: sourceSelection?.pinned.length ? [...(sourceSelection.pinned as typeof liveRetrievedSources), ...liveRetrievedSources] : liveRetrievedSources,
+              preRetrievedSources: sourceSelection?.pinned.length
+                ? [
+                    ...(sourceSelection.pinned.map((p) => ({ ...p, isPinned: true })) as unknown as typeof liveRetrievedSources),
+                    ...liveRetrievedSources,
+                  ]
+                : liveRetrievedSources,
               files: threadFiles,
               images: currentAttachments.filter((a) => a.imageData).map((a) => a.imageData!),
               history,
@@ -1640,14 +1728,14 @@ export default function ProjectListScreen({
               },
             });
           } catch (serverErr) {
-            if (askAbortRef.current) return;
+            if (askAbortRef.current) return false;
             // The server reached the AI and the AI refused (rate limit, credit): the same key from this
             // browser would be refused too, so the failure is shown instead of a second, slower attempt.
             if (serverErr instanceof Error && serverErr.name === "AskAiUnavailableError") throw serverErr;
             if (!shouldRunClientPreSearch && !isExplicitChatOnly && liveRetrievedSources.length === 0) {
               try {
                 const previousQuestions = priorThreadMessages.filter((m) => m.sender === "user").map((m) => m.text);
-                liveRetrievedSources = await executeLiveSearch(buildRetrievalQuery(query, previousQuestions), { discipline: askUserSettings.preferredDiscipline, filters: askFilters });
+                liveRetrievedSources = await executeLiveSearch(buildRetrievalQuery(query, previousQuestions), { discipline: askUserSettings.preferredDiscipline, filters: askFilters, signal: requestAbortController.signal });
                 sourcesFound = liveRetrievedSources;
                 if (liveRetrievedSources.length > 0) {
                   effectiveSystemPrompt = injectLiveGroundingToSystemPrompt(systemPrompt, liveRetrievedSources);
@@ -1665,6 +1753,7 @@ export default function ProjectListScreen({
                 taskClass: "reasoning",
                 systemPrompt: effectiveSystemPrompt,
                 userPrompt: [platformFactsFor(query), withConversation(query, history)].filter(Boolean).join("\n\n"),
+                signal: requestAbortController.signal,
                 onToken: (chunk) => {
                   if (!askAbortRef.current) setStreamingGuideText((prev) => prev + chunk);
                 },
@@ -1685,7 +1774,7 @@ export default function ProjectListScreen({
           }
         }
 
-        if (askAbortRef.current) return;
+        if (askAbortRef.current) return false;
 
         if (agentResponse && agentResponse.ok && agentResponse.text) {
           const resolvedLiveSources: LiveSearchResult[] | undefined = isExplicitChatOnly
@@ -1792,12 +1881,13 @@ export default function ProjectListScreen({
           };
           setStreamingGuideText("");
           setGuideMessages((prev) => [...prev, assistantMsg]);
+          succeeded = true;
         } else {
           throw new Error(agentResponse?.error || "AI generation completed with an empty response.");
         }
       }
     } catch (e: unknown) {
-      if (askAbortRef.current) return;
+      if (askAbortRef.current) return false;
       console.error("Website Assistant error:", e);
       // Plain words, the sources already found, and one next step: connect
       // an AI, or try again. No word count or generic follow-ups on a failure.
@@ -1834,11 +1924,16 @@ export default function ProjectListScreen({
       };
       setGuideMessages((prev) => [...prev, assistantMsg]);
     } finally {
+      if (askAbortControllerRef.current === requestAbortController) {
+        askAbortControllerRef.current = null;
+      }
       setStreamingGuideText("");
       setResearchActivity([]);
+      setActiveRunMode(null);
       setIsGuideThinking(false);
       setAskPhase(null);
     }
+    return succeeded;
   }
 
   // Boot project workspace directly from assistant research findings
@@ -2143,6 +2238,9 @@ export default function ProjectListScreen({
             setActiveAskThreadId(askThreads[0].id);
             setAskThreadFiles(askThreads[0].files ?? []);
             setGuideMessages(askThreads[0].messages);
+            if (askThreads[0].citationStyle && ASK_SCHOLAR_CITATION_STYLES.some((st) => st.id === askThreads[0].citationStyle)) {
+              setAskCitationStyle(askThreads[0].citationStyle as AskCitationStyleId);
+            }
             setIsAiSidebarOpen(true);
           },
         }
@@ -2209,7 +2307,8 @@ export default function ProjectListScreen({
         onToggle: handleToggleVaultGrounding,
       }}
       isThinking={isGuideThinking}
-      placeholder="Ask a research question…"
+      onStop={handleStopGuideGeneration}
+      placeholder={isPhone ? "Ask a research question…" : "Ask a question, paste your brief, or drop files…"}
       ariaLabel="Research instructions or assignment guidelines"
       sendLabel="Send message"
       inputId="main-research-instruction-input"
@@ -2337,6 +2436,9 @@ export default function ProjectListScreen({
           setActiveAskThreadId(thread.id);
           setAskThreadFiles(thread.files ?? []);
           setGuideMessages(thread.messages);
+          if (thread.citationStyle && ASK_SCHOLAR_CITATION_STYLES.some((st) => st.id === thread.citationStyle)) {
+            setAskCitationStyle(thread.citationStyle as AskCitationStyleId);
+          }
           setIsAiSidebarOpen(true);
         }}
         onDeleteChat={(chat) => {
@@ -2512,66 +2614,6 @@ export default function ProjectListScreen({
               </button>
             )}
 
-            {/* Phones: Option C Top Pill Switcher (Home | Chat | New) */}
-            {isPhone && !mobileMenuOpen && (
-              <div
-                role="tablist"
-                aria-label="Mobile view switcher"
-                className="inline-flex items-center p-0.5 rounded-full bg-neutral-100 dark:bg-white/5 border border-neutral-200/80 dark:border-white/10"
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={!choosing && !isAiSidebarOpen}
-                  onClick={() => {
-                    setChoosing(false);
-                    setIsAiSidebarOpen(false);
-                    navigate("/projects");
-                  }}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                    !choosing && !isAiSidebarOpen
-                      ? "bg-white dark:bg-ink-700 text-neutral-900 dark:text-white shadow-2xs"
-                      : "text-neutral-500 dark:text-neutral-400"
-                  }`}
-                >
-                  Home
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={isAiSidebarOpen}
-                  onClick={handleStartNewAskThread}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                    isAiSidebarOpen
-                      ? "bg-white dark:bg-ink-700 text-neutral-900 dark:text-white shadow-2xs"
-                      : "text-neutral-500 dark:text-neutral-400"
-                  }`}
-                >
-                  Chat
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={choosing}
-                  onClick={() => {
-                    if (!userEmail) {
-                      openAuth("signin", "Sign in or create an account to start a new research project.");
-                      return;
-                    }
-                    setIsAiSidebarOpen(false);
-                    setChoosing(true);
-                  }}
-                  className={`px-3 py-1 rounded-full text-xs font-semibold transition-all cursor-pointer ${
-                    choosing
-                      ? "bg-white dark:bg-ink-700 text-neutral-900 dark:text-white shadow-2xs"
-                      : "text-neutral-500 dark:text-neutral-400"
-                  }`}
-                >
-                  New
-                </button>
-              </div>
-            )}
-
             {/* Phones: theme switch lives in the header (hidden while the drawer is open so two Moon/Sun icons aren't stacked visually) */}
             {isPhone && !mobileMenuOpen && (
               <button
@@ -2707,182 +2749,9 @@ export default function ProjectListScreen({
                   </div>
                 )}
 
-                {/* Mobile Landing View: Clean, focused AskScholar chat interface with Workspaces in dropdown */}
+                {/* Mobile New Chat View: Clean open canvas with only the chatbox fixed at the bottom */}
                 {isPhone && !isAiSidebarOpen ? (
-                  <>
-                    <section aria-label="Ask Scholar" className="w-full">
-                      <div className="flex flex-col gap-3 mb-3">
-                        <h1 className="text-2xl font-semibold tracking-tight text-neutral-900 dark:text-white">
-                          What will you research today?
-                        </h1>
-
-                        <div className="flex items-center gap-2 min-w-0">
-                          {/* One creation path on phones: the compact format picker, shared with the Projects tab */}
-                          <button
-                            type="button"
-                            data-testid="mobile-new-project"
-                            onClick={() => {
-                              if (!userEmail) {
-                                openAuth("signin", "Sign in or create an account to start a new research project.");
-                                return;
-                              }
-                              setChoosing(true);
-                            }}
-                            className="inline-flex items-center gap-1.5 min-h-9 px-3.5 rounded-full text-xs font-semibold bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 cursor-pointer shadow-2xs active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
-                          >
-                            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-                            <span>New Project</span>
-                          </button>
-
-                          {userEmail && (
-                            <button
-                              type="button"
-                              data-testid="mobile-ai-status"
-                              aria-label={`${aiPillLabel}, AI status`}
-                              onClick={() => {
-                                if (onOpenAiAccess) onOpenAiAccess();
-                                else setActiveView("ai-access");
-                              }}
-                              className={`inline-flex items-center gap-1.5 min-h-9 min-w-[8.5rem] max-w-full px-3 rounded-full text-xs font-medium border cursor-pointer active:scale-95 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)] ${aiStatus?.connected
-                                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-400"
-                                : "border-neutral-200 dark:border-white/10 bg-neutral-100 dark:bg-white/5 text-neutral-600 dark:text-neutral-300"
-                                }`}
-                            >
-                              <span
-                                aria-hidden="true"
-                                className={`w-1.5 h-1.5 rounded-full shrink-0 ${aiStatus?.connected ? "bg-emerald-500" : aiStatusResolved ? "bg-amber-500" : "bg-neutral-400 animate-pulse"}`}
-                              />
-                              <span className="truncate" role="status" aria-live="polite">
-                                {aiPillLabel}
-                              </span>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      {!hasReturningContent && (
-                        <p className="mb-3 text-sm text-neutral-600 dark:text-neutral-400 leading-snug">
-                          Research, write and cite: essays, papers, slides.
-                        </p>
-                      )}
-
-                      {/* Hero composer: the prompt box lives in the reading zone, not pinned under two lists */}
-                      <div data-testid="main-prompt-bar-wrapper" className="mb-4 w-full">
-                        {mainPromptForm}
-                      </div>
-
-                      {visibleRecents.length === 0 && resumeChatRow("mb-4")}
-
-                      {!hasReturningContent && (
-                      <div className="mt-4">
-                        <div
-                          role="group"
-                          aria-label="Suggested questions"
-                          className="-mx-4 px-4 scroll-pl-4 flex gap-2 overflow-x-auto scrollbar-hide snap-x snap-proximity overscroll-x-contain [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]"
-                        >
-                          {userEmail
-                            ? ASK_RESEARCH_STARTERS.map((starter) => (
-                                <button
-                                  key={starter.label}
-                                  type="button"
-                                  onClick={() => {
-                                    setMainPromptInput(starter.text);
-                                    requestAnimationFrame(() => {
-                                      const el = guideTextareaRef.current;
-                                      if (!el) return;
-                                      el.focus();
-                                      el.setSelectionRange(el.value.length, el.value.length);
-                                    });
-                                  }}
-                                  className="snap-start inline-flex items-center gap-1.5 min-h-9 rounded-full bg-white dark:bg-white/5 border border-neutral-200/80 dark:border-white/10 text-neutral-700 dark:text-neutral-300 px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0 active:scale-95 transition-transform"
-                                >
-                                  <Sparkles className="w-3 h-3 text-neutral-400" aria-hidden="true" />
-                                  {starter.label}
-                                </button>
-                              ))
-                            : WEBSITE_ASSISTANT_FAQS.map((faq, idx) => (
-                                <button
-                                  key={idx}
-                                  type="button"
-                                  onClick={() => {
-                                    setIsAiSidebarOpen(true);
-                                    handleSendGuideMessage(faq.question);
-                                  }}
-                                  className="snap-start inline-flex items-center gap-1.5 min-h-9 rounded-full bg-white dark:bg-white/5 border border-neutral-200/80 dark:border-white/10 text-neutral-700 dark:text-neutral-300 px-3.5 text-xs font-medium whitespace-nowrap cursor-pointer shrink-0 active:scale-95 transition-transform"
-                                >
-                                  <Sparkles className="w-3 h-3 text-neutral-400" aria-hidden="true" />
-                                  {faq.shortLabel}
-                                </button>
-                              ))}
-                          <span aria-hidden="true" className="shrink-0 w-4" />
-                        </div>
-                      </div>
-                      )}
-
-                      {visibleRecents.length > 0 && (
-                        <div className={hasReturningContent ? "mt-1" : "mt-6"} data-testid="mobile-continue">
-                          <h2 className="px-0.5 mb-2 text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-400">
-                            Continue where you left off
-                          </h2>
-                          <ul className="space-y-2">
-                            {resumeTarget && <li>{resumeChatRow()}</li>}
-                            {visibleRecents.map((item) => {
-                              const tileTheme = getFormatTileTheme(item.outputTypeId);
-                              return (
-                                <li key={item.projectId}>
-                                  <button
-                                    type="button"
-                                    onClick={() => onOpen(item.projectId)}
-                                    className="w-full min-h-14 flex items-center gap-3 px-3 py-2 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-left cursor-pointer active:scale-[0.99] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
-                                  >
-                                    <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${tileTheme.badgeBg}`}>
-                                      <FormatIcon id={item.outputTypeId} className="w-4 h-4" />
-                                    </span>
-                                    <span className="min-w-0 flex-1">
-                                      <span className="block text-[13px] font-semibold text-neutral-900 dark:text-white truncate">{item.title}</span>
-                                      {item.typeLabel && (
-                                        <span className="block text-xs text-neutral-600 dark:text-neutral-400">{item.typeLabel}</span>
-                                      )}
-                                    </span>
-                                    <ArrowRight className="w-4 h-4 shrink-0 text-neutral-400" aria-hidden="true" />
-                                  </button>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        </div>
-                      )}
-
-                      {/* A returning person gets research starters in the free space above the composer (left out on
-                          short screens, so the landing still fits without scrolling). A tap fills the composer. */}
-                      {hasReturningContent && (
-                        <div className="mt-8 [@media(max-height:740px)]:hidden" data-testid="ask-research-starters">
-                          <h2 className="mb-3 text-center text-lg font-semibold tracking-tight text-neutral-900 dark:text-white">
-                            What are you researching today?
-                          </h2>
-                          <div role="group" aria-label="Question starters" className="grid grid-cols-2 gap-2">
-                            {ASK_RESEARCH_STARTERS.map((starter) => (
-                              <button
-                                key={starter.label}
-                                type="button"
-                                onClick={() => {
-                                  setMainPromptInput(starter.text);
-                                  requestAnimationFrame(() => {
-                                    const el = guideTextareaRef.current;
-                                    if (!el) return;
-                                    el.focus();
-                                    el.setSelectionRange(el.value.length, el.value.length);
-                                  });
-                                }}
-                                className="min-h-11 rounded-2xl border border-neutral-200/90 bg-white px-3 py-2 text-left text-[13px] font-medium text-neutral-700 transition-colors active:scale-[0.99] hover:bg-neutral-50 dark:border-white/10 dark:bg-ink-750 dark:text-neutral-200 dark:hover:bg-white/5 cursor-pointer"
-                              >
-                                {starter.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </section>
-                  </>
+                  <div className="w-full pb-28" aria-hidden="true" />
                 ) : !isAiSidebarOpen ? (
                   <>
                     <div className="sr-only">
@@ -2989,9 +2858,21 @@ export default function ProjectListScreen({
               </div>
             </div>
 
-            {/* Main AI Prompt Bar (desktop/tablet) — phones get the hero composer inside the reading flow.
+            {/* Main AI Prompt Bar — fixed at bottom on mobile, sticky on desktop/tablet.
                 Hidden when Ask Scholar drawer is open so two prompt bars never compete visually */}
-              {!isPhone && (
+              {isPhone ? (
+                !isAiSidebarOpen && (
+                  <section
+                    aria-label="Ask Scholar"
+                    data-testid="main-prompt-bar-wrapper"
+                    className="fixed inset-x-0 bottom-0 z-20 w-full pointer-events-none bg-gradient-to-t from-paper-cool dark:from-ink-850 via-paper-cool/95 dark:via-ink-850/95 to-transparent px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                  >
+                    <div className="w-full max-w-5xl mx-auto pointer-events-auto">
+                      {mainPromptForm}
+                    </div>
+                  </section>
+                )
+              ) : (
                 <div
                   data-testid="main-prompt-bar-wrapper"
                   className={
@@ -3139,7 +3020,11 @@ export default function ProjectListScreen({
               <div ref={chatCanvasRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-sm scholar-scrollbar">
                 {/* Chat Canvas: workspace cards belong on Home/Projects, never in Chat */}
                 <div className={isLandingPage ? "w-full max-w-3xl mx-auto space-y-5 py-2" : "space-y-4"}>
-                    {guideMessages.map((msg) => (
+                    {guideMessages.map((msg) => {
+                      if (isResearchPlanMessage(msg) && msg.deepResearchState?.phase !== "plan_proposed") {
+                        return null;
+                      }
+                      return (
                       <div
                         key={msg.id}
                         data-message-id={msg.id}
@@ -3258,7 +3143,7 @@ export default function ProjectListScreen({
                           {/* Once research starts, LiveResearchTrajectoryVisualizer takes over cleanly without stacking two cards. */}
                           {msg.deepResearchState && !(isResearchPlanMessage(msg) && msg.deepResearchState.phase !== "plan_proposed") && (
                             <DeepResearchWorkflowCard
-                              key={`${msg.id}-${msg.deepResearchState.planSource === "ai" ? "ai" : "plan"}`}
+                              key={msg.id}
                               planSource={msg.deepResearchState.planSource}
                               phase={msg.deepResearchState.phase}
                               subQuestions={msg.deepResearchState.subQuestions}
@@ -3289,6 +3174,7 @@ export default function ProjectListScreen({
                                         ...m,
                                         deepResearchState: {
                                           ...m.deepResearchState,
+                                          planSource: "edited",
                                           subQuestions: nextQuestions,
                                         },
                                       }
@@ -3548,7 +3434,8 @@ export default function ProjectListScreen({
                           )}
                         </div>
                       </div>
-                    ))}
+                      );
+                    })}
 
                     {isGuideThinking && (
                       <div className="flex flex-col gap-2.5 animate-in fade-in">
