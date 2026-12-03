@@ -68,10 +68,8 @@ import {
   Moon,
   Paperclip,
   Loader2,
-  Sparkles,
   Copy,
   PanelLeftOpen,
-  MessageSquare,
 } from "lucide-react";
 import LiteratureDiscoveryWorkspace from "./discovery/LiteratureDiscoveryWorkspace";
 import LiveResearchTrajectoryVisualizer from "./components/LiveResearchTrajectoryVisualizer";
@@ -149,7 +147,6 @@ import {
   isCreatableFormat,
   STAGE_BREAKDOWNS,
   WEBSITE_ASSISTANT_FAQS,
-  ASK_RESEARCH_STARTERS,
   getFormatTileTheme,
   CodeBlockWithCopy,
   InlineCitationBadge,
@@ -2224,64 +2221,6 @@ export default function ProjectListScreen({
 
 
 
-
-  // "Resume chat": the conversation in progress, or after a reload the most recent saved one.
-  const resumeTarget = hasStartedChatting
-    ? {
-        title: [...guideMessages].reverse().find((m) => m.sender === "user")?.text || "Your conversation",
-        open: () => setIsAiSidebarOpen(true),
-      }
-    : askThreads[0]
-      ? {
-          title: askThreads[0].title,
-          open: () => {
-            setActiveAskThreadId(askThreads[0].id);
-            setAskThreadFiles(askThreads[0].files ?? []);
-            setGuideMessages(askThreads[0].messages);
-            if (askThreads[0].citationStyle && ASK_SCHOLAR_CITATION_STYLES.some((st) => st.id === askThreads[0].citationStyle)) {
-              setAskCitationStyle(askThreads[0].citationStyle as AskCitationStyleId);
-            }
-            setIsAiSidebarOpen(true);
-          },
-        }
-      : null;
-  const resumeChatRow = (extraClass = "") =>
-    resumeTarget ? (
-      <button
-        type="button"
-        data-testid="mobile-resume-chat"
-        onClick={resumeTarget.open}
-        className={`w-full min-h-14 flex items-center gap-3 px-3 py-2 rounded-2xl bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 text-neutral-900 dark:text-white text-left cursor-pointer active:scale-[0.99] transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)] ${extraClass}`}
-      >
-        <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-neutral-100 text-neutral-700 dark:bg-white/10 dark:text-neutral-200" aria-hidden="true">
-          <MessageSquare className="w-4 h-4" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-medium text-neutral-500 dark:text-neutral-400">Resume chat</span>
-          <span className="block text-[13px] font-semibold truncate">{resumeTarget.title}</span>
-        </span>
-        <ArrowRight className="w-4 h-4 shrink-0 text-neutral-400" aria-hidden="true" />
-      </button>
-    ) : null;
-
-  // Up to two most recent projects for the phone landing's "Continue" rows.
-  const landingRecents = (projects ?? []).length === 0 || !userEmail
-    ? []
-    : recentProjectsList.slice(0, 2).flatMap((item) => {
-        const project = (projects ?? []).find((p) => p.projectId === item.projectId);
-        if (!project) return [];
-        return [{
-          projectId: item.projectId,
-          title: item.title,
-          outputTypeId: project.outputTypeId,
-          typeLabel: FORMAT_TILES.find((t) => t.id === project.outputTypeId)?.label ?? "",
-        }];
-      });
-
-  // A returning user has something to pick up, so the newcomer content (tagline, FAQ chips) steps aside
-  // and the whole landing fits one phone screen without scrolling. One "continue" row is enough next to Resume.
-  const hasReturningContent = Boolean(resumeTarget) || landingRecents.length > 0;
-  const visibleRecents = landingRecents.slice(0, resumeTarget ? 1 : 2);
 
   // The full-screen chat header shows what the thread is about, under the Ask Scholar title.
   const lastUserQuestion = guideMessages.filter((m) => m.sender === "user").slice(-1)[0]?.text ?? "";

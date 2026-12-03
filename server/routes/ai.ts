@@ -1047,9 +1047,10 @@ export function registerAIRoutes(
       }
       console.error("Agent execution error:", err);
       const message = err instanceof Error ? err.message : String(err);
-      if (activeAnswerStream) {
-        activeAnswerStream.send({ type: "error", message: message || "Failed to generate AI response." });
-        activeAnswerStream.close();
+      const stream = activeAnswerStream as SseStream | null;
+      if (stream) {
+        stream.send({ type: "error", message: message || "Failed to generate AI response." });
+        stream.close();
         return;
       }
       if (res.headersSent) {
