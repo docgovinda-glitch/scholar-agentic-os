@@ -2209,12 +2209,12 @@ export default function ProjectListScreen({
         onToggle: handleToggleVaultGrounding,
       }}
       isThinking={isGuideThinking}
-      placeholder={isPhone ? "Ask a research question or paste your brief…" : "Ask a question, paste your brief, or drop files…"}
+      placeholder="Ask a research question…"
       ariaLabel="Research instructions or assignment guidelines"
       sendLabel="Send message"
       inputId="main-research-instruction-input"
       inputName="researchInstructions"
-      minRows={isPhone ? 2 : 1}
+      minRows={2}
       maxHeightPx={120}
       inputRef={guideTextareaRef}
     >
@@ -3000,7 +3000,7 @@ export default function ProjectListScreen({
                       : "sticky bottom-0 z-20 w-full relative pointer-events-none flex flex-col justify-start bg-gradient-to-t from-paper-cool dark:from-ink-850 via-paper-cool/95 dark:via-ink-850/95 to-transparent px-4 sm:px-6 pb-3.5"
                   }
                 >
-                  <div className="w-full max-w-3xl mx-auto relative pointer-events-auto flex flex-col items-center">
+                  <div className="w-full max-w-5xl mx-auto relative pointer-events-auto flex flex-col items-center">
                     {mainPromptForm}
                   </div>
                 </div>
