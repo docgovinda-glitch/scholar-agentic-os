@@ -68,7 +68,7 @@ function open() {
       <ProjectListScreen onOpen={vi.fn()} userEmail="scholar@mit.edu" onOpenAiAccess={vi.fn()} />
     </MemoryRouter>
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Ask" }));
 }
 
 async function ask(text: string) {
@@ -186,7 +186,7 @@ function open() {
       <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
     </MemoryRouter>
   );
-  const chatsTab = screen.getByRole("tab", { name: "Chats" });
+  const chatsTab = screen.getByRole("tab", { name: "Ask" });
   fireEvent.click(chatsTab);
 }
 
@@ -253,7 +253,7 @@ function open() {
       <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
     </MemoryRouter>
   );
-  const chatsTab = screen.getByRole("tab", { name: "Chats" });
+  const chatsTab = screen.getByRole("tab", { name: "Ask" });
   fireEvent.click(chatsTab);
 }
 
@@ -360,7 +360,7 @@ function openAskScholar() {
       <ProjectListScreen onOpen={vi.fn()} userEmail="researcher@university.edu" onOpenAiAccess={vi.fn()} />
     </MemoryRouter>
   );
-  const chatsTab = screen.getByRole("tab", { name: "Chats" });
+  const chatsTab = screen.getByRole("tab", { name: "Ask" });
   fireEvent.click(chatsTab);
 }
 

@@ -102,7 +102,7 @@ function openAskScholar(onOpen = vi.fn()) {
       />
     </MemoryRouter>
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Ask" }));
   return { onOpen };
 }
 
@@ -321,7 +321,7 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
     expect(await screen.findByTestId("ask-scholar-settings-btn")).toBeInTheDocument();
 
     // Open AskScholar via Chats tab
-    fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Ask" }));
 
     // Fix 5.2: Central prompt bar container is hidden while AskScholar reading canvas is open
     const centralBar = screen.getByTestId("main-prompt-bar-wrapper");

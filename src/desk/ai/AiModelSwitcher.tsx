@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, RefreshCw } from "lucide-react";
+import { Brain, Check, ChevronDown, RefreshCw } from "lucide-react";
 import { lastAiAnswer, type LastAnswer } from "./liveAiStatus";
 import { activeConnection, clearModelCache, fetchAllModelsFor, fetchLiveModels, recommendFor, selectModel, type ProviderModels, type WorkspaceId } from "./modelChoices";
 import type { CuratedModel } from "../../platform/router/modelCuration";
@@ -112,7 +112,7 @@ export function AiModelSwitcher({
         title={`${active ? `Active model: ${modelName(active)} (${active.via ?? active.provider})` : isConnected ? `Active AI: ${label}` : "Connect an AI in AI Access"}${answer ? ` · ${answer.switched ? "Backup answered" : "Answered by"} ${answer.label}` : ""}`}
         className="inline-flex items-center justify-center gap-1.5 h-8 min-w-8 px-2.5 py-1 rounded-full text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer transition-colors"
       >
-        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${answer?.switched ? "bg-amber-500" : isConnected ? "bg-emerald-500" : "bg-amber-500"}`} aria-hidden="true" />
+        <Brain className={`w-3.5 h-3.5 shrink-0 ${answer?.switched || !isConnected ? "text-amber-500" : "text-emerald-500"}`} aria-hidden="true" />
         {compact ? (
           <span className="hidden 2xl:inline max-w-[90px] truncate" data-testid="ai-model-short-name">{label}</span>
         ) : workspace === "ask-scholar" ? (
@@ -136,9 +136,9 @@ export function AiModelSwitcher({
       )}
       {open && (
         <div
-          className={`absolute right-0 ${
+          className={`absolute right-0 max-sm:left-1/2 max-sm:right-auto max-sm:-translate-x-1/2 max-sm:w-[calc(100vw-2rem)] ${
             direction === "up" ? "bottom-full mb-2" : "top-full mt-2"
-          } w-80 max-w-[calc(100vw-2rem)] max-h-[26rem] overflow-hidden flex flex-col rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] shadow-xl z-[70]`}
+          } w-80 max-w-[calc(100vw-2rem)] max-h-[26rem] max-sm:max-h-[50vh] overflow-hidden flex flex-col rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] shadow-xl z-[70]`}
         >
           <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[color:var(--border-subtle)] shrink-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--text-muted)]">AI Model</span>

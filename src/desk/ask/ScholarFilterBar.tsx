@@ -136,7 +136,7 @@ const yearText = ({ yearPreset, yearFrom, yearTo }: ScholarFilters) => {
 };
 
 /**
- * The composer's answer-mode toggle (Quick | Research) and its two filter menus, Year and
+ * The composer's answer-mode toggle (Ask | Research) and its two filter menus, Year and
  * Sources. Renders a fragment so the controls sit in the prompt box's one toolbar row.
  */
 export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all" }: ScholarFilterBarProps) {
@@ -180,7 +180,7 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
       {showMode && (
       <div role="group" aria-label="Answer mode" className="flex shrink-0 rounded-full bg-neutral-100 p-0.5 dark:bg-white/5">
         {([
-          ["auto", "Quick"],
+          ["auto", "Ask"],
           ["deep_research", "Research"],
         ] as const).map(([id, label]) => {
           const active = id === "deep_research" ? deep : !deep;

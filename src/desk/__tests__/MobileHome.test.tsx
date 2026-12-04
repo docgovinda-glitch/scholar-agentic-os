@@ -73,7 +73,7 @@ describe("phone home: Ask Scholar first", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     const drawer = screen.getByTestId("scholar-sidebar");
-    expect(within(drawer).getByRole("tab", { name: "Chats" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("tab", { name: "Ask" })).toBeInTheDocument();
     expect(within(drawer).getByRole("tab", { name: "Projects" })).toBeInTheDocument();
     fireEvent.click(within(drawer).getByRole("button", { name: "Manage AI Access" }));
     expect(onOpenAiAccess).toHaveBeenCalled();
@@ -143,7 +143,7 @@ describe("phone home: Ask Scholar first", () => {
       const drawer = screen.getByLabelText("Workspace navigation", { selector: "aside" });
       expect(within(drawer).getByRole("button", { name: "Knowledge Vault" })).toBeInTheDocument();
       expect(within(drawer).getByRole("button", { name: "Manage AI Access" })).toBeInTheDocument();
-      expect(within(drawer).getByRole("tab", { name: "Chats" })).toBeInTheDocument();
+      expect(within(drawer).getByRole("tab", { name: "Ask" })).toBeInTheDocument();
       expect(within(drawer).getByRole("tab", { name: "Projects" })).toBeInTheDocument();
       expect(within(drawer).getByRole("button", { name: "Toggle theme" })).toBeInTheDocument();
       expect(within(drawer).queryByText("⌘K")).toBeNull();
@@ -190,7 +190,7 @@ describe("phone home: Ask Scholar first", () => {
     it("New Chat returns to the landing instead of a second, different empty state", async () => {
       startChat("What is a literature review?");
       const conv = await screen.findByRole("region", { name: "Ask Scholar conversation" });
-      fireEvent.click(await within(conv).findByRole("button", { name: "New Chat" }));
+      fireEvent.click(await within(conv).findByRole("button", { name: "New Ask" }));
       expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
       expect(screen.queryByText("Where will your research begin?")).toBeNull();
     });
@@ -269,7 +269,7 @@ describe("phone Projects tab", () => {
     expect(screen.getByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    fireEvent.click(within(screen.getByTestId("scholar-sidebar")).getByRole("tab", { name: "Chats" }));
+    fireEvent.click(within(screen.getByTestId("scholar-sidebar")).getByRole("tab", { name: "Ask" }));
     expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
   });
 
@@ -278,7 +278,7 @@ describe("phone Projects tab", () => {
     expect(screen.getByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     const drawer = screen.getByTestId("scholar-sidebar");
-    expect(within(drawer).getByRole("tab", { name: "Chats" })).toHaveAttribute("aria-selected", "true");
+    expect(within(drawer).getByRole("tab", { name: "Ask" })).toHaveAttribute("aria-selected", "true");
   });
 
   it("clicking New Chat from the sidebar drawer at /projects opens the Ask Scholar prompt box", async () => {
@@ -286,8 +286,8 @@ describe("phone Projects tab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     const drawer = screen.getByTestId("scholar-sidebar");
     expect(within(drawer).getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
-    fireEvent.click(within(drawer).getByRole("tab", { name: "Chats" }));
-    fireEvent.click(within(drawer).getByRole("button", { name: "New Chat" }));
+    fireEvent.click(within(drawer).getByRole("tab", { name: "Ask" }));
+    fireEvent.click(within(drawer).getByRole("button", { name: "New Ask" }));
 
     expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
     const promptBar = screen.getByTestId("main-prompt-bar-wrapper");

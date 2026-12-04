@@ -6,10 +6,10 @@ import { ScholarFilterBar } from "../ScholarFilterBar";
 import { DEFAULT_SCHOLAR_FILTERS } from "../../../domain/ask/scholarFilters";
 
 describe("ScholarFilterBar", () => {
-  it("shows a Quick | Research toggle in the prompt bar", () => {
+  it("shows a Ask | Research toggle in the prompt bar", () => {
     const onMode = vi.fn();
     render(<ScholarFilterBar mode="auto" onModeChange={onMode} filters={DEFAULT_SCHOLAR_FILTERS} onFiltersChange={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Quick" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Ask" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Research" }));
     expect(onMode).toHaveBeenCalledWith("deep_research");
   });

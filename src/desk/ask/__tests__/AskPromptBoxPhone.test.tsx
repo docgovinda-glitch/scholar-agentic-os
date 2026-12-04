@@ -50,7 +50,7 @@ describe("AskPromptBox on a phone", () => {
   it("keeps one toolbar row: the mode toggle stays, the citation/filter controls open in an options tray", () => {
     phoneScreen(true);
     box();
-    expect(screen.getByRole("button", { name: "Quick" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Research" })).toBeInTheDocument();
     expect(screen.queryByTestId("scholar-year-filter")).toBeNull();
     expect(screen.queryByRole("button", { name: "APA 7th" })).toBeNull();
