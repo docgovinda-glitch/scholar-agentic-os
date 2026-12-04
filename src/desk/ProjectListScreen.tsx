@@ -1110,7 +1110,7 @@ export default function ProjectListScreen({
     setGuideMessages([]);
     setChoosing(false);
     // On a phone an empty full-screen chat is a second, different landing page. Go back to the real Ask Scholar home
-    // (updating /projects -> /projects?tab=ask so PhoneProjectsList never covers the Ask Scholar prompt box).
+    // (updating /projects -> /projects?tab=ask so the project list never covers the Ask Scholar prompt box).
     if (isPhone) {
       setSidebarTab("chats");
       setIsAiSidebarOpen(false);
