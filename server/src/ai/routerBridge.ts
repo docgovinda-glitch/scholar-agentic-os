@@ -27,6 +27,7 @@ import { keyringToCandidates, parseKeyring, type KeyringEntry } from "./keyring.
 import { expandKeyring, learnFromFailure } from "./liveModels.ts";
 import { accountKeyring } from "./accountAi.ts";
 import { RouteLedger } from "./usageLedger.ts";
+import { observeQuotaEvent, observeQuotaFailure } from "./quotaStore.ts";
 import { screenCandidates, serverAdapters } from "./aiEndpointGuard.ts";
 import { handOffPayload } from "./handoff.ts";
 import { BrowserAiRequiredError, LocalModelUnreachableError, NoClientAiProviderError, type BrowserAiPayload } from "./aiRouteErrors.ts";
@@ -220,9 +221,10 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
       temperature: call.temperature,
     };
     let text = "";
-    for await (const ev of route(request, chain, call.signal ?? new AbortController().signal, { site: "server", adapters: deps.adapters, breaker: deps.breaker, breakerKeys: serverBreakerKeys, outputCaps: serverOutputCaps, onCandidateFailure: learnFromFailure })) {
+    for await (const ev of route(request, chain, call.signal ?? new AbortController().signal, { site: "server", adapters: deps.adapters, breaker: deps.breaker, breakerKeys: serverBreakerKeys, outputCaps: serverOutputCaps, onCandidateFailure: (c, f) => { learnFromFailure(c, f); observeQuotaFailure(c, f); } })) {
       summarise(scoped.aiRoute!, ev);
       ledger.event(ev);
+      observeQuotaEvent("candidateId" in ev && ev.candidateId ? byId.get(ev.candidateId) : undefined, ev);
       call.onEvent?.(ev);
       if (ev.type === "token") text += ev.text;
       if ((ev.type === "fallback" || ev.type === "handoff") && ev.partialOutputDiscarded) text = "";

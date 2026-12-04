@@ -24,10 +24,11 @@ import { buildChain, requestKeyring } from "../src/ai/routerBridge.ts";
 import { accountKeyring } from "../src/ai/accountAi.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "../src/ai/breaker.ts";
 import { assignBadges, curateModels, type MeasuredSpeed } from "../../src/platform/router/modelCuration.ts";
-import type { RouteRequest, RouterEvent } from "../../src/platform/router/types.ts";
+import type { Candidate, RouteRequest, RouterEvent } from "../../src/platform/router/types.ts";
 import { screenCandidates, serverAdapters } from "../src/ai/aiEndpointGuard.ts";
 import { entryFromCatalog, healthFor, learnFromFailure, liveModelsFor, markModelLimited } from "../src/ai/liveModels.ts";
 import { RouteLedger, usageSummary } from "../src/ai/usageLedger.ts";
+import { observeQuotaEvent, observeQuotaFailure } from "../src/ai/quotaStore.ts";
 import { recommendModels } from "../../src/platform/router/modelRecommendation.ts";
 
 const contentPart = z.union([
@@ -123,7 +124,7 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
       for (const n of notices) {
         yield { type: "candidate_skipped", candidateId: `notice:${n.text.slice(0, 40)}`, label: "AI connection", reason: "no_credential", detail: n.text };
       }
-      const onCandidateFailure = learnFromFailure;
+      const onCandidateFailure = (c: Candidate, f: Parameters<typeof learnFromFailure>[1]) => { learnFromFailure(c, f); observeQuotaFailure(c, f); };
       // Every attempt of this request lands in the ai_usage ledger (never prompt text or keys).
       const ledger = new RouteLedger(userId, request.requestId, body.task, byId);
       try {
@@ -133,6 +134,7 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
             if (c && ev.outputTokens > 50) recordSpeed(`${c.provider}:${c.model}`, ev.tokensPerSecond);
           }
           ledger.event(ev);
+          observeQuotaEvent("candidateId" in ev && ev.candidateId ? byId.get(ev.candidateId) : undefined, ev);
           yield ev;
         }
       } finally {

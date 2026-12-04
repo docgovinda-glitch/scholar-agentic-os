@@ -198,6 +198,13 @@ export function AiModelSwitcher({
                         }`}
                       >
                         <span className="truncate">Auto · Best for each task</span>
+                        <span
+                          className="whitespace-nowrap shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:text-emerald-300"
+                          title="Auto maximises token availability and mission continuity: each task picks the model with the most remaining quota in your highest-priority tier."
+                        >
+                          Recommended
+                        </span>
+                        {!isAutoActive && <span className="text-[10px] text-[color:var(--text-muted)]">Auto is recommended</span>}
                         {isAutoActive && <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
                       </button>
                     </li>
