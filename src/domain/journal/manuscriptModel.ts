@@ -53,7 +53,7 @@ export const BACK_MATTER = /^(declarations?|references|bibliography|acknowledg(e
 export const countWords = countManuscriptWords;
 
 /** A unit counts as written once it reaches this share of its target; the outline and "next to write" agree. */
-export const UNIT_WRITTEN_RATIO = 0.9;
+ const UNIT_WRITTEN_RATIO = 0.9;
 
 export function isUnitWritten(words: number, targetWords: number): boolean {
   return words > 0 && words >= Math.max(1, Math.round(targetWords * UNIT_WRITTEN_RATIO));

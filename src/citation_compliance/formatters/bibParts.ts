@@ -5,7 +5,7 @@
 import type { CanonicalReference, ReferenceAuthor } from "../model/reference";
 
 /** Given names as initials: "John Andrew" -> ["J.", "A."], "Jean-Paul" -> ["J.-P."]. */
-export function initialsOf(given: string | undefined): string[] {
+ function initialsOf(given: string | undefined): string[] {
   return (given || "")
     .split(/[\s.]+/)
     .filter(Boolean)
@@ -66,7 +66,7 @@ export function inTextSurnames(reference: CanonicalReference, listUpTo: number, 
 }
 
 /** With no author, an in-text citation leads with the first words of the title in quotes (APA 8.14, CTR, CMOS 15.32, MLA 6.11). */
-export function shortTitleLead(reference: CanonicalReference): string {
+ function shortTitleLead(reference: CanonicalReference): string {
   const words = (reference.title ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 4).join(" ");
   return words ? `“${words.replace(/[.,:;]$/, "")}”` : "";
 }

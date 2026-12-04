@@ -24,7 +24,7 @@ export interface EvidenceFramework {
   supportsPooling: boolean;
 }
 
-export const EVIDENCE_FRAMEWORKS: Record<EvidenceFrameworkId, EvidenceFramework> = {
+ const EVIDENCE_FRAMEWORKS: Record<EvidenceFrameworkId, EvidenceFramework> = {
   clinical: {
     id: "clinical",
     name: "Clinical / Health",

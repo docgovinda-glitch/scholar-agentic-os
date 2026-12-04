@@ -902,9 +902,9 @@ export function structureToSectionBudgets(structure?: AssignmentStructure | null
 }
 
 /** Upper bound on drafting sections so no outline fragments into tiny pieces. */
-export const MAX_DRAFTING_SECTIONS = 8;
+ const MAX_DRAFTING_SECTIONS = 8;
 /** Below this a sub-part is not drafted on its own. */
-export const MIN_DRAFTING_SECTION_WORDS = 250;
+ const MIN_DRAFTING_SECTION_WORDS = 250;
 
 /**
  * No outline yet. The workspace never shows a template outline in place of

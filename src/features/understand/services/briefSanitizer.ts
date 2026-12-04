@@ -17,7 +17,7 @@ export interface SanitizedBriefResult {
 }
 
 // Regex patterns for pedagogical and classroom logistics noise
-export const CLASSROOM_NOISE_PATTERNS: RegExp[] = [
+ const CLASSROOM_NOISE_PATTERNS: RegExp[] = [
   /divide\s+(yourself|yourselves)?\s+in\s+teams/i,
   /work\s+in\s+(pairs|groups|teams)/i,
   /preparation\s+time\s*:\s*\d+/i,
@@ -42,7 +42,7 @@ export const CLASSROOM_NOISE_PATTERNS: RegExp[] = [
 /**
  * Checks whether a line or sentence is purely classroom/pedagogical logistics noise.
  */
-export function isClassroomNoise(line: string): boolean {
+ function isClassroomNoise(line: string): boolean {
   const trimmed = line.trim();
   if (!trimmed) return true;
   return CLASSROOM_NOISE_PATTERNS.some((pattern) => pattern.test(trimmed));
@@ -155,7 +155,7 @@ export function filterPedagogicalNoise(text: string | string[]): FilteredNoiseRe
 /**
  * Calculates token-overlap similarity between two question strings to deduplicate.
  */
-export function computeQuestionSimilarity(q1: string, q2: string): number {
+ function computeQuestionSimilarity(q1: string, q2: string): number {
   const tokenize = (s: string) =>
     s
       .toLowerCase()

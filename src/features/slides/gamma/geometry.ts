@@ -118,7 +118,7 @@ export interface CardGeometry {
 /* ------------------------------------------------------------------------ */
 
 /** Number of lines `text` wraps to inside `width` (greedy, word-based). */
-export function wrapLines(text: string, width: number, size: number, font: DeckFont, weight: number, uppercase?: boolean, letterSpacing = 0): number {
+ function wrapLines(text: string, width: number, size: number, font: DeckFont, weight: number, uppercase?: boolean, letterSpacing = 0): number {
   if (!text) return 0;
   const space = measureWidth(' ', size, font, weight, letterSpacing, uppercase);
   let lines = 1;
@@ -170,7 +170,7 @@ function dz(size: number): number {
 }
 
 /** Largest size (step 2) whose wrapped text fits the line and height budget. */
-export function fitText(text: string, width: number, rawOpts: FitOptions): { size: number; height: number; lines: number } {
+ function fitText(text: string, width: number, rawOpts: FitOptions): { size: number; height: number; lines: number } {
   const max = dz(rawOpts.max);
   const opts = { ...rawOpts, max, min: Math.min(max, dz(rawOpts.min)) };
   for (let size = opts.max; size >= opts.min; size -= 2) {

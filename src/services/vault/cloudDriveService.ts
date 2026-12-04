@@ -380,7 +380,7 @@ export interface ParsedCloudShare {
  * Cleans a file name to serve as a readable citation title
  * (e.g. "Towards_A_Global_IR_2024.pdf" -> "Towards A Global IR 2024")
  */
-export function cleanFileNameForTitle(fileName: string): string {
+ function cleanFileNameForTitle(fileName: string): string {
   if (!fileName) return "";
   return fileName
     .replace(/\.(pdf|docx|doc|xlsx|xls|pptx|ppt|txt|csv|md)$/i, "")

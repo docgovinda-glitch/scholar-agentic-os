@@ -23,7 +23,7 @@ function readAll(): Record<string, RunnerReach> {
   }
 }
 
-export const getRunnerReach = (id: string): RunnerReach => readAll()[id] ?? "unknown";
+ const getRunnerReach = (id: string): RunnerReach => readAll()[id] ?? "unknown";
 
 export function setRunnerReach(id: string, reach: RunnerReach): void {
   if (getRunnerReach(id) === reach) return;

@@ -13,11 +13,11 @@ export function modelBillions(model: string): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
-export function isCodeModel(model: string): boolean {
+ function isCodeModel(model: string): boolean {
   return /coder|codellama|starcoder|codestral|deepseek-coder|-code\b/i.test(model);
 }
 
-export function isWeakForSynthesis(entry: ModelRef): string | undefined {
+ function isWeakForSynthesis(entry: ModelRef): string | undefined {
   const size = modelBillions(entry.model);
   if (isCodeModel(entry.model)) return `${entry.model} is tuned for code, not long-form research writing`;
   if (size !== undefined && size < 7 && (LOCAL.has(entry.provider || "") || LOCAL.has(entry.via || ""))) {

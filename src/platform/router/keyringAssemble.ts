@@ -45,7 +45,7 @@ export interface AssembleSettings { provider: string; preferences?: Record<strin
  */
 export const MAX_KEYRING_ENTRIES = 24;
 
-export function cleanModelChoice(rawModel: string): string {
+ function cleanModelChoice(rawModel: string): string {
   const stripped = rawModel
     .split(/\s*(?:—|–|—|–|·)\s*/)[0]
     .replace(/\s*\((?:Live Discovered|deprecated|preview|unverified)\)\s*$/i, "")
@@ -54,7 +54,7 @@ export function cleanModelChoice(rawModel: string): string {
   return stripped || rawModel.replace(/[^\x20-\x7E]/g, "").trim();
 }
 
-export const cleanApiKey = (raw: string | null | undefined): string | null => {
+ const cleanApiKey = (raw: string | null | undefined): string | null => {
   const key = raw ? raw.replace(/^\s*bearer\s+/i, "").replace(/[^\x21-\x7E]/g, "").trim() : "";
   return key || null;
 };

@@ -287,7 +287,7 @@ function processImageElement(img: HTMLImageElement, previewDataUrl?: string): Ex
 /**
  * Reads a File or Blob into a base64 Data URL.
  */
-export function fileToDataUrl(file: Blob): Promise<string> {
+ function fileToDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(reader.result as string);

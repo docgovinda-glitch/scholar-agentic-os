@@ -49,7 +49,7 @@ interface UnifiedThemeItem {
   bestDesign?: BestSlideDesign;
 }
 
-export const CATEGORIES: Array<{
+ const CATEGORIES: Array<{
   id: LibraryCategory;
   label: string;
   ariaLabel: string;

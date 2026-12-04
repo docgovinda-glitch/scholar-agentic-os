@@ -30,7 +30,7 @@ STAGE_CITATION_STYLES as CITATION_STYLES,
 WRITING_TONE_OPTIONS,AGENTIC_THINKING_STAGES
 } from "../types";
 
-export const ASSIGNMENT_TYPE_TONE_MAP: Record<string, string> = {
+ const ASSIGNMENT_TYPE_TONE_MAP: Record<string, string> = {
   essay: 'formal',
   literature_review: 'critical',
   research_paper: 'formal',
@@ -42,7 +42,7 @@ export const ASSIGNMENT_TYPE_TONE_MAP: Record<string, string> = {
   business_assignment: 'analytical',
 };
 
-export const resolveMappedTone = (type: string): string => {
+ const resolveMappedTone = (type: string): string => {
   const desired = ASSIGNMENT_TYPE_TONE_MAP[type] || 'formal';
   const found = WRITING_TONE_OPTIONS.find(
     (o) => o.id === desired || o.id.toLowerCase().startsWith(desired.toLowerCase())

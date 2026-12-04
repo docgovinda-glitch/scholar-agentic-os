@@ -62,7 +62,7 @@ export interface SourceBudgetRange {
  * Canonical Source Budgets by Request Type (Section 3).
  * Never hardcode fixed source limits (such as 6) outside this configuration.
  */
-export const SOURCE_BUDGET_CONFIG: Record<AskScholarRequestType, SourceBudgetRange> = {
+ const SOURCE_BUDGET_CONFIG: Record<AskScholarRequestType, SourceBudgetRange> = {
   simple_factual: {
     requestType: "simple_factual",
     label: "Simple factual question",
@@ -567,7 +567,7 @@ export interface AskScholarUserSettings {
 
 const SETTINGS_STORAGE_KEY = "scholar_ask_user_settings_v1";
 
-export const DEFAULT_ASK_SCHOLAR_SETTINGS: AskScholarUserSettings = {
+ const DEFAULT_ASK_SCHOLAR_SETTINGS: AskScholarUserSettings = {
   preferredCitationStyle: "apa",
   preferredDiscipline: "auto",
 };

@@ -145,7 +145,7 @@ export function convertToBritishEnglish(text: string): string {
 /**
  * Scans and softly neutralizes banned LLM cliché tokens.
  */
-export function sanitizeCliches(text: string): { text: string; matches: string[] } {
+ function sanitizeCliches(text: string): { text: string; matches: string[] } {
   if (!text) return { text: "", matches: [] };
 
   const matches: string[] = [];

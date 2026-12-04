@@ -89,7 +89,7 @@ const MARKS_WORD = "(?:marks?|pts|points?)";
  * - "Question 1: Title [15 Marks] Prompt..." on one line becomes heading + prompt;
  * - an inline "a. Explain ..." sub-part, "Question 2:" or "PART 2:" starts a line.
  */
-export function normalizeBriefLayout(text: string): string {
+ function normalizeBriefLayout(text: string): string {
   if (!text) return "";
   let t = text.replace(/\r\n?/g, "\n");
   // "Title [\n15 Marks]" / "Title (\n15 marks)"
@@ -153,7 +153,7 @@ function splitFlattenedNumberedItems(original: string): string {
 }
 
 /** Running page headers/footers that PDF extraction repeats on every page. */
-export function isPageFurnitureLine(line: string): boolean {
+ function isPageFurnitureLine(line: string): boolean {
   const t = line.trim();
   return /\bpage\s+\d+\s+(?:of|\/)\s+\d+\b/i.test(t) || /^--\s*\d+\s+of\s+\d+\s*--$/i.test(t);
 }
@@ -397,12 +397,12 @@ const CRITERION_PLAIN: Array<[RegExp, string]> = [
 ];
 
 /** One plain-English sentence for a rubric criterion named in the brief. */
-export function criterionExpectation(criterion: string): string {
+ function criterionExpectation(criterion: string): string {
   return CRITERION_PLAIN.find(([re]) => re.test(criterion))?.[1] ?? "Meet this criterion fully, with clear reasoning and evidence.";
 }
 
 /** One short, plain-English sentence on how to earn the marks, from the question verbs only. */
-export function plainExpectation(questions: BriefQuestionRow[]): string {
+ function plainExpectation(questions: BriefQuestionRow[]): string {
   const verbs: string[] = [];
   for (const q of questions) {
     const first = q.text.toLowerCase().match(/^(?:critically\s+)?([a-z]+)/)?.[1];
@@ -414,7 +414,7 @@ export function plainExpectation(questions: BriefQuestionRow[]): string {
 }
 
 /** Acronyms the brief itself writes in mixed-case prose (NISQ, QEC, BQP, ML-KEM ...). */
-export function briefAcronyms(briefText: string): Set<string> {
+ function briefAcronyms(briefText: string): Set<string> {
   const out = new Set<string>();
   for (const line of briefText.split(/\r?\n/)) {
     const letters = line.replace(/[^A-Za-z]/g, "");
@@ -429,7 +429,7 @@ export function briefAcronyms(briefText: string): Set<string> {
  * CORRECTION (QEC) AND FAULT TOLERANCE" -> "quantum error correction (QEC) and
  * fault tolerance"); acronyms and mixed-case headings are kept as written.
  */
-export function readableHeading(heading: string, acronyms: Set<string> = new Set()): string {
+ function readableHeading(heading: string, acronyms: Set<string> = new Set()): string {
   const h = heading.replace(/\s+/g, " ").trim();
   const letters = h.replace(/[^A-Za-z]/g, "");
   if (!letters || letters.replace(/[^A-Z]/g, "").length / letters.length < 0.7) return h;

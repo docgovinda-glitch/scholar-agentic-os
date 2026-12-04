@@ -60,7 +60,7 @@ export interface BriefInquiryOptions {
 const REPORT_TYPES = new Set(["coursework", "business_assignment", "case_study", "report", "policy_analysis"]);
 
 /** The kind of inquiry the brief's own command words ask for. */
-export function detectInquiryType(text: string, assignmentType = "essay"): BriefInquiryType {
+ function detectInquiryType(text: string, assignmentType = "essay"): BriefInquiryType {
   const t = ` ${text.toLowerCase()} `;
   if (/\b(compare|contrast|versus|comparative)\b| vs\.? |similarities and differences/.test(t)) return "comparative_analysis";
   if (/how adequately|adequately explain|apply (the )?theory|evaluate the theory/.test(t)) return "theory_case_evaluation";

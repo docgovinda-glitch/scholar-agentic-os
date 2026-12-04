@@ -244,7 +244,7 @@ export function parseRubricCriteriaSafe(text: string): Array<{
  * - Sub-part arithmetic: "(a) [10 marks] + (b) [15 marks] = 25 marks"
  * - Multiple sub-part mark tags: "(a) [10 marks] ... (b) [15 marks]" -> 25
  */
-export function extractQuestionMarks(text: string): number | undefined {
+ function extractQuestionMarks(text: string): number | undefined {
   if (!text || !text.trim()) return undefined;
   const clean = text.trim();
 
@@ -499,7 +499,7 @@ export function allocateWordsByMarks(
  * Strict classroom and pedagogical logistics noise patterns.
  * Filters out instructions to form teams, discussion timers, slide counts, and teacher names.
  */
-export const CLASSROOM_LOGISTICS_PATTERNS: RegExp[] = [
+ const CLASSROOM_LOGISTICS_PATTERNS: RegExp[] = [
   /divide\s+(yourself|yourselves)?\s+in\s+teams/i,
   /teams?\s+of\s+\d+/i,
   /work\s+in\s+(pairs|groups|teams)/i,

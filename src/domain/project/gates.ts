@@ -90,7 +90,7 @@ export function initialProjectGateState(projectId: string): ProjectGateState {
 }
 
 /** Helper to resolve either a whole-document gate or a per-chapter gate. */
-export function getGateState(project: ProjectGateState, gate: GateId, chapterId?: string): GateState {
+ function getGateState(project: ProjectGateState, gate: GateId, chapterId?: string): GateState {
   if (chapterId && project.chapterGates?.[chapterId]?.[gate]) {
     return project.chapterGates[chapterId][gate];
   }
@@ -98,7 +98,7 @@ export function getGateState(project: ProjectGateState, gate: GateId, chapterId?
 }
 
 /** Helper to check if a gate is considered signed off. For per-chapter gates without a specific chapter ID passed, it requires ALL chapters to be signed off. */
-export function isGateSignedOff(project: ProjectGateState, gate: GateId, chapterId?: string): boolean {
+ function isGateSignedOff(project: ProjectGateState, gate: GateId, chapterId?: string): boolean {
   if (chapterId) {
     return getGateState(project, gate, chapterId).status === "signed_off";
   }

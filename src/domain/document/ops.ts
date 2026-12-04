@@ -9,7 +9,7 @@
 import type { Block, BlockKind, BlockRange, CanonicalDocument } from "./model";
 import { blockIndex, findBlock } from "./model";
 
-export class RangeError_ extends Error {}
+ class RangeError_ extends Error {}
 
 function assertValidRange(block: Block, range: BlockRange): void {
   if (range.start < 0 || range.end > block.text.length || range.start > range.end) {

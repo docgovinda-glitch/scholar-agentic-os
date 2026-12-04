@@ -45,7 +45,7 @@ const STOP_WORDS = new Set([
 ]);
 
 /** Extract meaningful keyword tokens from assignment question */
-export function extractKeywords(text: string): string[] {
+ function extractKeywords(text: string): string[] {
   if (!text) return [];
   return text
     .toLowerCase()
@@ -64,7 +64,7 @@ export interface SourceSegment {
   sheetName?: string;
 }
 
-export function segmentDocument(text: string, sourceType: UploadedSourceDocument["sourceType"]): SourceSegment[] {
+ function segmentDocument(text: string, sourceType: UploadedSourceDocument["sourceType"]): SourceSegment[] {
   const segments: SourceSegment[] = [];
 
   if (sourceType === "pptx") {
@@ -127,7 +127,7 @@ export function segmentDocument(text: string, sourceType: UploadedSourceDocument
 }
 
 /** Score a segment against the assignment question */
-export function scoreSegmentRelevance(segmentText: string, keywords: string[]): number {
+ function scoreSegmentRelevance(segmentText: string, keywords: string[]): number {
   if (keywords.length === 0) return 1;
   const lower = segmentText.toLowerCase();
   let matches = 0;
@@ -171,7 +171,7 @@ function normalizeStyle(style: string): string {
 }
 
 /** Plain description of what kind of material a document is (never a claim about its quality). */
-export function materialLabel(sourceType: string | undefined): string {
+ function materialLabel(sourceType: string | undefined): string {
   switch (sourceType) {
     case "pptx": return "Slides";
     case "spreadsheet": return "Spreadsheet data";
@@ -190,7 +190,7 @@ export function materialLabel(sourceType: string | undefined): string {
  * Does NOT retain the full 100 pages of text.
  */
 /** Characters of a source's text kept with the project (about 25 pages). */
-export const MAX_STORED_SOURCE_CHARS = 50_000;
+ const MAX_STORED_SOURCE_CHARS = 50_000;
 
 /**
  * Evidence from a document the student uploaded. The student's AI (through the

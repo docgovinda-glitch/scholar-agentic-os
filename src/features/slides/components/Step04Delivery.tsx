@@ -30,7 +30,7 @@ function download(name: string, type: string, body: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function deckToMarkdown(deck: SlideDeck): string {
+ function deckToMarkdown(deck: SlideDeck): string {
   const out: string[] = [`# ${deck.title}`, ''];
   deck.slides.forEach((s, i) => {
     const c = getCardContent(s);

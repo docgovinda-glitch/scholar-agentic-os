@@ -11,7 +11,7 @@
  */
 
 /** A single block longer than this is split into paragraphs. */
-export const LONG_BLOCK_WORDS = 120;
+ const LONG_BLOCK_WORDS = 120;
 
 const ABBREVIATIONS = new Set([
   "al", "e.g", "i.e", "etc", "cf", "vs", "dr", "prof", "fig", "figs", "no", "nos", "pp", "p", "vol", "eds", "ed", "approx", "st", "mr", "mrs", "ms", "ch", "sec", "eq", "u.s", "u.k",

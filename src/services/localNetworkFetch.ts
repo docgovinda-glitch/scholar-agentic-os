@@ -30,7 +30,7 @@ export function getTargetAddressSpace(url: string): LocalAddressSpace {
 }
 
 /** fetch() with an AbortController timeout. */
-export async function fetchWithTimeout(
+ async function fetchWithTimeout(
   url: string,
   init: RequestInit = {},
   timeoutMs = 2500,

@@ -19,7 +19,7 @@ import { z } from "zod";
 
 
 /** Lower-cased, punctuation-light form used to compare quotes with texts. */
-export function normalizeForQuote(s: string): string {
+ function normalizeForQuote(s: string): string {
   return (s ?? "")
     .toLowerCase()
     .replace(/[‘’‛′]/g, "'")
@@ -64,7 +64,7 @@ export interface ExtractInput {
   clarifications?: string;
 }
 
-export const REQUIREMENT_KINDS = ["content", "format", "length", "referencing", "submission", "other"] as const;
+ const REQUIREMENT_KINDS = ["content", "format", "length", "referencing", "submission", "other"] as const;
 
 export interface Extraction {
   task: string;

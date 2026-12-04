@@ -181,6 +181,6 @@ export class CitationFormatterFactory {
 }
 
 /** One full stop where a field already ends in one ("n.d.." -> "n.d."); an ellipsis is kept. */
-export function tidyEntry(entry: string): string {
+ function tidyEntry(entry: string): string {
   return entry.replace(/(?<!\.)\.\.(?!\.)/g, ".");
 }

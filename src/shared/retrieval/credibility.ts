@@ -2,7 +2,7 @@
  * The one list of domains that are never treated as authoritative sources (forums, content farms,
  * homework sites, unattributed blogging platforms). Web results from these are tiered D.
  */
-export const LOW_CREDIBILITY_DOMAINS: readonly string[] = [
+ const LOW_CREDIBILITY_DOMAINS: readonly string[] = [
   "quora.com",
   "reddit.com",
   "pinterest.com",

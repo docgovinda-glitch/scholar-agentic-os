@@ -16,9 +16,9 @@ export interface Step01UnderstandProps {
   onNextStep: () => void;
 }
 
-export const SLIDE_COUNT_OPTIONS = [6, 8, 10, 12, 15] as const;
-export const TALK_DURATION_OPTIONS = [10, 15, 20, 30] as const;
-export const PRESENTATION_CONTEXTS = ['Conference Paper', 'University Lecture', 'Thesis Defense', 'Policy Briefing'] as const;
+ const SLIDE_COUNT_OPTIONS = [6, 8, 10, 12, 15] as const;
+ const TALK_DURATION_OPTIONS = [10, 15, 20, 30] as const;
+ const PRESENTATION_CONTEXTS = ['Conference Paper', 'University Lecture', 'Thesis Defense', 'Policy Briefing'] as const;
 /** How long the AI may take before the presenter is offered an instant outline. */
 export const OUTLINE_TIMEOUT_MS = 20_000;
 

@@ -3,7 +3,7 @@ import SectionTextEditor, { type SectionEditorHandle } from "../../editor/Sectio
 import { Loader2, RotateCcw, Sparkles, Wand2 } from "lucide-react";
 import { countWords, SECTION_GUIDANCE, type ManuscriptUnit } from "../../../domain/journal/manuscriptModel";
 
-export const IAST_DIACRITICS = [
+ const IAST_DIACRITICS = [
   { char: "ā", label: "Long a" },
   { char: "ī", label: "Long i" },
   { char: "ū", label: "Long u" },

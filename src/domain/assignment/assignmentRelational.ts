@@ -159,7 +159,7 @@ export interface AssignmentRelationalSnapshot {
 const MAX_PARSED_TEXT = 1_000_000;
 
 /** Answers may hold JSON strings or objects (both shapes exist in saved projects). */
-export function readJson<T>(value: unknown, fallback: T): T {
+ function readJson<T>(value: unknown, fallback: T): T {
   if (value === undefined || value === null || value === "") return fallback;
   if (typeof value === "string") {
     try {

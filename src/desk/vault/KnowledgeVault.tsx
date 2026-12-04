@@ -60,7 +60,7 @@ const THESIS_TYPE_IDS = ["OT-06", "OT-07", "OT-20"];
 const matchesTypeFilter = (outputTypeId: string, filter: string) =>
   filter === "OT-20" ? THESIS_TYPE_IDS.includes(outputTypeId) : outputTypeId === filter;
 
-export const VAULT_FORMAT_TILES = [
+ const VAULT_FORMAT_TILES = [
   { id: "OT-10", label: "Journal Article" },
   { id: "OT-01", label: "Assignment" },
   { id: "OT-22", label: "Presentation" },

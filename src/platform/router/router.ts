@@ -58,7 +58,7 @@ const PAUSE_TEXT: Partial<Record<Failure["kind"], string>> = {
   rate_limit: "Rate limited",
 };
 
-export const abortableSleep = (ms: number, signal: AbortSignal) =>
+ const abortableSleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     if (signal.aborted) return reject(signal.reason);
     const t = setTimeout(() => { signal.removeEventListener("abort", onAbort); resolve(); }, ms);

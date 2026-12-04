@@ -35,7 +35,7 @@ export function isAdminTab(value: string | undefined): value is Tab {
 }
 
 /** Friendly, one-line description of what each scope actually unlocks — used by the Admins tab's grant/edit checkboxes. */
-export const SCOPE_LABELS: Record<Scope, string> = {
+ const SCOPE_LABELS: Record<Scope, string> = {
   manage_opportunities: "Run and review the AI Opportunity Agent",
   manage_users: "Search, suspend/restore, and permanently delete user accounts",
   manage_admins: "Grant, revoke, and edit other admins' permissions",

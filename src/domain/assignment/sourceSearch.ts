@@ -57,14 +57,14 @@ const yearOf = (year: unknown): string => {
 };
 
 /** What the citation engine makes of the record (see the module comment). */
-export function verificationOf(r: FoundRecord): SourceVerificationStatus {
+ function verificationOf(r: FoundRecord): SourceVerificationStatus {
   const check = verifyAndConvertToCSL({ title: r.title, authors: authorList(r.authors), year: yearOf(r.year) || undefined, venue: r.venue, publisher: r.publisher, doi: r.doi, url: r.url, sourceType: r.sourceType });
   if (!check.ok) return "metadata_incomplete";
   return bareDoi(r.doi) ? "verified" : "unverified";
 }
 
 /** The same id for the same work, whichever search found it. */
-export function stableSourceId(r: FoundRecord): string {
+ function stableSourceId(r: FoundRecord): string {
   const key = workKeys({ title: r.title, doi: r.doi, url: r.url, authors: authorList(r.authors), year: r.year })[0] ?? `${r.title ?? ""}|${r.url ?? ""}`;
   let h = 2166136261;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);

@@ -18,7 +18,7 @@ import { getCloudProvider } from "../../config/providerCatalog";
 
 export type Prefs = Record<string, string> | undefined;
 
-export const PRIVACY_PREF = "privacyPreference";
+ const PRIVACY_PREF = "privacyPreference";
 export const CONFIDENTIAL_PREF = "confidentialMode";
 /** "manual": every task uses the connections in the person's own order. Default: quick tasks try the free workhorses first. */
 export const ROUTING_PREF = "taskRouting";

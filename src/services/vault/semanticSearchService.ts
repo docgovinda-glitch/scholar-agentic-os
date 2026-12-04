@@ -46,7 +46,7 @@ const STOP_WORDS = new Set([
 /**
  * Lightweight academic English stemmer for morphological suffix reduction.
  */
-export function stemWord(word: string): string {
+ function stemWord(word: string): string {
   if (word.length <= 3) return word;
   if (word.endsWith("ies") && word.length > 4) return word.slice(0, -3) + "y";
   if (word.endsWith("ing") && word.length > 5) return word.slice(0, -3);

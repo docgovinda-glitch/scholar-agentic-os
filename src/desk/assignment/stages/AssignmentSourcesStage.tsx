@@ -46,7 +46,7 @@ import { mergeSearchResults } from "../services/sourceMerge";
 import { selectApprovedSources } from "../../../domain/assignment/approvedSources";
 
 /** A source's reference entry in the project's style, from the shared formatter. */
-export function formatSourceReference(source: Partial<DiscoveredSource>, style: string): string {
+ function formatSourceReference(source: Partial<DiscoveredSource>, style: string): string {
   return formatSourceBibliography(source, style || DEFAULT_CITATION_STYLE);
 }
 

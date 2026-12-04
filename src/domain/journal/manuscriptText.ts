@@ -13,9 +13,9 @@
 import { countProseWords } from "../../shared/proseBlocks";
 import { safeParseAnswerField } from "../../shared/projectStateSchema";
 
-export const MANUSCRIPT_KEY = "manuscript_markdown";
-export const LEGACY_MANUSCRIPT_KEYS = ["full_text_markdown", "assembled_draft", "manuscript_draft"] as const;
-export const DEFAULT_TARGET_WORDS = 6000;
+ const MANUSCRIPT_KEY = "manuscript_markdown";
+ const LEGACY_MANUSCRIPT_KEYS = ["full_text_markdown", "assembled_draft", "manuscript_draft"] as const;
+ const DEFAULT_TARGET_WORDS = 6000;
 
 type Answers = Record<string, unknown> | null | undefined;
 

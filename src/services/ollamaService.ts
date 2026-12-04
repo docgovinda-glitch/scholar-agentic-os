@@ -240,7 +240,7 @@ export function normalizeOllamaEndpoint(endpoint?: string): string {
  * Probes Ollama reachability using no-cors mode to distinguish whether the process is listening
  * on the port even when CORS or Chrome LNA blocks the regular JSON read.
  */
-export async function probeOllamaProcessListening(endpoint: string, timeoutMs = 2000): Promise<boolean> {
+ async function probeOllamaProcessListening(endpoint: string, timeoutMs = 2000): Promise<boolean> {
   try {
     await fetch(`${endpoint}/api/version`, {
       mode: "no-cors",

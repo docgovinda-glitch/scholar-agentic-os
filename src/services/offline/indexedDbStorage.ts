@@ -26,7 +26,7 @@ function hasIndexedDb(): boolean {
   return typeof window !== "undefined" && typeof window.indexedDB !== "undefined";
 }
 
-export function openScholarDb(): Promise<IDBDatabase> {
+ function openScholarDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (!hasIndexedDb()) {
       return reject(new Error("IndexedDB not supported in this environment"));

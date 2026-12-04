@@ -15,7 +15,7 @@ export type SettingsTab = "personal" | "security" | "subscription";
  * Strips a duplicated dial code from a phone string if already present,
  * preventing E.164 double-prefixing (e.g. +977 +9779821849301).
  */
-export function stripDialCode(dialCode: string, rawPhone: string): string {
+ function stripDialCode(dialCode: string, rawPhone: string): string {
   if (!rawPhone) return "";
   let clean = rawPhone.trim();
   if (dialCode && clean.startsWith(dialCode)) {

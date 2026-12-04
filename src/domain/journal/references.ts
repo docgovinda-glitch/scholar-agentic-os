@@ -7,7 +7,7 @@
 import { z } from "zod";
 import { stripTags } from "../../shared/markupText";
 
-export const refNameSchema = z.object({
+ const refNameSchema = z.object({
   family: z.string(),
   given: z.string().optional(),
 });
@@ -18,9 +18,9 @@ export type RefName = z.infer<typeof refNameSchema>;
  * retracted / concern / corrected: a notice is registered against the work.
  * unknown: never checked, or the registry could not be reached.
  */
-export const integrityStatusSchema = z.enum(["clean", "retracted", "concern", "corrected", "unknown"]);
+ const integrityStatusSchema = z.enum(["clean", "retracted", "concern", "corrected", "unknown"]);
 
-export const referenceRecordSchema = z.object({
+ const referenceRecordSchema = z.object({
   id: z.string().min(1),
   kind: z.enum(["article", "book", "chapter", "dataset", "other"]),
   title: z.string(),

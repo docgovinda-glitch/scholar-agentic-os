@@ -59,7 +59,7 @@ function writeMarks(marks: Record<string, string>): void {
   }
 }
 
-export const deviceKeyStore: DeviceKeyStore = {
+ const deviceKeyStore: DeviceKeyStore = {
   list: providersWithStoredKey,
   read: readProviderKey,
   write: storeProviderKey,

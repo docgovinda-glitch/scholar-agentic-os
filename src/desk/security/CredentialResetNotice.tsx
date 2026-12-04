@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { getSupabaseClient, isSupabaseConfigured } from "../../services/supabaseClient";
 
-export const CREDENTIAL_PURGE_NOTICE_MESSAGE =
+ const CREDENTIAL_PURGE_NOTICE_MESSAGE =
   "Your saved API keys / Drive connection were removed for security. Please reconnect.";
 
 /**

@@ -19,7 +19,7 @@ import type { AiTier, TaskClass } from "./types";
 
 export type { AiTier } from "./types";
 
-export const TIERS: readonly AiTier[] = ["free", "paid", "local"];
+ const TIERS: readonly AiTier[] = ["free", "paid", "local"];
 export const DEFAULT_TIER_ORDER: readonly AiTier[] = ["free", "paid", "local"];
 
 /** Request header carrying the person's tier order ("free,paid,local"), built from the `tierOrder` preference. */
@@ -27,7 +27,7 @@ export const TIER_ORDER_HEADER = "x-ai-tier-order";
 
 export const TIER_LABEL: Record<AiTier, string> = { free: "Free tier", paid: "Paid", local: "Local" };
 
-export const isAiTier = (v: unknown): v is AiTier => v === "free" || v === "paid" || v === "local";
+
 
 /** Wire-provider ids whose catalog id differs (the router speaks "google"/"anthropic"; the catalog says "gemini"/"claude"). */
 const WIRE_TO_CATALOG: Record<string, string> = { google: "gemini", anthropic: "claude" };

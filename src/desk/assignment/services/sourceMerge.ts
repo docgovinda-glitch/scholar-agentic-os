@@ -11,7 +11,7 @@ import type { DiscoveredSource } from "../types";
 import { workKeys } from "../../../shared/retrieval/identity";
 
 /** True when the student acted on the source or it came from them or the brief. */
-export function isStudentOwnedSource(source: DiscoveredSource, approvedIds: ReadonlySet<string>): boolean {
+ function isStudentOwnedSource(source: DiscoveredSource, approvedIds: ReadonlySet<string>): boolean {
   return (
     approvedIds.has(source.id) ||
     Boolean(source.prescribedInBrief) ||

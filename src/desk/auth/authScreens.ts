@@ -17,7 +17,7 @@ import { DEFAULT_COUNTRY_ISO2, e164Problem, findCountry, preferredCountryIso2 } 
  * shows New/Confirm New Password, never the existing one) — see
  * AccountSettingsScreen's own header comment.
  */
-export const MIN_PASSWORD_LENGTH = 8;
+ const MIN_PASSWORD_LENGTH = 8;
 
 export function passwordProblem(password: string): string | null {
   if (password.length < MIN_PASSWORD_LENGTH) {

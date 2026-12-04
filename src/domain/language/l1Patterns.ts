@@ -112,7 +112,7 @@ const CATALOGUE: Record<L1Profile, L1PatternHint[]> = {
   ],
 };
 
-export function patternsFor(l1: L1Profile): L1PatternHint[] {
+ function patternsFor(l1: L1Profile): L1PatternHint[] {
   return CATALOGUE[l1];
 }
 

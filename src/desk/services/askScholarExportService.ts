@@ -170,7 +170,7 @@ function parseInlineTextRuns(text: string): TextRun[] {
  * Generates a real `.docx` Word document with Word headings, italics, preserved tables,
  * and hanging indents in the Reference List (Section 8).
  */
-export async function generateWordDocxBlob(
+ async function generateWordDocxBlob(
   msg: WebsiteAssistantMessage,
   styleId: string = "apa"
 ): Promise<Blob> {

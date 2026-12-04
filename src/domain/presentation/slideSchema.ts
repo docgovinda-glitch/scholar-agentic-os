@@ -221,7 +221,7 @@ export const slideItemSchema = z.object({
   icon: iconField,
 });
 
-export const slideStatSchema = z.object({
+ const slideStatSchema = z.object({
   value: z.preprocess((v) => (typeof v === 'number' ? String(v) : v), copy('statValue', 'The figure exactly as it appears in the material (e.g. "42%").')),
   label: copy('statLabel', 'What the figure measures.'),
   detail: optionalCopy('statDetail', 'Source or context.'),
@@ -233,7 +233,7 @@ export const slideStatSchema = z.object({
     .describe('Direction stated in the material, if any.'),
 });
 
-export const slideColumnSchema = z.object({
+ const slideColumnSchema = z.object({
   title: copy('columnTitle', 'Column heading.'),
   points: z.array(copy('columnPoint', 'One point.')).max(8).transform((p) => p.filter(Boolean).slice(0, 6)),
 });
@@ -343,8 +343,8 @@ const hexColor = z
     return h === '000000' ? '#171717' : `#${h}`;
   });
 
-export const CARD_RADII = ['0px', '8px', '16px', '24px'] as const;
-export const SHADOW_STYLES = ['none', 'soft', 'lifted'] as const;
+ const CARD_RADII = ['0px', '8px', '16px', '24px'] as const;
+ const SHADOW_STYLES = ['none', 'soft', 'lifted'] as const;
 export type ShadowStyle = (typeof SHADOW_STYLES)[number];
 
 /**

@@ -322,7 +322,7 @@ const BY_ID = new Map(DECK_THEMES.map((t) => [t.id, t]));
 
 const HEX_RE = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-export function normalizeHex(input: string | undefined | null): string | null {
+ function normalizeHex(input: string | undefined | null): string | null {
   if (!input) return null;
   const raw = input.trim();
   const bracket = raw.match(/#([0-9a-f]{6}|[0-9a-f]{3})\b/i);

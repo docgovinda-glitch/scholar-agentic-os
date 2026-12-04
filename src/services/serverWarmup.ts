@@ -48,13 +48,13 @@ export const HEALTH_PATH = "/api/health";
  * answers*, not to fail fast. It is fire-and-forget, so nothing in the UI
  * blocks on it.
  */
-export const COLD_START_BUDGET_MS = 90_000;
+ const COLD_START_BUDGET_MS = 90_000;
 
 /**
  * Budget for "is it up right now?" checks on an error path, where waiting out
  * a full cold start would just stall the error message.
  */
-export const QUICK_PROBE_MS = 6_000;
+ const QUICK_PROBE_MS = 6_000;
 
 let state: ServerState = "unknown";
 let inFlight: Promise<ServerState> | null = null;
