@@ -26,7 +26,6 @@ import type { KeyringEntry } from "./keyring.ts";
 import { AiEndpointBlockedError, createAiFetch } from "./aiEndpointGuard.ts";
 import { connectionName, serverOutputCaps } from "./breaker.ts";
 import { balanceHintKey } from "../../../src/platform/router/outputCaps.ts";
-import { rankByQuota } from "../../../src/platform/router/quotaEstimator.ts";
 import { quotaEstimator, quotaKey } from "./quotaStore.ts";
 
 const LIST_TTL_MS = 6 * 60 * 60_000;
@@ -285,17 +284,23 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
     const pool = roomy.length ? roomy : pausedRoomy.length ? pausedRoomy : curated;
     const rank = (t: ModelTier) => { const i = order.indexOf(t); return i === -1 ? order.length : i; };
     const recIds = rec.options.map((o) => o.id);
+    // Auto-Mode prefers the highest-token-giving model (largest reported context window,
+    // then output limit), not the newest. A model whose quota is known-exhausted is demoted
+    // to the back; unknown quota never reorders and never blocks.
+    const need = PREFLIGHT_OUTPUT_BY_TASK[task] ?? 8_192;
+    const low = (m: LiveModel) => {
+      const h = quotaEstimator.headroom(quotaKey({ group, provider: e.provider, model: m.id }), need);
+      return h.known && !h.ok ? 1 : 0;
+    };
     const ranked = [...pool].sort(
       (a, b) =>
+        low(a) - low(b) ||
         rank(a.tier) - rank(b.tier) ||
-        (recIds.includes(a.id) ? 0 : 1) - (recIds.includes(b.id) ? 0 : 1) ||
         (b.contextWindow ?? 0) - (a.contextWindow ?? 0) ||
-        (b.maxOutputTokens ?? 0) - (a.maxOutputTokens ?? 0)
+        (b.maxOutputTokens ?? 0) - (a.maxOutputTokens ?? 0) ||
+        (recIds.includes(a.id) ? 0 : 1) - (recIds.includes(b.id) ? 0 : 1)
     );
-    // Quota-aware Auto-Mode: within the task's ordering, a model with measured remaining
-    // quota leads; unknown quota keeps the order above (never blocks, never invented).
-    const quotaRanked = rankByQuota(ranked, (m) => quotaKey({ group, provider: e.provider, model: m.id }), PREFLIGHT_OUTPUT_BY_TASK[task] ?? 8_192, quotaEstimator);
-    const picked = quotaRanked.map((m) => m.id).slice(0, 1 + maxAlternates);
+    const picked = ranked.map((m) => m.id).slice(0, 1 + maxAlternates);
     if (picked.length) {
       return {
         entries: picked.map((id): KeyringEntry => {

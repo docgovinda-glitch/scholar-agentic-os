@@ -311,7 +311,10 @@ describe("Per-provider configuration", () => {
     fireEvent.change(key, { target: { value: "gsk_test_key" } });
     fireEvent.blur(key);
 
-    expect(screen.queryByRole("combobox")).toBeNull();
+    // No MODEL picker on key entry (the model is chosen automatically at connect);
+    // the free/paid tier choice is a separate, intentional control.
+    expect(screen.queryByRole("combobox", { name: /model/i })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: /tier/i })).toBeInTheDocument();
   });
 
 

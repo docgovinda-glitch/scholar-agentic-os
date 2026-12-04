@@ -31,3 +31,18 @@ describe("quota-aware Auto-Mode (expandEntry)", () => {
     expect(without.entries[0].model).toBe("acme-chat-5");
   });
 });
+
+describe("Auto-Mode prefers the highest-token-giving model, not the newest", () => {
+  it("auto picks the largest-context model even when another is newer", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+      data: [
+        { id: "new-small", created: 1_795_000_000, context_window: 8_000, max_completion_tokens: 4_096 },
+        { id: "old-big", created: 1_700_000_000, context_window: 200_000, max_completion_tokens: 32_768 },
+        { id: "mid", created: 1_750_000_000, context_window: 64_000 },
+      ],
+    }), { status: 200 }));
+    setLiveModelsFetch(fetchImpl as unknown as typeof fetch);
+    const r = await expandEntry(entry(), "drafting");
+    expect(r.entries[0].model).toBe("old-big");
+  });
+});
