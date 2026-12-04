@@ -5,7 +5,7 @@
  * Client-side only: uses the anon key, which is safe to expose in the
  * bundle by design — Row Level Security (supabase/schema.sql) is what
  * actually governs access, not secrecy of this key. The service_role key
- * (used by supabase/functions/* and scripts/migrate-users-to-supabase.mjs)
+ * (used by supabase/functions/* and scripts/migrate-users-to-supabase.ts)
  * must never appear here or anywhere client-side.
  */
 

@@ -11,7 +11,6 @@ on:
     paths:
       - 'src/platform/**'
       - 'src/config/providerCatalog.ts'
-      - 'src/config/modelCatalog.ts'
       - 'src/desk/ai/**'
       - 'src/desk/aiAccess/**'
       - 'src/desk/api/**'
@@ -56,7 +55,6 @@ jobs:
           src/desk/aiAccess
           server/src/ai
           server/routes/__tests__/aiRun.test.ts
-          server/routes/__tests__/aiAccess.models.test.ts
           src/__tests__/singleBrainGuardian.test.ts
       - name: Journal Writer routes use the shared AI chain
         run: >
