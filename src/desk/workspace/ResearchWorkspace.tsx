@@ -3,7 +3,6 @@ import { JOURNAL_STUDIO_MODES, type ResearchStage } from "./types";
 import ContextPanel from "./ContextPanel";
 import { ResearchProvider, useResearchWorkspace } from "./ResearchContext";
 import JournalHeaderActions from "./JournalHeaderActions";
-import Tray from "../regions/Tray";
 import { useUnsavedChangesGuard } from "../../hooks/useUnsavedChangesGuard";
 import AppleStudioHeader, { type AppleStudioPhaseId } from "../../components/ui/AppleStudioShell";
 import { studioEvidence } from "../../domain/journal/studioEvidence";
@@ -113,7 +112,6 @@ function ResearchWorkspaceInner({
   onOpenAiAccess?: () => void;
 }) {
   const {
-    projectId,
     project,
     currentStage,
     currentMode,
@@ -128,7 +126,6 @@ function ResearchWorkspaceInner({
   const [contextPanelOpen, setContextPanelOpen] = useState(() =>
     typeof window !== "undefined" ? window.innerWidth >= 1680 : false
   );
-  const [trayOpen, setTrayOpen] = useState(false);
   const [isZenMode, setIsZenMode] = useState(false);
   // The Writing Studio saves as the author types; the header shows that state while it is open.
   const [studioSaveStatus, setStudioSaveStatus] = useState<AutosaveState>("saved");
@@ -272,9 +269,6 @@ function ResearchWorkspaceInner({
               actualWords={actualWords}
               targetWords={targetWords}
               sourcesCount={totalVerifiedSourcesAndData}
-              activityOpen={trayOpen}
-              onToggleActivity={() => setTrayOpen((o) => !o)}
-              onOpenVault={onOpenVault}
             />
           }
         />
@@ -323,7 +317,6 @@ function ResearchWorkspaceInner({
         )}
       </div>
 
-      {trayOpen && <Tray projectId={projectId} onClose={() => setTrayOpen(false)} />}
 
 
     </div>

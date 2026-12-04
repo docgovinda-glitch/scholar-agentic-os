@@ -110,6 +110,8 @@ export default function UserAccountMenu({
 
   const otherAccounts = savedAccounts.filter((a) => a.email !== userEmail);
   const displayName = resolveDisplayName({ fullName, email: userEmail }) ?? (username ? `@${username}` : "Researcher");
+  // The sidebar footer shows the first name only — the full email is available in Account settings.
+  const firstName = displayName.split(/\s+/)[0] || displayName;
   const secondaryIdentifier = userEmail || (username ? `@${username}` : "Scholar Profile");
   const initial = (fullName ? fullName.charAt(0) : (userEmail ? userEmail.charAt(0) : "U")).toUpperCase();
 
@@ -151,6 +153,7 @@ export default function UserAccountMenu({
       {variant === "sidebar" ? (
         <button
           type="button"
+          data-testid="account-menu-trigger"
           onClick={() => setOpen(!open)}
           className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-neutral-50/70 dark:bg-white/[0.03] border border-neutral-200/70 dark:border-white/10 hover:bg-neutral-100/80 dark:hover:bg-white/5 text-[var(--theme-fg)] transition-colors cursor-pointer text-left group"
         >
@@ -159,16 +162,14 @@ export default function UserAccountMenu({
           </span>
           <div className="flex flex-col min-w-0 flex-1">
             <span className="text-xs font-semibold tracking-tight text-[var(--theme-fg)] truncate leading-tight">
-              {displayName}
-            </span>
-            <span className="text-xs text-[var(--theme-fg)]/60 leading-none mt-0.5 font-normal truncate">
-              {secondaryIdentifier}
+              {firstName}
             </span>
           </div>
         </button>
       ) : (
         <button
           type="button"
+          data-testid="account-menu-trigger"
           onClick={() => setOpen(!open)}
           className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--theme-bg)] border border-[var(--theme-fg)]/15 text-xs font-semibold tracking-tight text-[var(--theme-fg)] hover:bg-[var(--theme-fg)]/5 transition-all cursor-pointer shadow-2xs"
         >

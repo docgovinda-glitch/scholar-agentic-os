@@ -64,8 +64,6 @@ import {
   Lightbulb,
   Pencil,
   FileText,
-  Sun,
-  Moon,
   Paperclip,
   Loader2,
   Copy,
@@ -2273,21 +2271,24 @@ export default function ProjectListScreen({
             />
           )}
           <CitationStylePicker value={askCitationStyle} onChange={handleUpdateCitationStyle} direction="up" />
-          <AskScholarSettingsPopover
-            settings={askUserSettings}
-            filters={askFilters}
-            onFiltersChange={setAskFilters}
-            vaultGrounding={{
-              enabled: vaultGroundingOn,
-              itemCount: userVaultItems.length,
-              signedIn: Boolean(userEmail),
-              onToggle: handleToggleVaultGrounding,
-            }}
-            direction="up"
-            onUpdateSettings={handleAskSettingsUpdate}
-          />
         </>
       )}
+      settingsPopover={
+        isAiSidebarOpen ? undefined : (
+        <AskScholarSettingsPopover
+          settings={askUserSettings}
+          filters={askFilters}
+          onFiltersChange={setAskFilters}
+          vaultGrounding={{
+            enabled: vaultGroundingOn,
+            itemCount: userVaultItems.length,
+            signedIn: Boolean(userEmail),
+            onToggle: handleToggleVaultGrounding,
+          }}
+          direction="up"
+          onUpdateSettings={handleAskSettingsUpdate}
+        />)
+      }
     </AskPromptBox>
   );
 
@@ -2556,17 +2557,7 @@ export default function ProjectListScreen({
               </button>
             )}
 
-            {/* Phones: theme switch lives in the header (hidden while the drawer is open so two Moon/Sun icons aren't stacked visually) */}
-            {isPhone && !mobileMenuOpen && (
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
-                className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer border bg-white dark:bg-white/5 border-neutral-200/90 dark:border-white/10 text-neutral-600 dark:text-neutral-300 active:scale-95 transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
-              >
-                {theme === "dark" ? <Sun className="w-5 h-5 text-amber-400" aria-hidden="true" /> : <Moon className="w-5 h-5" aria-hidden="true" />}
-              </button>
-            )}
+            {/* Theme switch lives only in the sidebar (desktop and phone drawer) — not duplicated in the top bar. */}
 
             {userEmail && !isPhone && activeView === "projects" && !isAiSidebarOpen && (
               <AiModelSwitcher

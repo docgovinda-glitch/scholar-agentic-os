@@ -303,7 +303,8 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
     expect(onOpenAccountSettings).toHaveBeenCalled();
 
     // UserAccountMenu profile card in sidebar
-    expect(within(aside!).getByText("scholar@research.edu")).toBeInTheDocument();
+    expect(within(aside!).getByText("scholar")).toBeInTheDocument();
+    expect(within(aside!).queryByText("scholar@research.edu")).not.toBeInTheDocument();
   });
 
   it("supports desktop sidebar collapse and expansion toggle", async () => {

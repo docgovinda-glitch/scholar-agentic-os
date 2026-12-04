@@ -194,10 +194,14 @@ describe("Scholar Core Assignment Workspace", () => {
     expect(within(header).queryByRole("button", { name: /vault/i })).not.toBeInTheDocument();
     expect(within(header).queryByRole("button", { name: /ai access/i })).not.toBeInTheDocument();
 
-    // 3. No stage-count, tutor, Zen or Inspector pills in the header.
+    // 3. No stage-count, tutor or Zen pills in the header — but the right-sidebar
+    //    collapse control is present (far right) and opens the tutor drawer.
     expect(within(header).queryByRole("button", { name: /toggle ai tutor/i })).not.toBeInTheDocument();
-    expect(screen.queryByTestId("inspector-toggle")).not.toBeInTheDocument();
     expect(screen.queryByText("Socratic Tutor AI")).not.toBeInTheDocument();
+    const inspectorToggle = screen.getByTestId("inspector-toggle");
+    expect(inspectorToggle).toBeInTheDocument();
+    fireEvent.click(inspectorToggle);
+    expect(await screen.findByTestId("assignment-tutor-drawer")).toBeInTheDocument();
     expect(screen.queryByText("5 stages")).not.toBeInTheDocument();
     expect(screen.queryByText("Zen")).not.toBeInTheDocument();
     expect(screen.queryByText("Inspector")).not.toBeInTheDocument();
@@ -326,14 +330,16 @@ describe("Scholar Core Assignment Workspace", () => {
     );
   });
 
-  it("the tutor starts closed on a phone-width screen and has no header toggle", async () => {
+  it("the tutor starts closed on a phone-width screen and opens from the header collapse icon", async () => {
     const original = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
     try {
       render(<AssignmentWorkspace projectId="proj-123" initialStage="understand" onStageChange={vi.fn()} />);
       await screen.findByRole("navigation", { name: /Assignment Workflow Phases/i });
       expect(screen.queryByTestId("assignment-tutor-drawer")).not.toBeInTheDocument();
-      expect(screen.queryByTestId("inspector-toggle")).not.toBeInTheDocument();
+      const toggle = screen.getByTestId("inspector-toggle");
+      fireEvent.click(toggle);
+      expect(await screen.findByTestId("assignment-tutor-drawer")).toBeInTheDocument();
     } finally {
       window.matchMedia = original;
     }

@@ -125,11 +125,11 @@ describe("Forensic Remediation Batch 4 - UX, Ergonomics & Accessibility Suite", 
       </FeedbackProvider>
     );
 
-    // The tutor drawer is closed by default in every phase and has no header toggle
+    // The tutor drawer is closed by default; the header collapse icon opens it
     await screen.findByRole("navigation", { name: /Assignment Workflow Phases/i });
     expect(screen.queryByTestId("assignment-tutor-drawer")).not.toBeInTheDocument();
     expect(screen.queryByTestId("mobile-tutor-backdrop")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("inspector-toggle")).not.toBeInTheDocument();
+    expect(screen.getByTestId("inspector-toggle")).toBeInTheDocument();
   });
 
   // 3. useUnsavedChangesGuard registers beforeunload

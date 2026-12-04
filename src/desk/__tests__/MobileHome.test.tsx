@@ -149,9 +149,9 @@ describe("phone home: Ask Scholar first", () => {
       expect(within(drawer).queryByText("⌘K")).toBeNull();
     });
 
-    it("keeps the header uncluttered: theme switch, no duplicate Ask button", () => {
+    it("keeps the header uncluttered: no theme switch in the top bar (it lives in the sidebar), no duplicate Ask button", () => {
       renderHome();
-      expect(screen.getByRole("button", { name: /Switch to (light|dark) mode/ })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Switch to (light|dark) mode/ })).toBeNull();
       expect(screen.queryByRole("button", { name: /Ask Scholar panel/i })).toBeNull();
     });
 
@@ -294,12 +294,12 @@ describe("phone Projects tab", () => {
     expect(within(promptBar).getByRole("textbox", { name: /Research instructions/i })).toBeInTheDocument();
   });
 
-  it("offers the Home | Chat | New switcher in the header on /projects and hides the background theme button while the drawer is open", async () => {
+  it("keeps the theme switch out of the top bar on /projects (it lives in the sidebar drawer)", async () => {
     at("/projects");
     expect(await screen.findByRole("region", { name: "Ask Scholar" })).toBeInTheDocument();
 
-    expect(screen.getByRole("button", { name: /Switch to (light|dark) mode/ })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
     expect(screen.queryByRole("button", { name: /Switch to (light|dark) mode/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(screen.getByRole("button", { name: "Toggle theme" })).toBeInTheDocument();
   });
 });

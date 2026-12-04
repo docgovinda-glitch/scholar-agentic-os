@@ -63,7 +63,7 @@ describe("Journal workspace frame", () => {
     expect(screen.queryByText(/Context Window|32k \/ 1M/)).not.toBeInTheDocument();
   });
 
-  it("the assistant follows the view on screen, and Activity opens the project log", async () => {
+  it("the assistant follows the view on screen", async () => {
     render(<ResearchWorkspace projectId="proj-shell" initialStage="definition" onStageChange={() => {}} />);
     const header = await screen.findByTestId("apple-studio-header");
     // The assistant panel starts closed below 1680 px; open it from Inspector.
@@ -72,8 +72,6 @@ describe("Journal workspace frame", () => {
     expect(await screen.findByText("Architect")).toBeInTheDocument();
     fireEvent.click(within(header).getByRole("tab", { name: "Review" }));
     expect(await screen.findByText("Reviewer Panel")).toBeInTheDocument();
-    fireEvent.click(within(header).getByRole("button", { name: "Activity" }));
-    expect(within(header).getByRole("button", { name: "Activity" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("each view's tab goes to that view's stage, Delivery included", async () => {

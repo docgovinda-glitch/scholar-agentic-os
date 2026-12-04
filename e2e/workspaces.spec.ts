@@ -45,7 +45,7 @@ test.use({ storageState: AUTH_FILES.A });
 for (const ws of WORKSPACES) {
   test(`${ws.name} (${ws.outputTypeId}) opens, keeps saved answers, shows no demo data, stays private`, async ({ page, browser }) => {
     await page.goto("/projects");
-    await expect(page.getByText(A.email!).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /^New Project$/i })).toBeVisible();
 
     const created = await api(page, "POST", "/api/projects", { outputTypeId: ws.outputTypeId });
     expect(created.status).toBe(201);

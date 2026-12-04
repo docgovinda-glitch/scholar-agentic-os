@@ -23,7 +23,7 @@ async function signIn(page: Page, who: { email?: string; password?: string }) {
       break;
     }
   }
-  await expect(page.getByText(who.email!).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^New Project$/i })).toBeVisible();
 }
 
 for (const key of ["A", "B"] as const) {
