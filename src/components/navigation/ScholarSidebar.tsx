@@ -284,7 +284,7 @@ export default function ScholarSidebar({
                     : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white font-medium"
                 }`}
               >
-                Chats
+                Ask
               </button>
               <button
                 type="button"
@@ -311,11 +311,11 @@ export default function ScholarSidebar({
                 if (onNewChat) onNewChat();
                 else onOpenAskScholar();
               }}
-              aria-label="New Chat"
+              aria-label="New Ask"
               className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] font-medium text-neutral-800 dark:text-neutral-200 hover:bg-neutral-900/5 dark:hover:bg-white/5 transition-colors cursor-pointer text-left"
             >
               <SquarePen className="w-4 h-4 text-neutral-500 flex-shrink-0" aria-hidden="true" />
-              <span>New Chat</span>
+              <span>New Ask</span>
             </button>
           ) : (
             <button
