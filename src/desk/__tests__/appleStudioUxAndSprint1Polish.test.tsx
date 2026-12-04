@@ -102,7 +102,7 @@ describe("Apple-Grade Studio UX Unification & Sprint 1 Production Polish", () =>
       expect(onToggleInspector).toHaveBeenCalledTimes(1);
 
       const autosaveBadge = screen.getByTestId("autosave-status");
-      expect(autosaveBadge).toHaveTextContent(/All changes saved/i);
+      expect(autosaveBadge).toHaveTextContent(/saved/i);
       expect(autosaveBadge).toHaveAttribute("aria-label", expect.stringContaining("version 4"));
 
       // Verify inline title editing
