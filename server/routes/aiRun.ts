@@ -137,14 +137,32 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
     let keyring: KeyringEntry[];
     try { keyring = await requestKeyring(req); } catch (e) { res.status(400).json({ error: (e as Error).message }); return; }
     const speeds = measuredSpeeds();
+
+    // ?provider=<group>&all=1: the connection's full verified list (the default view is curated).
+    const requestedAll = typeof req.query.provider === "string" && req.query.all === "1" ? req.query.provider : undefined;
+    if (requestedAll) {
+      const k = keyring.find((e) => (e.via ?? e.provider) === requestedAll);
+      if (!k) { res.status(400).json({ error: `No connection for ${requestedAll}.` }); return; }
+      const list = await liveModelsFor(k);
+      if (!list.ok) { res.status(400).json({ error: list.error, unsupported: list.unsupported }); return; }
+      res.json({ provider: requestedAll, models: assignBadges(curateModels(requestedAll, list.models, { maxPerProvider: 300, previewMaxAgeDays: 365 }), speeds) });
+      return;
+    }
+
     const results = await Promise.all(
       keyring.filter((k, i) => !LOCAL.has(k.provider) && keyring.findIndex((o) => (o.via ?? o.provider) === (k.via ?? k.provider) && o.baseUrl === k.baseUrl) === i).map(async (k) => {
         const group = k.via ?? k.provider;
         const list = await liveModelsFor(k);
-        if (!list.ok) return { provider: group, models: [], error: list.error, unsupported: list.unsupported };
-        const models = assignBadges(curateModels(group, list.models), speeds);
-        const rec = recommendModels(group, list.models);
-        const payload = { models, recommended: rec.recommended, options: rec.options, totalListed: rec.totalListed };
+        if (!list.ok) return { provider: group, models: [], free: [], paid: [], error: list.error, unsupported: list.unsupported };
+        // Free tier first, but a paid key's paid models are listed too: what a key can
+        // spend on is a choice, not something the app hides.
+        const freeSet = new Set(list.free);
+        const freeModels = list.models.filter((m) => freeSet.has(m.id));
+        const paidModels = list.models.filter((m) => !freeSet.has(m.id));
+        const rec = recommendModels(group, freeModels.length ? freeModels : list.models);
+        const free = assignBadges(curateModels(group, freeModels, { maxPerProvider: 12 }), speeds);
+        const paid = assignBadges(curateModels(group, paidModels, { maxPerProvider: 12 }), speeds);
+        const payload = { free, paid, models: [...free, ...paid], recommended: rec.recommended, options: rec.options, totalListed: rec.totalListed };
         return { provider: group, ...payload };
       })
     );
@@ -191,7 +209,12 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
     if (!screened.kept.length) { res.status(400).json({ ok: false, error: screened.blocked.map((b) => b.reason).join("; ") || "This endpoint can't be used." }); return; }
 
     const list = await liveModelsFor(entry, true);
-    const rec = list.ok ? recommendModels(entry.via ?? entry.provider, list.models) : null;
+    const freeSet = new Set(list.ok ? list.free : []);
+    const freeModels = list.ok ? list.models.filter((m) => freeSet.has(m.id)) : [];
+    // Connect-time checks recommend and try the free tier first, so a first
+    // connection never spends paid credit without the person asking for it —
+    // a pinned paid model is still tested first when the provider lists it.
+    const rec = list.ok ? recommendModels(entry.via ?? entry.provider, freeModels.length ? freeModels : list.models) : null;
     const asked = entry.model !== "auto" ? entry.model : undefined;
     const askedListed = Boolean(asked && list.ok && list.models.some((m) => m.id === asked));
     // Order to try: what the user asked for (if listed or if the provider cannot say), then the live options.
@@ -204,7 +227,7 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
     // picks, a few more listed text models are tried, fast tier first: a new user's
     // first connection should land on a model that answers, not stop at the first 429.
     const extra = list.ok
-      ? curateModels(entry.via ?? entry.provider, list.models, { maxPerProvider: 12, previewMaxAgeDays: 365 })
+      ? curateModels(entry.via ?? entry.provider, freeModels.length ? freeModels : list.models, { maxPerProvider: 12, previewMaxAgeDays: 365 })
           .sort((a, b) => (a.tier === "fast" ? 0 : 1) - (b.tier === "fast" ? 0 : 1))
           .map((m) => m.id)
           .filter((id) => !first.includes(id))
@@ -245,7 +268,7 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
           options: rec?.options ?? [],
           totalListed: rec?.totalListed ?? 0,
           note: asked && !order.includes(asked)
-            ? (list.ok && list.paid.includes(asked) ? `${asked} is not on the free tier, so ${model} is used instead.` : `${asked} is not listed by the provider any more.`)
+            ? `${asked} is not listed by the provider any more.`
             : model !== (asked ?? model)
               ? `${asked} did not answer, so ${model} was tested instead.`
               : limitedModels.length

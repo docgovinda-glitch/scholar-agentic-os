@@ -17,7 +17,14 @@ export type WorkspaceId = "ask-scholar" | "coursework" | "journal" | "presentati
 
 export interface ProviderModels {
   provider: string;
+  /** Combined curated list (free section first, then paid) — kept for callers that do not split. */
   models: CuratedModel[];
+  /** The key's free-tier models. */
+  free?: CuratedModel[];
+  /** Models the key can spend paid credit on. */
+  paid?: CuratedModel[];
+  /** Text models the provider listed, before curation. */
+  totalListed?: number;
   error?: string;
 }
 
@@ -78,6 +85,14 @@ export async function selectModel(catalogProviderId: string, model: string): Pro
   void _old;
   const result = await saveUserAiSettings({ provider: id, preferences: model ? { ...rest, [`${id}Model`]: model } : rest });
   return result.success ? { ok: true } : { ok: false, error: result.error };
+}
+
+/** A connection's full verified model list, for the switcher's "Show all" (beyond the curated picks). */
+export async function fetchAllModelsFor(provider: string): Promise<CuratedModel[]> {
+  const res = await authedFetch(`/api/ai/models?provider=${encodeURIComponent(provider)}&all=1`);
+  const body = await json<{ models: CuratedModel[]; error?: string }>(res);
+  if (body.error) throw new Error(body.error);
+  return body.models;
 }
 
 /** Models a provider offers for a key the user is about to connect (nothing is saved). */

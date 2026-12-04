@@ -200,6 +200,18 @@ describe("POST /api/ai/run with live models", () => {
     expect(second.body).toContain("answer from acme-flash-5");
   });
 
+  it("a paid model the person pinned is used, not replaced by a free-tier pick", async () => {
+    const paidList = liveList(["acme-pro-5", "acme-flash-5"], { prompt: "0.000002", completion: "0.000008" });
+    setLiveModelsFetch(paidList);
+    const seen: string[] = [];
+    const adapter: ProviderAdapter = { async *stream(c) { seen.push(c.model); yield { type: "text", text: `answer from ${c.model}` }; } };
+    const res = await request(appWith(adapter)).post("/api/ai/run")
+      .set("x-ai-keyring", keyring([{ provider: "openai", model: "acme-pro-5", apiKey: SECRET }]))
+      .send(body).buffer(true).parse(sse);
+    expect(res.body).toContain("answer from acme-pro-5");
+    expect(seen[0]).toBe("acme-pro-5");
+  });
+
   it("a credit-exhausted connection moves to the next provider without trying its other models", async () => {
     setLiveModelsFetch(liveList(["acme-chat-5", "acme-flash-5"], { prompt: "0", completion: "0" }));
     const seen: string[] = [];
@@ -291,13 +303,20 @@ describe("POST /api/ai/verify", () => {
     expect(res.body.note).toMatch(/limit is reached/);
   });
 
-  it("never offers or tests a paid model of a free-tier provider", async () => {
+  it("a paid model the person names is tested as asked, but the offers stay free-tier", async () => {
     const geminiList = { models: ["acme-pro-5", "acme-flash-5"].map((id) => ({ name: `models/${id}`, supportedGenerationMethods: ["generateContent"] })) };
     setLiveModelsFetch((async () => new Response(JSON.stringify(geminiList), { status: 200 })) as unknown as typeof fetch);
     const res = await verify(appWith(picky()), { providerId: "gemini", model: "acme-pro-5" });
+    expect(res.body).toMatchObject({ ok: true, tested: { model: "acme-pro-5" } });
+    expect(res.body.options.map((o: { id: string }) => o.id)).toEqual(["acme-flash-5"]);
+  });
+
+  it("with no model named, the free tier is what connects and what is offered", async () => {
+    const geminiList = { models: ["acme-pro-5", "acme-flash-5"].map((id) => ({ name: `models/${id}`, supportedGenerationMethods: ["generateContent"] })) };
+    setLiveModelsFetch((async () => new Response(JSON.stringify(geminiList), { status: 200 })) as unknown as typeof fetch);
+    const res = await verify(appWith(picky()), { providerId: "gemini" });
     expect(res.body).toMatchObject({ ok: true, tested: { model: "acme-flash-5" } });
     expect(res.body.options.map((o: { id: string }) => o.id)).toEqual(["acme-flash-5"]);
-    expect(res.body.note).toMatch(/not on the free tier/);
   });
 
   it("a provider that publishes no model list asks for a model, and tests the one given", async () => {
