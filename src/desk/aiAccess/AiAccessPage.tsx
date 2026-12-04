@@ -1033,9 +1033,14 @@ function ProvidersSection({
 /* ── 3. Premium (coming soon) ────────────────────────────────────────────── */
 
 function SubscriptionSection() {
+  const roadmap: Array<{ item: string; status: "Planned" | "Exploring" }> = [
+    { item: "Managed cloud tier with a usage dashboard", status: "Planned" },
+    { item: "Priority queue during peak hours", status: "Planned" },
+    { item: "Team workspaces with shared keys", status: "Exploring" },
+  ];
   return (
     <div className="space-y-4 text-left">
-      <SectionHeading title="Premium" blurb="A platform-managed AI service is planned." />
+      <SectionHeading title="Premium" blurb="A platform-managed AI service is on the roadmap." />
       <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5">
         <span className="inline-flex items-center rounded-full border border-[color:var(--border-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-secondary)]">
           Coming soon
@@ -1043,6 +1048,19 @@ function SubscriptionSection() {
         <p className="mt-3 text-sm text-[color:var(--text-secondary)]">
           Premium is not available yet. Everything in Scholar Core works today with your own AI: connect a local model or your own API key in Providers.
         </p>
+        <ul className="mt-4 space-y-2.5">
+          {roadmap.map((r) => (
+            <li key={r.item} className="flex items-center justify-between gap-3 text-sm">
+              <span className="flex items-center gap-2.5 text-[color:var(--text-primary)]">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full border border-[color:var(--text-muted)]" />
+                {r.item}
+              </span>
+              <span className="shrink-0 rounded-full bg-[color:var(--surface-inset)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[color:var(--text-secondary)]">
+                {r.status}
+              </span>
+            </li>
+          ))}
+        </ul>
       </section>
     </div>
   );
