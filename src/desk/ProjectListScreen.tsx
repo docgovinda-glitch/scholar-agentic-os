@@ -70,6 +70,8 @@ import {
   Loader2,
   Copy,
   PanelLeftOpen,
+  Search,
+  FolderOpen,
 } from "lucide-react";
 import LiteratureDiscoveryWorkspace from "./discovery/LiteratureDiscoveryWorkspace";
 import LiveResearchTrajectoryVisualizer from "./components/LiveResearchTrajectoryVisualizer";
@@ -2500,6 +2502,50 @@ export default function ProjectListScreen({
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
               </svg>
+            </button>
+
+            {/* Phones: Ask / Projects switcher with icon + label (the address carries the tab). */}
+            {isPhone && (
+              <div role="tablist" aria-label="Home sections" className="flex rounded-full bg-neutral-900/5 dark:bg-white/5 p-0.5 border border-neutral-200 dark:border-white/10">
+                {([
+                  ["ask", "Ask", Lightbulb, "/projects?tab=ask"],
+                  ["projects", "Projects", FolderOpen, "/projects"],
+                ] as const).map(([id, label, Icon, path]) => {
+                  const active = id === "ask"
+                    ? location.pathname === "/projects" && new URLSearchParams(location.search).get("tab") === "ask"
+                    : location.pathname === "/projects" && new URLSearchParams(location.search).get("tab") !== "ask";
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => navigate(path)}
+                      className={`flex items-center gap-1.5 min-h-9 min-w-11 px-2.5 rounded-full text-xs font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? "bg-neutral-900 text-white dark:bg-white dark:text-neutral-900 shadow-xs"
+                          : "text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Persistent search: opens the command palette (same as ⌘K / Ctrl+K). */}
+            <button
+              type="button"
+              onClick={() => setIsCommandPaletteOpen(true)}
+              className="flex items-center gap-2 min-h-9 px-2.5 sm:px-3 rounded-full border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 text-xs font-medium cursor-pointer transition-colors"
+              aria-label="Search (Command K)"
+              data-testid="topbar-search"
+            >
+              <Search className="w-4 h-4" aria-hidden="true" />
+              <span className="hidden md:inline">Search</span>
+              <kbd className="hidden md:inline px-1.5 py-0.5 rounded bg-neutral-900/5 dark:bg-white/10 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">⌘K</kbd>
             </button>
 
             {/* Reopens a collapsed sidebar. While it is open, its own « button is the one control. */}
