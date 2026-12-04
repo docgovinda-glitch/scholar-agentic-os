@@ -1,5 +1,5 @@
 import { Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { isUndersizedForProse } from "../../platform/router/taskAffinity";
 import { routeDecision } from "./aiAccessApi";
 import { getCloudProvider } from "../../config/providerCatalog";
@@ -14,6 +14,7 @@ import {
 import ProviderDetail, { Chip } from "./ProviderDetail";
 import { ConfidentialExclusions } from "./AiAccessGuides";
 import { CONFIDENTIAL_PREF, privateTierPref, ROUTING_PREF } from "../../platform/router/privacyPolicy";
+import { NEVER_SPEND_PREF, OFFLINE_SCAFFOLD_PREF } from "../../platform/router/recoveryPrefs";
 import { DEFAULT_TIER_ORDER, keyTierFor, parseTierOrder, TIER_LABEL } from "../../platform/router/tierCascade";
 import { keyIdsFor } from "../../config/keySlots";
 import { readProviderKey } from "../../services/userAiSettings";
@@ -1126,6 +1127,7 @@ function PreferencesSection({
       </section>
 
       <TierCascadeCard access={access} connected={connected} />
+      <RecoveryPrefsCard access={access} />
 
       {/* 2. Active Models Section */}
       <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
@@ -1257,6 +1259,54 @@ function PreferencesSection({
         )}
       </section>
     </div>
+  );
+}
+
+/* ── 1c. Recovery preferences (offline scaffold opt-in, paid hard stop) ── */
+
+function RecoveryPrefsCard({ access }: { access: ReturnType<typeof useAiAccess> }) {
+  const prefs = access.settings.preferences;
+  const toggle = (key: string) => (e: ChangeEvent<HTMLInputElement>) => void access.setPreference(key, e.target.checked ? "true" : "false");
+  return (
+    <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
+      <div>
+        <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Recovery</h3>
+        <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+          What Scholar does when every AI connection fails or a tier runs out.
+        </p>
+      </div>
+
+      <label className="flex items-start gap-2 text-sm text-[color:var(--text-secondary)] cursor-pointer">
+        <input
+          type="checkbox"
+          checked={prefs[OFFLINE_SCAFFOLD_PREF] === "true"}
+          onChange={toggle(OFFLINE_SCAFFOLD_PREF)}
+          className="mt-0.5 rounded border-[color:var(--border-control)]"
+        />
+        <span>
+          <span className="font-medium text-[color:var(--text-primary)]">Offline scaffold on total failure</span> — When no AI can answer a first
+          section draft, offer a clearly labelled outline built only from your own notes and sources.
+          <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
+            Off by default: a scaffold is never a surprise stand-in for AI-written prose, and it is never saved as your section.
+          </span>
+        </span>
+      </label>
+
+      <label className="flex items-start gap-2 text-sm text-[color:var(--text-secondary)] cursor-pointer">
+        <input
+          type="checkbox"
+          checked={prefs[NEVER_SPEND_PREF] === "true"}
+          onChange={toggle(NEVER_SPEND_PREF)}
+          className="mt-0.5 rounded border-[color:var(--border-control)]"
+        />
+        <span>
+          <span className="font-medium text-[color:var(--text-primary)]">Never spend without asking</span> — Stop instead of failing over to a paid key.
+          <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
+            With this on, a paid-tier key is never used automatically; you get the recovery panel instead of a charge.
+          </span>
+        </span>
+      </label>
+    </section>
   );
 }
 

@@ -9,6 +9,7 @@ import { assembleKeyring, type KeyringEntry } from "../../platform/router/keyrin
 import { manualRouting } from "../../platform/router/privacyPolicy";
 import { ROUTING_HEADER, ROUTING_MANUAL } from "../../platform/router/taskAffinity";
 import { tierOrderFromPrefs, tierOrderHeader, TIER_ORDER_HEADER } from "../../platform/router/tierCascade";
+import { recoveryHeaders } from "../../platform/router/recoveryPrefs";
 
 export type { KeyringEntry } from "../../platform/router/keyringAssemble";
 
@@ -40,6 +41,7 @@ export const routingHeaders = (preferences: Record<string, string> | undefined):
   return {
     ...(manualRouting(preferences) ? { [ROUTING_HEADER]: ROUTING_MANUAL } : {}),
     ...(tierOrder ? { [TIER_ORDER_HEADER]: tierOrderHeader(tierOrder) } : {}),
+    ...recoveryHeaders(preferences),
   };
 };
 

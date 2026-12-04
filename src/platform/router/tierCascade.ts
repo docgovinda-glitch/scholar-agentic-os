@@ -91,11 +91,13 @@ export function tierOf(c: Tierable): AiTier {
 export function orderTiers<T extends { lane: "byok" | "local"; provider: string; group?: string; tier?: AiTier; model?: string; runsIn?: "server" | "browser" }>(
   candidates: T[],
   task: TaskClass,
-  opts: { strict?: boolean; tierOrder?: AiTier[] } = {},
+  opts: { strict?: boolean; tierOrder?: AiTier[]; /** False when the person set "never spend without asking": the paid tier is a hard stop, not a failover target. Default true. */ allowPaid?: boolean } = {},
 ): T[] {
   const order = opts.tierOrder ?? DEFAULT_TIER_ORDER;
+  const allowPaid = opts.allowPaid ?? true;
   const out: T[] = [];
   for (const tier of order) {
+    if (tier === "paid" && !allowPaid) continue;
     const group = candidates.filter((c) => tierOf(c) === tier);
     if (!group.length) continue;
     out.push(...orderChain(group, task, { strict: opts.strict }));
