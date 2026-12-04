@@ -12,6 +12,7 @@ import { getProjectDisplayName } from "../projectNaming";
  */
 
 import { useState, useEffect, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import type { VaultItem } from "../../services/vaultContents";
 import {
   listVaultItems,
@@ -139,6 +140,15 @@ export default function SourceLibraryScreen({
   useEffect(() => {
     loadLibrary();
   }, [userId]);
+
+  // Deep link: /vault?source=<id> opens that source's detail modal (used by global search results).
+  const [searchParams] = useSearchParams();
+  useEffect(() => {
+    const sourceId = searchParams.get("source");
+    if (!sourceId || items.length === 0) return;
+    const found = items.find((i) => i.id === sourceId);
+    if (found) setSelectedDetailSource(vaultItemToSource(found));
+  }, [items, searchParams]);
 
   // Background integrity check (retractions)
   useEffect(() => {

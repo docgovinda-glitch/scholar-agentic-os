@@ -46,6 +46,7 @@ export default function LiteratureDiscoveryWorkspace({
   );
 
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeClusterFilter, setActiveClusterFilter] = useState<string>("all");
   const [minCitations, setMinCitations] = useState<number>(0);
@@ -222,15 +223,18 @@ export default function LiteratureDiscoveryWorkspace({
           <div className="relative group">
             <button
               type="button"
+              aria-expanded={exportOpen}
+              aria-haspopup="menu"
+              onClick={() => setExportOpen((v) => !v)}
               className="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-neutral-200 dark:border-white/10 hover:bg-neutral-100 dark:hover:bg-white/5 flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-neutral-500" />
               <span>Export Graph</span>
             </button>
-            <div className="absolute right-0 top-full mt-1 w-44 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-white/10 shadow-lg py-1 z-30 hidden group-hover:block">
+            <div className={`absolute right-0 top-full mt-1 w-44 rounded-xl bg-white dark:bg-neutral-800 border border-neutral-200 dark:border-white/10 shadow-lg py-1 z-30 ${exportOpen ? "block" : "hidden"} group-hover:block group-focus-within:block`}>
               <button
                 type="button"
-                onClick={() => handleExport("bibtex")}
+                onClick={() => { handleExport("bibtex"); setExportOpen(false); }}
                 className="w-full text-left px-3 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-white/5 flex items-center gap-2"
               >
                 <BookOpen className="w-3.5 h-3.5 text-sky-500" />
@@ -238,7 +242,7 @@ export default function LiteratureDiscoveryWorkspace({
               </button>
               <button
                 type="button"
-                onClick={() => handleExport("json")}
+                onClick={() => { handleExport("json"); setExportOpen(false); }}
                 className="w-full text-left px-3 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-white/5 flex items-center gap-2"
               >
                 <Layers className="w-3.5 h-3.5 text-indigo-500" />
@@ -246,7 +250,7 @@ export default function LiteratureDiscoveryWorkspace({
               </button>
               <button
                 type="button"
-                onClick={() => handleExport("graphml")}
+                onClick={() => { handleExport("graphml"); setExportOpen(false); }}
                 className="w-full text-left px-3 py-1.5 text-xs hover:bg-neutral-100 dark:hover:bg-white/5 flex items-center gap-2"
               >
                 <Network className="w-3.5 h-3.5 text-emerald-500" />

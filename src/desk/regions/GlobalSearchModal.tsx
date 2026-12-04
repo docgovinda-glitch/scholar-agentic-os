@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { authedJsonFetch } from "../api";
 import { currentUserId } from "../../services/userVault";
 import { listVaultItems, searchVaultItems, isVaultUnlocked } from "../../services/vaultContents";
@@ -7,13 +8,20 @@ interface SearchResult {
   id: string;
   title: string;
   type: "project" | "vault" | "claim";
+  projectId?: string;
 }
 
 export default function GlobalSearchModal({ onClose }: { onClose: () => void }) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ projects: SearchResult[], vaultSources: SearchResult[], claims: SearchResult[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const openResult = (path: string) => {
+    onClose();
+    navigate(path);
+  };
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -108,13 +116,15 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
                   <h3 className="px-3 py-1 text-xs font-semibold text-[color:var(--text-muted)] uppercase tracking-wider">Projects</h3>
                   <div className="mt-1">
                     {results.projects.map((p) => (
-                      <a 
+                      <button
                         key={p.id}
-                        href={`/projects/${encodeURIComponent(p.id)}`}
-                        className="block px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)]"
+                        type="button"
+                        onClick={() => openResult(`/projects/${encodeURIComponent(p.id)}`)}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] focus:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] cursor-pointer"
                       >
-                        {p.title}
-                      </a>
+                        <span>{p.title}</span>
+                        <span aria-hidden="true" className="text-[color:var(--text-muted)]">→</span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -125,16 +135,15 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
                   <h3 className="px-3 py-1 text-xs font-semibold text-[color:var(--text-muted)] uppercase tracking-wider">Vault Sources</h3>
                   <div className="mt-1">
                     {results.vaultSources.map((v) => (
-                      <div 
+                      <button
                         key={v.id}
-                        className="block px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] cursor-pointer"
-                        onClick={() => {
-                          // In the future this could open the vault viewer
-                          onClose();
-                        }}
+                        type="button"
+                        onClick={() => openResult(`/vault?source=${encodeURIComponent(v.id)}`)}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] focus:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] cursor-pointer"
                       >
-                        {v.title}
-                      </div>
+                        <span>{v.title}</span>
+                        <span aria-hidden="true" className="text-[color:var(--text-muted)]">→</span>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -145,12 +154,16 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
                   <h3 className="px-3 py-1 text-xs font-semibold text-[color:var(--text-muted)] uppercase tracking-wider">Claims</h3>
                   <div className="mt-1">
                     {results.claims.map((c) => (
-                      <div 
+                      <button
                         key={c.id}
-                        className="block px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)]"
+                        type="button"
+                        onClick={() => c.projectId && openResult(`/projects/${encodeURIComponent(c.projectId)}`)}
+                        disabled={!c.projectId}
+                        className="w-full flex items-center justify-between px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] focus:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] cursor-pointer disabled:cursor-default"
                       >
-                        {c.title}
-                      </div>
+                        <span>{c.title}</span>
+                        {c.projectId && <span aria-hidden="true" className="text-[color:var(--text-muted)]">→</span>}
+                      </button>
                     ))}
                   </div>
                 </div>

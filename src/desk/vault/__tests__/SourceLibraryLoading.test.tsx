@@ -4,6 +4,7 @@
 // (not as a fixed full-screen overlay over the sidebar).
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import "@testing-library/jest-dom/vitest";
 
 const listVaultItems = vi.fn();
@@ -41,7 +42,7 @@ afterEach(() => {
 describe("Source Library loading", () => {
   it("turns a stalled load into an error with Retry, then recovers", async () => {
     listVaultItems.mockReturnValueOnce(new Promise(() => {}));
-    render(<SourceLibraryScreen {...props} />);
+    render(<MemoryRouter><SourceLibraryScreen {...props} /></MemoryRouter>);
     expect(screen.getByText(/Loading your sources…/)).toBeInTheDocument();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(15_100);
@@ -59,7 +60,7 @@ describe("Source Library loading", () => {
 
   it("shows the empty state when the vault resolves empty", async () => {
     listVaultItems.mockResolvedValue([]);
-    render(<SourceLibraryScreen {...props} />);
+    render(<MemoryRouter><SourceLibraryScreen {...props} /></MemoryRouter>);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(50);
     });
@@ -68,7 +69,7 @@ describe("Source Library loading", () => {
 
   it("is not a fixed full-screen overlay", async () => {
     listVaultItems.mockResolvedValue([]);
-    const { container } = render(<SourceLibraryScreen {...props} />);
+    const { container } = render(<MemoryRouter><SourceLibraryScreen {...props} /></MemoryRouter>);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(50);
     });

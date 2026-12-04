@@ -33,7 +33,7 @@ export function registerSearchRoutes(app: express.Application) {
       return title.toLowerCase().includes(query) || area.toLowerCase().includes(query);
     });
 
-    let matchingClaims: Array<{ id: string; title: string; type: string }> = [];
+    let matchingClaims: Array<{ id: string; projectId: string; title: string; type: string }> = [];
     if (query.trim().length > 0 && projects.length > 0) {
       const config = getSupabaseRestConfig();
       if (config) {
@@ -50,6 +50,7 @@ export function registerSearchRoutes(app: express.Application) {
           .filter(r => userProjectIdSet.has(r.project_id))
           .map(r => ({
             id: r.claim_id,
+            projectId: r.project_id,
             title: r.text.length > 80 ? r.text.substring(0, 80) + "..." : r.text,
             type: "claim"
           }));
