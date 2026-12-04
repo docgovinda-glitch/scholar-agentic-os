@@ -22,6 +22,8 @@ Tables, storage and state shapes. The authority is the SQL in `supabase/` (`sche
 | `user_ai_settings` | `user_id`, `provider`, `preferences`, `updated_at` (default provider and chosen models; no secrets; written by the browser, read by the server so any device uses the person's choices; migration `20261109120000_user_ai_settings.sql`) | Yes |
 | `security_credential_reset_notices` | `user_id`, `had_api_credentials`, `had_cloud_integrations`, `created_at`, `dismissed_at` | Yes |
 | `admin_users` | `user_id`, `granted_by`, `granted_at`, `note`, `scopes` | Yes |
+| `ai_usage` | `id`, `user_id`, `request_id`, `ts`, `provider`, `via`, `key_alias`, `key_slot`, `tier`, `model`, `task`, `lane`, `outcome`, `http_status`, `input_tokens`, `output_tokens`, `ttft_ms`, `duration_ms`, `fallback_from`, `est_cost_usd` (server-owned ledger written from router events; RLS on with zero client policies — service role only, read via `GET /api/ai/usage`; 90-day raw window rolled up by `rollup_old_ai_usage`; migration `20261204120000_ai_usage_ledger.sql`) | Yes |
+| `ai_usage_monthly` | `user_id`, `month`, `requests`, `input_tokens`, `output_tokens`, `est_cost_usd` (indefinite monthly aggregates from the rollup; same server-only RLS) | Yes |
 
 ### 2.2 Projects
 

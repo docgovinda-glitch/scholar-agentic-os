@@ -30,6 +30,7 @@ import { LoadingProvider } from "./context/LoadingContext";
 // Lazy loaded heavy screens
 const AccountSettingsScreen = lazy(() => import("./account/AccountSettingsScreen"));
 const AiAccessPage = lazy(() => import("./aiAccess/AiAccessPage"));
+const AiUsagePage = lazy(() => import("./aiAccess/AiUsagePage").then((m) => ({ default: m.AiUsagePage })));
 const DeskShell = lazy(() => import("./DeskShell"));
 const ResearchWorkspace = lazy(() => import("./workspace/ResearchWorkspace"));
 const AssignmentWorkspace = lazy(() => import("./assignment/AssignmentWorkspace"));
@@ -425,6 +426,11 @@ function VaultRoute() {
   );
 }
 
+/** AI Usage route: the ai_usage ledger view (tokens, spend estimate, route log). */
+function AiUsageRoute() {
+  return <AiUsagePage />;
+}
+
 /**
  * AI Access route: provider configuration, BYOK credentials, and local runner discovery.
  */
@@ -520,6 +526,7 @@ export default function DeskApp() {
                   <Route path="vault" element={<VaultRoute />} />
                   <Route path="ai-access" element={<AiAccessRoute />} />
                   <Route path="ai-access/:section" element={<AiAccessRoute />} />
+                  <Route path="ai-usage" element={<AiUsageRoute />} />
                   <Route path="agents" element={<Navigate to="/projects" replace />} />
                   <Route path="*" element={<NotFoundScreen />} />
                 </Route>

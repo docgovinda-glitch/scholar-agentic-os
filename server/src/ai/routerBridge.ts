@@ -26,6 +26,7 @@ import type { Candidate, ProviderAdapter, ProviderId, RouteRequest, RouterEvent,
 import { keyringToCandidates, parseKeyring, type KeyringEntry } from "./keyring.ts";
 import { expandKeyring, learnFromFailure } from "./liveModels.ts";
 import { accountKeyring } from "./accountAi.ts";
+import { RouteLedger } from "./usageLedger.ts";
 import { screenCandidates, serverAdapters } from "./aiEndpointGuard.ts";
 import { handOffPayload } from "./handoff.ts";
 import { BrowserAiRequiredError, LocalModelUnreachableError, NoClientAiProviderError, type BrowserAiPayload } from "./aiRouteErrors.ts";
@@ -204,6 +205,8 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
   const mayContinue = call.continueOnLength ?? call.maxOutputTokens === undefined;
   const byId = new Map(chain.map((c) => [c.id, c]));
   const base: RouteRequest["messages"] = [...(call.systemPrompt ? [{ role: "system" as const, content: call.systemPrompt }] : []), { role: "user" as const, content: userContent }];
+  // Every attempt of this call lands in the ai_usage ledger (never prompt text or keys).
+  const ledger = new RouteLedger(scoped.user?.id, crypto.randomUUID(), task, byId);
 
   let answered: Pick<RoutedResult, "label" | "lane" | "provider" | "model"> = { label: "router", lane: "byok", provider: "", model: "" };
   const usage = { inputTokens: 0, outputTokens: 0 };
@@ -219,6 +222,7 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
     let text = "";
     for await (const ev of route(request, chain, call.signal ?? new AbortController().signal, { site: "server", adapters: deps.adapters, breaker: deps.breaker, breakerKeys: serverBreakerKeys, outputCaps: serverOutputCaps, onCandidateFailure: learnFromFailure })) {
       summarise(scoped.aiRoute!, ev);
+      ledger.event(ev);
       call.onEvent?.(ev);
       if (ev.type === "token") text += ev.text;
       if ((ev.type === "fallback" || ev.type === "handoff") && ev.partialOutputDiscarded) text = "";
@@ -238,15 +242,19 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
     throw new RouterExhaustedError("The AI stream ended without an answer.", "exhausted");
   };
 
-  let { text, finishReason } = await once(base);
-  for (let i = 0; mayContinue && i < MAX_CONTINUATIONS && finishReason === "length"; i++) {
-    const next = await once([...base, { role: "assistant", content: text }, { role: "user", content: CONTINUE_PROMPT }]).catch(() => undefined);
-    if (!next) break; // keep what was written rather than lose it
-    text += next.text;
-    finishReason = next.finishReason;
+  try {
+    let { text, finishReason } = await once(base);
+    for (let i = 0; mayContinue && i < MAX_CONTINUATIONS && finishReason === "length"; i++) {
+      const next = await once([...base, { role: "assistant", content: text }, { role: "user", content: CONTINUE_PROMPT }]).catch(() => undefined);
+      if (!next) break; // keep what was written rather than lose it
+      text += next.text;
+      finishReason = next.finishReason;
+    }
+    if (mayContinue && finishReason === "length") scoped.aiRoute.notices.push({ kind: "limit", text: "The answer reached the model's length limit and may be incomplete." });
+    return { text, ...answered, usage };
+  } finally {
+    await ledger.flush();
   }
-  if (mayContinue && finishReason === "length") scoped.aiRoute.notices.push({ kind: "limit", text: "The answer reached the model's length limit and may be incomplete." });
-  return { text, ...answered, usage };
 }
 
 /** Adds `aiRoute` to JSON responses of AI routes that ran through the router. */

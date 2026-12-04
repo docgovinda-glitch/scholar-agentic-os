@@ -27,6 +27,7 @@ import { assignBadges, curateModels, type MeasuredSpeed } from "../../src/platfo
 import type { RouteRequest, RouterEvent } from "../../src/platform/router/types.ts";
 import { screenCandidates, serverAdapters } from "../src/ai/aiEndpointGuard.ts";
 import { entryFromCatalog, healthFor, learnFromFailure, liveModelsFor, markModelLimited } from "../src/ai/liveModels.ts";
+import { RouteLedger, usageSummary } from "../src/ai/usageLedger.ts";
 import { recommendModels } from "../../src/platform/router/modelRecommendation.ts";
 
 const contentPart = z.union([
@@ -123,12 +124,19 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
         yield { type: "candidate_skipped", candidateId: `notice:${n.text.slice(0, 40)}`, label: "AI connection", reason: "no_credential", detail: n.text };
       }
       const onCandidateFailure = learnFromFailure;
-      for await (const ev of route(request, chain, signal, { site: "server", adapters, breaker, breakerKeys: serverBreakerKeys, outputCaps: serverOutputCaps, onCandidateFailure, ...deps.routerOptions })) {
-        if (ev.type === "metrics") {
-          const c = byId.get(ev.candidateId);
-          if (c && ev.outputTokens > 50) recordSpeed(`${c.provider}:${c.model}`, ev.tokensPerSecond);
+      // Every attempt of this request lands in the ai_usage ledger (never prompt text or keys).
+      const ledger = new RouteLedger(userId, request.requestId, body.task, byId);
+      try {
+        for await (const ev of route(request, chain, signal, { site: "server", adapters, breaker, breakerKeys: serverBreakerKeys, outputCaps: serverOutputCaps, onCandidateFailure, ...deps.routerOptions })) {
+          if (ev.type === "metrics") {
+            const c = byId.get(ev.candidateId);
+            if (c && ev.outputTokens > 50) recordSpeed(`${c.provider}:${c.model}`, ev.tokensPerSecond);
+          }
+          ledger.event(ev);
+          yield ev;
         }
-        yield ev;
+      } finally {
+        await ledger.flush();
       }
     });
   });
@@ -222,6 +230,21 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
   app.get("/api/ai/connections", requireAuth, async (req, res) => {
     const connections = await connectionStatuses(req, breaker).catch(() => []);
     res.json({ ok: true, connections, measuredAt: new Date().toISOString() });
+  });
+
+  /**
+   * GET /api/ai/usage: the signed-in person's AI usage from the server-owned
+   * ai_usage ledger — today/this-week/this-month totals, per-connection totals
+   * for today, and the last 50 route transitions (the failover audit trail).
+   * The ledger table has no client policies; this route is the only read path
+   * and it checks req.user.id itself.
+   */
+  app.get("/api/ai/usage", requireAuth, async (req, res) => {
+    const userId = (req as express.Request & { user?: { id: string } }).user?.id;
+    if (!userId) { res.status(401).json({ error: "Sign in to see AI usage." }); return; }
+    const summary = await usageSummary(userId).catch(() => null);
+    if (!summary) { res.status(503).json({ ok: false, error: "The usage ledger is not available on this server." }); return; }
+    res.json({ ok: true, ...summary, measuredAt: new Date().toISOString() });
   });
 
   /**

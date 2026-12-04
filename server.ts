@@ -25,6 +25,7 @@ import http from "node:http";
 import { LOCAL_RUNNERS } from "./src/config/localRunnerCatalog.ts";
 import { registerAiRunRoutes } from "./server/routes/aiRun.ts";
 import { startDiscoverySweeper } from "./server/src/ai/discovery.ts";
+import { startUsagePurgeTimer } from "./server/src/ai/usageLedger.ts";
 import { aiRouteDecorator } from "./server/src/ai/routerBridge.ts";
 import { legacyAgentPath } from "./server/src/middleware/legacyAgentPath.ts";
 import { onProjectSaved } from "./src/services/store/projectStore.ts";
@@ -227,12 +228,15 @@ registerHealthRoutes(app);
 registerAdminRoutes(app);
 registerAuthRoutes(app);
 // Unified AI router: one streaming endpoint for every feature (src/platform/router).
-app.use(["/api/ai/run", "/api/ai/models", "/api/ai/retry"], aiAbuseLimit);
+app.use(["/api/ai/run", "/api/ai/models", "/api/ai/retry", "/api/ai/usage"], aiAbuseLimit);
 registerAiRunRoutes(app);
 // Background discovery: re-lists the connections seen in traffic on a slow,
 // jittered cadence so the model catalogue and its health stay current between
 // requests (off in tests; AI_DISCOVERY_SWEEP_MS=0 disables).
 startDiscoverySweeper();
+// Nightly ai_usage retention rollup (90-day raw window → monthly aggregates; off in tests,
+// AI_USAGE_PURGE_MS=0 disables).
+startUsagePurgeTimer();
 // Every other AI call site runs through the same router (server/src/ai/routerBridge.ts);
 // their JSON responses carry an `aiRoute` summary of which model answered and why.
 app.use(["/api/ai", "/api/projects/:id/agentic", "/api/projects/:id/assignment", "/api/projects/:id/thesis", "/api/projects/:id/presentation", "/api/projects/:id/manuscript", "/api/projects/:id/journal-requirements", "/api/projects/:id/cover-letter", "/api/studio/refine", "/api/presentations"], aiRouteDecorator);

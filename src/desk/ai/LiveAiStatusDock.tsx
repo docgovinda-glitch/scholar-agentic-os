@@ -33,6 +33,13 @@ export function LiveAiStatusDock() {
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <AiRunStatus state={state} onCancel={working ? () => liveAiStatus.cancel() : undefined} compact />
+          <button
+            type="button"
+            onClick={() => window.location.assign("/ai-usage")}
+            className="mt-1 block text-[11px] text-[color:var(--text-muted)] underline-offset-2 hover:text-[color:var(--text-primary)] hover:underline cursor-pointer"
+          >
+            AI usage
+          </button>
         </div>
         {!working && (
           <button type="button" onClick={() => liveAiStatus.dismiss()} aria-label="Dismiss AI status" className="rounded p-0.5 text-[color:var(--text-muted)] hover:bg-[color:var(--surface-hover)]">
