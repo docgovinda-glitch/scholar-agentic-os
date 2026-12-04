@@ -41,15 +41,15 @@ export function recommendFor(workspace: WorkspaceId, models: CuratedModel[]): { 
   return { recommended: best && rank(best) < tiers.length ? best : undefined, why, ranked };
 }
 
-let cache: { at: number; providers: ProviderModels[] } | null = null;
+let cache: { at: number; providers: ProviderModels[]; entries: KeyringEntry[] } | null = null;
 const CACHE_MS = 10 * 60_000;
 
-/** Live models for every connection on this device. `force` bypasses the 10-minute cache. */
+/** Live models for every connection this request will run with (device keys first, then account keys). `force` bypasses the 10-minute cache. */
 export async function fetchLiveModels(force = false): Promise<ProviderModels[]> {
   if (!force && cache && Date.now() - cache.at < CACHE_MS) return cache.providers;
   const res = await authedFetch("/api/ai/models");
-  const body = await json<{ providers: ProviderModels[] }>(res);
-  cache = { at: Date.now(), providers: body.providers };
+  const body = await json<{ providers: ProviderModels[]; entries?: KeyringEntry[] }>(res);
+  cache = { at: Date.now(), providers: body.providers, entries: body.entries ?? [] };
   return body.providers;
 }
 
@@ -57,9 +57,16 @@ export function clearModelCache(): void {
   cache = null;
 }
 
-/** The connection that answers first today (the keyring's first entry). */
+/**
+ * The connection that answers first today (the keyring's first entry). Falls back
+ * to the server's merged view when this device has no keys of its own yet, so a
+ * workspace never says "No AI connected" while account keys answer requests.
+ */
 export async function activeConnection(): Promise<KeyringEntry | undefined> {
-  return (await buildKeyring())[0];
+  const ring = await buildKeyring();
+  if (ring.length) return ring[0];
+  if (!cache) await fetchLiveModels().catch(() => undefined);
+  return cache?.entries[0];
 }
 
 /** Makes `model` on the provider (its AI Access catalog id) the model every workspace uses first. */

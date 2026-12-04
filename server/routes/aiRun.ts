@@ -19,7 +19,7 @@ import { requireAuth } from "../src/middleware/auth.ts";
 import { route, type RouterOptions } from "../../src/platform/router/router.ts";
 import { pipeToSse } from "../../src/platform/router/sseBridge.ts";
 import { CircuitBreaker, MemoryBreakerStore } from "../../src/platform/router/circuitBreaker.ts";
-import { KeyringError, keyringToCandidates, LOCAL, parseKeyring, type KeyringEntry } from "../src/ai/keyring.ts";
+import { KeyringError, keyringToCandidates, LOCAL, type KeyringEntry } from "../src/ai/keyring.ts";
 import { buildChain, requestKeyring } from "../src/ai/routerBridge.ts";
 import { accountKeyring } from "../src/ai/accountAi.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "../src/ai/breaker.ts";
@@ -135,7 +135,7 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
 
   app.get("/api/ai/models", requireAuth, async (req, res) => {
     let keyring: KeyringEntry[];
-    try { keyring = parseKeyring(req.headers["x-ai-keyring"]); } catch (e) { res.status(400).json({ error: (e as Error).message }); return; }
+    try { keyring = await requestKeyring(req); } catch (e) { res.status(400).json({ error: (e as Error).message }); return; }
     const speeds = measuredSpeeds();
     const results = await Promise.all(
       keyring.filter((k, i) => !LOCAL.has(k.provider) && keyring.findIndex((o) => (o.via ?? o.provider) === (k.via ?? k.provider) && o.baseUrl === k.baseUrl) === i).map(async (k) => {
@@ -148,7 +148,14 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
         return { provider: group, ...payload };
       })
     );
-    res.json({ providers: results, measuredAt: new Date().toISOString() });
+    // The merged keyring, without key material: lets a device that has not synced
+    // its keys yet still show the connections (and the default) it will run with.
+    const entries = keyring.map((e) => {
+      const { apiKey: _secret, ...entry } = e;
+      void _secret;
+      return entry;
+    });
+    res.json({ providers: results, entries, measuredAt: new Date().toISOString() });
   });
 
   /**
