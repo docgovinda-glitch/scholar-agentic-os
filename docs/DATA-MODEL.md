@@ -82,7 +82,7 @@ The relational claim, evidence and source tables are written by `server/src/sync
 | `ai_opportunities`, `opportunity_reviews` | Admin-reviewed free-credit and offer research |
 | `admin_audit_log` | Admin actions (`action`, `target_type`, `target_id`, `details`) |
 
-### 2.7 Ask Scholar (`20261113120000_ask_threads.sql`, `20261130100000_ask_thread_delete_tombstones.sql`, and `server/db/schema.sql`)
+### 2.7 Ask Scholar (`20261113120000_ask_threads.sql`, `20261130100000_ask_thread_delete_tombstones.sql`)
 
 | Table | Purpose |
 | :--- | :--- |

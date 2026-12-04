@@ -20,6 +20,10 @@ data/
 supabase/.temp/
 supabase/.branches/
 
+# Local ML training artifacts (only the exported runtime weights are tracked)
+ml-style-engine/models/*.joblib
+ml-style-engine/models/model_weights.json
+
 # Claude Code local preferences
 .claude/settings.local.json
 artifacts/
