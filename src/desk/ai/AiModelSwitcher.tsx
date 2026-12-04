@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Brain, Check, ChevronDown, RefreshCw } from "lucide-react";
 import { lastAiAnswer, type LastAnswer } from "./liveAiStatus";
+import { modelShortLabel } from "./aiRunState";
 import { activeConnection, clearModelCache, fetchAllModelsFor, fetchLiveModels, recommendFor, selectModel, type ProviderModels, type WorkspaceId } from "./modelChoices";
 import type { CuratedModel } from "../../platform/router/modelCuration";
 import type { KeyringEntry } from "./keyring";
@@ -114,7 +115,7 @@ export function AiModelSwitcher({
   const modelName = (e: { model: string; via?: string; provider: string }) =>
     e.model === "auto"
       ? answer?.label
-        ? `Auto · ${answer.label}`
+        ? `Auto · ${modelShortLabel(answer.label)}`
         : fallbackLabel || "Chosen per task"
       : e.model;
   const label = active ? modelName(active) : fallbackLabel || "No AI connected";
@@ -142,16 +143,9 @@ export function AiModelSwitcher({
         )}
         <ChevronDown className="w-3 h-3" aria-hidden="true" />
       </button>
-      {answer && !compact && (answer.switched || active?.model !== "auto") && (
-        <span
-          role="status"
-          className={`ml-1.5 ${answer.switched ? "hidden xl:inline-block" : "hidden 2xl:inline-block"} max-w-[180px] truncate align-middle text-xs ${
-            answer.switched ? "text-[color:var(--state-warning)] font-medium" : "text-[color:var(--text-muted)]"
-          }`}
-          title="Which model answered your last AI step"
-        >
-          {answer.switched ? "Backup · " : "Answered by "}
-          {answer.label}
+      {answer && (
+        <span role="status" className="sr-only">
+          {answer.switched ? `Backup answered: ${modelShortLabel(answer.label)}` : `Answered by ${modelShortLabel(answer.label)}`}
         </span>
       )}
       {open && (

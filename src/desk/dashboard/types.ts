@@ -38,6 +38,8 @@ export interface WebsiteAssistantMessage {
   kind?: "help";
   provider?: string;
   model?: string;
+  /** The server could not answer and the text came from this browser's own AI connection. */
+  answeredInBrowser?: boolean;
   plan?: string[];
   stages?: ResearchStageTelemetry[];
   citationStyle?: string;
