@@ -83,21 +83,7 @@ export function WorkspaceAutosaveBadge({
           : "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
       } ${className}`}
     >
-      <span
-        aria-hidden="true"
-        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-          isSaving
-            ? "bg-[color:var(--state-warning)] animate-pulse"
-            : isOffline
-            ? "bg-[color:var(--state-warning)]"
-            : isError
-            ? "bg-[color:var(--state-danger)]"
-            : isSignedOut
-            ? "bg-[color:var(--text-muted)]"
-            : "bg-[color:var(--state-success)]"
-        }`}
-      />
-      <span className={compactOnSmall === "2xl" ? "hidden 2xl:inline" : compactOnSmall ? "hidden lg:inline" : undefined}>{statusLabel}</span>
+      <span>{statusLabel}</span>
       {lastSavedTime && !isSaving && !isError && (
         <span className={`font-normal ${compactOnSmall === "2xl" ? "hidden 2xl:inline" : compactOnSmall ? "hidden xl:inline" : ""}`}>({lastSavedTime})</span>
       )}
