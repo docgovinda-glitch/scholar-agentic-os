@@ -24,7 +24,7 @@ Related files at the repository root: [`README.md`](../README.md), [`CLAUDE.md`]
 
 These capture a point in time (incidents, audits, plans, status ledgers) and live in [`records/`](records/). Each starts with a banner saying so. Do not treat them as a description of current behaviour. `PRODUCT_BACKLOG.md` there lists ideas that are not built. [`ROTATION_RUNBOOK.md`](../ROTATION_RUNBOOK.md) stays at the repository root because operators still follow it.
 
-`records/AUDIT.md`, `COMPROMISE_CHECKS.md`, `HOTFIX_DEPLOY.md`, `HOTFIX2_DEPLOY.md`, `MERGE_PLAN.md`, `POST_DEPLOY_80.md`, `PROD_CHECKS.md`, `PRODUCT_AUDIT.md`, `PRODUCT_BACKLOG.md`, `STATUS.md`, `USER_NOTICE.md`, `COMPLETION_ROADMAP.md`.
+`records/AUDIT.md`, `COMPROMISE_CHECKS.md`, `HOTFIX_DEPLOY.md`, `HOTFIX2_DEPLOY.md`, `MERGE_PLAN.md`, `POST_DEPLOY_80.md`, `PROD_CHECKS.md`, `PRODUCT_AUDIT.md`, `PRODUCT_BACKLOG.md`, `STATUS.md`, `USER_NOTICE.md`, `COMPLETION_ROADMAP.md`, `AI_ROUTING_PLAN_2026-12-04.md`.
 
 ## Keeping docs correct
 
