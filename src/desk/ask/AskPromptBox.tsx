@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, FileText, Loader2, MoreHorizontal, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, FileText, Loader2, Paperclip, SlidersHorizontal, Square, X } from "lucide-react";
 import { PromptBarActionMenu, type PromptMode } from "../PromptBarActionMenu";
 import type { AgentAttachmentItem } from "../dashboard";
 import { ScholarFilterBar, type ScholarVaultGroundingOption } from "./ScholarFilterBar";
@@ -214,24 +214,24 @@ export function AskPromptBox({
 
       <div className={`mt-2.5 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-white/5 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* Phones keep one clean row: Ask/Research picker, then attach (+), then the filter/options
-              button that opens the tray holding the model picker, citation selector and filters. */}
-          {phone && hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
+          {/* One clean row on every screen: attach (+), then the Ask/Research picker, then — on phones —
+              the filter button that opens the tray holding the AI model picker, citation selector and
+              filters (no separate model/citation buttons in the row). */}
           <PromptBarActionMenu onAttachFiles={onAttachFiles} />
-          {!phone && hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
+          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
           {phone && Boolean(children) && (
             <button
               type="button"
               onClick={() => setOptionsOpen((v) => !v)}
               aria-expanded={optionsOpen}
               aria-controls="ask-composer-options"
-              aria-label="Options"
+              aria-label="Filters and options"
               title="Citation style, filters and AI model"
               className={`relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
                 optionsOpen ? "bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10"
               }`}
             >
-              <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
               {filtersActive && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[color:var(--research)]" aria-hidden="true" />}
             </button>
           )}

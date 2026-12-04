@@ -55,8 +55,8 @@ describe("AskPromptBox on a phone", () => {
     expect(screen.queryByTestId("scholar-year-filter")).toBeNull();
     expect(screen.queryByRole("button", { name: "APA 7th" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Options" }));
-    expect(screen.getByRole("button", { name: "Options" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Filters and options" }));
+    expect(screen.getByRole("button", { name: "Filters and options" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
     expect(screen.getByTestId("ask-scholar-settings-btn")).toBeInTheDocument();
 
@@ -68,7 +68,7 @@ describe("AskPromptBox on a phone", () => {
   it("shows mode toggle, citation, and filter controls in one row on a wider screen, with year & sources inside the filter menu", () => {
     phoneScreen(false);
     box();
-    expect(screen.queryByRole("button", { name: "Options" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Filters and options" })).toBeNull();
     expect(screen.queryByTestId("scholar-year-filter")).toBeNull();
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
 
