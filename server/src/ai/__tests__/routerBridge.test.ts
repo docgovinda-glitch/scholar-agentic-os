@@ -63,6 +63,30 @@ describe("existing AI steps through the router", () => {
   });
 
 
+  it("the tier-order header reorders the chain: paid first when the person says so", async () => {
+    const ring2 = ring([
+      { provider: "google", via: "gemini", model: "free-1", apiKey: SECRET },
+      { provider: "openai", model: "paid-1", apiKey: SECRET },
+    ]);
+    // Default (free first): the gemini connection answers.
+    const freeFirst = await request(app()).post("/step").set("x-ai-keyring", ring2).send({});
+    expect(freeFirst.body.text).toBe("ok from free-1");
+    expect(freeFirst.body.aiRoute.notices).toEqual([]);
+    // The person's order (paid first): the openai connection leads, without a fallback.
+    const paidFirst = await request(app()).post("/step")
+      .set("x-ai-keyring", ring2)
+      .set("x-ai-tier-order", "paid,free,local")
+      .send({});
+    expect(paidFirst.body.text).toBe("ok from paid-1");
+    expect(paidFirst.body.aiRoute.notices).toEqual([]);
+    // A malformed header changes nothing: the default order still holds.
+    const bad = await request(app()).post("/step")
+      .set("x-ai-keyring", ring2)
+      .set("x-ai-tier-order", "paid,paid")
+      .send({});
+    expect(bad.body.text).toBe("ok from free-1");
+  });
+
   it("switches to a backup key of the same provider when the main key is out of quota, and reports it", async () => {
     const keyAware: ProviderAdapter = {
       async *stream(c: Candidate): AsyncIterable<AdapterChunk> {

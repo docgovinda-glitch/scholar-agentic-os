@@ -49,6 +49,7 @@ vi.mock("../../../services/userAiSettings", () => ({
   providersWithStoredKey: vi.fn(() => [] as string[]),
   storeProviderKey: vi.fn(async () => {}),
   forgetProviderKey: vi.fn(() => {}),
+  readProviderKey: vi.fn(async () => null),
 }));
 
 // Account key sync talks to the server; these tests cover the page, so it is

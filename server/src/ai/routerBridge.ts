@@ -18,7 +18,8 @@ import { route } from "../../../src/platform/router/router.ts";
 import type { CircuitBreaker } from "../../../src/platform/router/circuitBreaker.ts";
 import { toTaskClass } from "../../../src/platform/router/taskClass.ts";
 import { MAX_KEYRING_ENTRIES } from "../../../src/platform/router/keyringAssemble.ts";
-import { orderChain, ROUTING_HEADER, strictOrderFromHeader } from "../../../src/platform/router/taskAffinity.ts";
+import { ROUTING_HEADER, strictOrderFromHeader } from "../../../src/platform/router/taskAffinity.ts";
+import { orderTiers, parseTierOrder, TIER_ORDER_HEADER } from "../../../src/platform/router/tierCascade.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "./breaker.ts";
 import type { Candidate, ProviderAdapter, ProviderId, RouteRequest, RouterEvent, TaskClass } from "../../../src/platform/router/types.ts";
 import { keyringToCandidates, parseKeyring, type KeyringEntry } from "./keyring.ts";
@@ -132,11 +133,18 @@ export interface RoutedCall {
 export async function buildChain(req: { headers?: Request["headers"] }, task: TaskClass, entries: KeyringEntry[]) {
   const { entries: expanded, notices } = await expandKeyring(entries, task);
   const { kept, blocked } = await screenCandidates(keyringToCandidates(expanded));
-  const chain = orderChain(kept, task, { strict: strictOrderFromHeader(req.headers?.[ROUTING_HEADER]) });
+  const chain = orderTiers(kept, task, {
+    strict: strictOrderFromHeader(req.headers?.[ROUTING_HEADER]),
+    tierOrder: parseTierOrder(req.headers?.[TIER_ORDER_HEADER]),
+  });
   return { chain, blocked, notices };
 }
 
-/** The chain for this request and task. Throws NoAiConnectedError when it is empty. */
+/**
+ * The chain for this request and task, laid out over the person's tier order
+ * (`x-ai-tier-order`, default free → paid → local), each tier's members in
+ * their own order. Throws NoAiConnectedError when it is empty.
+ */
 export async function chainFor(req: Scoped, task: TaskClass): Promise<Candidate[]> {
   const { chain, blocked, notices } = await buildChain(req, task, await requestKeyring(req));
   for (const n of notices) (req.aiRoute ??= { notices: [] }).notices.push(n);

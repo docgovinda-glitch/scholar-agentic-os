@@ -8,6 +8,7 @@ import { loadUserAiSettings, providersWithStoredKey, readProviderKey, type UserA
 import { assembleKeyring, type KeyringEntry } from "../../platform/router/keyringAssemble";
 import { manualRouting } from "../../platform/router/privacyPolicy";
 import { ROUTING_HEADER, ROUTING_MANUAL } from "../../platform/router/taskAffinity";
+import { tierOrderFromPrefs, tierOrderHeader, TIER_ORDER_HEADER } from "../../platform/router/tierCascade";
 
 export type { KeyringEntry } from "../../platform/router/keyringAssemble";
 
@@ -34,8 +35,13 @@ export const encodeKeyring = (entries: KeyringEntry[]): string => {
 };
 
 /** Routing choices that travel with the keyring: "Use my order exactly" turns task-aware ordering off on the server. */
-export const routingHeaders = (preferences: Record<string, string> | undefined): Record<string, string> =>
-  manualRouting(preferences) ? { [ROUTING_HEADER]: ROUTING_MANUAL } : {};
+export const routingHeaders = (preferences: Record<string, string> | undefined): Record<string, string> => {
+  const tierOrder = tierOrderFromPrefs(preferences);
+  return {
+    ...(manualRouting(preferences) ? { [ROUTING_HEADER]: ROUTING_MANUAL } : {}),
+    ...(tierOrder ? { [TIER_ORDER_HEADER]: tierOrderHeader(tierOrder) } : {}),
+  };
+};
 
 let rotateNextRequest = false;
 

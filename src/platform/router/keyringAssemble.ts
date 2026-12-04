@@ -15,6 +15,7 @@ import { keyIdsFor, parseKeyId } from "../../config/keySlots";
 import { localRunnerTarget, LOCAL_RUNNER_IDS } from "./localRunners";
 import { cloudAllowed } from "./privacyPolicy";
 import { resolveRouterTarget } from "./providerMap";
+import { keyTierFor, type AiTier } from "./tierCascade";
 import type { ProviderId } from "./types";
 
 export interface KeyringEntry {
@@ -28,6 +29,8 @@ export interface KeyringEntry {
   label?: string;
   /** Which of the provider's keys this is (1 = main). A backup key has its own circuit, so one spent key never skips the next. */
   slot?: number;
+  /** Which tier this key spends from: the cascade's order is over tiers. */
+  tier?: AiTier;
   contextWindow?: number;
   maxOutputTokens?: number;
 }
@@ -98,6 +101,7 @@ export function assembleKeyring(settings: AssembleSettings, providersWithKey: st
         via: target.target.via,
         apiKey: key,
         model: choice?.model ?? "auto",
+        tier: keyTierFor(keyId, prefs),
         ...(choice?.contextWindow ? { contextWindow: choice.contextWindow } : {}),
         ...(choice?.maxOutputTokens ? { maxOutputTokens: choice.maxOutputTokens } : {}),
         ...(target.target.baseUrl ? { baseUrl: target.target.baseUrl } : {}),
@@ -119,6 +123,7 @@ export function assembleKeyring(settings: AssembleSettings, providersWithKey: st
       via: target.via,
       model: choice.model,
       baseUrl: target.baseUrl,
+      tier: "local",
       ...(choice.contextWindow ? { contextWindow: choice.contextWindow } : {}),
       ...(choice.maxOutputTokens ? { maxOutputTokens: choice.maxOutputTokens } : {}),
     });
