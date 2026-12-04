@@ -208,7 +208,16 @@ export function AskPromptBox({
 
       {phone && optionsOpen && (
         <div id="ask-composer-options" className="mt-2 flex flex-wrap items-center gap-1 border-t border-neutral-100 pt-2 dark:border-white/10">
+          {/* The filter tray holds everything the composer can adjust: the AI model picker and
+              citation format selector (passed as children), then the same publication-year /
+              source filters the desktop filter bar shows. */}
           {children}
+          {hasFilters && (
+            <div className="mt-1 flex w-full flex-wrap items-center gap-1 border-t border-neutral-100 pt-2 dark:border-white/10">
+              <span className="px-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Filters</span>
+              <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" />
+            </div>
+          )}
         </div>
       )}
 
