@@ -359,14 +359,14 @@ export default function ScholarSidebar({
                 type="search"
                 id="sidebar-chat-search"
                 name="chatSearch"
-                aria-label="Search chats"
-                placeholder="Search chats..."
+                aria-label="Search Asks"
+                placeholder="Search Asks..."
                 value={chatSearchQuery}
                 onChange={(e) => setChatSearchQuery(e.target.value)}
                 className="w-full h-full bg-neutral-900/5 dark:bg-white/5 border border-neutral-200 dark:border-white/10 rounded-lg pl-9 pr-10 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-400 dark:focus:ring-neutral-500 transition-all text-neutral-900 dark:text-neutral-200 placeholder-neutral-600 dark:placeholder-neutral-400"
               />
               {chatSearchQuery ? (
-                <button type="button" onClick={() => setChatSearchQuery("")} aria-label="Clear chat search" className={`${iconButton} absolute right-1.5 top-1/2 -translate-y-1/2`}>
+                <button type="button" onClick={() => setChatSearchQuery("")} aria-label="Clear Ask search" className={`${iconButton} absolute right-1.5 top-1/2 -translate-y-1/2`}>
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               ) : (
@@ -396,7 +396,7 @@ export default function ScholarSidebar({
                       </button>
                     </>
                   ) : (
-                    "No chats yet. Start a conversation above."
+                    "No Asks yet. Start a conversation above."
                   )}
                 </p>
               ) : (
