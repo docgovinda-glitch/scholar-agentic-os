@@ -14,6 +14,9 @@ import {
 import ProviderDetail, { Chip } from "./ProviderDetail";
 import { ConfidentialExclusions } from "./AiAccessGuides";
 import { CONFIDENTIAL_PREF, privateTierPref, ROUTING_PREF } from "../../platform/router/privacyPolicy";
+import { DEFAULT_TIER_ORDER, keyTierFor, parseTierOrder, TIER_LABEL } from "../../platform/router/tierCascade";
+import { keyIdsFor } from "../../config/keySlots";
+import { readProviderKey } from "../../services/userAiSettings";
 import LocalRunnerDetail from "./LocalRunnerDetail";
 import ManualHardwareForm from "./ManualHardwareForm";
 import { fetchLocalRunner } from "../../services/localNetworkFetch";
@@ -1122,6 +1125,8 @@ function PreferencesSection({
         </label>
       </section>
 
+      <TierCascadeCard access={access} connected={connected} />
+
       {/* 2. Active Models Section */}
       <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1252,5 +1257,116 @@ function PreferencesSection({
         )}
       </section>
     </div>
+  );
+}
+
+/* ── 1b. Cascade tiers (Fallback tiers order + per-key tier) ── */
+
+const TIER_ORDER_PREF = "tierOrder";
+
+function TierCascadeCard({
+  access,
+  connected,
+}: {
+  access: ReturnType<typeof useAiAccess>;
+  connected: ReturnType<typeof useAiAccess>["connected"];
+}) {
+  const cloud = connected.filter((p) => p.kind === "cloud");
+  const [keyTiers, setKeyTiers] = useState<Record<string, "free" | "paid">>({});
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const found: Record<string, "free" | "paid"> = {};
+      for (const p of cloud) {
+        for (const keyId of keyIdsFor(p.id)) {
+          if (!(await readProviderKey(keyId))) continue;
+          found[keyId] = keyTierFor(keyId, access.settings.preferences) === "paid" ? "paid" : "free";
+        }
+      }
+      if (alive) setKeyTiers(found);
+    })();
+    return () => { alive = false; };
+  }, [cloud, access.settings.preferences]);
+
+  const order = parseTierOrder(access.settings.preferences.tierOrder) ?? [...DEFAULT_TIER_ORDER];
+  const move = async (tier: (typeof order)[number], dir: -1 | 1) => {
+    const i = order.indexOf(tier);
+    const j = i + dir;
+    if (j < 0 || j >= order.length) return;
+    const next = [...order];
+    next[i] = next[j];
+    next[j] = tier;
+    await access.setPreference(TIER_ORDER_PREF, next.join(","));
+  };
+
+  return (
+    <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-4">
+      <div>
+        <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Fallback tiers</h3>
+        <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+          When a tier's limits hit or its credits run out, Scholar tries the next tier in this order. Rearrange it to match how you want to spend.
+        </p>
+      </div>
+      <div className="space-y-2">
+        {order.map((tier, i) => (
+          <div key={tier} className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] px-3 py-2">
+            <span className="text-xs font-medium text-[color:var(--text-primary)]">
+              {TIER_LABEL[tier]}
+              <span className="ml-2 text-[11px] font-normal text-[color:var(--text-muted)]">{i === 0 ? "tried first" : i === order.length - 1 ? "tried last" : "tried next"}</span>
+            </span>
+            <span className="flex gap-1">
+              <button
+                type="button"
+                aria-label={`Move ${TIER_LABEL[tier]} up`}
+                disabled={i === 0}
+                onClick={() => void move(tier, -1)}
+                className="rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-2 py-0.5 text-xs text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={`Move ${TIER_LABEL[tier]} down`}
+                disabled={i === order.length - 1}
+                onClick={() => void move(tier, 1)}
+                className="rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-2 py-0.5 text-xs text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-40 cursor-pointer disabled:cursor-default"
+              >
+                ↓
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
+      {cloud.length > 0 && (
+        <div className="space-y-2 pt-1">
+          <p className="text-xs font-medium text-[color:var(--text-primary)]">What each key spends</p>
+          {cloud.flatMap((p) =>
+            keyIdsFor(p.id)
+              .filter((keyId) => keyTiers[keyId])
+              .map((keyId) => (
+                <div key={keyId} className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-[color:var(--text-secondary)]">
+                    {keyId === p.id ? `${p.name} · main key` : `${p.name} · backup ${keyId.split("#")[1]}`}
+                  </span>
+                  <select
+                    aria-label={`Tier of ${keyId}`}
+                    value={keyTiers[keyId] ?? "free"}
+                    onChange={(e) => {
+                      const tier = e.target.value === "paid" ? "paid" : "free";
+                      setKeyTiers((s) => ({ ...s, [keyId]: tier }));
+                      void access.setPreference(`${keyId}Tier`, tier);
+                    }}
+                    className="rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-2 py-1 text-xs text-[color:var(--text-primary)]"
+                  >
+                    <option value="free">Free tier</option>
+                    <option value="paid">Paid</option>
+                  </select>
+                </div>
+              ))
+          )}
+        </div>
+      )}
+    </section>
   );
 }

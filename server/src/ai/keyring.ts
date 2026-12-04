@@ -26,6 +26,8 @@ const keyringEntry = z.object({
   label: z.string().max(120).optional(),
   /** Which of the provider's keys this is (1 = main), so a backup key has its own id and circuit. */
   slot: z.number().int().min(1).max(9).optional(),
+  /** Which tier of the person's cascade this key spends from (declared in AI Access). */
+  tier: z.enum(["free", "paid", "local"]).optional(),
 });
 export type KeyringEntry = z.infer<typeof keyringEntry>;
 
@@ -71,6 +73,7 @@ export function keyringToCandidates(entries: KeyringEntry[]): Candidate[] {
       // A backup key is its own group: when one key runs out, the next key of the same provider still gets its turn.
       group: `${e.via ?? e.provider}${e.slot && e.slot > 1 ? `#${e.slot}` : ""}`,
       model: e.model,
+      tier: e.tier,
       label: e.label ?? `${e.model}${local ? (isRemoteHttpsEndpoint(e.baseUrl) ? ` · ${runner?.name ?? "your runner"} (remote)` : " on your device") : e.via ? ` · ${getCloudProvider(e.via)?.name ?? e.via} key` : " · your key"}`,
       contextWindow: e.contextWindow ?? DEFAULT_CONTEXT,
       maxOutputTokens: e.maxOutputTokens ?? DEFAULT_MAX_OUT,

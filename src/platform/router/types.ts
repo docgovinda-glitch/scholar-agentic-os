@@ -9,6 +9,9 @@ export type ProviderId =
 /** Who pays and where the call runs. */
 export type Lane = "byok" | "local";
 
+/** Which tier of the person's cascade a connection spends from (the cascade's failover order is over tiers). */
+export type AiTier = "free" | "paid" | "local";
+
 export interface Candidate {
   /** Stable id for the breaker and the trace, e.g. "byok:anthropic:claude-x". */
   id: string;
@@ -27,6 +30,8 @@ export interface Candidate {
   maxOutputTokens: number;
   /** Local candidates run in the browser; the server hands them off. */
   runsIn: "server" | "browser";
+  /** Which tier of the person's cascade this candidate spends from (derived from the keyring entry). */
+  tier?: AiTier;
   /** Resolved per request; never logged. Absent for local runners. */
   credential?: { apiKey?: string; baseUrl?: string };
 }
