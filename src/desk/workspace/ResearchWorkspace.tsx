@@ -258,6 +258,9 @@ function ResearchWorkspaceInner({
             else if (typeof window !== "undefined") window.location.href = "/projects";
           }}
           // Words, sources and the model are shown by the journal's own header controls below.
+          stageSubtitles={{
+            studio: targetWords > 0 ? `${actualWords}/${targetWords} words` : "Drafting",
+          }}
           onOpenAiAccess={onOpenAiAccess}
           aiWorkspace="journal"
           autosaveStatus={currentMode === "studio" ? studioSaveStatus : "saved"}

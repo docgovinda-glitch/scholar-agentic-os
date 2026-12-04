@@ -65,6 +65,7 @@ export default function SourceLibraryScreen({
   const [activeTab, setActiveTab] = useState<MainTab>("sources");
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<"all" | "paper" | "website" | "other">("all");
+  const [filterYear, setFilterYear] = useState<string>("all");
   const [activeTag, setActiveTag] = useState<string | null>(null);
 
   // Projects integration
@@ -285,6 +286,9 @@ export default function SourceLibraryScreen({
         }
       }
 
+      // 2b. Year filter
+      if (filterYear !== "all" && s.metadata.year !== filterYear) return false;
+
       // 3. Tag filter
       if (activeTag) {
         if (!s.tags.includes(activeTag)) return false;
@@ -302,7 +306,7 @@ export default function SourceLibraryScreen({
 
       return true;
     });
-  }, [sources, searchQuery, filterType, activeTag, selectedProjectFilter, isSemanticMode, semanticResultsMap]);
+  }, [sources, searchQuery, filterType, filterYear, activeTag, selectedProjectFilter, isSemanticMode, semanticResultsMap]);
 
   // Retraction alert count
   const retractedSources = useMemo(() => {
@@ -718,6 +722,20 @@ export default function SourceLibraryScreen({
                     Websites ({sources.filter((s) => s.metadata.type === "website").length})
                   </button>
                 </div>
+                {/* Year Filter */}
+                <select
+                  aria-label="Filter by year"
+                  value={filterYear}
+                  onChange={(e) => setFilterYear(e.target.value)}
+                  className="px-3 py-1 rounded-full text-xs font-semibold bg-[color:var(--surface-raised)] border border-[color:var(--border-default)] text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+                >
+                  <option value="all">All years</option>
+                  {Array.from(new Set(sources.map((s) => s.metadata.year).filter((y): y is string => Boolean(y))))
+                    .sort((a, b) => Number(b) - Number(a))
+                    .map((y) => (
+                      <option key={y} value={y}>{y}</option>
+                    ))}
+                </select>
               </div>
             </div>
 
