@@ -13,16 +13,9 @@ export type DeepResearchWorkflowState =
   | "synthesizing"
   | "report_ready";
 
-export const DEEP_RESEARCH_STATE_ORDER: DeepResearchWorkflowState[] = [
-  "plan_proposed",
-  "plan_approved",
-  "searching",
-  "reading",
-  "synthesizing",
-  "report_ready",
-];
 
-export const DEEP_RESEARCH_STATE_LABELS: Record<DeepResearchWorkflowState, string> = {
+
+ const DEEP_RESEARCH_STATE_LABELS: Record<DeepResearchWorkflowState, string> = {
   plan_proposed: "Ready to start",
   plan_approved: "Starting",
   searching: "Searching",
@@ -38,7 +31,7 @@ export interface ProposedDeepResearchPlan {
   sourceTypes: string[];
 }
 
-export function buildProposedDeepResearchPlan(question: string): ProposedDeepResearchPlan {
+ function buildProposedDeepResearchPlan(question: string): ProposedDeepResearchPlan {
   const classification = classifyResearchPrompt(question, "deep_research");
 
   return {
@@ -49,9 +42,7 @@ export function buildProposedDeepResearchPlan(question: string): ProposedDeepRes
   };
 }
 
-export function generateInitialDeepResearchPlan(_question: string): string[] {
-  return [];
-}
+
 
 export interface DeepResearchWorkflowCardProps {
   state?: DeepResearchWorkflowState;

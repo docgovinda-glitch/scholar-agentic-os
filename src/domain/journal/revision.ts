@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 
-export const revisionCommentSchema = z.object({
+ const revisionCommentSchema = z.object({
   id: z.string(),
   /** "Reviewer 1", "Editor", … as the letter names them. */
   reviewer: z.string(),
@@ -19,7 +19,7 @@ export const revisionCommentSchema = z.object({
 });
 export type RevisionComment = z.infer<typeof revisionCommentSchema>;
 
-export const revisionRoundSchema = z.object({
+ const revisionRoundSchema = z.object({
   round: z.number().int().min(1),
   importedAt: z.string(),
   /** Section title → text at import, to show what changed since. */

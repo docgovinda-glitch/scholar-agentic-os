@@ -30,7 +30,7 @@ export interface ContinueWorkspaceOption {
   icon: React.ComponentType<{ className?: string }>;
 }
 
-export const CONTINUE_WORKSPACE_OPTIONS: ContinueWorkspaceOption[] = [
+ const CONTINUE_WORKSPACE_OPTIONS: ContinueWorkspaceOption[] = [
   {
     id: "OT-01",
     label: "Coursework & Essays",

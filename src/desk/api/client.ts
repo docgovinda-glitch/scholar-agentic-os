@@ -121,7 +121,7 @@ export async function commitProjectToDatabase(projectId: string): Promise<Projec
  * thesis/proposal/presentation routers). Only these receive the transient
  * x-ai-* headers.
  */
-export const AI_ROUTE_PATTERNS: RegExp[] = [
+ const AI_ROUTE_PATTERNS: RegExp[] = [
   /^\/api\/ai(\/|$)/,
   /^\/api\/projects\/[^/]+\/(agentic|assignment|thesis|presentation|manuscript|journal-requirements|cover-letter)(\/|$)/,
   /^\/api\/studio\/refine(\/|$)/,

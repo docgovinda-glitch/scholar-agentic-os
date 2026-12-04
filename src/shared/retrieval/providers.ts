@@ -45,7 +45,7 @@ export type ProviderId =
   | "core"
   | "repository";
 
-export const CROSSREF_USER_AGENT = "ScholarCore/2.0 (https://scholar.gkshah.com.np; mailto:support@scholar-core.org)";
+ const CROSSREF_USER_AGENT = "ScholarCore/2.0 (https://scholar.gkshah.com.np; mailto:support@scholar-core.org)";
 
 /** Plain text of an abstract or title: tags removed (inline ones without a gap, see stripTags), entities decoded. */
 export function stripMarkup(html: string): string {
@@ -139,7 +139,7 @@ export function scoreRelevance(
   };
 }
 
-export function reconstructOpenAlexAbstract(index?: Record<string, number[]> | null): string {
+ function reconstructOpenAlexAbstract(index?: Record<string, number[]> | null): string {
   if (!index || typeof index !== "object") return "";
   const words: Array<[number, string]> = [];
   for (const [word, positions] of Object.entries(index)) {
@@ -298,7 +298,7 @@ interface CrossrefItem {
 }
 
 /** Crossref record types that are not standalone citable works. */
-export const NOT_A_CITABLE_WORK = new Set([
+ const NOT_A_CITABLE_WORK = new Set([
   "component",
   "peer-review",
   "journal",

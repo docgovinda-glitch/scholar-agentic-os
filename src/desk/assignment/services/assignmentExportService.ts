@@ -105,7 +105,7 @@ function docxAlign(align: ProseAlign | undefined) {
  * One section's stored text as .docx blocks: paragraphs, sub-headings, block
  * quotes (indented), bulleted/numbered lists and real tables.
  */
-export function proseToDocxBlocks(text: string, line: number, after: number): Array<Paragraph | Table> {
+ function proseToDocxBlocks(text: string, line: number, after: number): Array<Paragraph | Table> {
   const out: Array<Paragraph | Table> = [];
   for (const b of parseProseBlocks(text)) {
     if (b.kind === "paragraph") {

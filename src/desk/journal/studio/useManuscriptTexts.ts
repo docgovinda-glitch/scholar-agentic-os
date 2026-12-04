@@ -12,7 +12,7 @@ import {
 import { manuscriptAnswerPatch, readManuscriptMarkdown } from "../../../domain/journal/manuscriptText";
 import type { AutosaveState } from "../../../components/ui/WorkspaceAutosaveBadge";
 
-export const SAVE_DEBOUNCE_MS = 800;
+ const SAVE_DEBOUNCE_MS = 800;
 
 /**
  * The Writing Studio's text, section by section, and its saving.

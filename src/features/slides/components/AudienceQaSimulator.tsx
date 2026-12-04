@@ -35,7 +35,7 @@ export interface AudienceQaSimulatorProps {
 const PLACEHOLDER_MARK = 'to fill this card';
 
 /** True when the deck is empty or still mostly the unedited template text. */
-export function isPlaceholderDeck(deck: SlideDeck): boolean {
+ function isPlaceholderDeck(deck: SlideDeck): boolean {
   if (!deck.slides.length) return true;
   const filler = deck.slides.filter((s) => JSON.stringify(s).includes(PLACEHOLDER_MARK)).length;
   return filler * 2 >= deck.slides.length;

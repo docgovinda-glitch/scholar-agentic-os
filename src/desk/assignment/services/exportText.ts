@@ -12,7 +12,7 @@ export { cleanEscapes, inlineMarkdownRuns, type StyledRun } from "../../../share
 
 
 /** One source per DOI, else per first-author family + year + title. */
-export function dedupeSources(sources: DiscoveredSource[]): DiscoveredSource[] {
+ function dedupeSources(sources: DiscoveredSource[]): DiscoveredSource[] {
   // One entry per work, by the shared identity rules (DOI, arXiv id, title,
   // short title + first author + year); the first listed record is kept.
   const seen = new Set<string>();

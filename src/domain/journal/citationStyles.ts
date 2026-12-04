@@ -28,7 +28,7 @@ const FORMATTER_ID: Record<StyleKey, string> = { apa: "apa7", harvard: "harvard"
 const KIND: Record<ReferenceRecord["kind"], ReferenceKind> = { article: "JournalArticle", book: "Book", chapter: "BookChapter", dataset: "Dataset", other: "Website" };
 
 /** A recorded reference as the shared formatters' reference: only recorded fields, nothing filled in. */
-export function recordToCanonical(r: ReferenceRecord, suffix = ""): CanonicalReference {
+ function recordToCanonical(r: ReferenceRecord, suffix = ""): CanonicalReference {
   const isArticle = r.kind === "article" && !!r.container;
   return {
     kind: r.kind === "article" && !r.container ? "Website" : KIND[r.kind],

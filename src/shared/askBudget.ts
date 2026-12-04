@@ -5,7 +5,7 @@
  */
 
 export const ASK_QUICK_MAX_SOURCES = 8;
-export const ASK_EXCERPT_CHARS = 600;
+ const ASK_EXCERPT_CHARS = 600;
 
 const EVIDENCE_STOP_WORDS = new Set([
   "the", "and", "for", "that", "this", "with", "from", "are", "was", "were",

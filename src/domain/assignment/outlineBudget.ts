@@ -161,7 +161,7 @@ export function applyQuestionWordTargets(
  * Never drop a question: any main question of the brief that no heading answers
  * gets its own section appended (e.g. an AI outline that left out Q7).
  */
-export function ensureEveryQuestionHasSection(structure: AssignmentStructure, briefText?: string): AssignmentStructure {
+ function ensureEveryQuestionHasSection(structure: AssignmentStructure, briefText?: string): AssignmentStructure {
   if (!briefText) return structure;
   const groups = groupBriefQuestions(parseBriefQuestions(briefText));
   // Only real, marked questions are guaranteed a section; unmarked numbered lists
@@ -199,7 +199,7 @@ const FRAME_HEADING = /\b(introduction|conclusions?|summary|overview|references|
  * keep their sub-sections, an introduction/conclusion is kept, and any other
  * heading is dropped unless it already holds the student's text.
  */
-export function alignOutlineToQuestions(structure: AssignmentStructure, briefText?: string): AssignmentStructure {
+ function alignOutlineToQuestions(structure: AssignmentStructure, briefText?: string): AssignmentStructure {
   if (!briefText) return structure;
   const groups = groupBriefQuestions(parseBriefQuestions(briefText));
   if (groups.length < 2 || !groups.some((g) => g.marks)) return structure;

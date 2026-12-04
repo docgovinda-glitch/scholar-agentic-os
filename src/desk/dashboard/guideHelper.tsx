@@ -113,7 +113,7 @@ const LATEX_SYMBOL_MAP: Record<string, string> = {
   "\\Leftrightarrow": "⇔",
 };
 
-export function formatLatexMathToText(latex: string): string {
+ function formatLatexMathToText(latex: string): string {
   let out = latex.trim();
   // \text{...} -> ...
   out = out.replace(/\\(?:text|mathrm|mathbf|mathit)\{([^}]*)\}/g, "$1");
@@ -133,7 +133,7 @@ export function formatLatexMathToText(latex: string): string {
   return out;
 }
 
-export function LatexMathBlock({
+ function LatexMathBlock({
   latex,
   displayMode = false,
 }: {
@@ -164,7 +164,7 @@ export function LatexMathBlock({
 /**
  * Scrolls to and briefly highlights the matching Reference List entry when an in-text citation chip is clicked (Section 10).
  */
-export function scrollToReferenceEntry(num: string | number, messageId?: string) {
+ function scrollToReferenceEntry(num: string | number, messageId?: string) {
   if (typeof document === "undefined") return;
   const candidateIds = [
     messageId ? `ref-entry-${messageId}-${num}` : "",
@@ -506,7 +506,7 @@ export function InlineCitationBadge({
 /**
  * Sanitizes trailing half-streamed Markdown tokens so raw `#`, `**`, or `|` never flash during streaming.
  */
-export function sanitizeStreamingMarkdown(rawText: string): string {
+ function sanitizeStreamingMarkdown(rawText: string): string {
   if (!rawText) return "";
   let cleaned = stripRawReferencesSection(normalizeCitationMarkers(rawText));
   // Balance unclosed bold `**` at the very end of a streaming chunk
@@ -541,7 +541,7 @@ function extractPrimarySurname(cit: WebsiteCitationItem): string {
  * Dynamically normalizes inline author-date, MLA author-page, or Vancouver parenthetical citations
  * back to canonical `[n]` markers so switching citation styles re-formats existing responses in-place (Fix 6.2).
  */
-export function normalizeAuthorDateCitationsInProse(
+ function normalizeAuthorDateCitationsInProse(
   text: string,
   citations?: WebsiteAssistantMessage["citations"]
 ): string {

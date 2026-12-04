@@ -257,7 +257,7 @@ export function extractBriefInquiriesAndConcepts(
  * Generate a dynamic, tone-calibrated academic thesis statement or central problem formulation.
  */
 /** Known academic acronyms to preserve in uppercase */
-export const ACADEMIC_ACRONYMS = new Set([
+ const ACADEMIC_ACRONYMS = new Set([
   "AI", "ML", "DL", "NLP", "LLM", "LLMS", "CNN", "CNNS", "RNN", "RNNS",
   "SVM", "SVMS", "RL", "RLHF", "GAN", "GANS", "API", "APIS", "UI", "UX",
   "EU", "UN", "US", "UK", "WTO", "IMF", "WHO", "NATO", "ASEAN", "BRICS",
@@ -270,7 +270,7 @@ export const ACADEMIC_ACRONYMS = new Set([
 ]);
 /** True for tokens whose casing carries meaning and must be kept as written. */
 
-export function keepsOwnCasing(token: string): boolean {
+ function keepsOwnCasing(token: string): boolean {
   const core = token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
   if (!core) return true;
   if (/\p{Lu}.*\p{Lu}/u.test(core)) return true; // QKD, NP-complete, ML-KEM, RSA-2048, McKinsey

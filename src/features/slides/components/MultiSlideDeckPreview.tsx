@@ -29,7 +29,7 @@ export interface MultiSlideDeckPreviewProps {
   isMini?: boolean;
 }
 
-export const SLIDE_ARCHETYPE_LABELS = [
+ const SLIDE_ARCHETYPE_LABELS = [
   '01 Cover',
   '02 Synthesis',
   '03 Framework',

@@ -25,7 +25,7 @@ function listPhrase(items: string[]): string {
 }
 
 /** What a multi-question brief is about: its title and its question titles. */
-export function briefFocus(briefText: string): { title: string; topics: string[]; questionCount: number } | null {
+ function briefFocus(briefText: string): { title: string; topics: string[]; questionCount: number } | null {
   const groups = groupBriefQuestions(parseBriefQuestions(briefText || ""));
   if (groups.length < 2) return null;
   const docTitle = deriveDocumentTitle(briefText);

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { buildThesisLatex } from "../thesisLatex";
 import { standardChapters, updateChapter, type ThesisProjectData } from "../thesisModel";
 
-export function sampleThesis(over: Partial<ThesisProjectData> = {}): ThesisProjectData {
+ function sampleThesis(over: Partial<ThesisProjectData> = {}): ThesisProjectData {
   let chapters = standardChapters(20_000);
   chapters = updateChapter(chapters, 0, { content: "## Background\n\nTriage cut waits by 30% [CITE:r1] and costs [CITE:r1] [CITE:r2].\n\n- first point\n- second point" });
   chapters = updateChapter(chapters, 1, { content: "Prior work on *queues* is thin [CITE:nope].", bibliography: "Okafor, A. (2021) Triage & waits." });

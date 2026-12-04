@@ -135,7 +135,7 @@ const ollamaShape = z.object({ models: z.array(z.object({ name: z.string(), modi
 
 type Lister = (ctx: ListerContext) => Promise<LiveModel[]>;
 
-export const LISTERS: Partial<Record<ProviderId, Lister>> = {
+ const LISTERS: Partial<Record<ProviderId, Lister>> = {
   openai: async (ctx) => fromOpenAiShape(await getJson("openai", `${ctx.baseUrl ?? "https://api.openai.com/v1"}/models`, { Authorization: `Bearer ${need("openai", ctx)}` }, ctx)),
   groq: async (ctx) => fromOpenAiShape(await getJson("groq", `${ctx.baseUrl ?? "https://api.groq.com/openai/v1"}/models`, { Authorization: `Bearer ${need("groq", ctx)}` }, ctx)),
   deepseek: async (ctx) => fromOpenAiShape(await getJson("deepseek", `${ctx.baseUrl ?? "https://api.deepseek.com"}/models`, { Authorization: `Bearer ${need("deepseek", ctx)}` }, ctx)),

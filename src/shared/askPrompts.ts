@@ -8,7 +8,7 @@
 export const ASK_BASE_IDENTITY =
   "You are AskScholar, the research assistant of Scholar Core: precise, rigorous and intellectually honest, with clear citations where claims rest on sources.";
 
-export const ASK_STYLE_DESCRIPTIONS: Record<string, string> = {
+ const ASK_STYLE_DESCRIPTIONS: Record<string, string> = {
   apa: "APA 7th Edition (author-date, e.g. (Author, Year))",
   mla: "MLA 9th Edition (author, e.g. (Author))",
   chicago: "Chicago 17th author-date (e.g. (Author Year))",

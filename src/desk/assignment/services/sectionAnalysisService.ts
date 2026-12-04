@@ -51,7 +51,7 @@ export function recalculateAllSynthesesCitations(
 /**
  * Finds the best-matching sources for an outline section
  */
-export function matchSourcesForSection(
+ function matchSourcesForSection(
   section: { id: string; title: string; guidance?: string; keyTheories?: string[]; keyArguments?: string[] },
   sources: DiscoveredSource[],
   maxCount: number = 3
@@ -98,7 +98,7 @@ export function matchSourcesForSection(
  * start empty for the student to write; nothing is attributed to an author
  * that the source does not say.
  */
-export function buildSynthesisCard(
+ function buildSynthesisCard(
   section: { id: string; title: string; numberStr?: string },
   source: DiscoveredSource,
   index: number,
@@ -135,7 +135,7 @@ export function buildSynthesisCard(
 }
 
 /** A card worth keeping or sending to the AI: written by the student, or built from the source itself. */
-export function isGroundedSynthesis(card: SectionAnalyticalSynthesis): boolean {
+ function isGroundedSynthesis(card: SectionAnalyticalSynthesis): boolean {
   return Boolean(card.isUserEdited || card.basedOn);
 }
 

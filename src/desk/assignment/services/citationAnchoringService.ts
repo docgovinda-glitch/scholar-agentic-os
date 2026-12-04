@@ -167,7 +167,7 @@ function extractSurroundingClaim(content: string, startOffset: number, endOffset
  * @param sources - All sources in the registry
  * @returns Array of citation anchors found in this section
  */
-export function extractCitationAnchors(
+ function extractCitationAnchors(
   section: CitedSection,
   sources: DiscoveredSource[]
 ): CitationAnchor[] {
@@ -206,7 +206,7 @@ export function extractCitationAnchors(
  * @param sources - All sources in the registry
  * @returns Map from sourceId → array of anchors
  */
-export function buildCitationMap(
+ function buildCitationMap(
   sections: CitedSection[],
   sources: DiscoveredSource[]
 ): Map<string, CitationAnchor[]> {

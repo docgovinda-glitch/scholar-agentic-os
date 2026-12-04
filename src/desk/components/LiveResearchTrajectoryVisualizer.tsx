@@ -23,7 +23,7 @@ export const RESEARCH_PIPELINE_STEPS: ResearchStageStep[] = [
 ];
 
 /** Quick Scholar runs Search → Read → Write (no separate Plan or Cross-Check pass). */
-export const QUICK_PIPELINE_STEPS: ResearchStageStep[] = [
+ const QUICK_PIPELINE_STEPS: ResearchStageStep[] = [
   RESEARCH_PIPELINE_STEPS[1],
   RESEARCH_PIPELINE_STEPS[2],
   RESEARCH_PIPELINE_STEPS[4],

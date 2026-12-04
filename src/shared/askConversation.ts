@@ -13,7 +13,7 @@ export interface AskTurn {
 }
 
 export const MAX_TURNS = 8;
-export const RECENT_TURNS = 4;
+ const RECENT_TURNS = 4;
 const RECENT_CHARS = 1800;
 const OLDER_CHARS = 280;
 

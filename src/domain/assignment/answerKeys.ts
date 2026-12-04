@@ -12,7 +12,7 @@
  * (`assignment_brief`, `word_limit`, read by the G0 gate).
  */
 
-export const ASSIGNMENT_SETTING_ALIASES = {
+ const ASSIGNMENT_SETTING_ALIASES = {
   assignment_brief: ["assignment_brief_text", "assignment_question", "instructions", "research_topic"],
   word_limit: ["target_word_count", "targetWordCount", "word_count"],
   academic_level: ["academicLevel"],

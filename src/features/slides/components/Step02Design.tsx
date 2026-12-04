@@ -27,7 +27,7 @@ const LEGACY_TEST_IDS: Record<string, string> = {
   'obsidian-aurora': 'theme-card-deep-midnight',
 };
 
-export const CURATED_ACCENT_DOTS = [
+ const CURATED_ACCENT_DOTS = [
   { hex: '#171717', name: 'Ink' },
   { hex: '#2F55D4', name: 'Cobalt' },
   { hex: '#B4471C', name: 'Terracotta' },

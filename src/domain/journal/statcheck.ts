@@ -43,7 +43,7 @@ function betaCf(a: number, b: number, x: number): number {
 }
 
 /** Regularized incomplete beta I_x(a, b). */
-export function incBeta(a: number, b: number, x: number): number {
+ function incBeta(a: number, b: number, x: number): number {
   if (x <= 0) return 0;
   if (x >= 1) return 1;
   const bt = Math.exp(lnGamma(a + b) - lnGamma(a) - lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
@@ -51,7 +51,7 @@ export function incBeta(a: number, b: number, x: number): number {
 }
 
 /** Upper regularized incomplete gamma Q(a, x). */
-export function gammaQ(a: number, x: number): number {
+ function gammaQ(a: number, x: number): number {
   if (x <= 0) return 1;
   const gln = lnGamma(a);
   if (x < a + 1) {

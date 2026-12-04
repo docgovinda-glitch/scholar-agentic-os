@@ -10,7 +10,7 @@
  * 6. Supports graceful fallback values for bulletproof resilience.
  */
 
-export function stripReasoningBlocks(text: string): string {
+ function stripReasoningBlocks(text: string): string {
   if (!text) return "";
   return text
     .replace(/<think>[\s\S]*?<\/think>/gi, "")
@@ -18,7 +18,7 @@ export function stripReasoningBlocks(text: string): string {
     .trim();
 }
 
-export function stripCodeFences(text: string): string {
+ function stripCodeFences(text: string): string {
   if (!text) return "";
   const match = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
   if (match && match[1]) {
@@ -30,7 +30,7 @@ export function stripCodeFences(text: string): string {
 /**
  * Extracts outermost balanced JSON substring ({...} or [...]) using a string-aware state machine.
  */
-export function extractOutermostJsonSubstring(text: string): string | null {
+ function extractOutermostJsonSubstring(text: string): string | null {
   if (!text) return null;
 
   let startIdx = -1;
@@ -86,7 +86,7 @@ export function extractOutermostJsonSubstring(text: string): string | null {
 /**
  * Repairs trailing commas and escapes invalid raw control characters inside string literals.
  */
-export function repairJsonSyntax(jsonStr: string): string {
+ function repairJsonSyntax(jsonStr: string): string {
   if (!jsonStr) return "";
 
   // 1. Remove trailing commas before object or array closes

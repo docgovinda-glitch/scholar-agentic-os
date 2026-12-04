@@ -46,7 +46,7 @@ export interface ServiceResult {
  * back to a status-aware, still-honest message instead of ever surfacing
  * that artifact.
  */
-export function safeAuthErrorMessage(error: { message?: string; status?: number } | null | undefined, fallback: string): string {
+ function safeAuthErrorMessage(error: { message?: string; status?: number } | null | undefined, fallback: string): string {
   if (error?.message && error.message.trim() && error.message.trim() !== "{}") {
     return error.message;
   }
@@ -653,7 +653,7 @@ const GOOGLE_OAUTH_PENDING_KEY = "phd_google_oauth_pending";
  * closed the tab before finishing) can't be mistakenly treated as "the
  * user just came back from Google" by an unrelated later sign-in.
  */
-export function clearPendingGoogleSignIn(): void {
+ function clearPendingGoogleSignIn(): void {
   localStorage.removeItem(GOOGLE_OAUTH_PENDING_KEY);
 }
 
@@ -908,7 +908,7 @@ export interface RequestProfileUpdateResult extends ServiceResult {
   emailSent?: boolean;
 }
 
-export const PROFILE_UPDATE_DISABLED_USER_MESSAGE =
+ const PROFILE_UPDATE_DISABLED_USER_MESSAGE =
   "Email and username change requests requiring administrator verification are temporarily unavailable during a security upgrade. You can still update your Full Name, Phone Number, and Institution directly in Account Settings.";
 
 /**

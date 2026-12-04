@@ -26,7 +26,7 @@ export const GAMMA_LAYOUTS: Array<{ id: GammaLayout; label: string; hint: string
 
 const GAMMA_SET = new Set<string>(GAMMA_LAYOUTS.map((l) => l.id));
 
-export function isGammaLayout(value: unknown): value is GammaLayout {
+ function isGammaLayout(value: unknown): value is GammaLayout {
   return typeof value === 'string' && GAMMA_SET.has(value);
 }
 
@@ -77,7 +77,7 @@ function hashString(input: string): string {
   return (h >>> 0).toString(36);
 }
 
-export function fingerprintBlocks(blocks: SlideBlock[] | undefined): string {
+ function fingerprintBlocks(blocks: SlideBlock[] | undefined): string {
   return hashString(JSON.stringify(blocks || []));
 }
 
@@ -337,7 +337,7 @@ export function reflowContent(raw: CardContent, layout: GammaLayout): CardConten
 /* Writing                                                                   */
 /* ------------------------------------------------------------------------ */
 
-export function contentToBlocks(content: CardContent): SlideBlock[] {
+ function contentToBlocks(content: CardContent): SlideBlock[] {
   const blocks: SlideBlock[] = [
     { type: 'action-header', headline: content.headline, category: content.eyebrow, subheadline: content.lede },
   ];

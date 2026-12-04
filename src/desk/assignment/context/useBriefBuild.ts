@@ -25,11 +25,11 @@ export interface BriefBuildState {
 }
 
 /** How long the stream may stay silent before the build is stopped and a way out is offered. */
-export const OUTLINE_STALL_MS = 90_000;
+ const OUTLINE_STALL_MS = 90_000;
 /** Reading a long brief is allowed longer before its first event. */
 export const EXTRACT_STALL_MS = 60_000;
 /** Heartbeats keep a slow but live build going, up to this long in the outline step, then the stall guard applies. */
-export const OUTLINE_MAX_MS = 180_000;
+ const OUTLINE_MAX_MS = 180_000;
 export const OUTLINE_TIMEOUT_MESSAGE = "Outline generation took longer than expected.";
 export interface BriefBuild {
   state: BriefBuildState;

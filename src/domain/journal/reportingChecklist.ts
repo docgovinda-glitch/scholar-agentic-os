@@ -7,7 +7,7 @@ import { z } from "zod";
 import { csvCell } from "../../shared/csv";
 import { REPORTING_CHECKLISTS, type ReportingChecklist } from "./reportingChecklistData";
 
-export const checklistEntrySchema = z.object({
+ const checklistEntrySchema = z.object({
   status: z.enum(["", "reported", "not_applicable"]).default(""),
   /** Section title(s) or page/line where it is reported. */
   location: z.string().default(""),
@@ -16,7 +16,7 @@ export const checklistEntrySchema = z.object({
 });
 export type ChecklistEntry = z.infer<typeof checklistEntrySchema>;
 
-export const checklistStateSchema = z.object({
+ const checklistStateSchema = z.object({
   checklistId: z.enum(["prisma", "consort", "strobe", "arrive"]),
   entries: z.record(z.string(), checklistEntrySchema).default({}),
 });

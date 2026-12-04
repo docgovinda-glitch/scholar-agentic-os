@@ -59,7 +59,7 @@ const norm = (s: string) =>
 
 // ── Gaps ─────────────────────────────────────────────────────────────────
 
-export const GAP_TYPES = ["empirical", "theoretical", "methodological", "contextual", "population"] as const;
+ const GAP_TYPES = ["empirical", "theoretical", "methodological", "contextual", "population"] as const;
 export type GapType = (typeof GAP_TYPES)[number];
 
 export interface GapEvidence {
@@ -106,7 +106,7 @@ const rawGapsSchema = z.object({
     .default([]),
 });
 
-export function parseJsonObject(text: string): unknown {
+ function parseJsonObject(text: string): unknown {
   const fenced = text.trim().match(/^```(?:json)?\s*([\s\S]*?)\s*```$/);
   const candidate = fenced ? fenced[1] : text;
   const start = candidate.indexOf("{");

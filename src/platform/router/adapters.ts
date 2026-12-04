@@ -100,7 +100,7 @@ const OPENAI_BASES: Partial<Record<ProviderId, string>> = {
 };
 
 /** At or below this many output tokens, reasoning is kept short on OpenRouter. */
-export const SMALL_OUTPUT_TOKENS = 4_096;
+ const SMALL_OUTPUT_TOKENS = 4_096;
 
 function openAiMessages(messages: ChatMessage[]) {
   return messages.map((m) => {

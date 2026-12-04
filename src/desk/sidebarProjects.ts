@@ -1,7 +1,7 @@
 import { getMigratedDraftRealId } from "./ephemeralProjectStore";
 import { deduplicateProjectList, getProjectDisplayName, type ProjectTitleItem } from "./projectNaming";
 
-export const DELETED_PROJECT_IDS_KEY = "scholar_deleted_project_ids";
+ const DELETED_PROJECT_IDS_KEY = "scholar_deleted_project_ids";
 
 /** Ids the user deleted in this tab, kept so a slow list reload cannot bring them back. */
 export function readDeletedProjectIds(): Set<string> {

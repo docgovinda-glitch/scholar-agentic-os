@@ -180,7 +180,7 @@ const RECOGNIZED_INSTITUTIONAL_PATTERNS = [
 /**
  * Checks whether an author string is a banned placeholder or platform name.
  */
-export function isBannedAuthorString(raw: string): boolean {
+ function isBannedAuthorString(raw: string): boolean {
   const clean = (raw || "").trim();
   if (!clean || clean.length < 2) return true;
   if (/^https?:\/\//i.test(clean)) return true;
@@ -192,7 +192,7 @@ export function isBannedAuthorString(raw: string): boolean {
 /**
  * Checks whether a string represents a legitimate corporate/institutional author.
  */
-export function isInstitutionalAuthor(name: string): boolean {
+ function isInstitutionalAuthor(name: string): boolean {
   const clean = (name || "").trim();
   if (isBannedAuthorString(clean)) return false;
   return RECOGNIZED_INSTITUTIONAL_PATTERNS.some((rx) => rx.test(clean));
@@ -202,7 +202,7 @@ export function isInstitutionalAuthor(name: string): boolean {
  * Parses a human or institutional author string into a CSLAuthor object.
  * Returns null if the author is invalid or matches a banned placeholder.
  */
-export function parseCSLAuthor(
+ function parseCSLAuthor(
   raw: string | { firstName?: string; lastName?: string; family?: string; given?: string; literal?: string }
 ): CSLAuthor | null {
   if (!raw) return null;
@@ -261,7 +261,7 @@ export function parseCSLAuthor(
  * Extracts and validates a 4-digit publication year.
  * Returns null if the year is missing, "n.d.", or outside [1500, currentYear + 1].
  */
-export function parseVerifiedYear(
+ function parseVerifiedYear(
   rawYear?: number | string,
   publishedDate?: string,
   publicationDate?: string
@@ -288,7 +288,7 @@ export function parseVerifiedYear(
  * Checks whether a source is retracted based on Crossref update-to metadata,
  * Retraction Watch flags, or explicit retraction title markers (Section 6).
  */
-export function isSourceRetracted(source: RawSourceInput): boolean {
+ function isSourceRetracted(source: RawSourceInput): boolean {
   if (source.isRetracted === true) return true;
   const title = (source.title || "").trim();
   if (/^(?:RETRACTED|WITHDRAWN)\s*[:\-]|\[RETRACTED\]|\(RETRACTED\)|^Retracted\s+Article\s*:/i.test(title)) {
@@ -835,7 +835,7 @@ const CSL_KIND: Record<CSLItemType, ReferenceKind> = {
 const PREPRINT_SERVER = /arxiv|biorxiv|medrxiv|ssrn|preprints?|research square|chemrxiv|psyarxiv|osf/i;
 
 /** A verified CSL item as the shared formatters' reference (nothing added). */
-export function cslItemToCanonical(item: CSLItem): CanonicalReference {
+ function cslItemToCanonical(item: CSLItem): CanonicalReference {
   const year = String(getYear(item));
   const container = item["container-title"] || "";
   const doi = item.DOI ? item.DOI.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "") : undefined;

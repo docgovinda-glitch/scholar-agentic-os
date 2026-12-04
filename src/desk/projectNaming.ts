@@ -53,7 +53,7 @@ export function isBlankProject(p: ProjectTitleItem | null | undefined): boolean 
 /**
  * Canonical Format Labels for Academic Workspaces.
  */
-export const DEFAULT_FORMAT_LABELS: Record<string, string> = {
+ const DEFAULT_FORMAT_LABELS: Record<string, string> = {
   "OT-01": "Assignment",
   "OT-02": "Essay",
   "OT-06": "Thesis / Dissertation",
@@ -231,7 +231,7 @@ export function matchesProjectSearch(
 /**
  * Normalizes project identifier across different representations.
  */
-export function getProjectId(p: ProjectTitleItem): string {
+ function getProjectId(p: ProjectTitleItem): string {
   return p.projectId || p.id || "";
 }
 

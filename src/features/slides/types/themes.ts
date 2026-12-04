@@ -132,7 +132,7 @@ export interface SlideTheme {
 /**
  * Calculates WCAG 2.1 relative luminance of a color.
  */
-export function getLuminance(hex: string): number {
+ function getLuminance(hex: string): number {
   const cleanHex = hex.replace('#', '');
   const r = parseInt(cleanHex.substring(0, 2), 16) / 255;
   const g = parseInt(cleanHex.substring(2, 4), 16) / 255;
@@ -164,7 +164,7 @@ export function calculateContrastRatio(fgHex: string, bgHex: string): number {
 /**
  * Validates whether contrast meets WCAG AA standards (≥4.5:1 for normal text, ≥3.0:1 for large text).
  */
-export function validateWcagAA(contrastRatio: number, isLargeText = false): boolean {
+ function validateWcagAA(contrastRatio: number, isLargeText = false): boolean {
   return isLargeText ? contrastRatio >= 3.0 : contrastRatio >= 4.5;
 }
 

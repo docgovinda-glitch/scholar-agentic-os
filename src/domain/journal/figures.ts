@@ -6,7 +6,7 @@
  */
 import { z } from "zod";
 
-export const figureSchema = z.object({
+ const figureSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9_-]+$/),
   kind: z.enum(["figure", "table"]),
   caption: z.string().default(""),

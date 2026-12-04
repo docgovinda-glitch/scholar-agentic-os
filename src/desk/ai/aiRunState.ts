@@ -43,7 +43,7 @@ const REASON: Record<FailureKind, string> = {
   model_unavailable: "model no longer available",
   empty_output: "model returned no answer",
 };
-export const reasonText = (k: FailureKind) => REASON[k];
+ const reasonText = (k: FailureKind) => REASON[k];
 
 export function reduceAiRun(state: AiRunState, ev: RouterEvent, now: number = Date.now()): AiRunState {
   switch (ev.type) {

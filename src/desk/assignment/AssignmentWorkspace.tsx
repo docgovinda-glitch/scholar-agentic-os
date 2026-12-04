@@ -21,7 +21,7 @@ const AssignmentDraftingStage = React.lazy(() => import("./stages/AssignmentDraf
 const AssignmentSubmissionStage = React.lazy(() => import("./stages/AssignmentSubmissionStage"));
 
 // Lightweight minimalist skeleton placeholders conforming to light/dark themes
-export function PhaseNavSkeleton() {
+ function PhaseNavSkeleton() {
   return (
     <div className="w-full h-12 px-4 py-2 bg-[color:var(--surface-raised)] border-b border-[color:var(--border-subtle)] flex items-center justify-between gap-4 animate-pulse">
       <div className="flex items-center gap-2">
@@ -34,7 +34,7 @@ export function PhaseNavSkeleton() {
   );
 }
 
-export function MainStageSkeleton() {
+ function MainStageSkeleton() {
   return (
     <div className="max-w-4xl mx-auto p-6 sm:p-8 space-y-4">
     {/* Grey blocks alone said nothing for up to half a minute; the line says what is happening. */}
@@ -58,7 +58,7 @@ export function MainStageSkeleton() {
   );
 }
 
-export function AiTutorSkeleton() {
+ function AiTutorSkeleton() {
   return (
     <div className="w-full h-full p-4 space-y-4 bg-paper-zinc dark:bg-ink-750 border-l border-[color:var(--border-subtle)] animate-pulse text-[color:var(--text-muted)]">
       <div className="flex items-center justify-between pb-3 border-b border-[color:var(--border-subtle)]">

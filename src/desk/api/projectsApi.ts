@@ -36,7 +36,7 @@ export function createProject(outputTypeId: string): Promise<ProjectView> {
   return Promise.resolve(ephemeral);
 }
 
-export function createDatabaseProject(outputTypeId: string): Promise<ProjectView> {
+ function createDatabaseProject(outputTypeId: string): Promise<ProjectView> {
   return authedJsonFetch("/api/projects", "POST", { outputTypeId }).then((r) => json(r));
 }
 
@@ -59,7 +59,7 @@ export function listProjects(): Promise<{ items: ProjectView[] }> {
 /**
  * Purge any project keys from browser storage to eliminate zombie cache data.
  */
-export function cleanupProjectStorage(projectId: string): void {
+ function cleanupProjectStorage(projectId: string): void {
   if (typeof window === "undefined") return;
   try {
     const cleanStorage = (storage: Storage) => {
@@ -172,7 +172,7 @@ const projectReads = new Map<string, Promise<ProjectView>>();
 const recentProjects = new Map<string, { value: ProjectView; expiresAt: number }>();
 const PROJECT_CACHE_TTL_MS = import.meta.env?.MODE === "test" ? 0 : 2000;
 
-export function invalidateProjectCache(projectId?: string): void {
+ function invalidateProjectCache(projectId?: string): void {
   if (!projectId) {
     recentProjects.clear();
     return;

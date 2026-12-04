@@ -77,7 +77,7 @@ class GlobalLoadingState {
   }
 }
 
-export const globalLoading = new GlobalLoadingState();
+ const globalLoading = new GlobalLoadingState();
 
 if (typeof window !== "undefined") {
   (window as any).__globalLoading = globalLoading;

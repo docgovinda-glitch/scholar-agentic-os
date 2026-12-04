@@ -2,7 +2,7 @@ import { syncAccountKeysOnce, markSaved, unmark, type AccountKeyTransport, type 
 import { deleteAccountKey, pullAccountKeys, saveAccountKey } from "./aiAccessApi";
 
 /** AI keys saved to the user's account, over /api/ai-access/keys. */
-export const accountKeyTransport: AccountKeyTransport = {
+ const accountKeyTransport: AccountKeyTransport = {
   pull: async () => (await pullAccountKeys()).keys,
   save: (providerId, apiKey) => saveAccountKey(providerId, apiKey),
 };

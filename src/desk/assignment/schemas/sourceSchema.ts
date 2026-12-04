@@ -15,7 +15,7 @@ import { z } from "zod";
 // Citation Anchor (Production Spec §5 — Bidirectional Binding)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const CitationAnchorSchema = z.object({
+ const CitationAnchorSchema = z.object({
   /** Unique ID for this anchor */
   id: z.string(),
 

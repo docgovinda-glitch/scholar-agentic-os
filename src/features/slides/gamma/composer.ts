@@ -355,7 +355,7 @@ function deckShell(opts: ComposeOptions, title: string, slides: SlideCard[]): Sl
 }
 
 /** Layout for each suggested card type. */
-export const VISUAL_TYPE_LAYOUT: Record<string, GammaLayout> = {
+ const VISUAL_TYPE_LAYOUT: Record<string, GammaLayout> = {
   'Title Hero': 'title',
   '2-Column Comparison': 'comparison',
   '3-Card Grid': 'bento',

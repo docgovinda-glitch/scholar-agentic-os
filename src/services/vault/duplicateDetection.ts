@@ -58,7 +58,7 @@ export function calculateTokenSimilarity(s1: string, s2: string): number {
 /**
  * Computes Levenshtein edit distance between two strings.
  */
-export function levenshteinDistance(a: string, b: string): number {
+ function levenshteinDistance(a: string, b: string): number {
   const m = a.length;
   const n = b.length;
   if (m === 0) return n;
@@ -82,7 +82,7 @@ export function levenshteinDistance(a: string, b: string): number {
   return d[m][n];
 }
 
-export function calculateLevenshteinSimilarity(s1: string, s2: string): number {
+ function calculateLevenshteinSimilarity(s1: string, s2: string): number {
   const str1 = normalizeTitle(s1);
   const str2 = normalizeTitle(s2);
   const maxLen = Math.max(str1.length, str2.length);

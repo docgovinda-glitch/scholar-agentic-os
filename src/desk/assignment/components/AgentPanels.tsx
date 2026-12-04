@@ -22,7 +22,7 @@ function StatusLine({ state }: { state: AgentStepState }) {
   );
 }
 
-export function AgentStepCard({
+ function AgentStepCard({
   title,
   what,
   state,

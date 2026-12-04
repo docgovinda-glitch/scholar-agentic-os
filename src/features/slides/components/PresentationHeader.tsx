@@ -10,7 +10,7 @@ export interface StepItem {
   label: string;
 }
 
-export const PRESENTATION_STEPS: readonly StepItem[] = [
+ const PRESENTATION_STEPS: readonly StepItem[] = [
   { id: 'understand', number: '01', name: 'Understand', label: '01 Understand' },
   { id: 'design', number: '02', name: 'Design', label: '02 Design' },
   { id: 'studio', number: '03', name: 'Edit Slides', label: '03 Edit Slides' },

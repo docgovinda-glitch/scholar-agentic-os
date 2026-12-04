@@ -3,9 +3,9 @@ import { GATE_ORDER } from "../../app/conductor/conductor.ts";
 import { SUBMISSION_STATUSES } from "../submission/types.ts";
 
 // Block & Document Schemas
-export const BlockKindSchema = z.enum(["paragraph", "heading1", "heading2", "heading3", "quote", "list-item", "table"]);
+ const BlockKindSchema = z.enum(["paragraph", "heading1", "heading2", "heading3", "quote", "list-item", "table"]);
 
-export const BlockSchema = z.object({
+ const BlockSchema = z.object({
   id: z.string(),
   kind: BlockKindSchema,
   text: z.string(),
@@ -31,9 +31,9 @@ export const ClaimSchema = z.object({
 });
 
 // EvidenceSpan Schema
-export const SupportStrengthSchema = z.enum(["strong", "moderate", "weak", "contradicts"]);
+ const SupportStrengthSchema = z.enum(["strong", "moderate", "weak", "contradicts"]);
 
-export const EvidenceSpanSchema = z.object({
+ const EvidenceSpanSchema = z.object({
   sourceId: z.string(),
   quote: z.string(),
   locator: z.object({
@@ -45,7 +45,7 @@ export const EvidenceSpanSchema = z.object({
 });
 
 // Submission Schemas
-export const SubmissionStatusSchema = z.enum(SUBMISSION_STATUSES as any);
+ const SubmissionStatusSchema = z.enum(SUBMISSION_STATUSES as any);
 
 export const NewSubmissionSchema = z.object({
   journalName: z.string().min(1),

@@ -7,7 +7,7 @@ import type {
 } from "../workspace/types";
 
 /** Deep research failed after its sources were found; they are kept for the reader. */
-export class DeepResearchPartialError extends Error {
+ class DeepResearchPartialError extends Error {
   constructor(message: string, readonly retrieved: { citations: Array<Record<string, unknown>> }) {
     super(message);
     this.name = "DeepResearchPartialError";

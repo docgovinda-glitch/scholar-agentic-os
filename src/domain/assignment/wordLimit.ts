@@ -2,7 +2,7 @@
  * The one definition of a Coursework word target: its range, its default and
  * how a typed or stored value is brought into range. Pure; no I/O.
  */
-export const WORD_LIMIT_MIN = 100;
+ const WORD_LIMIT_MIN = 100;
 export const WORD_LIMIT_MAX = 50_000;
 export const WORD_LIMIT_DEFAULT = 2_000;
 export const WORD_LIMIT_STEP = 250;

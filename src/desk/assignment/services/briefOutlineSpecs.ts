@@ -12,7 +12,7 @@ export interface HeadingSpec {
   }[];
 }
 /** Max top-level sections an outline may be expanded to (human-scale outlines). */
-export const MAX_OUTLINE_SECTIONS = 8;
+ const MAX_OUTLINE_SECTIONS = 8;
 /**
  * Construct truly brief-specific, non-generic heading specifications directly mirroring
  * extracted inquiries, explicit brief sub-tasks, questions, and domain concepts.
