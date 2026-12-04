@@ -26,7 +26,7 @@ import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "../src/ai/br
 import { assignBadges, curateModels, type MeasuredSpeed } from "../../src/platform/router/modelCuration.ts";
 import type { RouteRequest, RouterEvent } from "../../src/platform/router/types.ts";
 import { screenCandidates, serverAdapters } from "../src/ai/aiEndpointGuard.ts";
-import { entryFromCatalog, learnFromFailure, liveModelsFor, markModelLimited } from "../src/ai/liveModels.ts";
+import { entryFromCatalog, healthFor, learnFromFailure, liveModelsFor, markModelLimited } from "../src/ai/liveModels.ts";
 import { recommendModels } from "../../src/platform/router/modelRecommendation.ts";
 
 const contentPart = z.union([
@@ -145,7 +145,9 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
       if (!k) { res.status(400).json({ error: `No connection for ${requestedAll}.` }); return; }
       const list = await liveModelsFor(k);
       if (!list.ok) { res.status(400).json({ error: list.error, unsupported: list.unsupported }); return; }
-      res.json({ provider: requestedAll, models: assignBadges(curateModels(requestedAll, list.models, { maxPerProvider: 300, previewMaxAgeDays: 365 }), speeds) });
+      // Verified-only: models the provider no longer serves are never offered.
+      const retired = new Set(healthFor(k).retired.map((r) => r.model));
+      res.json({ provider: requestedAll, models: assignBadges(curateModels(requestedAll, list.models.filter((m) => !retired.has(m.id)), { maxPerProvider: 300, previewMaxAgeDays: 365 }), speeds) });
       return;
     }
 
@@ -153,16 +155,20 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
       keyring.filter((k, i) => !LOCAL.has(k.provider) && keyring.findIndex((o) => (o.via ?? o.provider) === (k.via ?? k.provider) && o.baseUrl === k.baseUrl) === i).map(async (k) => {
         const group = k.via ?? k.provider;
         const list = await liveModelsFor(k);
-        if (!list.ok) return { provider: group, models: [], free: [], paid: [], error: list.error, unsupported: list.unsupported };
+        if (!list.ok) return { provider: group, models: [], free: [], paid: [], health: healthFor(k), error: list.error, unsupported: list.unsupported };
         // Free tier first, but a paid key's paid models are listed too: what a key can
-        // spend on is a choice, not something the app hides.
+        // spend on is a choice, not something the app hides. Verified-only: retired
+        // models are dropped from what is offered (the router skips them too).
+        const health = healthFor(k);
+        const retired = new Set(health.retired.map((r) => r.model));
+        const available = list.models.filter((m) => !retired.has(m.id));
         const freeSet = new Set(list.free);
-        const freeModels = list.models.filter((m) => freeSet.has(m.id));
-        const paidModels = list.models.filter((m) => !freeSet.has(m.id));
-        const rec = recommendModels(group, freeModels.length ? freeModels : list.models);
-        const free = assignBadges(curateModels(group, freeModels, { maxPerProvider: 12 }), speeds);
-        const paid = assignBadges(curateModels(group, paidModels, { maxPerProvider: 12 }), speeds);
-        const payload = { free, paid, models: [...free, ...paid], recommended: rec.recommended, options: rec.options, totalListed: rec.totalListed };
+        const freeModels = available.filter((m) => freeSet.has(m.id));
+        const paidModels = available.filter((m) => !freeSet.has(m.id));
+        const rec = recommendModels(group, freeModels.length ? freeModels : available);
+        const free = assignBadges(curateModels(group, freeModels, { maxPerProvider: 12, deny: retired }), speeds);
+        const paid = assignBadges(curateModels(group, paidModels, { maxPerProvider: 12, deny: retired }), speeds);
+        const payload = { free, paid, models: [...free, ...paid], recommended: rec.recommended, options: rec.options, totalListed: rec.totalListed, health, ...(list.staleAt ? { staleAt: list.staleAt } : {}) };
         return { provider: group, ...payload };
       })
     );
