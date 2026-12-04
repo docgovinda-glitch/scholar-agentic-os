@@ -281,9 +281,12 @@ function DetailPane({
       <ProviderDetail
         view={view}
         spec={spec}
-        onConnect={({ apiKey, model, baseUrl, makeDefault, tier }) =>
-          access.connectCloud({ providerId, apiKey, tier: tier ?? "byok", model, baseUrl, makeDefault })
-        }
+        onConnect={async ({ apiKey, model, baseUrl, makeDefault, tier, cascadeTier }) => {
+          const r = await access.connectCloud({ providerId, apiKey, tier: tier ?? "byok", model, baseUrl, makeDefault });
+          // The tier chosen at key entry becomes the key's cascade tier (Preferences can change it later).
+          if (r.ok && cascadeTier) await access.setPreference(`${providerId}Tier`, cascadeTier);
+          return r;
+        }}
         onDisconnect={() => access.disconnect(providerId)}
         onSetModel={(m) => access.setModelFor(providerId, m)}
         onMakeDefault={() => access.setDefaultProvider(providerId)}

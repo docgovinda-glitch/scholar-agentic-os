@@ -1,5 +1,5 @@
 import { ChevronDown, XCircle, Zap } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { providerAccessFacts, type CloudProviderSpec } from "../../config/providerCatalog";
 import BackupKeys from "./BackupKeys";
 import type { ConnectionTier, ProviderView } from "./useAiAccess";
@@ -7,6 +7,9 @@ import { readProviderKey } from "../../services/userAiSettings";
 import { verifyProviderKey } from "./aiAccessApi";
 import type { ConnectCloudResult } from "./useAiAccess";
 import { normalizeBaseUrl } from "../../platform/router/baseUrl";
+import { fetchLiveModels } from "../ai/modelChoices";
+import type { CuratedModel } from "../../platform/router/modelCuration";
+import { catalogTier } from "../../platform/router/tierCascade";
 
 /**
  * The configuration surface for ONE cloud provider.
@@ -44,7 +47,7 @@ export default function ProviderDetail({
   privateTier?: boolean;
   onPrivateTierChange?: (value: boolean) => void;
   tier?: ConnectionTier;
-  onConnect: (input: { apiKey: string; model: string; baseUrl?: string; makeDefault: boolean; tier?: ConnectionTier }) => Promise<ConnectCloudResult>;
+  onConnect: (input: { apiKey: string; model: string; baseUrl?: string; makeDefault: boolean; tier?: ConnectionTier; cascadeTier?: "free" | "paid" }) => Promise<ConnectCloudResult>;
   onDisconnect: () => Promise<void>;
   onSetModel: (model: string) => Promise<void>;
   onMakeDefault: () => Promise<void>;
@@ -53,9 +56,27 @@ export default function ProviderDetail({
 }) {
   const facts = providerAccessFacts(spec);
   const tier: ConnectionTier = tierProp ?? view.tier ?? "byok";
-  void onSetModel;
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState(view.selectedModel ?? "");
+  /** Which cascade tier this key spends from (free/paid); chosen at key entry, editable in Preferences. */
+  const [cascadeTier, setCascadeTier] = useState<"free" | "paid">(catalogTier(spec.id) === "paid" ? "paid" : "free");
+  /** The connection's live verified models, for the connected view's model picker. */
+  const [modelOptions, setModelOptions] = useState<CuratedModel[] | null>(null);
+  useEffect(() => {
+    if (!view.connected) return;
+    let alive = true;
+    fetchLiveModels()
+      .then((ps) => {
+        const p = ps.find((x) => x.provider === spec.id);
+        if (alive) setModelOptions(p?.models ?? []);
+      })
+      .catch(() => {
+        if (alive) setModelOptions([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [view.connected, spec.id]);
   const [baseUrl, setBaseUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -120,7 +141,7 @@ export default function ProviderDetail({
         setBaseUrl(checked.url);
       }
       // No model is required: an empty one means "best available", chosen live and tested by the server.
-      const outcome = await onConnect({ apiKey: apiKey.trim(), model: model.trim(), baseUrl: address, makeDefault, tier });
+      const outcome = await onConnect({ apiKey: apiKey.trim(), model: model.trim(), baseUrl: address, makeDefault, tier, cascadeTier });
       setFound(outcome);
       setModel(outcome.model ?? "");
       if (!outcome.ok) {
@@ -219,6 +240,29 @@ export default function ProviderDetail({
                   Make default
                 </button>
               )}
+            </div>
+
+            <div className="border-t border-[color:var(--border-subtle)] pt-3">
+              <label htmlFor={`modelpick-${spec.id}`} className="text-xs font-medium text-[color:var(--text-secondary)]">
+                Model for {spec.name}
+              </label>
+              <select
+                id={`modelpick-${spec.id}`}
+                value={view.selectedModel && view.selectedModel !== "auto" ? view.selectedModel : ""}
+                onChange={(e) => void onSetModel(e.target.value)}
+                className="mt-1.5 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)] cursor-pointer"
+              >
+                <option value="">Auto — choose for each task (Recommended)</option>
+                {(modelOptions ?? []).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.displayName ?? m.id}
+                    {m.contextWindow ? ` · ${(m.contextWindow / 1000).toFixed(0)}k context` : ""}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-[color:var(--text-muted)]">
+                Recommended: Auto picks the highest-capacity model with quota left for each task. A pinned model is used for every task.
+              </p>
             </div>
 
             <div className="border-t border-[color:var(--border-subtle)] pt-3">
@@ -332,6 +376,23 @@ export default function ProviderDetail({
             </Step>
 
             <Step n={2} title="Paste your key">
+              <div className="mb-3">
+                <label htmlFor={`cascadetier-${spec.id}`} className="text-xs font-medium text-[color:var(--text-primary)]">
+                  Which tier does this key spend from?
+                </label>
+                <select
+                  id={`cascadetier-${spec.id}`}
+                  value={cascadeTier}
+                  onChange={(e) => setCascadeTier(e.target.value === "paid" ? "paid" : "free")}
+                  className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)] cursor-pointer"
+                >
+                  <option value="free">Free tier — tried first, costs nothing</option>
+                  <option value="paid">Paid — bills this key when free tiers run out</option>
+                </select>
+                <p className="mt-1 text-xs text-[color:var(--text-muted)]">
+                  You can change this later in Preferences → Fallback tiers ("What each key spends").
+                </p>
+              </div>
               <label htmlFor={`apikey-${spec.id}`} className="sr-only">
                 {spec.name} API key
               </label>
