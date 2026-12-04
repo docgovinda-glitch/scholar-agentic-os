@@ -24,6 +24,7 @@ import { fetchLocalRunner } from "../../services/localNetworkFetch";
 import { DEFAULT_OLLAMA_ENDPOINT, FALLBACK_OLLAMA_ENDPOINT } from "../../services/ollamaService";
 import { canProbeUnprompted, setRunnerReach, useRunnerReach, type RunnerReach } from "../../services/localRunnerReachability";
 import { useAiAccess } from "./useAiAccess";
+import { UsageSection } from "./AiUsageSection";
 import OnboardingProgress from "../setup/OnboardingProgress";
 import CredentialResetNotice from "../security/CredentialResetNotice";
 
@@ -36,7 +37,7 @@ import CredentialResetNotice from "../security/CredentialResetNotice";
  * 3. Preferences (Routing, Active Models, Privacy & Security)
  */
 
-export type SectionId = "providers" | "subscription" | "preferences";
+export type SectionId = "providers" | "subscription" | "preferences" | "usage";
 
 export type AnySectionId = SectionId | "overview" | "local" | "free" | "byok" | "premium" | "models" | "settings";
 
@@ -45,6 +46,7 @@ export function normalizeSectionId(sec?: string): SectionId {
   if (sec === "overview" || sec === "providers" || sec === "local" || sec === "free" || sec === "byok") return "providers";
   if (sec === "subscription" || sec === "premium") return "subscription";
   if (sec === "preferences" || sec === "models" || sec === "settings") return "preferences";
+  if (sec === "usage") return "usage";
   return "providers";
 }
 
@@ -52,6 +54,7 @@ const SECTIONS: Array<{ id: SectionId; label: string }> = [
   { id: "providers", label: "Providers" },
   { id: "subscription", label: "Premium" },
   { id: "preferences", label: "Preferences" },
+  { id: "usage", label: "Usage" },
 ];
 
 export default function AiAccessPage({
@@ -130,16 +133,7 @@ export default function AiAccessPage({
     <div className="min-h-screen bg-[color:var(--surface-canvas)]">
       <header className="border-b border-[color:var(--border-subtle)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-base font-semibold tracking-tight text-[color:var(--text-primary)]">AI Access</h1>
-            <button
-              type="button"
-              onClick={() => window.location.assign("/ai-usage")}
-              className="text-xs font-medium text-[color:var(--text-secondary)] underline-offset-2 hover:text-[color:var(--text-primary)] hover:underline cursor-pointer"
-            >
-              View usage
-            </button>
-          </div>
+          <h1 className="text-base font-semibold tracking-tight text-[color:var(--text-primary)]">AI Access</h1>
           {mode === "onboarding" ? (
             <div className="flex items-center gap-2">
               <button
@@ -335,6 +329,8 @@ function SectionPane({
       return <SubscriptionSection />;
     case "preferences":
       return <PreferencesSection access={access} onOpen={onOpen} />;
+    case "usage":
+      return <UsageSection />;
   }
 }
 
