@@ -153,6 +153,7 @@ export default function UserAccountMenu({
       {variant === "sidebar" ? (
         <button
           type="button"
+          data-testid="account-menu-trigger"
           onClick={() => setOpen(!open)}
           className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-neutral-50/70 dark:bg-white/[0.03] border border-neutral-200/70 dark:border-white/10 hover:bg-neutral-100/80 dark:hover:bg-white/5 text-[var(--theme-fg)] transition-colors cursor-pointer text-left group"
         >
@@ -168,6 +169,7 @@ export default function UserAccountMenu({
       ) : (
         <button
           type="button"
+          data-testid="account-menu-trigger"
           onClick={() => setOpen(!open)}
           className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[var(--theme-bg)] border border-[var(--theme-fg)]/15 text-xs font-semibold tracking-tight text-[var(--theme-fg)] hover:bg-[var(--theme-fg)]/5 transition-all cursor-pointer shadow-2xs"
         >

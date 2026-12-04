@@ -46,7 +46,7 @@ async function stubCalls(): Promise<number> {
 
 async function withProject(page: Page, outputTypeId: string, answers: Record<string, unknown>, run: (id: string) => Promise<void>) {
   await page.goto("/projects");
-  await expect(page.getByText(A.email!.split("@")[0]).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^New Project$/i })).toBeVisible();
   const created = await api(page, "POST", "/api/projects", { outputTypeId });
   expect(created.status).toBe(201);
   const id: string = created.json!.projectId ?? created.json!.id;
