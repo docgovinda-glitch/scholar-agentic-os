@@ -55,14 +55,14 @@ export function WorkspaceAutosaveBadge({
   const isSignedOut = normalizedStatus === "signed-out";
 
   const statusLabel = isSaving
-    ? "Saving changes..."
+    ? "saving…"
     : isOffline
     ? "Offline Backup"
     : isError
-    ? "Not saved"
+    ? "not saved"
     : isSignedOut
     ? "Sign in to save"
-    : "All changes saved";
+    : "saved";
 
   const defaultTitle = title || (version ? `Autosave Status v${version}` : "Autosave Status");
 
@@ -73,14 +73,14 @@ export function WorkspaceAutosaveBadge({
       data-testid="autosave-status"
       title={defaultTitle}
       aria-label={`Autosave status: ${statusLabel}${version ? `, version ${version}` : ""}`}
-      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-        isSaving || isOffline
-          ? "bg-[color:var(--state-warning-subtle)] text-[color:var(--state-warning)]"
+      className={`inline-flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 transition-colors ${
+        isSaving
+          ? "text-[color:var(--text-secondary)]"
+          : isOffline
+          ? "text-[color:var(--state-warning)] font-semibold"
           : isError
-          ? "bg-[color:var(--state-danger-subtle)] text-[color:var(--state-danger)]"
-          : isSignedOut
-          ? "bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]"
-          : "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
+          ? "text-[color:var(--state-danger)] font-semibold"
+          : "text-[color:var(--text-muted)]"
       } ${className}`}
     >
       <span>{statusLabel}</span>

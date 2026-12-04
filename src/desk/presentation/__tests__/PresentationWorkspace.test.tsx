@@ -186,7 +186,7 @@ describe("PresentationWorkspace", () => {
     headline.textContent = "Grounded synthesis in practice";
     fireEvent.blur(headline);
 
-    expect(screen.getByText(/Saving changes\.\.\./i)).toBeInTheDocument();
+    expect(screen.getByText(/saving/i)).toBeInTheDocument();
     expect(screen.queryByText(/PostgreSQL/i)).not.toBeInTheDocument();
 
     // Advance timer by 500ms
