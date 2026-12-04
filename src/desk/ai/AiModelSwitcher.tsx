@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, RefreshCw } from "lucide-react";
 import { lastAiAnswer, type LastAnswer } from "./liveAiStatus";
-import { activeConnection, clearModelCache, fetchLiveModels, recommendFor, selectModel, type ProviderModels, type WorkspaceId } from "./modelChoices";
+import { activeConnection, clearModelCache, fetchAllModelsFor, fetchLiveModels, recommendFor, selectModel, type ProviderModels, type WorkspaceId } from "./modelChoices";
+import type { CuratedModel } from "../../platform/router/modelCuration";
 import type { KeyringEntry } from "./keyring";
 
 /**
@@ -34,6 +35,8 @@ export function AiModelSwitcher({
   const [providers, setProviders] = useState<ProviderModels[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [allModels, setAllModels] = useState<Record<string, CuratedModel[] | undefined>>({});
+  const [allLoading, setAllLoading] = useState<Record<string, boolean>>({});
   const [answer, setAnswer] = useState<LastAnswer | null>(lastAiAnswer.get());
   const ref = useRef<HTMLDivElement>(null);
 
@@ -65,6 +68,19 @@ export function AiModelSwitcher({
       setError(e instanceof Error ? e.message : "Could not load models.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  /** "Show all N models": the connection's full verified list, beyond the curated picks. */
+  async function loadAll(provider: string) {
+    setAllLoading((s) => ({ ...s, [provider]: true }));
+    try {
+      const models = await fetchAllModelsFor(provider);
+      setAllModels((s) => ({ ...s, [provider]: models }));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load models.");
+    } finally {
+      setAllLoading((s) => ({ ...s, [provider]: false }));
     }
   }
 
@@ -150,15 +166,28 @@ export function AiModelSwitcher({
               </p>
             )}
             {providers?.map((p) => {
-              const { recommended, why, ranked } = recommendFor(workspace, p.models);
+              const { recommended, why } = recommendFor(workspace, p.models);
               const isAutoActive = (active?.via ?? active?.provider) === p.provider && active?.model === "auto";
+              const fullList = allModels[p.provider];
+              const freeList = fullList ?? (p.paid?.length ? (p.free ?? p.models.filter((m) => !p.paid!.some((q) => q.id === m.id))) : p.models);
+              const paidList = fullList ? [] : (p.paid ?? []);
+              const sections: Array<{ label: string | undefined; models: CuratedModel[] }> = paidList.length
+                ? [{ label: "Free tier", models: freeList }, { label: "Pay-as-you-go", models: paidList }]
+                : [{ label: undefined, models: freeList }];
+              const shownCount = fullList?.length ?? (p.models?.length ?? 0);
               return (
                 <div key={p.provider} className="space-y-1">
                   <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
                     {p.provider}
                   </p>
                   {p.error && <p className="px-2 text-xs text-[color:var(--state-danger)]">{p.error}</p>}
+                  {sections.map((s, si) => (
+                  <div key={s.label ?? "all"} className="space-y-0.5">
+                    {s.label && (
+                      <p className="px-2 pt-1.5 text-[10px] uppercase tracking-wider text-[color:var(--text-muted)]">{s.label}</p>
+                    )}
                   <ul className="space-y-0.5">
+                    {si === 0 && (
                     <li>
                       <button
                         type="button"
@@ -172,7 +201,8 @@ export function AiModelSwitcher({
                         {isAutoActive && <Check className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />}
                       </button>
                     </li>
-                    {ranked.map((m) => {
+                    )}
+                    {s.models.map((m) => {
                       const isActive = (active?.via ?? active?.provider) === p.provider && active?.model === m.id;
                       return (
                         <li key={m.id}>
@@ -209,6 +239,17 @@ export function AiModelSwitcher({
                       );
                     })}
                   </ul>
+                  </div>
+                  ))}
+                  {!fullList && (p.totalListed ?? 0) > shownCount && (
+                    <button
+                      type="button"
+                      onClick={() => void loadAll(p.provider)}
+                      className="px-2 py-1 text-[11px] font-medium text-[color:var(--accent)] hover:underline cursor-pointer"
+                    >
+                      {allLoading[p.provider] ? "Loading…" : `Show all ${p.totalListed} models`}
+                    </button>
+                  )}
                 </div>
               );
             })}

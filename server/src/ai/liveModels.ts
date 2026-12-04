@@ -45,8 +45,13 @@ const TIER_RANK = { fast: 0, balanced: 1, flagship: 2 } as const;
 /** Smallest context window a model is chosen with automatically (when the provider reports it). */
 export const MIN_AUTO_CONTEXT = 16_384;
 
-/** `models` is what the free tier serves; `paid` names the listed models left out. */
-export type LiveList = { ok: true; models: LiveModel[]; paid: string[] } | { ok: false; error: string; unsupported: boolean };
+/**
+ * `models` is every text-capable model the provider lists for this key (free and paid);
+ * `free` / `paid` name which of them the key's free tier serves. The router prefers
+ * free models when choosing automatically, but a model the person pinned is kept
+ * whether it is free or paid — only the provider taking it away replaces it.
+ */
+export type LiveList = { ok: true; models: LiveModel[]; free: string[]; paid: string[] } | { ok: false; error: string; unsupported: boolean };
 
 const lists = new Map<string, { at: number; value: LiveList }>();
 const quarantined = new Map<string, number>();
@@ -64,10 +69,10 @@ export async function liveModelsFor(e: Pick<KeyringEntry, "provider" | "via" | "
   let value: LiveList;
   try {
     const models = await listModelsFor({ provider: e.provider, via: e.via, baseUrl: e.baseUrl }, { apiKey: e.apiKey, fetchImpl: aiFetch ?? createAiFetch(), signal: AbortSignal.timeout(LIST_TIMEOUT_MS) });
-    const free = splitFreeTier(e.via ?? e.provider, models);
-    value = free.models.length
-      ? { ok: true, ...free }
-      : { ok: false, error: models.length ? "The provider lists no free-tier model for this key." : "The provider returned an empty model list.", unsupported: false };
+    const { models: freeModels, paid } = splitFreeTier(e.via ?? e.provider, models);
+    value = models.length
+      ? { ok: true, models, free: freeModels.map((m) => m.id), paid }
+      : { ok: false, error: "The provider returned an empty model list.", unsupported: false };
   } catch (err) {
     const unsupported = err instanceof ModelListError && err.unsupported;
     value = { ok: false, unsupported, error: err instanceof ModelListError || err instanceof AiEndpointBlockedError ? err.message : "Could not reach the provider to list its models." };
@@ -172,7 +177,11 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
   const blocked = (id: string) => isQuarantined(group, e.apiKey, id) || isLimited(group, e.apiKey, id);
   const usable = (id: string) => byId.has(id) && !blocked(id);
   const exclude = new Set(list.models.map((m) => m.id).filter(blocked));
-  const rec = recommendModels(group, list.models, { exclude });
+  // Automatic choices prefer the key's free tier (quota discipline); a model the
+  // person pinned is kept whether it is free or paid (below).
+  const freeSet = new Set(list.free);
+  const freePool = list.models.filter((m) => freeSet.has(m.id));
+  const rec = recommendModels(group, freePool.length ? freePool : list.models, { exclude });
 
   const slot = e.slot && e.slot > 1 ? `#${e.slot}` : "";
   const hint = serverOutputCaps.get(balanceHintKey(connectionName(`${group}${slot}`, e.apiKey, e.baseUrl)));
@@ -183,7 +192,8 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
   // cannot use now. A model the person chose is kept as their choice (below).
   if (!asked && !balanceLimited) {
     const order = TIER_ORDER_FOR_TASK[task] ?? TIER_ORDER_FOR_TASK.drafting;
-    const curated = curateModels(group, list.models.filter((m) => !exclude.has(m.id)), { maxPerProvider: 12, previewMaxAgeDays: 365 });
+    const freeUsable = freePool.filter((m) => !exclude.has(m.id));
+    const curated = curateModels(group, freeUsable.length ? freeUsable : list.models.filter((m) => !exclude.has(m.id)), { maxPerProvider: 12, previewMaxAgeDays: 365 });
     // A small-window model (a 4k Arabic or speech model on a free tier) cannot hold a grounded prompt
     // and its answer: chosen automatically only when the provider lists nothing larger. When the larger
     // ones are only paused for a moment (a per-minute cap), they are still the ones tried: their refusal
@@ -192,7 +202,7 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
     const roomy = curated.filter(isRoomy);
     const pausedRoomy = roomy.length
       ? []
-      : curateModels(group, list.models.filter((m) => exclude.has(m.id) && !isQuarantined(group, e.apiKey, m.id)), { maxPerProvider: 12, previewMaxAgeDays: 365 }).filter(isRoomy);
+      : curateModels(group, (freeUsable.length ? freePool : list.models).filter((m) => exclude.has(m.id) && !isQuarantined(group, e.apiKey, m.id)), { maxPerProvider: 12, previewMaxAgeDays: 365 }).filter(isRoomy);
     const pool = roomy.length ? roomy : pausedRoomy.length ? pausedRoomy : curated;
     const rank = (t: ModelTier) => { const i = order.indexOf(t); return i === -1 ? order.length : i; };
     const recIds = rec.options.map((o) => o.id);
@@ -225,8 +235,9 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
       return { entries: [], notices };
     }
     if (asked) {
-      const why = list.paid.includes(asked) ? `is not on ${label(e)}'s free tier` : `is no longer available from ${label(e)}`;
-      notices.push({ kind: "fallback", text: `${asked} ${why}; using ${primary}, the best model it lists now.` });
+      // The provider does not list the pinned model any more; a paid model a paid
+      // key can use is never replaced (it stays `usable` above).
+      notices.push({ kind: "fallback", text: `${asked} is no longer available from ${label(e)}; using ${primary}, the best model it lists now.` });
     }
   }
 
