@@ -15,9 +15,7 @@ import ProviderDetail, { Chip } from "./ProviderDetail";
 import { ConfidentialExclusions } from "./AiAccessGuides";
 import { CONFIDENTIAL_PREF, privateTierPref, ROUTING_PREF } from "../../platform/router/privacyPolicy";
 import { NEVER_SPEND_PREF, OFFLINE_SCAFFOLD_PREF } from "../../platform/router/recoveryPrefs";
-import { DEFAULT_TIER_ORDER, keyTierFor, parseTierOrder, TIER_LABEL } from "../../platform/router/tierCascade";
-import { keyIdsFor } from "../../config/keySlots";
-import { readProviderKey } from "../../services/userAiSettings";
+import { DEFAULT_TIER_ORDER, parseTierOrder, TIER_LABEL } from "../../platform/router/tierCascade";
 import LocalRunnerDetail from "./LocalRunnerDetail";
 import ManualHardwareForm from "./ManualHardwareForm";
 import { fetchLocalRunner } from "../../services/localNetworkFetch";
@@ -331,7 +329,7 @@ function SectionPane({
     case "subscription":
       return <SubscriptionSection />;
     case "preferences":
-      return <PreferencesSection access={access} onOpen={onOpen} />;
+      return <PreferencesSection access={access} />;
     case "usage":
       return <UsageSection />;
   }
@@ -1065,14 +1063,12 @@ function SubscriptionSection() {
   );
 }
 
-/* ── 4. Preferences Section (Routing, Active Models, Privacy & Security) ── */
+/* ── 4. Preferences Section (Routing, Connections, Privacy & Security) ── */
 
 function PreferencesSection({
   access,
-  onOpen,
 }: {
   access: ReturnType<typeof useAiAccess>;
-  onOpen: (id: string) => void;
 }) {
   const connected = access.connected;
   const fallback = access.settings.preferences.fallbackProvider ?? "";
@@ -1152,32 +1148,21 @@ function PreferencesSection({
         </label>
       </section>
 
-      <TierCascadeCard access={access} connected={connected} />
+      <TierCascadeCard access={access} />
       <RecoveryPrefsCard access={access} />
 
-      {/* 2. Active Models Section */}
+      {/* 2. Connections Section (status only — model and tier are set on each provider's card) */}
       <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Active Models</h3>
-            <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
-              Map specific models to each connected provider.
-            </p>
-          </div>
-          {connected.some((p) => p.selectedModel && p.selectedModel !== "auto") && (
-            <button
-              type="button"
-              onClick={() => void access.clearAllModels()}
-              className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
-            >
-              Let Scholar choose for all
-            </button>
-          )}
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Connections</h3>
+          <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+            The model each connection uses. Change it on the provider's card in the Providers tab.
+          </p>
         </div>
 
         {connected.length === 0 ? (
           <p className="text-xs text-[color:var(--text-muted)] py-2">
-            No providers connected yet. Connect a provider in the Providers tab to customize model mappings.
+            No providers connected yet. Connect a provider in the Providers tab.
           </p>
         ) : (
           <ul className="space-y-2">
@@ -1205,13 +1190,6 @@ function PreferencesSection({
                       Make default
                     </button>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => onOpen(p.id)}
-                    className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
-                  >
-                    Change model
-                  </button>
                 </div>
               </li>
             ))}
@@ -1336,36 +1314,15 @@ function RecoveryPrefsCard({ access }: { access: ReturnType<typeof useAiAccess> 
   );
 }
 
-/* ── 1b. Cascade tiers (Fallback tiers order + per-key tier) ── */
+/* ── 1b. Cascade tiers (Fallback tiers order) ── */
 
 const TIER_ORDER_PREF = "tierOrder";
 
 function TierCascadeCard({
   access,
-  connected,
 }: {
   access: ReturnType<typeof useAiAccess>;
-  connected: ReturnType<typeof useAiAccess>["connected"];
 }) {
-  const cloud = useMemo(() => connected.filter((p) => p.kind === "cloud"), [connected]);
-  const [keyTiers, setKeyTiers] = useState<Record<string, "free" | "paid">>({});
-
-  useEffect(() => {
-    let alive = true;
-    void (async () => {
-      const found: Record<string, "free" | "paid"> = {};
-      for (const p of cloud) {
-        for (const keyId of keyIdsFor(p.id)) {
-          if (!(await readProviderKey(keyId))) continue;
-          found[keyId] = keyTierFor(keyId, access.settings.preferences) === "paid" ? "paid" : "free";
-        }
-      }
-      // Same content, no state change: keeps the effect from re-rendering in a loop.
-      if (alive) setKeyTiers((prev) => (Object.keys(found).length === Object.keys(prev).length && Object.keys(found).every((k) => prev[k] === found[k]) ? prev : found));
-    })();
-    return () => { alive = false; };
-  }, [cloud, access.settings.preferences]);
-
   const order = parseTierOrder(access.settings.preferences.tierOrder) ?? [...DEFAULT_TIER_ORDER];
   const move = async (tier: (typeof order)[number], dir: -1 | 1) => {
     const i = order.indexOf(tier);
@@ -1415,35 +1372,9 @@ function TierCascadeCard({
           </div>
         ))}
       </div>
-      {cloud.length > 0 && (
-        <div className="space-y-2 pt-1">
-          <p className="text-xs font-medium text-[color:var(--text-primary)]">What each key spends</p>
-          {cloud.flatMap((p) =>
-            keyIdsFor(p.id)
-              .filter((keyId) => keyTiers[keyId])
-              .map((keyId) => (
-                <div key={keyId} className="flex items-center justify-between gap-2">
-                  <span className="text-xs text-[color:var(--text-secondary)]">
-                    {keyId === p.id ? `${p.name} · main key` : `${p.name} · backup ${keyId.split("#")[1]}`}
-                  </span>
-                  <select
-                    aria-label={`Tier of ${keyId}`}
-                    value={keyTiers[keyId] ?? "free"}
-                    onChange={(e) => {
-                      const tier = e.target.value === "paid" ? "paid" : "free";
-                      setKeyTiers((s) => ({ ...s, [keyId]: tier }));
-                      void access.setPreference(`${keyId}Tier`, tier);
-                    }}
-                    className="rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-2 py-1 text-xs text-[color:var(--text-primary)]"
-                  >
-                    <option value="free">Free tier</option>
-                    <option value="paid">Paid</option>
-                  </select>
-                </div>
-              ))
-          )}
-        </div>
-      )}
+      <p className="pt-1 text-xs text-[color:var(--text-muted)]">
+        Which tier each key spends from (free / paid) is chosen when you enter the key in the Providers tab.
+      </p>
     </section>
   );
 }
