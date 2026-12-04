@@ -1271,7 +1271,7 @@ function TierCascadeCard({
   access: ReturnType<typeof useAiAccess>;
   connected: ReturnType<typeof useAiAccess>["connected"];
 }) {
-  const cloud = connected.filter((p) => p.kind === "cloud");
+  const cloud = useMemo(() => connected.filter((p) => p.kind === "cloud"), [connected]);
   const [keyTiers, setKeyTiers] = useState<Record<string, "free" | "paid">>({});
 
   useEffect(() => {
@@ -1284,7 +1284,8 @@ function TierCascadeCard({
           found[keyId] = keyTierFor(keyId, access.settings.preferences) === "paid" ? "paid" : "free";
         }
       }
-      if (alive) setKeyTiers(found);
+      // Same content, no state change: keeps the effect from re-rendering in a loop.
+      if (alive) setKeyTiers((prev) => (Object.keys(found).length === Object.keys(prev).length && Object.keys(found).every((k) => prev[k] === found[k]) ? prev : found));
     })();
     return () => { alive = false; };
   }, [cloud, access.settings.preferences]);
