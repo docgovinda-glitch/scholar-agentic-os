@@ -11,6 +11,7 @@
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import "@testing-library/jest-dom/vitest";
 
 const getOutputTypeSpec = vi.fn();
@@ -39,7 +40,7 @@ describe("before a document exists", () => {
       structure: { variant: "flat", sections: [section(), section({ key: "methods", title: "Methods", required: true })] },
     });
 
-    render(<Rail document={null} outputTypeId="OT-06" onJumpToBlock={vi.fn()} />);
+    render(<MemoryRouter><Rail document={null} outputTypeId="OT-06" onJumpToBlock={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText("Introduction")).toBeInTheDocument();
     expect(screen.getByText("Methods")).toBeInTheDocument();
@@ -51,7 +52,7 @@ describe("before a document exists", () => {
       structure: { variant: "flat", sections: [section({ key: "appendix", title: "Appendix", required: false })] },
     });
 
-    render(<Rail document={null} outputTypeId="OT-06" onJumpToBlock={vi.fn()} />);
+    render(<MemoryRouter><Rail document={null} outputTypeId="OT-06" onJumpToBlock={vi.fn()} /></MemoryRouter>);
 
     const appendix = await screen.findByText("Appendix");
     expect(appendix.parentElement).toHaveTextContent("optional");
@@ -73,7 +74,7 @@ describe("before a document exists", () => {
       },
     });
 
-    render(<Rail document={null} outputTypeId="OT-07" onJumpToBlock={vi.fn()} />);
+    render(<MemoryRouter><Rail document={null} outputTypeId="OT-07" onJumpToBlock={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText("Chapter 1: Literature Review")).toBeInTheDocument();
     expect(screen.getByText("1.1 Overview")).toBeInTheDocument();
@@ -83,13 +84,13 @@ describe("before a document exists", () => {
     getOutputTypeSpec.mockResolvedValueOnce({
       structure: { variant: "flat", sections: [section({ key: "a", title: "Essay-only section" })] },
     });
-    const { rerender } = render(<Rail document={null} outputTypeId="OT-02" onJumpToBlock={vi.fn()} />);
+    const { rerender } = render(<MemoryRouter><Rail document={null} outputTypeId="OT-02" onJumpToBlock={vi.fn()} /></MemoryRouter>);
     await screen.findByText("Essay-only section");
 
     getOutputTypeSpec.mockResolvedValueOnce({
       structure: { variant: "flat", sections: [section({ key: "b", title: "Thesis-only section" })] },
     });
-    rerender(<Rail document={null} outputTypeId="OT-08" onJumpToBlock={vi.fn()} />);
+    rerender(<MemoryRouter><Rail document={null} outputTypeId="OT-08" onJumpToBlock={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText("Thesis-only section")).toBeInTheDocument();
     expect(getOutputTypeSpec).toHaveBeenCalledWith("OT-02");
@@ -111,7 +112,7 @@ describe("once a document exists", () => {
         { id: "b2", kind: "paragraph" as const, text: "Body text." },
       ],
     };
-    render(<Rail document={document} outputTypeId="OT-06" onJumpToBlock={vi.fn()} />);
+    render(<MemoryRouter><Rail document={document} outputTypeId="OT-06" onJumpToBlock={vi.fn()} /></MemoryRouter>);
 
     expect(await screen.findByText("Real Heading")).toBeInTheDocument();
     expect(screen.queryByText("Planned-only section")).not.toBeInTheDocument();
@@ -124,7 +125,7 @@ describe("once a document exists", () => {
       title: "My Paper",
       blocks: [{ id: "b1", kind: "heading1" as const, text: "Real Heading" }],
     };
-    render(<Rail document={document} outputTypeId="OT-06" onJumpToBlock={onJumpToBlock} />);
+    render(<MemoryRouter><Rail document={document} outputTypeId="OT-06" onJumpToBlock={onJumpToBlock} /></MemoryRouter>);
 
     fireEvent.click(await screen.findByText("Real Heading"));
     expect(onJumpToBlock).toHaveBeenCalledWith("b1");
@@ -134,7 +135,7 @@ describe("once a document exists", () => {
 describe("other tabs", () => {
   it("renders the Sources panel when clicking the Sources tab", async () => {
     getOutputTypeSpec.mockResolvedValue({ structure: { variant: "flat", sections: [] } });
-    render(<Rail projectId="p1" document={null} outputTypeId="OT-06" onJumpToBlock={vi.fn()} />);
+    render(<MemoryRouter><Rail projectId="p1" document={null} outputTypeId="OT-06" onJumpToBlock={vi.fn()} /></MemoryRouter>);
 
     fireEvent.click(screen.getByRole("button", { name: "Sources" }));
     expect(screen.getByPlaceholderText("Search corpus...")).toBeInTheDocument();

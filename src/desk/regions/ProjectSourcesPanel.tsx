@@ -1,13 +1,16 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { authedJsonFetch } from "../api";
 
 interface SearchResult {
   id: string;
   title: string;
   type: "project" | "claim";
+  projectId?: string;
 }
 
 export default function ProjectSourcesPanel() {
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ projects: SearchResult[], claims: SearchResult[] } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,8 +65,14 @@ export default function ProjectSourcesPanel() {
                 <h3 className="text-xs font-bold text-[color:var(--text-muted)] uppercase tracking-wider mb-1">Projects</h3>
                 <ul className="space-y-1">
                   {results.projects.map(p => (
-                    <li key={p.id} className="p-1.5 text-xs rounded hover:bg-[color:var(--surface-hover)] cursor-pointer">
-                      <div className="font-semibold text-[color:var(--text-primary)] truncate">{p.title}</div>
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/projects/${encodeURIComponent(p.id)}`)}
+                        className="w-full text-left p-1.5 text-xs rounded hover:bg-[color:var(--surface-hover)] focus:bg-[color:var(--surface-hover)] cursor-pointer"
+                      >
+                        <div className="font-semibold text-[color:var(--text-primary)] truncate">{p.title}</div>
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -74,8 +83,15 @@ export default function ProjectSourcesPanel() {
                 <h3 className="text-xs font-bold text-[color:var(--text-muted)] uppercase tracking-wider mb-1">Claims</h3>
                 <ul className="space-y-1">
                   {results.claims.map(c => (
-                    <li key={c.id} className="p-1.5 text-xs rounded hover:bg-[color:var(--surface-hover)] cursor-pointer">
-                      <div className="text-[color:var(--text-secondary)] truncate">{c.title}</div>
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => c.projectId && navigate(`/projects/${encodeURIComponent(c.projectId)}`)}
+                        disabled={!c.projectId}
+                        className="w-full text-left p-1.5 text-xs rounded hover:bg-[color:var(--surface-hover)] focus:bg-[color:var(--surface-hover)] cursor-pointer disabled:cursor-default"
+                      >
+                        <div className="text-[color:var(--text-secondary)] truncate">{c.title}</div>
+                      </button>
                     </li>
                   ))}
                 </ul>
