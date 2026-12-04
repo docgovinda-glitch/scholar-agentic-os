@@ -183,6 +183,71 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
   });
 
   /**
+   * Per-connection circuit status for this request's keyring (device keys + account
+   * keys), read-only: what the breaker would say without probing. The recovery
+   * panel shows it as "limited until …" countdowns.
+   */
+  interface ConnectionStatus {
+    id: string;
+    label: string;
+    tier?: string;
+    state: "closed" | "open" | "half_open";
+    retryInMs: number;
+    reason?: string;
+  }
+  async function connectionStatuses(req: express.Request, brk: CircuitBreaker): Promise<ConnectionStatus[]> {
+    let keyring: KeyringEntry[];
+    try { keyring = await requestKeyring(req); } catch { return []; }
+    const out: ConnectionStatus[] = [];
+    const seen = new Set<string>();
+    for (const entry of keyring) {
+      const [cand] = keyringToCandidates([entry]);
+      const keys = serverBreakerKeys(cand);
+      if (seen.has(keys.connection)) continue;
+      seen.add(keys.connection);
+      const gate = await brk.peek(keys.connection);
+      const reason = gate.allowed ? undefined : gate.reason;
+      out.push({
+        id: cand.group ?? cand.provider,
+        label: cand.label,
+        tier: cand.tier,
+        state: gate.allowed ? "closed" : "open",
+        retryInMs: gate.allowed ? 0 : gate.retryInMs,
+        reason,
+      });
+    }
+    return out;
+  }
+
+  app.get("/api/ai/connections", requireAuth, async (req, res) => {
+    const connections = await connectionStatuses(req, breaker).catch(() => []);
+    res.json({ ok: true, connections, measuredAt: new Date().toISOString() });
+  });
+
+  /**
+   * POST /api/ai/retry: the recovery panel's "Retry now" — lifts the pause on every
+   * connection of this request's keyring (the verify route proves the pattern: a
+   * passed probe is `breaker.success`), so the next attempt is not skipped, then
+   * returns the fresh status.
+   */
+  app.post("/api/ai/retry", requireAuth, async (req, res) => {
+    let keyring: KeyringEntry[];
+    try { keyring = await requestKeyring(req); } catch (e) { if (e instanceof KeyringError) { res.status(400).json({ error: e.message }); return; } throw e; }
+    let reset = 0;
+    const seen = new Set<string>();
+    for (const entry of keyring) {
+      const [cand] = keyringToCandidates([entry]);
+      const keys = serverBreakerKeys(cand);
+      if (seen.has(keys.connection)) continue;
+      seen.add(keys.connection);
+      await Promise.all([breaker.success(keys.connection), breaker.success(keys.model)]);
+      reset += 1;
+    }
+    const connections = await connectionStatuses(req, breaker).catch(() => []);
+    res.json({ ok: true, reset, connections, measuredAt: new Date().toISOString() });
+  });
+
+  /**
    * POST /api/ai/verify: proves a connection works end to end, then recommends a model.
    * Body: { providerId (catalog id), model?, baseUrl? }; the key arrives as x-ai-api-key (never in the body).
    *   1. fetch the provider's live model list (or say it publishes none);

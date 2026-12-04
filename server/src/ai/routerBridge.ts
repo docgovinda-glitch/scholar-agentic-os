@@ -20,6 +20,7 @@ import { toTaskClass } from "../../../src/platform/router/taskClass.ts";
 import { MAX_KEYRING_ENTRIES } from "../../../src/platform/router/keyringAssemble.ts";
 import { ROUTING_HEADER, strictOrderFromHeader } from "../../../src/platform/router/taskAffinity.ts";
 import { orderTiers, parseTierOrder, TIER_ORDER_HEADER } from "../../../src/platform/router/tierCascade.ts";
+import { SPEND_GATE_HEADER, SPEND_GATE_NEVER } from "../../../src/platform/router/recoveryPrefs.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "./breaker.ts";
 import type { Candidate, ProviderAdapter, ProviderId, RouteRequest, RouterEvent, TaskClass } from "../../../src/platform/router/types.ts";
 import { keyringToCandidates, parseKeyring, type KeyringEntry } from "./keyring.ts";
@@ -136,6 +137,7 @@ export async function buildChain(req: { headers?: Request["headers"] }, task: Ta
   const chain = orderTiers(kept, task, {
     strict: strictOrderFromHeader(req.headers?.[ROUTING_HEADER]),
     tierOrder: parseTierOrder(req.headers?.[TIER_ORDER_HEADER]),
+    allowPaid: req.headers?.[SPEND_GATE_HEADER] !== SPEND_GATE_NEVER,
   });
   return { chain, blocked, notices };
 }

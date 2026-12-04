@@ -4,6 +4,7 @@ import { authHeaders } from "./authHeaders";
 import { aiRequestParts } from "../ai/keyring";
 import { inspectAiResponse } from "../ai/aiRouteNotices";
 import { inspectAiFailure } from "../ai/aiUnavailableNotice";
+import { registerRecoveryResume } from "../ai/recoveryResume";
 import { liveAiStatus } from "../ai/liveAiStatus";
 import type { ProjectView } from "../types";
 import { originalFetch } from "../originalFetch";
@@ -189,7 +190,15 @@ export async function authedFetch(input: string, init: RequestInit = {}): Promis
   const res = await fetchWithResponseDeadline(input, { ...init, headers }, routeUsesClientAi(input) ? AI_RESPONSE_DEADLINE_MS : API_RESPONSE_DEADLINE_MS);
   if (routeUsesClientAi(input)) {
     inspectAiResponse(res);
-    inspectAiFailure(res, input);
+    // A hard stop (every AI failed, none connected, local model off) registers a resume: re-send
+    // this exact request, so the recovery panel can re-dispatch the failed step with the same
+    // parameters. The caller's own error handling still runs; results save server-side as before.
+    inspectAiFailure(res, input, () => {
+      registerRecoveryResume({
+        label: input,
+        run: () => authedFetch(input, { ...init, signal: undefined }).then(() => undefined),
+      });
+    });
   }
   return res;
 }

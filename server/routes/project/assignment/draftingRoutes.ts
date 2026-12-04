@@ -3,6 +3,7 @@ import { errorText } from "../../../../src/shared/errorText.ts";
 import { parseBody, StreamSectionBody } from "./schemas.ts";
 import express from "express";
 import { buildSectionScaffold,type ScaffoldSource } from "../../../src/utils/sectionScaffold.ts";
+import { OFFLINE_SCAFFOLD_HEADER, scaffoldAllowedFromHeader } from "../../../../src/platform/router/recoveryPrefs.ts";
 import { handOffPayload } from "../../../src/ai/handoff.ts";
 import { BrowserAiRequiredError,InvalidLlmChallengeError,LocalModelUnreachableError,NoClientAiProviderError } from "../../../src/ai/aiRouteErrors.ts";
 import { repeatsDraft,sectionWordRange,trimToSentenceWithinWords } from "../../../src/utils/sectionBudget.ts";
@@ -298,14 +299,16 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
     // The stream is open: every failure becomes an event, never a dropped socket.
     // Configuration errors keep their own message; any other AI failure
     // (credit/quota exhausted on every provider, 5xx, timeout) on a first draft
-    // gets a clearly labelled offline scaffold.
+    // gets a clearly labelled offline scaffold — but only when the person opted
+    // in (the scaffold is never a surprise "mock" answer; default off).
     const keepsOwnStatus =
       err instanceof BrowserAiRequiredError ||
       err instanceof InvalidLlmChallengeError ||
       err instanceof LocalModelUnreachableError ||
       err instanceof NoClientAiProviderError ||
       err instanceof UnusableAiResponseError;
-    if (!res.writableEnded && !keepsOwnStatus && !revisionPrompt && !continueFrom && !String(existingContent || "").trim()) {
+    const scaffoldAllowed = scaffoldAllowedFromHeader(req.headers[OFFLINE_SCAFFOLD_HEADER]);
+    if (!res.writableEnded && !keepsOwnStatus && !revisionPrompt && !continueFrom && !String(existingContent || "").trim() && scaffoldAllowed) {
       const scaffold = buildSectionScaffold({
         title: String(sectionTitle || ""),
         prompt: String(sectionGuidance || ""),

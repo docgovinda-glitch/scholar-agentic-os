@@ -116,3 +116,24 @@ describe("orderTiers", () => {
     expect(tiers).toHaveLength(3);
   });
 });
+
+describe("orderTiers spend gate (never spend without asking)", () => {
+  const cs = [
+    c({ id: "a:free", provider: "custom", group: "groq" }),
+    c({ id: "b:paid", provider: "openai", tier: "paid" }),
+    c({ id: "d:local", lane: "local", provider: "ollama", runsIn: "browser" }),
+  ];
+
+  it("allowPaid (default) keeps the paid tier as a failover target", () => {
+    expect(orderTiers(cs, "drafting").map((x) => x.id)).toEqual(["a:free", "b:paid", "d:local"]);
+    expect(orderTiers(cs, "drafting", { allowPaid: true }).map((x) => x.id)).toEqual(["a:free", "b:paid", "d:local"]);
+  });
+
+  it("allowPaid: false turns the paid tier into a hard stop — paid candidates are dropped, free and local remain", () => {
+    expect(orderTiers(cs, "drafting", { allowPaid: false }).map((x) => x.id)).toEqual(["a:free", "d:local"]);
+  });
+
+  it("with the gate on and no free/local candidates, the chain is empty (hard stop, no silent paid fallback)", () => {
+    expect(orderTiers([c({ id: "b:paid", provider: "openai", tier: "paid" })], "drafting", { allowPaid: false })).toEqual([]);
+  });
+});

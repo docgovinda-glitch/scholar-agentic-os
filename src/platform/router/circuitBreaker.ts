@@ -158,6 +158,20 @@ export class CircuitBreaker {
     return { allowed: false, retryInMs, reason: r.reason };
   }
 
+  /**
+   * Read-only gate: what `acquire` would say right now, without moving an open
+   * circuit to half-open. For status displays ("paused for another 12 min").
+   */
+  async peek(key: string): Promise<Gate> {
+    const r = (await this.store.get(key)) ?? fresh(this.cfg);
+    if (r.state === "closed") return { allowed: true };
+    const t = this.now();
+    const elapsed = t - r.openedAt;
+    if (r.state === "open" && elapsed >= r.cooldownMs) return { allowed: true };
+    const retryInMs = r.state === "half_open" ? Math.max(0, this.cfg.probeTimeoutMs - (t - (r.probeAt ?? t))) : Math.max(0, r.cooldownMs - elapsed);
+    return { allowed: false, retryInMs, reason: r.reason };
+  }
+
   async success(key: string): Promise<void> {
     const r = await this.store.get(key);
     if (r && r.state === "closed" && r.failures === 0) return; // nothing to reset

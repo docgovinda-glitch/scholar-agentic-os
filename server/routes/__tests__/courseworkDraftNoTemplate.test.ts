@@ -90,11 +90,12 @@ describe("Coursework stream-section", () => {
     expect(res.text).toContain("Group work shapes how teams decide.");
   });
 
-  it("when every provider is out of credit, streams a labelled offline scaffold instead of dropping the request", async () => {
+  it("when every provider is out of credit and the scaffold is opted in, streams a labelled offline scaffold instead of dropping the request", async () => {
     const id = await createProject();
     vi.mocked(routedCompletion).mockRejectedValue(new Error("This account has no remaining credit or quota with the provider."));
     const res = await request(app)
       .post(`/api/projects/${id}/assignment/stream-section`)
+      .set("x-ai-offline-scaffold", "1")
       .send({ sectionTitle: "2.0 Group decisions", guidance: "Explain how groups decide.", keyPoints: ["Consensus versus majority"], allocatedWords: 300 });
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("text/event-stream");
@@ -102,6 +103,18 @@ describe("Coursework stream-section", () => {
     expect(res.text).toContain("Offline scaffold");
     expect(res.text).toContain("Consensus versus majority");
     for (const marker of TEMPLATE_MARKERS) expect(res.text).not.toMatch(marker);
+  });
+
+  it("the offline scaffold is opt-in: without the header a total failure is a recoverable error, never a scaffold", async () => {
+    const id = await createProject();
+    vi.mocked(routedCompletion).mockRejectedValue(new Error("This account has no remaining credit or quota with the provider."));
+    const res = await request(app)
+      .post(`/api/projects/${id}/assignment/stream-section`)
+      .send({ sectionTitle: "2.0 Group decisions", guidance: "Explain how groups decide.", keyPoints: ["Consensus versus majority"], allocatedWords: 300 });
+    expect(res.status).toBe(200);
+    expect(res.text).not.toContain("offline_scaffold");
+    expect(res.text).not.toContain("Offline scaffold");
+    expect(res.text).toContain('"recoverable":true');
   });
 
   it("never replaces existing text with a scaffold when a revision fails", async () => {

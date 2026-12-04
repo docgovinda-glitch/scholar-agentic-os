@@ -227,7 +227,7 @@ registerHealthRoutes(app);
 registerAdminRoutes(app);
 registerAuthRoutes(app);
 // Unified AI router: one streaming endpoint for every feature (src/platform/router).
-app.use(["/api/ai/run", "/api/ai/models"], aiAbuseLimit);
+app.use(["/api/ai/run", "/api/ai/models", "/api/ai/retry"], aiAbuseLimit);
 registerAiRunRoutes(app);
 // Background discovery: re-lists the connections seen in traffic on a slow,
 // jittered cadence so the model catalogue and its health stay current between

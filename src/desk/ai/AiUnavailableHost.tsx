@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import AiExhaustedModal from "./AiExhaustedModal";
+import RecoveryPanel from "./RecoveryPanel";
 import { subscribeAiUnavailable, type AiUnavailableNotice } from "./aiUnavailableNotice";
 
 const COPY: Record<AiUnavailableNotice["code"], { title: string; explanation: string }> = {
@@ -27,11 +27,10 @@ export function AiUnavailableHost() {
   if (!notice) return null;
   const copy = COPY[notice.code];
   return (
-    <AiExhaustedModal
-      isOpen
+    <RecoveryPanel
+      notice={notice}
       title={copy.title}
       explanation={copy.explanation}
-      errorMessage={notice.message || null}
       onClose={() => setNotice(null)}
       onOpenAiAccess={() => navigate("/ai-access")}
     />
