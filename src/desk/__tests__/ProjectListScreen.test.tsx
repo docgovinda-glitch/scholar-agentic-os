@@ -289,7 +289,7 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
     fireEvent.click(aiAccessBtn);
     expect(onOpenAiAccess).toHaveBeenCalled();
 
-    const chatsTab = within(aside!).getByRole("tab", { name: "Chats" });
+    const chatsTab = within(aside!).getByRole("tab", { name: "Ask" });
     expect(chatsTab).toBeInTheDocument();
 
     // Projects section contains real user projects
@@ -709,7 +709,7 @@ describe("minimal website assistant", () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
+    const toggleBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(toggleBtn);
 
     // Assistant container exists with clean header and no workspace cards inside Chat
@@ -752,7 +752,7 @@ describe("minimal website assistant", () => {
 
     renderScreen(<ProjectListScreen onOpen={onOpen} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
+    const toggleBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -780,7 +780,7 @@ describe("minimal website assistant", () => {
     browserCompleter.mockResolvedValueOnce({ text: "A browser-side answer about essay structure." });
 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
-    fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Ask" }));
     fireEvent.change(screen.getByPlaceholderText(/Ask a research question/i), { target: { value: "write an essay on biology" } });
     fireEvent.click(screen.getByRole("button", { name: "Send question" }));
 
@@ -794,7 +794,7 @@ describe("minimal website assistant", () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
+    const toggleBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -807,7 +807,7 @@ describe("minimal website assistant", () => {
 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
-    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
+    const toggleBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -826,7 +826,7 @@ describe("minimal website assistant", () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail={null} />);
 
-    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
+    const toggleBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(toggleBtn);
 
     const input = screen.getByPlaceholderText(/Ask a research question/i);
@@ -845,7 +845,7 @@ describe("minimal website assistant", () => {
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Sidebar open: its own Ask Scholar item is the one entry; no duplicate in the top bar.
-    expect(screen.getByRole("tab", { name: "Chats" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Ask" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ask Scholar panel/i })).not.toBeInTheDocument();
 
     // Collapse the sidebar: the top-bar button stands in for it.
@@ -861,7 +861,7 @@ describe("minimal website assistant", () => {
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // 1. Find Chats tab in left sidebar
-    const chatsTab = screen.getByRole("tab", { name: "Chats" });
+    const chatsTab = screen.getByRole("tab", { name: "Ask" });
     expect(chatsTab).toBeInTheDocument();
 
     // 2. Click Chats tab to open Ask Scholar
@@ -1144,8 +1144,8 @@ describe("distinct academic format USPs & specs", () => {
     const modeGroup = screen.getAllByRole("group", { name: /Answer mode/i })[0];
     fireEvent.click(within(modeGroup).getByRole("button", { name: "Research" }));
     expect(within(modeGroup).getByRole("button", { name: "Research" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(within(modeGroup).getByRole("button", { name: "Quick" }));
-    expect(within(modeGroup).getByRole("button", { name: "Quick" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(within(modeGroup).getByRole("button", { name: "Ask" }));
+    expect(within(modeGroup).getByRole("button", { name: "Ask" })).toHaveAttribute("aria-pressed", "true");
 
     // Simulate file attachment
     const testFile = new File(["syllabus content"], "syllabus_brief.pdf", { type: "application/pdf" });
@@ -1208,7 +1208,7 @@ describe("prompt isolation & rich markdown rendering", () => {
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Open the sidebar
-    const toggleBtn = screen.getByRole("tab", { name: "Chats" });
+    const toggleBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(toggleBtn);
 
     const mainTextarea = screen.getByPlaceholderText(/Ask a question, paste your brief, or drop files/i) as HTMLTextAreaElement;
@@ -1376,7 +1376,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Open Ask Scholar
-    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
+    const askScholarBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -1397,7 +1397,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // Open assistant
-    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
+    const askScholarBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -1430,7 +1430,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={onOpen} userEmail="scholar@research.edu" />);
 
     // Open assistant
-    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
+    const askScholarBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -1465,7 +1465,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     // 1. Open Ask Scholar from navigation
-    const askScholarBtn = screen.getByRole("tab", { name: "Chats" });
+    const askScholarBtn = screen.getByRole("tab", { name: "Ask" });
     fireEvent.click(askScholarBtn);
     await screen.findByRole("heading", { name: "Ask Scholar" });
 
@@ -1485,7 +1485,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     expect(screen.queryByText("Where will your research begin?")).not.toBeInTheDocument();
 
     // 4. Clicking 'New Chat' clears the conversation and keeps chat clean (no workspace cards)
-    const newChatBtn = screen.getByRole("button", { name: "New Chat" });
+    const newChatBtn = screen.getByRole("button", { name: "New Ask" });
     fireEvent.click(newChatBtn);
 
     await waitFor(() =>
@@ -1505,7 +1505,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
 
     // Chats tab replaces the redundant Ask Scholar nav row in the sidebar
-    const chatsTab = within(navAside).getByRole("tab", { name: "Chats" });
+    const chatsTab = within(navAside).getByRole("tab", { name: "Ask" });
     expect(chatsTab).toBeInTheDocument();
     expect(within(navAside).queryByRole("button", { name: /^Ask Scholar$/i })).not.toBeInTheDocument();
   });
@@ -1525,7 +1525,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     const { container } = renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
     const aside = container.querySelector("aside")!;
 
-    const chatsTab = within(aside).getByRole("tab", { name: "Chats" });
+    const chatsTab = within(aside).getByRole("tab", { name: "Ask" });
     const projectsTab = within(aside).getByRole("tab", { name: "Projects" });
     expect(projectsTab).toHaveAttribute("aria-selected", "true");
 
@@ -1540,7 +1540,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     expect(await screen.findByText(/Synthesized answer/i)).toBeInTheDocument();
 
     expect(await within(aside).findByText("Cardiac GLP-1 outcomes")).toBeInTheDocument();
-    expect(within(aside).getByRole("button", { name: "New Chat" })).toBeInTheDocument();
+    expect(within(aside).getByRole("button", { name: "New Ask" })).toBeInTheDocument();
 
     fireEvent.click(projectsTab);
     expect(projectsTab).toHaveAttribute("aria-selected", "true");
@@ -1575,7 +1575,7 @@ describe("Ask Scholar history after a reload", () => {
     const view = render(screenFor(null));
     expect(screen.queryByTestId("mobile-resume-chat")).not.toBeInTheDocument();
     view.rerender(screenFor("late@example.test"));
-    fireEvent.click(screen.getByRole("tab", { name: "Chats" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Ask" }));
     expect(await screen.findByText("Saved question")).toBeInTheDocument();
   });
 });
