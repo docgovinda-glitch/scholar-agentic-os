@@ -132,7 +132,6 @@ import { PostResponseActionBar } from "./components/PostResponseActionBar";
 import {
   DeepResearchWorkflowCard,
 } from "./components/DeepResearchWorkflowCard";
-import { AskScholarSettingsPopover } from "./components/AskScholarSettingsPopover";
 import { AiModelSwitcher } from "./ai/AiModelSwitcher";
 
 import {
@@ -635,15 +634,6 @@ export default function ProjectListScreen({
       prev.map((m) => (m.sender === "assistant" ? { ...m, citationStyle: newStyle } : m))
     );
   }, []);
-  const handleAskSettingsUpdate = useCallback(
-    (partial: Partial<AskScholarUserSettings>) => {
-      setAskUserSettings(saveAskScholarSettings(partial));
-      if (partial.preferredCitationStyle && ASK_SCHOLAR_CITATION_STYLES.some((st) => st.id === partial.preferredCitationStyle)) {
-        handleUpdateCitationStyle(partial.preferredCitationStyle as AskCitationStyleId);
-      }
-    },
-    [handleUpdateCitationStyle]
-  );
   const isLandingPage = activeView === "projects" && !choosing;
   const hasStartedChatting = guideMessages.some((m) => m.sender === "user") || isGuideThinking;
   const [expandedPlanIds] = useState<Record<string, boolean>>({});
@@ -2273,22 +2263,6 @@ export default function ProjectListScreen({
           <CitationStylePicker value={askCitationStyle} onChange={handleUpdateCitationStyle} direction="up" />
         </>
       )}
-      settingsPopover={
-        isAiSidebarOpen ? undefined : (
-        <AskScholarSettingsPopover
-          settings={askUserSettings}
-          filters={askFilters}
-          onFiltersChange={setAskFilters}
-          vaultGrounding={{
-            enabled: vaultGroundingOn,
-            itemCount: userVaultItems.length,
-            signedIn: Boolean(userEmail),
-            onToggle: handleToggleVaultGrounding,
-          }}
-          direction="up"
-          onUpdateSettings={handleAskSettingsUpdate}
-        />)
-      }
     </AskPromptBox>
   );
 
@@ -3508,19 +3482,6 @@ export default function ProjectListScreen({
                       value={askCitationStyle}
                       onChange={handleUpdateCitationStyle}
                       direction="up"
-                    />
-                    <AskScholarSettingsPopover
-                      settings={askUserSettings}
-                      filters={askFilters}
-                      onFiltersChange={setAskFilters}
-                      vaultGrounding={{
-                        enabled: vaultGroundingOn,
-                        itemCount: userVaultItems.length,
-                        signedIn: Boolean(userEmail),
-                        onToggle: handleToggleVaultGrounding,
-                      }}
-                      direction="up"
-                      onUpdateSettings={handleAskSettingsUpdate}
                     />
                   </AskPromptBox>
                 </div>

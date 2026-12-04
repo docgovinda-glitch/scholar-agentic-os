@@ -30,8 +30,6 @@ export interface AskPromptBoxProps {
   inputRef?: React.MutableRefObject<HTMLTextAreaElement | null>;
   /** Extra controls after the attach/mode menu (citation style, AI model picker…). */
   children?: React.ReactNode;
-  /** Desktop-only extra control (e.g. the settings popover); never rendered in the phone filter tray. */
-  settingsPopover?: React.ReactNode;
   className?: string;
   /** When both are given, a Quick Scholar | Deep Research toggle and the Year and Sources filter menus are shown. */
   filters?: ScholarFilters;
@@ -66,7 +64,6 @@ export function AskPromptBox({
   maxHeightPx = 144,
   inputRef,
   children,
-  settingsPopover,
   className = "",
   filters,
   onFiltersChange,
@@ -230,7 +227,7 @@ export function AskPromptBox({
               the filter button that opens the tray holding the AI model picker, citation selector and
               filters (no separate model/citation buttons in the row). */}
           <PromptBarActionMenu onAttachFiles={onAttachFiles} />
-          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
+          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part={phone ? "mode" : "all"} />}
           {phone && Boolean(children) && (
             <button
               type="button"
@@ -251,7 +248,6 @@ export function AskPromptBox({
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           {!phone && children}
-          {!phone && settingsPopover}
           <div className="relative group shrink-0">
             {stopping ? (
               <button

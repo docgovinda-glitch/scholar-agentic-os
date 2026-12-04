@@ -34,10 +34,6 @@ const box = () =>
       onFiltersChange={() => undefined}
     >
       <button type="button">APA 7th</button>
-      <AskScholarSettingsPopover
-        filters={DEFAULT_SCHOLAR_FILTERS}
-        onFiltersChange={() => undefined}
-      />
     </AskPromptBox>
   );
 
@@ -58,25 +54,17 @@ describe("AskPromptBox on a phone", () => {
     fireEvent.click(screen.getByRole("button", { name: "Filters and options" }));
     expect(screen.getByRole("button", { name: "Filters and options" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
-    expect(screen.getByTestId("ask-scholar-settings-btn")).toBeInTheDocument();
 
-    // The options tray itself carries the year/source filters alongside the model and citation
-    // controls; the settings popover duplicates them, so expect at least one of each.
-    expect(screen.getAllByTestId("scholar-year-filter").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByTestId("scholar-source-filter").length).toBeGreaterThanOrEqual(1);
-
-    fireEvent.click(screen.getByTestId("ask-scholar-settings-btn"));
-    expect(screen.getAllByTestId("scholar-year-filter").length).toBeGreaterThanOrEqual(1);
+    // The filter tray itself carries the year/source filters alongside the model and citation controls.
+    expect(screen.getByTestId("scholar-year-filter")).toBeInTheDocument();
+    expect(screen.getByTestId("scholar-source-filter")).toBeInTheDocument();
   });
 
-  it("shows mode toggle, citation, and filter controls in one row on a wider screen, with year & sources inside the filter menu", () => {
+  it("shows mode toggle, citation, and year/source filter controls in one row on a wider screen", () => {
     phoneScreen(false);
     box();
     expect(screen.queryByRole("button", { name: "Filters and options" })).toBeNull();
-    expect(screen.queryByTestId("scholar-year-filter")).toBeNull();
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId("ask-scholar-settings-btn"));
     expect(screen.getByTestId("scholar-year-filter")).toBeInTheDocument();
     expect(screen.getByTestId("scholar-source-filter")).toBeInTheDocument();
   });

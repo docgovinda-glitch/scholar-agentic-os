@@ -231,26 +231,11 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
   it("Section 12 & 15: supports Deep Research editable plan proposal state machine and AskScholar preferences", async () => {
     openAskScholar();
 
-    // Section 15: Open Preferences popover
-    const settingsBtn = await screen.findByTestId("ask-scholar-settings-btn");
-    fireEvent.click(settingsBtn);
-
-    const popover = await screen.findByTestId("ask-scholar-settings-popover");
-    expect(popover).toBeInTheDocument();
-
-    // Answer length preference is removed: Quick and Research modes determine depth naturally.
-    expect(within(popover).queryByTestId("pref-length-concise")).toBeNull();
-    expect(within(popover).queryByTestId("pref-length-standard")).toBeNull();
-    expect(within(popover).queryByTestId("pref-length-detailed")).toBeNull();
-    const disciplineSelect = within(popover).getByLabelText(/Preferred Discipline/i) as HTMLSelectElement;
-    expect(disciplineSelect).toBeInTheDocument();
-    expect(within(disciplineSelect).getByRole("option", { name: "Auto-detect from question" })).toBeInTheDocument();
-
-    // Reference import lives in the Knowledge Vault's Add Source dialog, not in Ask preferences
-    expect(within(popover).queryByLabelText(/Import References to Vault/i)).toBeNull();
-
-    // Close preferences
-    fireEvent.click(within(popover).getByRole("button", { name: /Close preferences/i }));
+    // Section 15: the settings popover is removed — year/source filters sit directly in the
+    // composer's filter bar instead.
+    expect(screen.queryByTestId("ask-scholar-settings-btn")).toBeNull();
+    expect((await screen.findAllByTestId("scholar-year-filter")).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByTestId("scholar-source-filter").length).toBeGreaterThanOrEqual(1);
 
     // Section 12: Switch to Deep Research with the mode toggle and submit to propose the editable plan (no redundant Propose Plan button)
     const modeGroups = screen.getAllByRole("group", { name: /Answer mode/i });
@@ -316,9 +301,9 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
       </MemoryRouter>
     );
 
-    // Fix 6.1: Pre-query CitationStylePicker and AskScholarSettingsPopover are rendered on the initial prompt bar before opening the sidebar
+    // Fix 6.1: CitationStylePicker and the year/source filters are rendered on the initial prompt bar before opening the sidebar
     expect(await screen.findByTestId("citation-style-trigger")).toBeInTheDocument();
-    expect(await screen.findByTestId("ask-scholar-settings-btn")).toBeInTheDocument();
+    expect((await screen.findAllByTestId("scholar-year-filter")).length).toBeGreaterThanOrEqual(1);
 
     // Open AskScholar via Chats tab
     fireEvent.click(screen.getByRole("tab", { name: "Ask" }));
