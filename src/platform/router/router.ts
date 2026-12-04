@@ -41,9 +41,11 @@ const DEFAULT_MAX_TOTAL_MS = 150_000;
  * Failures that say the whole connection is unusable (same key, same account),
  * so its other models are skipped. Per-model problems (rate limit, retired
  * model, empty answer, context size, 5xx) move to the next model instead:
- * providers meter and fail per model far more often than per account.
+ * providers meter and fail per model far more often than per account. A
+ * transient network error is a per-model problem too: one dropped connection
+ * must not bench the whole provider for the rest of the request.
  */
-const CONNECTION_WIDE = new Set<Failure["kind"]>(["quota", "auth", "network"]);
+const CONNECTION_WIDE = new Set<Failure["kind"]>(["quota", "auth"]);
 /** The subset whose circuit is the connection's, not the model's: deterministic until a person acts or a window resets. */
 const CONNECTION_CIRCUIT = new Set<Failure["kind"]>(["quota", "auth"]);
 

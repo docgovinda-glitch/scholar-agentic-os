@@ -138,6 +138,14 @@ describe("GET /api/ai/models", () => {
     expect(res.body.providers.find((p: any) => p.provider === "anthropic").error).toBe("The key was rejected");
     expect(JSON.stringify(res.body)).not.toContain(SECRET);
   });
+
+  it("returns the merged keyring (device + account, no key material) so an unsynced device still sees its connections", async () => {
+    const res = await request(app()).get("/api/ai/models")
+      .set("x-ai-keyring", keyring([{ provider: "openai", model: "auto", apiKey: SECRET }]));
+    expect(res.status).toBe(200);
+    expect(res.body.entries).toEqual([{ provider: "openai", model: "auto" }]);
+    expect(JSON.stringify(res.body)).not.toContain(SECRET);
+  });
 });
 
 
