@@ -85,9 +85,9 @@ function renderPage() {
 }
 
 describe("AI Access navigation", () => {
-  it("offers 3 action-oriented tabs: Providers, Premium, Preferences (no Overview)", async () => {
+  it("offers 4 action-oriented tabs: Providers, Premium, Preferences, Usage (no Overview)", async () => {
     renderPage();
-    for (const label of ["Providers", "Premium", "Preferences"]) {
+    for (const label of ["Providers", "Premium", "Preferences", "Usage"]) {
       expect(await screen.findByRole("button", { name: label })).toBeInTheDocument();
     }
     expect(screen.queryByRole("button", { name: "Overview" })).not.toBeInTheDocument();

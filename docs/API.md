@@ -117,7 +117,7 @@ Every body is validated with zod (`schemas.ts`); a bad body is a 400 `{ code: "i
 | POST | `/api/ai-access/models` | Yes | Live model list for a catalog provider with the key in the request; a typed address is normalised and fetched only through the guarded client (https, public addresses, pinned, no redirects) |
 | POST | `/api/ai/verify` | Yes | Tests a key end to end (live model list + one real request) and recommends a model; key in `x-ai-api-key`; see [`AI-SYSTEM.md`](AI-SYSTEM.md) §2.0 |
 | GET | `/api/ai/status` | Public | AI availability |
-| GET | `/api/ai/usage` | Yes | The signed-in user's AI usage from the server-owned `ai_usage` ledger: today/week/month totals, per-connection totals, last 50 route transitions (powers `/ai-usage`) |
+| GET | `/api/ai/usage` | Yes | The signed-in user's AI usage from the server-owned `ai_usage` ledger: today/week/month totals, per-connection totals, last 50 route transitions (powers the AI Access "Usage" tab, `/ai-access/usage`) |
 | GET | `/api/ai/connections` | Yes | Read-only per-connection circuit status (paused? reason, cooldown left) for the request's keyring — the recovery panel's countdowns |
 | POST | `/api/ai/retry` | Yes | "Retry now": lifts the circuit pause on every connection of the request's keyring, returns fresh status |
 | POST | `/api/ai/deep-research/plan` | Yes | Low-token AI Deep Research plan (`{ question, discipline? }` → `{ fromModel, subQuestions }` via `"fast"` task with compact token budget; returns 503 `ai_unavailable` or fallback error state without static templates when AI fails) |

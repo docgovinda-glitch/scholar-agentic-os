@@ -35,7 +35,7 @@ export function LiveAiStatusDock() {
           <AiRunStatus state={state} onCancel={working ? () => liveAiStatus.cancel() : undefined} compact />
           <button
             type="button"
-            onClick={() => window.location.assign("/ai-usage")}
+            onClick={() => window.location.assign("/ai-access/usage")}
             className="mt-1 block text-[11px] text-[color:var(--text-muted)] underline-offset-2 hover:text-[color:var(--text-primary)] hover:underline cursor-pointer"
           >
             AI usage
