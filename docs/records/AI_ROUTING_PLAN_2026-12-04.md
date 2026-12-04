@@ -128,7 +128,7 @@ The same router runs in two places, and the split is load-bearing. The design ke
   2. filter to those whose estimated remaining quota (from `quotaEstimator`) covers the request's preflight estimate;
   3. rank by (tier rank → task rank → remaining-quota headroom → context window → max output), which subsumes today's `TIER_ORDER_FOR_TASK` and the `LOW_BALANCE_OUTPUT_TOKENS` light-first behaviour;
   4. if nothing is known about quota (fresh connection), fall back to today's ordering — no invented data.
-- `quotaEstimator` state lives next to the breaker (per-credential, in-memory with the Redis/Postgres store interface for multi-instance), updated from: provider rate-limit response headers, 429 `retry-after` / daily flags (already parsed into `Failure`), and each request's measured usage from the ledger.
+- `quotaEstimator` state lives next to the breaker (per-credential). The `BreakerStore` interface (`src/platform/router/circuitBreaker.ts`) was designed for shared stores but only `MemoryBreakerStore` is implemented; a `RedisBreakerStore` using the existing Redis client (`server/src/redisClient.ts`, already used by the rate-limit and token-cache middleware with a test-injectable fake) serves both the breaker and the quota state on multi-instance deployments, with the memory store as the no-Redis fallback.
 
 ## 6. Non-intrusive rotation notifications (F6-adjacent)
 
@@ -180,7 +180,7 @@ ai_usage(id bigint pk, user_id uuid, request_id uuid, ts timestamptz,
 
 - RLS on, **no client policies**; the server writes with the service role (repo's standard pattern for server-owned tables).
 - Written from one sink wired into `brainRun`/`/api/ai/run` (the only two model paths — the single-brain invariant makes this complete): `done`, `fallback`, `candidate_skipped`, `retry`, `error` events → rows. No prompt text, no key material (alias = `${provider}#${slot}` + hash prefix only).
-- `est_cost_usd` from provider-reported price data in the model list where available; `null` when unknown (never invented).
+- `est_cost_usd` from provider-reported prices: the OpenRouter lister already parses `pricing.prompt` / `pricing.completion` (`src/platform/router/modelListers.ts:88-93`) but keeps only the derived `free` flag on `LiveModel` — PR-B retains prompt/completion prices on `LiveModel` so estimates are exact where the provider publishes them. `null` when unknown (never invented).
 
 **Live status (UI).** `LiveAiStatusDock` + AI Access gain:
 
@@ -207,9 +207,9 @@ ai_usage(id bigint pk, user_id uuid, request_id uuid, ts timestamptz,
 
 Guardian rules respected throughout: no model names in code (lists come from providers), no prompt text under `server/routes/`, `scholarBrain` remains the only gateway, zod-validated bodies, `abortOnClose` on waits, atomic per-key saves (`saveChangedAnswers`), and docs updated in the same PR as the code they describe (docs/README rule).
 
-## 10. Open decisions for the owner
+## 10. Decisions (resolved 2026-12-04)
 
-1. **Paid-tier entry consent**: default `off` ("auto-fail into paid, toast informs") vs a "never spend without asking" flag default `on`? Plan assumes `off` with a per-session first-use toast.
-2. **Spend-cap accounting** uses estimated costs from lister price data; exact cost requires provider billing APIs (OpenRouter offers per-key usage endpoints). Start with estimates, add exact where an API exists?
-3. **Ledger retention**: 90 days, then aggregate monthly per user?
-4. **Tier declarations**: per key or per provider? Plan assumes per key (a provider can hold both).
+1. **Paid-tier entry consent**: **auto-fail into paid is on by default** (the requirement mandates automatic paid failover), bounded by a **spend cap that is required for any key declared paid** — AI Access suggests a cap (default $5/month) at connect time and a key without a cap is routed but flagged in AI Access until capped. A per-session first-use toast announces the first paid spend; an explicit "never spend without asking" opt-in flag exists for users who want a hard stop at the paid boundary.
+2. **Spend accounting**: **estimated first, exact where the provider exposes it.** The OpenRouter lister already parses `pricing.prompt`/`pricing.completion` (`src/platform/router/modelListers.ts:88-93`) but keeps only the derived `free` flag — PR-B retains prompt/completion prices on `LiveModel` so estimates are exact there; a follow-up uses OpenRouter's per-key usage endpoint for exact billed spend where the user opted in.
+3. **Ledger retention**: **90 days of raw rows, then monthly per-user aggregates kept indefinitely** (a nightly purge/rollup step in the sweeper). Covers the observability needs at a bounded table size.
+4. **Tier declaration granularity**: **per key**, stored in `user_ai_settings.preferences` as `${providerId}#${slot}Tier` (synced to every device through the existing settings sync; no schema change to `user_provider_keys`).
