@@ -214,8 +214,11 @@ export function AskPromptBox({
 
       <div className={`mt-2.5 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-white/5 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
         <div className="flex min-w-0 items-center gap-1.5">
+          {/* Phones keep one clean row: Ask/Research picker, then attach (+), then the filter/options
+              button that opens the tray holding the model picker, citation selector and filters. */}
+          {phone && hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
           <PromptBarActionMenu onAttachFiles={onAttachFiles} />
-          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
+          {!phone && hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="mode" />}
           {phone && Boolean(children) && (
             <button
               type="button"
