@@ -26,6 +26,8 @@ import type { KeyringEntry } from "./keyring.ts";
 import { AiEndpointBlockedError, createAiFetch } from "./aiEndpointGuard.ts";
 import { connectionName, serverOutputCaps } from "./breaker.ts";
 import { balanceHintKey } from "../../../src/platform/router/outputCaps.ts";
+import { rankByQuota } from "../../../src/platform/router/quotaEstimator.ts";
+import { quotaEstimator, quotaKey } from "./quotaStore.ts";
 
 const LIST_TTL_MS = 6 * 60 * 60_000;
 const FAILED_LIST_TTL_MS = 2 * 60_000;
@@ -166,6 +168,11 @@ export function learnFromFailure(c: Candidate, f: Failure): void {
  * quick tasks take the fast tier first; drafting, research and long documents take the
  * balanced and flagship tiers first. Every tier stays in the list as a backup.
  */
+/** Preflight output estimate per task, for the quota headroom check (mirrors the router's defaults). */
+export const PREFLIGHT_OUTPUT_BY_TASK: Record<TaskClass, number> = {
+  fast: 4_096, vision: 8_192, coding: 32_768, drafting: 32_768, reasoning: 32_768, "long-context": 32_768,
+};
+
 export const TIER_ORDER_FOR_TASK: Record<TaskClass, ModelTier[]> = {
   fast: ["fast", "balanced", "flagship"],
   vision: ["balanced", "fast", "flagship"],
@@ -285,7 +292,10 @@ export async function expandEntry(e: KeyringEntry, task: TaskClass, maxAlternate
         (b.contextWindow ?? 0) - (a.contextWindow ?? 0) ||
         (b.maxOutputTokens ?? 0) - (a.maxOutputTokens ?? 0)
     );
-    const picked = ranked.map((m) => m.id).slice(0, 1 + maxAlternates);
+    // Quota-aware Auto-Mode: within the task's ordering, a model with measured remaining
+    // quota leads; unknown quota keeps the order above (never blocks, never invented).
+    const quotaRanked = rankByQuota(ranked, (m) => quotaKey({ group, provider: e.provider, model: m.id }), PREFLIGHT_OUTPUT_BY_TASK[task] ?? 8_192, quotaEstimator);
+    const picked = quotaRanked.map((m) => m.id).slice(0, 1 + maxAlternates);
     if (picked.length) {
       return {
         entries: picked.map((id): KeyringEntry => {
