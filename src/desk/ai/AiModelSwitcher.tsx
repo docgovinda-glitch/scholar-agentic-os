@@ -39,6 +39,25 @@ export function AiModelSwitcher({
   const [allLoading, setAllLoading] = useState<Record<string, boolean>>({});
   const [answer, setAnswer] = useState<LastAnswer | null>(lastAiAnswer.get());
   const ref = useRef<HTMLDivElement>(null);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  // On small screens the workspace header clips absolutely-positioned children (overflow-hidden),
+  // so the menu is positioned fixed within the viewport instead.
+  const [menuPos, setMenuPos] = useState<{ left: number; top?: number; bottom?: number; width: number } | null>(null);
+
+  const toggle = () => {
+    const next = !open;
+    setOpen(next);
+    if (next && window.innerWidth < 640 && btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const width = Math.min(320, vw - 16);
+      const left = Math.max(8, Math.min(rect.right - width, vw - width - 8));
+      setMenuPos(direction === "up" ? { left, bottom: window.innerHeight - rect.top + 8, width } : { left, top: rect.bottom + 8, width });
+    } else {
+      setMenuPos(null);
+    }
+    if (!providers) void load(false);
+  };
 
   useEffect(() => lastAiAnswer.subscribe(setAnswer), []);
 
@@ -105,7 +124,8 @@ export function AiModelSwitcher({
       <button
         type="button"
         data-testid={testId}
-        onClick={() => { setOpen((o) => !o); if (!providers) void load(false); }}
+        onClick={toggle}
+        ref={btnRef}
         aria-expanded={open}
         aria-label={`AI model: ${label}`}
         data-compact="true"
@@ -136,9 +156,10 @@ export function AiModelSwitcher({
       )}
       {open && (
         <div
-          className={`absolute right-0 max-sm:left-1/2 max-sm:right-auto max-sm:-translate-x-1/2 max-sm:w-[calc(100vw-2rem)] ${
+          style={menuPos ? { position: "fixed", left: menuPos.left, top: menuPos.top, bottom: menuPos.bottom, width: menuPos.width, maxHeight: "50vh" } : undefined}
+          className={`${menuPos ? "" : "absolute right-0 "}${
             direction === "up" ? "bottom-full mb-2" : "top-full mt-2"
-          } w-80 max-w-[calc(100vw-2rem)] max-h-[26rem] max-sm:max-h-[50vh] overflow-hidden flex flex-col rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] shadow-xl z-[70]`}
+          } w-80 max-w-[calc(100vw-2rem)] max-h-[26rem] overflow-hidden flex flex-col rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] shadow-xl z-[70]`}
         >
           <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[color:var(--border-subtle)] shrink-0">
             <span className="text-[11px] font-bold uppercase tracking-wider text-[color:var(--text-muted)]">AI Model</span>
