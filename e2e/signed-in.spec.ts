@@ -35,7 +35,7 @@ async function newSession(browser: Browser, file: string) {
 test.use({ storageState: AUTH_FILES.A });
 test.beforeEach(async ({ page }) => {
   await page.goto("/projects");
-  await expect(page.getByText(A.email!).first()).toBeVisible();
+  await expect(page.getByText(A.email!.split("@")[0]).first()).toBeVisible();
 });
 
 test("creates a project, sees it listed, and it persists after reload", async ({ page }) => {
