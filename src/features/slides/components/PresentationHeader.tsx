@@ -1,5 +1,5 @@
 import { AiModelSwitcher } from "../../../desk/ai/AiModelSwitcher";
-import { ArrowLeft, Lightbulb, MessagesSquare, PanelLeftOpen, Play } from 'lucide-react';
+import { ArrowLeft, MessagesSquare, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play } from 'lucide-react';
 import type { PresentationStudioStep } from '../types/slides';
 import { WorkspaceAutosaveBadge } from '../../../components/ui/WorkspaceAutosaveBadge';
 
@@ -171,12 +171,12 @@ export default function PresentationHeader({
             onClick={onToggleAskScholar}
             data-testid="toggle-ask-scholar-btn"
             aria-pressed={isAskScholarOpen}
-            className={`${ghostBtn} px-2 @min-[42rem]:px-3 shrink-0 ${isAskScholarOpen ? 'bg-amber-500/15 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300' : ''}`}
+            className={`${ghostBtn} px-2 @min-[42rem]:px-3 shrink-0 ${isAskScholarOpen ? 'bg-[color:var(--surface-hover)] text-[color:var(--text-primary)]' : ''}`}
             title="Ask Scholar"
             aria-label="Ask Scholar panel"
             data-compact="true"
           >
-            <Lightbulb className="w-3.5 h-3.5 text-amber-500 dark:text-amber-400" />
+            {isAskScholarOpen ? <PanelRightClose className="w-3.5 h-3.5" /> : <PanelRightOpen className="w-3.5 h-3.5" />}
             <span className="hidden @min-[42rem]:inline whitespace-nowrap">Ask Scholar</span>
           </button>
           {currentStep === 'delivery' && onStartPresentation && (

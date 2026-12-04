@@ -10,7 +10,8 @@ import {
   Send,
   Maximize2,
   Minimize2,
-  PanelRight,
+  PanelRightClose,
+  PanelRightOpen,
   Cpu,
   Pencil,
   Check,
@@ -306,6 +307,10 @@ export function AppleStudioHeader({
           </button>
         )}
 
+        {aiWorkspace && <AiModelSwitcher workspace={aiWorkspace} onOpenAiAccess={onOpenAiAccess} />}
+        {rightActions}
+
+        {/* Collapse control for the right sidebar — always the far-right element, same icon in every workspace. */}
         {onToggleInspector && (
           <button
             type="button"
@@ -320,12 +325,9 @@ export function AppleStudioHeader({
                 : "bg-surface text-secondary hover:text-primary border-border/70 hover:bg-surface-hover"
             }`}
           >
-            <PanelRight className="w-4 h-4" aria-hidden="true" />
+            {inspectorOpen ? <PanelRightClose className="w-4 h-4" aria-hidden="true" /> : <PanelRightOpen className="w-4 h-4" aria-hidden="true" />}
           </button>
         )}
-
-        {aiWorkspace && <AiModelSwitcher workspace={aiWorkspace} onOpenAiAccess={onOpenAiAccess} />}
-        {rightActions}
       </div>
     </div>
     </section>

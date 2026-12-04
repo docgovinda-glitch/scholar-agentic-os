@@ -285,6 +285,8 @@ function AssignmentWorkspaceInner({
         autosaveStatus={saveStatus}
         hidePhaseTabs
         projectVersion={project?.version}
+        inspectorOpen={tutorPanelOpen}
+        onToggleInspector={() => setTutorPanelOpen((o) => !o)}
       />
 
       {/* The studio header carries the title (renamable) at every width; no second title row. */}

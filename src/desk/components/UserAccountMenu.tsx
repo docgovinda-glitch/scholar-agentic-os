@@ -110,6 +110,8 @@ export default function UserAccountMenu({
 
   const otherAccounts = savedAccounts.filter((a) => a.email !== userEmail);
   const displayName = resolveDisplayName({ fullName, email: userEmail }) ?? (username ? `@${username}` : "Researcher");
+  // The sidebar footer shows the first name only — the full email is available in Account settings.
+  const firstName = displayName.split(/\s+/)[0] || displayName;
   const secondaryIdentifier = userEmail || (username ? `@${username}` : "Scholar Profile");
   const initial = (fullName ? fullName.charAt(0) : (userEmail ? userEmail.charAt(0) : "U")).toUpperCase();
 
@@ -159,10 +161,7 @@ export default function UserAccountMenu({
           </span>
           <div className="flex flex-col min-w-0 flex-1">
             <span className="text-xs font-semibold tracking-tight text-[var(--theme-fg)] truncate leading-tight">
-              {displayName}
-            </span>
-            <span className="text-xs text-[var(--theme-fg)]/60 leading-none mt-0.5 font-normal truncate">
-              {secondaryIdentifier}
+              {firstName}
             </span>
           </div>
         </button>

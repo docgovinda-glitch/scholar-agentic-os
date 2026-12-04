@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("UserAccountMenu — Task 1: Scholar Profile UI Card", () => {
-  it("prominently displays the user's Full Name alongside Email/Username in sidebar variant", async () => {
+  it("shows only the first name in the sidebar variant trigger (email lives in Account settings)", async () => {
     render(
       <UserAccountMenu
         userEmail="ada@example.com"
@@ -55,13 +55,12 @@ describe("UserAccountMenu — Task 1: Scholar Profile UI Card", () => {
       />
     );
 
-    // Full name is prominently rendered
-    expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
-    // Email is rendered alongside
-    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+    // Sidebar trigger shows the first name only
+    expect(screen.getByText("Ada")).toBeInTheDocument();
+    expect(screen.queryByText("ada@example.com")).not.toBeInTheDocument();
   });
 
-  it("fetches profile and displays Full Name if not provided initially", async () => {
+  it("fetches profile and displays the first name if no full name is provided initially", async () => {
     render(
       <UserAccountMenu
         userEmail="ada@example.com"
@@ -70,9 +69,8 @@ describe("UserAccountMenu — Task 1: Scholar Profile UI Card", () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText("Ada Lovelace")).toBeInTheDocument();
+      expect(screen.getByText("Ada")).toBeInTheDocument();
     });
-    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
   });
 
   it("prominently displays Full Name and email in bar variant", async () => {
@@ -102,7 +100,7 @@ describe("UserAccountMenu — Task 2: Minimal Dropdown Menu", () => {
     );
 
     // Open dropdown in sidebar variant: Settings is NOT duplicated inside the profile menu
-    fireEvent.click(screen.getByRole("button", { name: /Ada Lovelace/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Ada/ }));
     expect(screen.queryByRole("button", { name: /^Settings$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Help & Support/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/See plans and pricing/i)).not.toBeInTheDocument();
@@ -118,7 +116,7 @@ describe("UserAccountMenu — Task 2: Minimal Dropdown Menu", () => {
         variant="bar"
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: /Ada Lovelace/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Ada/ }));
     const settingsButton = screen.getByRole("button", { name: /^Settings$/i });
     fireEvent.click(settingsButton);
     expect(onOpenAccountSettings).toHaveBeenCalledTimes(1);
@@ -137,7 +135,7 @@ describe("UserAccountMenu — Task 2: Minimal Dropdown Menu", () => {
       />
     );
 
-    const trigger = screen.getByRole("button", { name: /Ada Lovelace/i });
+    const trigger = screen.getByRole("button", { name: /Ada/ });
     fireEvent.click(trigger);
 
     expect(screen.getByText("+ Add another account")).toBeInTheDocument();

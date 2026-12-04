@@ -320,7 +320,7 @@ Multi-agent verification delivers 100% citation accuracy across 5,000 tested ref
     expect(screen.queryByTestId("ask-scholar-drawer")).not.toBeInTheDocument();
   });
 
-  it("sidebar lists the signed-in user's own projects and email, and no demo projects", async () => {
+  it("sidebar lists the signed-in user's own projects and first name, and no demo projects", async () => {
     sessionMock.value = { status: "signed-in", userId: "u-1", email: "researcher@uni.example" };
     listProjectsMock.mockResolvedValue({
       items: [
@@ -332,7 +332,8 @@ Multi-agent verification delivers 100% citation accuracy across 5,000 tested ref
 
     expect(await screen.findByText("Coastal erosion talk")).toBeInTheDocument();
     expect(screen.getByText("Wetland paper")).toBeInTheDocument();
-    expect(screen.getByTestId("user-profile-card")).toHaveTextContent("researcher@uni.example");
+    expect(screen.getByTestId("user-profile-card")).toHaveTextContent("researcher");
+    expect(screen.getByTestId("user-profile-card")).not.toHaveTextContent("researcher@uni.example");
     expect(screen.queryByText(/MN6094NI Developing Breakthrough Leadership/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Aaditya|aaditya@scholar\.io/)).not.toBeInTheDocument();
   });
