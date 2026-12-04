@@ -2793,7 +2793,7 @@ export default function ProjectListScreen({
                         onClick={() => setIsAiSidebarOpen(true)}
                         className="px-3.5 py-1.5 rounded-xl bg-neutral-900 dark:bg-white text-white dark:text-neutral-900 text-xs font-medium hover:bg-neutral-800 dark:hover:bg-neutral-100 transition-colors shadow-xs cursor-pointer"
                       >
-                        Open Full-Screen Chat
+                        Open full-screen Ask
                       </button>
                       <button
                         type="button"
