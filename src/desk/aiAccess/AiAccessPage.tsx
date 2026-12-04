@@ -130,7 +130,16 @@ export default function AiAccessPage({
     <div className="min-h-screen bg-[color:var(--surface-canvas)]">
       <header className="border-b border-[color:var(--border-subtle)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
-          <h1 className="text-base font-semibold tracking-tight text-[color:var(--text-primary)]">AI Access</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-base font-semibold tracking-tight text-[color:var(--text-primary)]">AI Access</h1>
+            <button
+              type="button"
+              onClick={() => window.location.assign("/ai-usage")}
+              className="text-xs font-medium text-[color:var(--text-secondary)] underline-offset-2 hover:text-[color:var(--text-primary)] hover:underline cursor-pointer"
+            >
+              View usage
+            </button>
+          </div>
           {mode === "onboarding" ? (
             <div className="flex items-center gap-2">
               <button
