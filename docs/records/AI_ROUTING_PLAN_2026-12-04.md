@@ -191,6 +191,13 @@ ai_usage(id bigint pk, user_id uuid, request_id uuid, ts timestamptz,
 - **Spend**: paid-tier estimated spend this month vs the user's caps;
 - **Route log**: last 50 transitions (time, from → to, reason, HTTP status, latency) — the failover audit trail, rendered from the ledger, not memory, so it survives reloads.
 
+**Dedicated AI Usage page** (`/ai-usage`, linked from AI Access and the status dock). One page answers "how much do I have left, free and paid":
+
+- **Header tiles**: tokens used today (free / paid split), estimated spend this month vs caps, requests today, and the next reset countdown (the soonest daily-window reset across connections).
+- **Per-connection cards** (one per key): provider, key alias, tier badge, model count verified; **tokens left** as a percentage bar — exact where the provider reports it (OpenAI/Anthropic/Groq/Mistral response headers, OpenRouter `/api/v1/credits`, DeepSeek `/user/balance`), estimated ("cap − what Scholar spent this window", labelled *estimate*, since Gemini-family project quotas can be consumed by other apps) otherwise; **unmetered** for local runtimes, showing tokens served instead. Each card also shows its reset countdown and last-used time.
+- **Continuous informing outside the page**: the dock keeps a compact always-visible state — a small ring per tier (free/paid) filling as the day's allowance is consumed, turning amber at 80% and red at exhaustion, with the reset countdown on hover; a single toast warns at 80% of a tier's daily budget (once per window per tier, reusing the notice dedupe), so the user learns about exhaustion before it happens, not only after.
+- **Budget warnings**: optional soft daily/weekly budgets per tier (default off); at the threshold the same toast fires and the recovery panel pre-arms with the spend controls.
+
 **Structured logs.** `runGatewayCall` logs gain a `route={answeredBy, rotations, skipped, outcome, tokens}` JSON line (task and outcome only, never prompt text or credentials — matching the existing logging rule).
 
 ## 9. Delivery plan (PRs, in order)
@@ -202,7 +209,7 @@ ai_usage(id bigint pk, user_id uuid, request_id uuid, ts timestamptz,
 | **C — tiered cascade** | `tierCascade.ts`, tier prefs + zod, tier-order UI, chain grouping, tier-change notices | header-size: tier data adds nothing per entry (tier is derived) | pure `tierCascade` tests incl. multi-key rotation; `taskAffinity` interaction tests |
 | **D — discovery & health** | `discovery.ts` + `ModelHealthStore`, verified-only exposure, sweeper, "show all N" | background probes on free tiers: `GET /models` only, jittered, env-gated | `discovery.test.ts` with fake listers; sweep disabled in vitest |
 | **E — recovery UX** | `RecoveryPanel`, retry-now circuit reset, resume wiring, scaffold opt-in, spend-gate flag | resume semantics per workspace | workspace-level tests for resume-from-checkpoint; breaker-reset test |
-| **F — observability** | `ai_usage` migration + `usageLedger.ts` + AI Access usage panel + live dock + route log | write volume: batch upserts, cap per request | ledger writer tests with fake Supabase; SQL migration replayed by `scripts/db/replay-migrations.sh` |
+| **F — observability** | `ai_usage` migration + `usageLedger.ts` + **AI Usage page** (`/ai-usage`: token-left bars per key, free/paid tiles, spend vs caps, route log) + live dock telemetry | write volume: batch upserts, cap per request | ledger writer tests with fake Supabase; SQL migration replayed by `scripts/db/replay-migrations.sh` |
 | **G — Auto-Mode quota-aware** | `quotaEstimator.ts`, selection rule, Auto (Recommended) badging | bad estimates mis-ranking: conservative floors, never blocks when unknown | pure estimator tests; `expandEntry` integration |
 
 Guardian rules respected throughout: no model names in code (lists come from providers), no prompt text under `server/routes/`, `scholarBrain` remains the only gateway, zod-validated bodies, `abortOnClose` on waits, atomic per-key saves (`saveChangedAnswers`), and docs updated in the same PR as the code they describe (docs/README rule).
