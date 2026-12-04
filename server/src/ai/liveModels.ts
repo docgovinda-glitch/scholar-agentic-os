@@ -50,8 +50,10 @@ export const MIN_AUTO_CONTEXT = 16_384;
  * `free` / `paid` name which of them the key's free tier serves. The router prefers
  * free models when choosing automatically, but a model the person pinned is kept
  * whether it is free or paid — only the provider taking it away replaces it.
+ * `staleAt` is set when this list was kept after the provider stopped answering:
+ * routing continues with models it verified before instead of dropping the connection.
  */
-export type LiveList = { ok: true; models: LiveModel[]; free: string[]; paid: string[] } | { ok: false; error: string; unsupported: boolean };
+export type LiveList = { ok: true; models: LiveModel[]; free: string[]; paid: string[]; staleAt?: number } | { ok: false; error: string; unsupported: boolean };
 
 const lists = new Map<string, { at: number; value: LiveList }>();
 const quarantined = new Map<string, number>();
@@ -61,8 +63,28 @@ const connectionKey = (provider: string, via: string | undefined, baseUrl: strin
 let aiFetch: typeof fetch | undefined;
 export function setLiveModelsFetch(f: typeof fetch | undefined): void { aiFetch = f; lists.clear(); }
 
+/**
+ * Connections seen in traffic, for the background discovery sweeper. Holds what a
+ * listing needs (provider, wire id, key, address) and nothing else; pruned oldest-first.
+ */
+const registered = new Map<string, Pick<KeyringEntry, "provider" | "via" | "apiKey" | "baseUrl">>();
+const REGISTERED_MAX = 500;
+export function registerConnection(e: Pick<KeyringEntry, "provider" | "via" | "apiKey" | "baseUrl">): void {
+  const key = connectionKey(e.provider, e.via, e.baseUrl, e.apiKey);
+  registered.delete(key);
+  registered.set(key, { provider: e.provider, via: e.via, apiKey: e.apiKey, baseUrl: e.baseUrl });
+  while (registered.size > REGISTERED_MAX) registered.delete(registered.keys().next().value as string);
+}
+export function registeredConnections(): Array<Pick<KeyringEntry, "provider" | "via" | "apiKey" | "baseUrl">> {
+  return [...registered.values()];
+}
+
+/** How long a last-good list is served (marked stale) while its provider refuses to answer. */
+const STALE_LIST_MAX_MS = 24 * 60 * 60_000;
+
 /** The provider's live model list for this connection (cached). Never throws. */
 export async function liveModelsFor(e: Pick<KeyringEntry, "provider" | "via" | "apiKey" | "baseUrl">, force = false): Promise<LiveList> {
+  registerConnection(e);
   const key = connectionKey(e.provider, e.via, e.baseUrl, e.apiKey);
   const hit = lists.get(key);
   if (!force && hit && Date.now() - hit.at < (hit.value.ok ? LIST_TTL_MS : FAILED_LIST_TTL_MS)) return hit.value;
@@ -75,7 +97,15 @@ export async function liveModelsFor(e: Pick<KeyringEntry, "provider" | "via" | "
       : { ok: false, error: "The provider returned an empty model list.", unsupported: false };
   } catch (err) {
     const unsupported = err instanceof ModelListError && err.unsupported;
-    value = { ok: false, unsupported, error: err instanceof ModelListError || err instanceof AiEndpointBlockedError ? err.message : "Could not reach the provider to list its models." };
+    const error = err instanceof ModelListError || err instanceof AiEndpointBlockedError ? err.message : "Could not reach the provider to list its models.";
+    // A provider that stopped answering keeps its last good list for a day, marked
+    // stale (never on a forced listing — a verification wants the truth).
+    const prev = lists.get(key);
+    if (!force && prev?.value.ok && Date.now() - prev.at < STALE_LIST_MAX_MS) {
+      value = { ...prev.value, staleAt: Date.now() };
+    } else {
+      value = { ok: false, unsupported, error };
+    }
   }
   lists.set(key, { at: Date.now(), value });
   return value;
@@ -145,7 +175,49 @@ export const TIER_ORDER_FOR_TASK: Record<TaskClass, ModelTier[]> = {
   "long-context": ["balanced", "flagship", "fast"],
 };
 
-export const clearLiveModelState = (): void => { lists.clear(); quarantined.clear(); limited.clear(); };
+export const clearLiveModelState = (): void => { lists.clear(); quarantined.clear(); limited.clear(); registered.clear(); };
+
+/** What the discovery service and the UI say about one connection's models. */
+export interface ConnectionHealth {
+  /** The last listing succeeded. */
+  listed: boolean;
+  /** Text models the provider listed on that listing. */
+  totalListed: number;
+  /** Models this key is paused on right now (rate limit), with how long is left. */
+  limited: Array<{ model: string; retryInMs: number }>;
+  /** Models the provider no longer serves (quarantined), with how long the quarantine has left. */
+  retired: Array<{ model: string; retryInMs: number }>;
+  /** When the last good listing was taken (epoch ms). */
+  lastOkAt?: number;
+  /** Set when `listed` is served from a kept-back last-good list (the provider stopped answering). */
+  staleAt?: number;
+}
+
+/** The health of one connection's models, from the discovery state. Never throws. */
+export function healthFor(e: Pick<KeyringEntry, "provider" | "via" | "apiKey" | "baseUrl">): ConnectionHealth {
+  const key = connectionKey(e.provider, e.via, e.baseUrl, e.apiKey);
+  const hit = lists.get(key);
+  const group = e.via ?? e.provider;
+  const who = hash(e.apiKey ?? "");
+  const now = Date.now();
+  const limitedNow: ConnectionHealth["limited"] = [];
+  const retired: ConnectionHealth["retired"] = [];
+  for (const [k, until] of limited) {
+    const [g, keyHash, model] = k.split("\0");
+    if (g === group && keyHash === who && until > now) limitedNow.push({ model, retryInMs: until - now });
+  }
+  for (const [k, until] of quarantined) {
+    const [g, keyHash, model] = k.split("\0");
+    if (g === group && keyHash === who && until > now) retired.push({ model, retryInMs: until - now });
+  }
+  return {
+    listed: Boolean(hit?.value.ok),
+    totalListed: hit?.value.ok ? hit.value.models.length : 0,
+    limited: limitedNow,
+    retired,
+    ...(hit?.value.ok ? { lastOkAt: hit.at, ...(hit.value.staleAt ? { staleAt: hit.value.staleAt } : {}) } : {}),
+  };
+}
 
 export interface ExpandResult {
   entries: KeyringEntry[];
