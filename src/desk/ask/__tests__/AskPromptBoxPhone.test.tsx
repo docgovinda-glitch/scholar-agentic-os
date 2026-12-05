@@ -51,8 +51,8 @@ describe("AskPromptBox on a phone", () => {
     expect(screen.queryByTestId("scholar-year-filter")).toBeNull();
     expect(screen.queryByRole("button", { name: "APA 7th" })).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "Filters and options" }));
-    expect(screen.getByRole("button", { name: "Filters and options" })).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Referencing style and filters" }));
+    expect(screen.getByRole("button", { name: "Referencing style and filters" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
 
     // The filter tray itself carries the year/source filters alongside the model and citation controls.

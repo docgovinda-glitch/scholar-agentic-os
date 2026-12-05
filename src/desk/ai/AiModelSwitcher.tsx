@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Brain, Check, ChevronDown, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, Cpu, RefreshCw } from "lucide-react";
 import { lastAiAnswer, type LastAnswer } from "./liveAiStatus";
 import { modelShortLabel } from "./aiRunState";
 import { activeConnection, clearModelCache, fetchAllModelsFor, fetchLiveModels, recommendFor, selectModel, type ProviderModels, type WorkspaceId } from "./modelChoices";
@@ -133,7 +133,9 @@ export function AiModelSwitcher({
         title={`${active ? `Active model: ${modelName(active)} (${active.via ?? active.provider})` : isConnected ? `Active AI: ${label}` : "Connect an AI in AI Access"}${answer ? ` · ${answer.switched ? "Backup answered" : "Answered by"} ${answer.label}` : ""}`}
         className="inline-flex items-center justify-center gap-1.5 h-8 min-w-8 px-2.5 py-1 rounded-full text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer transition-colors"
       >
-        <Brain className={`w-3.5 h-3.5 shrink-0 ${answer?.switched || !isConnected ? "text-amber-500" : "text-emerald-500"}`} aria-hidden="true" />
+        {/* The engine answering right now (a cloud key, a runner on this device, or the
+            server later), not "AI wrote this" — that is Sparkles everywhere else. */}
+        <Cpu className={`w-3.5 h-3.5 shrink-0 ${answer?.switched || !isConnected ? "text-amber-500" : "text-emerald-500"}`} aria-hidden="true" />
         {compact ? (
           <span className="hidden 2xl:inline max-w-[90px] truncate" data-testid="ai-model-short-name">{label}</span>
         ) : workspace === "ask-scholar" ? (

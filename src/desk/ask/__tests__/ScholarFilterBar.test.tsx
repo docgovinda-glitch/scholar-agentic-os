@@ -71,3 +71,45 @@ describe("ScholarFilterBar — filter menus", () => {
     expect(screen.getByText("My Vault only")).toBeInTheDocument();
   });
 });
+
+describe("ScholarFilterBar — compact in the phone options tray", () => {
+  it("keeps both filters on one row as square icon-only buttons", () => {
+    render(
+      <ScholarFilterBar
+        part="filters"
+        compact
+        mode="auto"
+        onModeChange={() => undefined}
+        filters={{ yearPreset: "2020-2026", scopes: ["peer_reviewed"] }}
+        onFiltersChange={() => undefined}
+      />
+    );
+    // The name and the current choice stay available to a screen reader...
+    const year = screen.getByRole("button", { name: "Publication years: 2020–2026" });
+    const sources = screen.getByRole("button", { name: /Source filters: / });
+    // ...while the visible button is a 36px square with the icon only (no text, no chevron).
+    for (const trigger of [year, sources]) {
+      expect(trigger.className).toContain("h-9");
+      expect(trigger.className).toContain("w-9");
+      expect(trigger.querySelectorAll("svg")).toHaveLength(1);
+    }
+    expect(year).toHaveTextContent("Publication years: 2020–2026");
+    expect(year.textContent).not.toContain("Any year");
+  });
+
+  it("offers Clear as an icon with a name, not a word that widens the row", () => {
+    const onFilters = vi.fn();
+    render(
+      <ScholarFilterBar
+        part="filters"
+        compact
+        mode="auto"
+        onModeChange={() => undefined}
+        filters={{ yearPreset: "2020-2026", scopes: [] }}
+        onFiltersChange={onFilters}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    expect(onFilters).toHaveBeenCalledWith(DEFAULT_SCHOLAR_FILTERS);
+  });
+});

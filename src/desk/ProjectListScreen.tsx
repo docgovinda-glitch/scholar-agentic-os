@@ -2899,16 +2899,12 @@ export default function ProjectListScreen({
                         </button>
                   )}
                   <div className="min-w-0 flex flex-col items-start gap-0.5">
+                    {/* No separate "AI connected" dot: the model pill in this header states it
+                        (its own icon is tinted), so the header shows one AI object, not two. */}
                     <div className="flex items-center gap-2">
                       <h2 className="text-base sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100 tracking-tight whitespace-nowrap truncate">
                         Ask Scholar
                       </h2>
-                      <span
-                        role="img"
-                        aria-label={aiStatus?.connected ? "AI connected" : "No AI connected"}
-                        title={aiStatus?.connected ? "AI connected" : "No AI connected"}
-                        className={`w-2 h-2 rounded-full shrink-0 ${aiStatus?.connected ? "bg-emerald-500" : "bg-neutral-400"}`}
-                      />
                     </div>
                     {isPhone && hasStartedChatting && lastUserQuestion && (
                       <p className="max-w-full truncate text-[11px] text-neutral-500 dark:text-neutral-400">
