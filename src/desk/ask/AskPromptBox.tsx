@@ -207,16 +207,12 @@ export function AskPromptBox({
       />
 
       {phone && optionsOpen && (
-        <div id="ask-composer-options" className="mt-2 flex flex-wrap items-center gap-1 border-t border-neutral-100 pt-2 dark:border-white/10">
-          {/* The filter tray holds everything the composer can adjust: the AI model picker and
-              citation format selector (passed as children), then the same publication-year /
-              source filters the desktop filter bar shows. */}
+        // One row: the citation selector passed in, then the same two filters the desktop bar
+        // shows — square and icon-only, so opening the tray costs a single row, not three.
+        <div id="ask-composer-options" className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-2 dark:border-white/10">
           {children}
           {hasFilters && (
-            <div className="mt-1 flex w-full flex-wrap items-center gap-1 border-t border-neutral-100 pt-2 dark:border-white/10">
-              <span className="px-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">Filters</span>
-              <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" />
-            </div>
+            <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" compact />
           )}
         </div>
       )}
@@ -224,8 +220,8 @@ export function AskPromptBox({
       <div className={`mt-2.5 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-white/5 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
         <div className="flex min-w-0 items-center gap-1.5">
           {/* One clean row on every screen: attach (+), then the Ask/Research picker, then — on phones —
-              the filter button that opens the tray holding the AI model picker, citation selector and
-              filters (no separate model/citation buttons in the row). */}
+              the options button that opens the tray holding the citation selector and the two filters
+              (the answering model lives in the header, not here). */}
           <PromptBarActionMenu onAttachFiles={onAttachFiles} />
           {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part={phone ? "mode" : "all"} />}
           {phone && Boolean(children) && (
@@ -234,8 +230,8 @@ export function AskPromptBox({
               onClick={() => setOptionsOpen((v) => !v)}
               aria-expanded={optionsOpen}
               aria-controls="ask-composer-options"
-              aria-label="Filters and options"
-              title="Citation style, filters and AI model"
+              aria-label="Referencing style and filters"
+              title="Referencing style and filters"
               className={`relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
                 optionsOpen ? "bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10"
               }`}
