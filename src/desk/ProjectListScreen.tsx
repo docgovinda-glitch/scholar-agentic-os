@@ -69,6 +69,7 @@ import {
   Copy,
   PanelLeftOpen,
   Search,
+  Laptop,
 } from "lucide-react";
 import LiteratureDiscoveryWorkspace from "./discovery/LiteratureDiscoveryWorkspace";
 import LiveResearchTrajectoryVisualizer from "./components/LiveResearchTrajectoryVisualizer";
@@ -84,7 +85,6 @@ import { DEFAULT_SCHOLAR_FILTERS, type ScholarFilters } from "../domain/ask/scho
 import { selectionFrom, setChoice as setSourceChoice, type PreviewSource } from "../domain/ask/sourceSelection";
 import { assessDeepResearchModel } from "../domain/ask/modelFitness";
 import { cleanVenue, normalizeAuthorList } from "../shared/authorNames";
-import { truncateAtWord } from "../shared/truncateAtWord";
 import { getCloudProvider } from "../config/providerCatalog";
 import { useVisualViewport } from "../hooks/useVisualViewport";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
@@ -1570,6 +1570,7 @@ export default function ProjectListScreen({
           }));
 
         let agentResponse: (AgenticQueryResponse & { ok?: boolean }) | undefined;
+        let answeredInBrowser = false;
         const systemPrompt = buildAskGeneralPrompt({
           base: ASK_BASE_IDENTITY,
           style: askCitationStyle,
@@ -1746,8 +1747,7 @@ export default function ProjectListScreen({
                 onReset: () => setStreamingGuideText(""),
               });
               const clientTxt = applyScholarGuardrails(answer.text).text;
-              const reason = serverErr instanceof Error ? serverErr.message : "it did not respond";
-              showAppToast(`Scholar Core's server couldn't answer (${truncateAtWord(reason, 300)}). This answer came directly from your browser using your own AI key, without the server's citation checks.`, "warning", 9000);
+              answeredInBrowser = true;
               agentResponse = {
                 ok: true,
                 text: clientTxt,
@@ -1831,6 +1831,7 @@ export default function ProjectListScreen({
             mode: isDeepMode ? "deep-research" : "chat",
             provider: agentResponse.provider,
             model: agentResponse.model,
+            answeredInBrowser: answeredInBrowser || undefined,
             plan: agentResponse.plan,
             stages: agentResponse.stages,
             citationStyle: agentResponse.citationStyle || askCitationStyle,
@@ -3287,6 +3288,16 @@ export default function ProjectListScreen({
                                     .filter(Boolean)
                                     .join(" · ")}
                                 </span>
+                                {msg.answeredInBrowser && (
+                                  <span
+                                    data-testid="answered-in-browser"
+                                    title="Written in your browser from your own AI connection, so the server's citation checks did not run."
+                                    className="inline-flex items-center gap-1 rounded-full border border-[color:var(--border-subtle)] px-1.5 py-0.5 text-[11px] text-[color:var(--text-muted)]"
+                                  >
+                                    <Laptop className="h-3 w-3" aria-hidden="true" />
+                                    In your browser
+                                  </span>
+                                )}
                                 {msg.mode !== "deep-research" && precedingUser && !isGuideThinking && (
                                   <button
                                     type="button"

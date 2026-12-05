@@ -68,7 +68,8 @@ describe("live AI status for workspace steps", () => {
       const run = liveAiStatus.begin();
       run.publish({ type: "attempt_start", candidateId: "a", label: "A · your key", lane: "byok", attempt: 1, maxOutputTokens: 100 });
     });
-    expect(screen.getByText(/Asking A · your key/)).toBeInTheDocument();
+    expect(screen.getByText("Asking A")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "AI usage" })).toBeInTheDocument();
     const stop = screen.getByRole("button", { name: /stop/i });
     fireEvent.click(stop);
   });

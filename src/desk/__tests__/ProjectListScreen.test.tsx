@@ -775,7 +775,7 @@ describe("minimal website assistant", () => {
     });
   });
 
-  it("when the server can't answer, a browser-side answer is shown and announced, never silently", async () => {
+  it("when the server can't answer, a browser-side answer is shown with one quiet note, never silently", async () => {
     listProjects.mockResolvedValue({ items: [] });
     executeAgenticQuery.mockRejectedValueOnce(new Error("provider 500"));
     browserCompleter.mockResolvedValueOnce({ text: "A browser-side answer about essay structure." });
@@ -786,9 +786,10 @@ describe("minimal website assistant", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send question" }));
 
     expect(await screen.findByText(/A browser-side answer about essay structure/i, {}, { timeout: 3000 })).toBeInTheDocument();
-    // The toast, plus its copy in the screen-reader live region once announced.
-    const notices = await screen.findAllByText(/couldn't answer \(provider 500\)\. This answer came directly from your browser/i, {}, { timeout: 3000 });
-    expect(notices[0]).toBeInTheDocument();
+    // One short note under the answer, not a warning toast that repeats what the person already knows.
+    const note = await screen.findByTestId("answered-in-browser", {}, { timeout: 3000 });
+    expect(note).toHaveTextContent("In your browser");
+    expect(screen.queryByText(/came directly from your browser/i)).not.toBeInTheDocument();
   });
 
   it("renders slide-in AI assistant sidebar on toggle", async () => {

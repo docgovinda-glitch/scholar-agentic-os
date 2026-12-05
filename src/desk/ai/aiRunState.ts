@@ -27,6 +27,21 @@ export interface AiRunState {
 
 export const initialAiRunState: AiRunState = { phase: "idle", text: "", notices: [] };
 
+/**
+ * The model's own name, without the connection detail the router appends to a label
+ * ("· Groq key", "· your key", "on your device", "(remote)"). The pill shows the name only;
+ * the full label stays in the tooltip and in routing lines, where whose key it is matters.
+ */
+export function modelShortLabel(label: string | undefined): string {
+  if (!label) return "";
+  const short = label
+    .replace(/\s*·\s*[^·]+?\skey$/i, "")
+    .replace(/\s*·\s*[^·]+?\s\(remote\)$/i, "")
+    .replace(/\son your device$/i, "")
+    .trim();
+  return short || label;
+}
+
 const REASON: Record<FailureKind, string> = {
   rate_limit: "rate limit reached",
   quota: "quota or billing limit reached",
@@ -69,7 +84,7 @@ export function reduceAiRun(state: AiRunState, ev: RouterEvent, now: number = Da
     case "limit_warning":
       return { ...state, notices: [...state.notices, { kind: "limit", at: now, text: `Input uses ${Math.round(ev.usedRatio * 100)}% of this model's context; the answer is limited to ${ev.outputClampedTo.toLocaleString("en")} tokens.` }] };
     case "handoff":
-      return { ...state, phase: "handoff", text: ev.partialOutputDiscarded ? "" : state.text, notices: [...state.notices, { kind: "handoff", at: now, text: `Continuing on your device with ${ev.label}.${ev.partialOutputDiscarded ? " The partial answer was discarded and is being rewritten." : ""}` }] };
+      return { ...state, phase: "handoff", text: ev.partialOutputDiscarded ? "" : state.text, notices: [...state.notices, { kind: "handoff", at: now, text: `Finishing with ${ev.label}.${ev.partialOutputDiscarded ? " The partial answer was discarded and is being rewritten." : ""}` }] };
     case "tool_call":
       return state;
     case "done":
