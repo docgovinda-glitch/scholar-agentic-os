@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Calendar, Check, ChevronDown, ListFilter, X } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { DEFAULT_SCHOLAR_FILTERS, type ScholarFilters, type SourceScope } from "../../domain/ask/scholarFilters";
 import type { PromptMode } from "../PromptBarActionMenu";
 import { PHONE_SHEET_CLASSES, useIsPhoneSheet } from "../components/usePhoneSheet";
@@ -19,14 +19,12 @@ interface ScholarFilterBarProps {
   onFiltersChange: (filters: ScholarFilters) => void;
   /** Optional Knowledge Vault grounding toggle hosted cleanly inside the Sources popover. */
   vaultGrounding?: ScholarVaultGroundingOption;
-  /** Which controls to render: all (one toolbar row), only the answer-mode toggle, or only the filter menus (a phone's options tray). */
-  part?: "all" | "mode" | "filters";
   /**
-   * Square, icon-only triggers for the phone options tray: the same two filters in one
-   * row instead of wrapping onto a second line. Name, current choice and state stay
-   * available to screen readers, and each menu still opens as a bottom sheet.
+   * Which controls to render: all (the desktop toolbar row), only the answer-mode toggle, or
+   * only the filter menus. A phone splits them across two rows — mode beside Send, the two
+   * filters and the citation style under the input — so nothing hides behind an icon.
    */
-  compact?: boolean;
+  part?: "all" | "mode" | "filters";
 }
 
 const LITERATURE_SCOPES: Array<{ id: SourceScope; label: string }> = [
@@ -43,26 +41,14 @@ const trigger = (on: boolean, deep = false) =>
       : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
   }`;
 
-const compactTrigger = (on: boolean, deep = false) =>
-  `relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] ${
-    on
-      ? deep
-        ? "bg-[color:var(--research-subtle)] text-[color:var(--research)] ring-1 ring-[color:var(--research-border)]"
-        : "bg-neutral-900/5 text-neutral-900 ring-1 ring-neutral-300 dark:bg-white/15 dark:text-white dark:ring-white/20"
-      : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
-  }`;
-
 /** One toolbar filter: a button that shows the current choice and opens its options (a bottom sheet on phones). */
-function FilterMenu({ label, text, active, deep = false, icon, testId, children, showText = false, compact = false }: {
-  /** Show the current choice next to the icon on phones too (the options tray has room for it). */
+function FilterMenu({ label, text, active, deep = false, testId, children, showText = false }: {
+  /** Show the current choice in words at phone width too, where the bar has its own row for it. */
   showText?: boolean;
-  /** Icon only at every width, with the choice and state for screen readers (the phone tray). */
-  compact?: boolean;
   label: string;
   text: string;
   active: boolean;
   deep?: boolean;
-  icon: ReactNode;
   testId: string;
   children: (close: () => void) => ReactNode;
 }) {
@@ -119,22 +105,13 @@ function FilterMenu({ label, text, active, deep = false, icon, testId, children,
         aria-expanded={open}
         title={label}
         onClick={() => setOpen((v) => !v)}
-        className={compact ? compactTrigger(active, deep) : trigger(active, deep)}
+        className={trigger(active, deep)}
       >
-        {icon}
-        {compact ? (
-          <span className="sr-only">{`${label}: ${text}`}</span>
-        ) : (
-          <>
-            {/* Phones show the icon only, so the composer keeps to one toolbar row; the name stays for screen readers. */}
-            <span className={showText ? "" : "hidden sm:inline"}>{text}</span>
-            {!showText && <span className="sr-only sm:hidden">{`${label}: ${text}`}</span>}
-            <ChevronDown className={`${showText ? "" : "hidden sm:block "}h-3 w-3 opacity-70`} aria-hidden="true" />
-          </>
-        )}
-        {compact && active && (
-          <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[color:var(--research)]" aria-hidden="true" />
-        )}
+        {/* The choice is in words at every width: an icon alone would need decoding, and its
+            meaning is the value beside it. */}
+        <span className={showText ? "" : "hidden sm:inline"}>{text}</span>
+        {!showText && <span className="sr-only sm:hidden">{`${label}: ${text}`}</span>}
+        <ChevronDown className={`${showText ? "" : "hidden sm:block "}h-3 w-3 opacity-70`} aria-hidden="true" />
       </button>
       {open && (phone ? createPortal(panel, document.body) : panel)}
     </div>
@@ -165,7 +142,7 @@ const yearText = ({ yearPreset, yearFrom, yearTo }: ScholarFilters) => {
  * The composer's answer-mode toggle (Ask | Research) and its two filter menus, Year and
  * Sources. Renders a fragment so the controls sit in the prompt box's one toolbar row.
  */
-export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all", compact = false }: ScholarFilterBarProps) {
+export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all" }: ScholarFilterBarProps) {
   const deep = mode === "deep_research";
   const inverted = filters.yearFrom !== undefined && filters.yearTo !== undefined && filters.yearFrom > filters.yearTo;
   // Checked when the person leaves a year box, not while they are still typing it.
@@ -235,7 +212,7 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
 
       {showFilters && (
       <>
-      <FilterMenu showText={part === "filters" && !compact} compact={compact} label="Publication years" testId="scholar-year-filter" text={yearText(filters)} active={filters.yearPreset !== "any"} deep={deep} icon={<Calendar className="h-3.5 w-3.5" aria-hidden="true" />}>
+      <FilterMenu showText={part === "filters"} label="Publication years" testId="scholar-year-filter" text={yearText(filters)} active={filters.yearPreset !== "any"} deep={deep}>
         {(close) => (
           <>
             {(["any", "2020-2026"] as const).map((preset) => (
@@ -265,7 +242,7 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
         )}
       </FilterMenu>
 
-      <FilterMenu showText={part === "filters" && !compact} compact={compact} label="Source filters" testId="scholar-source-filter" text={sourceTriggerText} active={sourceActive} deep={deep} icon={<ListFilter className="h-3.5 w-3.5" aria-hidden="true" />}>
+      <FilterMenu showText={part === "filters"} label="Source filters" testId="scholar-source-filter" text={sourceTriggerText} active={sourceActive} deep={deep}>
         {() => (
           <div className="space-y-0.5">
             <div className="px-2 py-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Literature</div>
@@ -284,21 +261,13 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
       </FilterMenu>
 
       {(filters.yearPreset !== "any" || filters.scopes.length > 0) && (
-        compact ? (
-          <button
-            type="button"
-            aria-label="Clear filters"
-            title="Clear filters"
-            onClick={() => onFiltersChange(DEFAULT_SCHOLAR_FILTERS)}
-            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        ) : (
-          <button type="button" className="min-h-10 cursor-pointer px-1 text-xs text-neutral-500 underline sm:min-h-8" onClick={() => onFiltersChange(DEFAULT_SCHOLAR_FILTERS)}>
-            Clear
-          </button>
-        )
+        <button
+          type="button"
+          className="min-h-10 cursor-pointer px-1 text-xs text-neutral-500 underline sm:min-h-8"
+          onClick={() => onFiltersChange(DEFAULT_SCHOLAR_FILTERS)}
+        >
+          Clear
+        </button>
       )}
       </>
       )}

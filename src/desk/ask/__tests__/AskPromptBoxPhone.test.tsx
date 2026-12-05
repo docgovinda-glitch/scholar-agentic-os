@@ -43,29 +43,31 @@ afterEach(() => {
 });
 
 describe("AskPromptBox on a phone", () => {
-  it("keeps one toolbar row: the mode toggle stays, the citation/filter controls open in an options tray", () => {
+  it("puts the citation style, the years and the sources in the bar: no filter icon, no tray to open", () => {
     phoneScreen(true);
     box();
     expect(screen.getByRole("button", { name: "Ask" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Research" })).toBeInTheDocument();
-    expect(screen.queryByTestId("scholar-year-filter")).toBeNull();
-    expect(screen.queryByRole("button", { name: "APA 7th" })).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Referencing style and filters" }));
-    expect(screen.getByRole("button", { name: "Referencing style and filters" })).toHaveAttribute("aria-expanded", "true");
+    // Everything is on screen at once, in words.
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
-
-    // The filter tray itself carries the year/source filters alongside the model and citation controls.
-    expect(screen.getByTestId("scholar-year-filter")).toBeInTheDocument();
-    expect(screen.getByTestId("scholar-source-filter")).toBeInTheDocument();
+    expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("Any year");
+    expect(screen.getByTestId("scholar-source-filter")).toHaveTextContent("Sources");
+    // The control that used to hide them is gone.
+    expect(screen.queryByRole("button", { name: /Referencing style and filters/i })).toBeNull();
+    // And they sit on their own row under the input, with the mode toggle beside Send.
+    const row = document.getElementById("ask-composer-filters");
+    expect(row).toContainElement(screen.getByTestId("scholar-year-filter"));
+    expect(row).toContainElement(screen.getByRole("button", { name: "APA 7th" }));
+    expect(row).not.toContainElement(screen.getByRole("button", { name: "Ask" }));
   });
 
-  it("shows mode toggle, citation, and year/source filter controls in one row on a wider screen", () => {
+  it("keeps the desktop bar in one row, controls visible", () => {
     phoneScreen(false);
     box();
-    expect(screen.queryByRole("button", { name: "Filters and options" })).toBeNull();
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
-    expect(screen.getByTestId("scholar-year-filter")).toBeInTheDocument();
-    expect(screen.getByTestId("scholar-source-filter")).toBeInTheDocument();
+    expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("Any year");
+    expect(screen.getByTestId("scholar-source-filter")).toHaveTextContent("Sources");
+    // No second row on a wide screen: the controls share the one toolbar row.
+    expect(document.getElementById("ask-composer-filters")).toBeNull();
   });
 });

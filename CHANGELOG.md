@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-11-17
 
+### The composer's filters are in the bar, in words
+- **No filter icon.** On phones the referencing style, the Publication years and the Sources controls used to hide behind an icon that opened a tray, where two of them were icon-only. They now sit on one short row under the input, each saying its current choice ("Any year", "Sources · 2", "APA"), with the attach button and the Quick | Research toggle staying beside Send. Nothing costs a tap to find.
+- **No pictures to decode.** The calendar, filter and book icons are gone from these triggers at every width; the chevron stays, because it says the control opens something. `ScholarFilterBar` lost its `compact` mode, its icon prop and the active dot along with them.
+- **Nothing about the menus changed.** Each control still opens the same list (a bottom sheet on phones), and Clear is now a word in the same row rather than an icon that had to be guessed at.
+
 ### One model picker, in AI Access
 - **The workspace pill reports; AI Access chooses.** A model is one account-wide setting, yet four workspace headers each carried a full picker, which made every workspace look like it had its own model. The pill now names the model that is answering (with its state pip and "Auto · <model>"), and clicking it opens AI Access at that connection (`aiAccessLink`, `src/desk/ai/aiAccessLink.ts`).
 - **AI Access returns you to your place.** The page reads `?from=` and offers "Back to Journal" (or "Close" when opened from the sidebar or a URL), landing on the exact page and stage. Workspace routes keep their stage in the address, so a phase and its project come back; a Presentation deck's step is remembered for the session (`PresentationWorkspace`) and its deck, with the open slide, was already saved.
