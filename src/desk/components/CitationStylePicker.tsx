@@ -106,9 +106,13 @@ export default function CitationStylePicker({
         aria-expanded={open}
         aria-label={`Referencing style: ${current.name}`}
         title="Referencing style for answers and source lists"
-        className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--research)] dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white md:min-h[48px] lg:min-h[52px]"
+        className={`inline-flex shrink-0 cursor-pointer items-center justify-center gap-1 whitespace-nowrap rounded-full font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--research)] dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white ${
+          phone ? "h-9 px-2 text-[11px]" : "min-h-[44px] gap-1.5 px-2.5 text-xs"
+        }`}
       >
-        <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        {/* On a phone the short label IS the icon: "APA" fits a toolbar row and says more than a
+            book glyph would, since the glyph cannot tell you which style is in use. */}
+        {!phone && <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         <span>{current.shortLabel}</span>
         <ChevronDown className="w-3 h-3 opacity-70" aria-hidden="true" />
       </button>

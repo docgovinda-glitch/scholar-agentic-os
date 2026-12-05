@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown } from "lucide-react";
+import { Calendar, Check, ChevronDown, ListFilter } from "lucide-react";
 import { DEFAULT_SCHOLAR_FILTERS, type ScholarFilters, type SourceScope } from "../../domain/ask/scholarFilters";
 import type { PromptMode } from "../PromptBarActionMenu";
 import { PHONE_SHEET_CLASSES, useIsPhoneSheet } from "../components/usePhoneSheet";
@@ -21,10 +21,16 @@ interface ScholarFilterBarProps {
   vaultGrounding?: ScholarVaultGroundingOption;
   /**
    * Which controls to render: all (the desktop toolbar row), only the answer-mode toggle, or
-   * only the filter menus. A phone splits them across two rows — mode beside Send, the two
-   * filters and the citation style under the input — so nothing hides behind an icon.
+   * only the filter menus.
    */
   part?: "all" | "mode" | "filters";
+  /**
+   * How the two filters appear. `words` spells the current choice out (the desktop row has
+   * the room). `icons` is a 36px button per filter for a phone's single toolbar row: the
+   * icon says which control, a badge says whether it is set, and the full sentence stays
+   * in its accessible name.
+   */
+  density?: "words" | "icons";
 }
 
 const LITERATURE_SCOPES: Array<{ id: SourceScope; label: string }> = [
@@ -41,10 +47,23 @@ const trigger = (on: boolean, deep = false) =>
       : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
   }`;
 
+const iconTrigger = (on: boolean, deep = false) =>
+  `relative inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] ${
+    on
+      ? deep
+        ? "bg-[color:var(--research-subtle)] text-[color:var(--research)] ring-1 ring-[color:var(--research-border)]"
+        : "bg-neutral-900/5 text-neutral-900 ring-1 ring-neutral-300 dark:bg-white/15 dark:text-white dark:ring-white/20"
+      : "text-neutral-600 hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
+  }`;
+
 /** One toolbar filter: a button that shows the current choice and opens its options (a bottom sheet on phones). */
-function FilterMenu({ label, text, active, deep = false, testId, children, showText = false }: {
-  /** Show the current choice in words at phone width too, where the bar has its own row for it. */
-  showText?: boolean;
+function FilterMenu({ label, text, active, deep = false, icon, density = "words", badge, testId, children }: {
+  /** Drawn in the icon row only; the words row says the name and the choice instead. */
+  icon?: ReactNode;
+  /** Words (desktop) or a 36px icon with a badge (a phone's one toolbar row). */
+  density?: "words" | "icons";
+  /** What the icon row needs instead of words: a dot for "set", a count for "how many". */
+  badge?: ReactNode;
   label: string;
   text: string;
   active: boolean;
@@ -105,13 +124,21 @@ function FilterMenu({ label, text, active, deep = false, testId, children, showT
         aria-expanded={open}
         title={label}
         onClick={() => setOpen((v) => !v)}
-        className={trigger(active, deep)}
+        className={density === "icons" ? iconTrigger(active, deep) : trigger(active, deep)}
       >
-        {/* The choice is in words at every width: an icon alone would need decoding, and its
-            meaning is the value beside it. */}
-        <span className={showText ? "" : "hidden sm:inline"}>{text}</span>
-        {!showText && <span className="sr-only sm:hidden">{`${label}: ${text}`}</span>}
-        <ChevronDown className={`${showText ? "" : "hidden sm:block "}h-3 w-3 opacity-70`} aria-hidden="true" />
+        {density === "icons" ? (
+          <>
+            {icon}
+            {/* The words stay for anyone not reading the picture, and they carry the value. */}
+            <span className="sr-only">{`${label}: ${text}`}</span>
+            {badge}
+          </>
+        ) : (
+          <>
+            <span>{text}</span>
+            <ChevronDown className="h-3 w-3 opacity-70" aria-hidden="true" />
+          </>
+        )}
       </button>
       {open && (phone ? createPortal(panel, document.body) : panel)}
     </div>
@@ -142,7 +169,7 @@ const yearText = ({ yearPreset, yearFrom, yearTo }: ScholarFilters) => {
  * The composer's answer-mode toggle (Ask | Research) and its two filter menus, Year and
  * Sources. Renders a fragment so the controls sit in the prompt box's one toolbar row.
  */
-export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all" }: ScholarFilterBarProps) {
+export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all", density = "words" }: ScholarFilterBarProps) {
   const deep = mode === "deep_research";
   const inverted = filters.yearFrom !== undefined && filters.yearTo !== undefined && filters.yearFrom > filters.yearTo;
   // Checked when the person leaves a year box, not while they are still typing it.
@@ -194,7 +221,7 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
               aria-pressed={active}
               aria-label={label}
               onClick={() => onModeChange(id)}
-              className={`min-h-9 cursor-pointer whitespace-nowrap rounded-full px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-[color:var(--research)] sm:min-h-7 ${
+              className={`min-h-8 cursor-pointer whitespace-nowrap rounded-full px-2 text-[11px] transition-colors focus-visible:outline-2 focus-visible:outline-[color:var(--research)] sm:min-h-7 sm:px-2.5 sm:text-xs ${
                 active
                   ? id === "deep_research"
                     ? // Research wears its indigo, so the mode a question will run in is visible at a glance.
@@ -212,7 +239,16 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
 
       {showFilters && (
       <>
-      <FilterMenu showText={part === "filters"} label="Publication years" testId="scholar-year-filter" text={yearText(filters)} active={filters.yearPreset !== "any"} deep={deep}>
+      <FilterMenu
+        label="Publication years"
+        testId="scholar-year-filter"
+        text={yearText(filters)}
+        active={filters.yearPreset !== "any"}
+        deep={deep}
+        density={density}
+        icon={<Calendar className="h-3.5 w-3.5" aria-hidden="true" />}
+        badge={filters.yearPreset !== "any" ? <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" /> : undefined}
+      >
         {(close) => (
           <>
             {(["any", "2020-2026"] as const).map((preset) => (
@@ -242,7 +278,22 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
         )}
       </FilterMenu>
 
-      <FilterMenu showText={part === "filters"} label="Source filters" testId="scholar-source-filter" text={sourceTriggerText} active={sourceActive} deep={deep}>
+      <FilterMenu
+        label="Source filters"
+        testId="scholar-source-filter"
+        text={sourceTriggerText}
+        active={sourceActive}
+        deep={deep}
+        density={density}
+        icon={<ListFilter className="h-3.5 w-3.5" aria-hidden="true" />}
+        badge={filters.scopes.length > 0 ? (
+          <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[color:var(--research)] px-1 text-[10px] font-semibold leading-none text-white dark:text-neutral-900" aria-hidden="true">
+            {filters.scopes.length}
+          </span>
+        ) : sourceActive ? (
+          <span className="absolute right-0.5 top-0.5 h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />
+        ) : undefined}
+      >
         {() => (
           <div className="space-y-0.5">
             <div className="px-2 py-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Literature</div>
@@ -260,7 +311,9 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
         )}
       </FilterMenu>
 
-      {(filters.yearPreset !== "any" || filters.scopes.length > 0) && (
+      {/* A phone's icon row has no room for a word, and each menu already resets itself
+          ("Any year", deselecting a scope), so Clear belongs to the words row. */}
+      {density === "words" && (filters.yearPreset !== "any" || filters.scopes.length > 0) && (
         <button
           type="button"
           className="min-h-10 cursor-pointer px-1 text-xs text-neutral-500 underline sm:min-h-8"
