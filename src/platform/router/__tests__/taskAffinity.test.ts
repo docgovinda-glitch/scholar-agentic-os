@@ -14,8 +14,8 @@ describe("task-aware order", () => {
     expect(names(orderChain(userOrder, "fast"))).toEqual(["zhipu", "groq", "groq#2", "openrouter", "gemini", "anthropic", "openai"]);
   });
 
-  it("reasoning, drafting, coding, long-context and vision keep the person's own order", () => {
-    for (const task of ["reasoning", "drafting", "coding", "long-context", "vision"] as const) {
+  it("reasoning, drafting, coding and long-context keep the person's own order", () => {
+    for (const task of ["reasoning", "drafting", "coding", "long-context"] as const) {
       expect(names(orderChain(userOrder, task)), task).toEqual(names(userOrder));
     }
   });

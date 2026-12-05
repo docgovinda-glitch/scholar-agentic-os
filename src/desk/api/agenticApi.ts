@@ -39,7 +39,6 @@ export async function executeAgenticQuery(
     excludedSources: req.excludedSources,
     preRetrievedSources: req.preRetrievedSources,
     files: req.files,
-    images: req.images,
     history: req.history,
     vaultSources: req.vaultSources,
     // A normal answer streams its words as the model writes them (deep research streams stages instead).
@@ -125,57 +124,25 @@ export async function executeAgenticQuery(
   return data;
 }
 
+/** An image cannot be attached: the answer would depend on the model being able to see it. */
+export function isImageFile(file: File): boolean {
+  const ext = file.name.split(".").pop()?.toLowerCase() || "";
+  return file.type.startsWith("image/") || IMAGE_EXTENSIONS.has(ext);
+}
+
+const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "avif", "ico", "tiff", "tif"]);
+
 export async function parseFileForAgent(
   file: File
 ): Promise<{
-  isImage: boolean;
   fileData?: { name: string; text: string; type: string };
-  imageData?: { data: string; dataUrl: string; mimeType: string; name: string };
 }> {
   const ext = file.name.split(".").pop()?.toLowerCase() || "";
-  const imageExtensions = new Set(["png", "jpg", "jpeg", "webp", "gif", "svg", "bmp", "avif", "ico", "tiff", "tif"]);
-  const isImage = file.type.startsWith("image/") || imageExtensions.has(ext);
-
-  if (isImage) {
-    let mimeType = file.type;
-    if (!mimeType || mimeType === "application/octet-stream") {
-      if (ext === "jpg" || ext === "jpeg") mimeType = "image/jpeg";
-      else if (ext === "png") mimeType = "image/png";
-      else if (ext === "webp") mimeType = "image/webp";
-      else if (ext === "gif") mimeType = "image/gif";
-      else if (ext === "svg") mimeType = "image/svg+xml";
-      else if (ext === "bmp") mimeType = "image/bmp";
-      else if (ext === "avif") mimeType = "image/avif";
-      else mimeType = "image/png";
-    }
-
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        const commaIdx = result.indexOf(",");
-        const base64 = commaIdx >= 0 ? result.slice(commaIdx + 1) : result;
-        const dataUrl = result.startsWith("data:") ? result : `data:${mimeType};base64,${base64}`;
-        resolve({
-          isImage: true,
-          imageData: {
-            data: base64,
-            dataUrl,
-            mimeType,
-            name: file.name,
-          },
-        });
-      };
-      reader.onerror = (err) => reject(err);
-      reader.readAsDataURL(file);
-    });
-  }
 
   if (file.type.startsWith("text/") || ext === "txt" || ext === "md" || ext === "markdown" || ext === "json" || ext === "csv") {
     try {
       const text = await file.text();
       return {
-        isImage: false,
         fileData: {
           name: file.name,
           text,
@@ -199,7 +166,6 @@ export async function parseFileForAgent(
 
   const parsed = await res.json();
   return {
-    isImage: false,
     fileData: {
       name: file.name,
       text: parsed.text || "",

@@ -20,19 +20,23 @@ const browserCompleter = vi.fn();
 vi.mock("../ai/completer", () => ({ browserCompleter: (...a: unknown[]) => browserCompleter(...a) }));
 const executeAgenticQuery = vi.fn().mockResolvedValue({ ok: true, text: "Mock response" });
 const getAiOperationalStatus = vi.fn().mockResolvedValue({ connected: true, statusText: "AI Ready" });
-const parseFileForAgent = vi.fn().mockResolvedValue({ isImage: false, fileData: { name: "test.pdf", text: "parsed", type: "application/pdf" } });
-vi.mock("../api", () => ({
-  createProject: (...a: unknown[]) => createProject(...a),
-  listOutputTypes: (...a: unknown[]) => listOutputTypes(...a),
-  listProjects: (...a: unknown[]) => listProjects(...a),
-  deleteProject: (...a: unknown[]) => deleteProject(...a),
-  saveIntakeAnswers: (...a: unknown[]) => saveIntakeAnswers(...a),
-  fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
-  executeAgenticQuery: (...a: unknown[]) => executeAgenticQuery(...a),
-  fetchAskSearchPlan: () => Promise.resolve(null),
-  getAiOperationalStatus: (...a: unknown[]) => getAiOperationalStatus(...a),
-  parseFileForAgent: (...a: unknown[]) => parseFileForAgent(...a),
-}));
+const parseFileForAgent = vi.fn().mockResolvedValue({ fileData: { name: "test.pdf", text: "parsed", type: "application/pdf" } });
+vi.mock("../api", async () => {
+  const { isImageFile } = await vi.importActual<typeof import("../api/agenticApi")>("../api/agenticApi");
+  return {
+    isImageFile,
+    createProject: (...a: unknown[]) => createProject(...a),
+    listOutputTypes: (...a: unknown[]) => listOutputTypes(...a),
+    listProjects: (...a: unknown[]) => listProjects(...a),
+    deleteProject: (...a: unknown[]) => deleteProject(...a),
+    saveIntakeAnswers: (...a: unknown[]) => saveIntakeAnswers(...a),
+    fetchDeepResearchPlan: vi.fn().mockResolvedValue({ fromModel: false, subQuestions: [] }),
+    executeAgenticQuery: (...a: unknown[]) => executeAgenticQuery(...a),
+    fetchAskSearchPlan: () => Promise.resolve(null),
+    getAiOperationalStatus: (...a: unknown[]) => getAiOperationalStatus(...a),
+    parseFileForAgent: (...a: unknown[]) => parseFileForAgent(...a),
+  };
+});
 vi.mock("../../services/supabaseClient", () => ({
   getSupabaseClient: () => ({
     auth: {
@@ -1126,12 +1130,12 @@ describe("distinct academic format USPs & specs", () => {
     // No duplicate "Ask & Actions" box
     expect(screen.queryByText("Ask & Actions")).not.toBeInTheDocument();
 
-    // '+' attaches files only; the answer mode lives in the Quick Scholar | Deep Research toggle
-    const uploadBtn = screen.getByRole("button", { name: /Attach files and photos/i });
+    // '+' attaches documents only; the answer mode lives in the Quick Scholar | Deep Research toggle
+    const uploadBtn = screen.getByRole("button", { name: /Attach a file/i });
     expect(uploadBtn).toBeInTheDocument();
     const fileInput = screen.getByLabelText("File upload") as HTMLInputElement;
     expect(fileInput).toBeInTheDocument();
-    expect(fileInput.accept).toBe(".pdf,.doc,.docx,.txt,image/*");
+    expect(fileInput.accept).toBe(".pdf,.doc,.docx,.txt,.md");
 
     // Tooltip relative positioning
     const plusTooltip = uploadBtn.parentElement?.querySelector("span");
@@ -1163,11 +1167,13 @@ describe("distinct academic format USPs & specs", () => {
     fireEvent.dragLeave(promptForm);
     expect(promptForm.className).not.toContain("border-[color:var(--research)]");
 
+    // An image is refused in words, because the answer would depend on a model that can see it.
     const droppedFile = new File(["chart data"], "data_chart.png", { type: "image/png" });
     fireEvent.drop(promptForm, {
       dataTransfer: { files: [droppedFile] },
     });
-    expect(await screen.findByText("data_chart.png")).toBeInTheDocument();
+    expect(await screen.findByText(/Images can't be attached/i)).toBeInTheDocument();
+    expect(screen.queryByText("data_chart.png")).not.toBeInTheDocument();
 
     // Clipboard paste interaction
     const pastedFile = new File(["rubric doc"], "marking_rubric.docx", {
@@ -1191,10 +1197,10 @@ describe("distinct academic format USPs & specs", () => {
     expect(screen.queryByText("marking_rubric.docx")).not.toBeInTheDocument();
 
     // Remove chip via X button
-    const removeBtn = screen.getByRole("button", { name: /Remove data_chart.png/i });
+    const removeBtn = screen.getByRole("button", { name: /Remove syllabus_brief.pdf/i });
     expect(removeBtn).toBeInTheDocument();
     fireEvent.click(removeBtn);
-    expect(screen.queryByText("data_chart.png")).not.toBeInTheDocument();
+    expect(screen.queryByText("syllabus_brief.pdf")).not.toBeInTheDocument();
 
     // Type into textarea and submit with Enter
     fireEvent.change(promptTextarea, { target: { value: "Investigate CRISPR off-target effects" } });

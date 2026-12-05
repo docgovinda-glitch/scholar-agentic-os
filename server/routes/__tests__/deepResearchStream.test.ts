@@ -54,7 +54,7 @@ describe("Deep Research stream", () => {
 
   it("streams the live activity feed and the report's words, then the finished report", async () => {
     executeDeepResearch.mockReset();
-    executeDeepResearch.mockImplementation(async (_p: string, _llm: unknown, _onStage: unknown, _f: unknown, _i: unknown, _v: unknown, _s: unknown, options: {
+    executeDeepResearch.mockImplementation(async (_p: string, _llm: unknown, _onStage: unknown, _f: unknown, _v: unknown, _s: unknown, options: {
       onActivity?: (a: { kind: string; text: string }) => void;
       onReportToken?: (t: string) => void;
       onReportReset?: () => void;
@@ -92,7 +92,7 @@ describe("Deep Research stream", () => {
         mode: "deep-research",
         excludedSources: [{ title: " Offensive Realism Revisited ", doi: "10.1017/b2" }, { nothing: true }, "junk", null],
       });
-    const options = executeDeepResearch.mock.calls.at(-1)![7] as { excludedSources: unknown[] };
+    const options = executeDeepResearch.mock.calls.at(-1)![6] as { excludedSources: unknown[] };
     expect(options.excludedSources).toEqual([{ title: "Offensive Realism Revisited", doi: "10.1017/b2", url: undefined }]);
   });
 
@@ -115,7 +115,7 @@ describe("Deep Research stream", () => {
           { title: "Pinned undated biography", url: "https://example.org/bio", isPinned: true },
         ],
       });
-    const options = executeDeepResearch.mock.calls.at(-1)![7] as {
+    const options = executeDeepResearch.mock.calls.at(-1)![6] as {
       discipline?: string;
       filters?: { yearPreset?: string; scopes?: string[] };
       signal?: AbortSignal;

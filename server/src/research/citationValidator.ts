@@ -61,7 +61,6 @@ export function validateAndRefineCitations(
   verifiedSources: SearchResultItem[],
   options: {
     files?: Array<{ name: string; text?: string }>;
-    images?: Array<{ name?: string }>;
     requireSourcesSection?: boolean;
     citationStyle?: string;
   } = {}

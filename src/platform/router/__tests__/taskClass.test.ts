@@ -3,7 +3,7 @@ import { toTaskClass } from "../taskClass";
 
 describe("task names", () => {
   it("router classes pass through unchanged, so a hand-off keeps the server's task", () => {
-    for (const t of ["reasoning", "drafting", "long-context", "coding", "fast", "vision"]) expect(toTaskClass(t)).toBe(t);
+    for (const t of ["reasoning", "drafting", "long-context", "coding", "fast"]) expect(toTaskClass(t)).toBe(t);
   });
 
   it("app and legacy names map to one class each; unknown names are reasoning work", () => {

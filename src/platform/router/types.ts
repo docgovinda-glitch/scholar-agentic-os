@@ -40,13 +40,9 @@ export type Role = "system" | "user" | "assistant" | "tool";
 
 export interface ChatMessage {
   role: Role;
-  content: string | ContentPart[];
+  content: string;
   toolCallId?: string;
 }
-
-export type ContentPart =
-  | { type: "text"; text: string }
-  | { type: "image"; mediaType: string; data: string };
 
 export interface ToolSpec {
   name: string;
@@ -67,7 +63,7 @@ export interface RouteRequest {
   temperature?: number;
 }
 
-export type TaskClass = "reasoning" | "drafting" | "coding" | "fast" | "vision" | "long-context";
+export type TaskClass = "reasoning" | "drafting" | "coding" | "fast" | "long-context";
 
 /** What an adapter yields while streaming. */
 export type AdapterChunk =

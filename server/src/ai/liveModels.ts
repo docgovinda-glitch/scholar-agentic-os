@@ -169,12 +169,11 @@ export function learnFromFailure(c: Candidate, f: Failure): void {
  */
 /** Preflight output estimate per task, for the quota headroom check (mirrors the router's defaults). */
 export const PREFLIGHT_OUTPUT_BY_TASK: Record<TaskClass, number> = {
-  fast: 4_096, vision: 8_192, coding: 32_768, drafting: 32_768, reasoning: 32_768, "long-context": 32_768,
+  fast: 4_096, coding: 32_768, drafting: 32_768, reasoning: 32_768, "long-context": 32_768,
 };
 
 export const TIER_ORDER_FOR_TASK: Record<TaskClass, ModelTier[]> = {
   fast: ["fast", "balanced", "flagship"],
-  vision: ["balanced", "fast", "flagship"],
   coding: ["balanced", "flagship", "fast"],
   drafting: ["balanced", "flagship", "fast"],
   reasoning: ["flagship", "balanced", "fast"],

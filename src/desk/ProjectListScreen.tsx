@@ -12,6 +12,7 @@ import {
   fetchAskSearchPlan,
   fetchDeepResearchPlan,
   getAiOperationalStatus,
+  isImageFile,
   parseFileForAgent,
   type AiOperationalStatus,
   type AgenticQueryResponse,
@@ -64,7 +65,6 @@ import {
   Lightbulb,
   Pencil,
   FileText,
-  Paperclip,
   Loader2,
   Copy,
   PanelLeftOpen,
@@ -955,21 +955,26 @@ export default function ProjectListScreen({
     setUploading(true);
     try {
       const newItems: AgentAttachmentItem[] = [];
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
+      // Images are not accepted: the answer would depend on the model being able to see them.
+      const refused = [...files].filter((f) => isImageFile(f));
+      if (refused.length > 0) {
+        showAppToast(
+          refused.length === 1
+            ? `Images can't be attached. Attach a PDF, DOCX or TXT instead — ${refused[0].name} was not added.`
+            : `${refused.length} images can't be attached. Attach PDF, DOCX or TXT files instead.`,
+          "info",
+          6000
+        );
+      }
+      for (const file of files) {
+        if (isImageFile(file)) continue;
         try {
           const parsed = await parseFileForAgent(file);
-          const previewUrl = parsed.isImage
-            ? (typeof URL !== "undefined" && URL.createObjectURL ? URL.createObjectURL(file) : parsed.imageData?.dataUrl)
-            : undefined;
           newItems.push({
             id: `att-${crypto.randomUUID()}`,
             name: file.name,
             size: file.size,
-            isImage: parsed.isImage,
             fileData: parsed.fileData,
-            imageData: parsed.imageData,
-            previewUrl,
           });
         } catch (parseErr) {
           console.error("Failed to parse file for agent:", file.name, parseErr);
@@ -977,7 +982,6 @@ export default function ProjectListScreen({
             id: `att-${crypto.randomUUID()}`,
             name: file.name,
             size: file.size,
-            isImage: false,
             fileData: {
               name: file.name,
               text: `[Error reading ${file.name}: ${parseErr instanceof Error ? parseErr.message : String(parseErr)}]`,
@@ -986,7 +990,7 @@ export default function ProjectListScreen({
           });
         }
       }
-      setItems((prev) => [...prev, ...newItems]);
+      if (newItems.length > 0) setItems((prev) => [...prev, ...newItems]);
     } finally {
       setUploading(false);
     }
@@ -1540,7 +1544,7 @@ export default function ProjectListScreen({
         .catch(() => undefined);
     }
 
-    const query = rawQuery || (currentAttachments.some((a) => a.isImage) ? "Describe and analyze this image." : "Summarize this document.");
+    const query = rawQuery || "Summarize this document.";
 
     // Deep Research shows its editable Stage 1 plan first; the researcher presses Run to execute Stages 2-6.
     if (targetMode === "deep-research" && !approvedSubQuestionsOverride && currentAttachments.length === 0 && rawQuery) {
@@ -1556,11 +1560,7 @@ export default function ProjectListScreen({
     );
     if (threadFiles !== askThreadFiles) setAskThreadFiles(threadFiles);
 
-    const userAttachmentsDisplay = currentAttachments.map((a) => ({
-      name: a.name,
-      isImage: a.isImage,
-      previewUrl: a.previewUrl,
-    }));
+    const userAttachmentsDisplay = currentAttachments.map((a) => ({ name: a.name }));
 
     const userMsg: WebsiteAssistantMessage = {
       id: `user-${Date.now()}`,
@@ -1732,7 +1732,6 @@ export default function ProjectListScreen({
                   ]
                 : liveRetrievedSources,
               files: threadFiles,
-              images: currentAttachments.filter((a) => a.imageData).map((a) => a.imageData!),
               history,
               vaultSources: selectedVaultSources,
               onStageUpdate: (update) => {
@@ -1775,8 +1774,6 @@ export default function ProjectListScreen({
                 // ignore
               }
             }
-            // The browser path sends text only, so a question about images is never answered there.
-            if (currentAttachments.some((a) => a.imageData)) throw serverErr;
             // The server could not answer: try the user's own key directly from
             // this browser, and say so (an answer from a different path is never silent).
             try {
@@ -1999,7 +1996,6 @@ export default function ProjectListScreen({
           answerText: researchMessage.text,
           question: handoff?.topic || researchMessage.originatingQuestion || priorUserMsg?.text,
           files: askThreadFiles,
-          imageNames: conversation.flatMap((m) => (m.attachments ?? []).filter((a) => a.isImage).map((a) => a.name)),
           sources: handoff?.retrievedSources || researchMessage.citations || liveSourcesAsCitations(researchMessage.liveSources) || [],
           citationStyle: askCitationStyle,
           suggestedTitle: handoff?.suggestedTitle,
@@ -3020,15 +3016,7 @@ export default function ProjectListScreen({
                                   key={aIdx}
                                   className="flex items-center gap-1.5 rounded-lg bg-black/5 px-2 py-1 text-xs text-neutral-700 dark:bg-white/10 dark:text-neutral-200"
                                 >
-                                  {att.isImage ? (
-                                    att.previewUrl ? (
-                                      <img src={att.previewUrl} alt={att.name} className="w-5 h-5 object-cover rounded" />
-                                    ) : (
-                                      <Paperclip className="w-3.5 h-3.5" />
-                                    )
-                                  ) : (
-                                    <FileText className="w-3.5 h-3.5" />
-                                  )}
+                                  <FileText className="w-3.5 h-3.5" />
                                   <span className="truncate max-w-[150px] font-medium text-xs">{att.name}</span>
                                 </div>
                               ))}

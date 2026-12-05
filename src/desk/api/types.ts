@@ -72,7 +72,6 @@ export interface AgenticQueryRequest {
     sourceType?: string;
   }>;
   files?: Array<{ name: string; text?: string; content?: string; type?: string; size?: number }>;
-  images?: Array<{ data?: string; dataUrl?: string; mimeType?: string; name?: string }>;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
   vaultSources?: Array<{
     id?: string;
