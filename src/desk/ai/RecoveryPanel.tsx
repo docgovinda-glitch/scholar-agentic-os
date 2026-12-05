@@ -3,7 +3,7 @@ import { PlugZap, RefreshCw } from "lucide-react";
 import type { AiUnavailableNotice } from "./aiUnavailableNotice";
 import { summariseAiFailure } from "./aiFailureSummary";
 import { getRecoveryResume, runRecoveryResume } from "./recoveryResume";
-import { aiRequestParts } from "./keyring";
+import { aiRequestParts, requestNextModelOnce } from "./keyring";
 import { authHeaders } from "../api/authHeaders";
 
 interface ConnectionStatus {
@@ -90,9 +90,12 @@ export default function RecoveryPanel({ notice, onClose, onOpenAiAccess, title, 
 
   const failure = summariseAiFailure(notice.message);
 
-  const retryNow = async () => {
+  const retryNow = async (withAnotherModel = false) => {
     setRetrying(true);
     try {
+      // "Retry" alone repeats the same order, which is what just failed. Asking for a
+      // different model puts the next configured connection first for this one request.
+      if (withAnotherModel) requestNextModelOnce();
       const parts = await aiRequestParts().catch(() => undefined);
       await fetch("/api/ai/retry", {
         method: "POST",
@@ -165,6 +168,17 @@ export default function RecoveryPanel({ notice, onClose, onOpenAiAccess, title, 
           >
             Not now
           </button>
+
+          {resumeAvailable && connections !== null && connections.length > 1 && (
+            <button
+              type="button"
+              disabled={retrying}
+              onClick={() => void retryNow(true)}
+              className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[color:var(--surface-sunken)] hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] text-xs font-semibold border border-[color:var(--border-subtle)] transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              Try another model
+            </button>
+          )}
 
           {resumeAvailable && (
             <button

@@ -83,10 +83,12 @@ describe("the chain stays bounded for a large keyring", () => {
   beforeEach(() => { clearLiveModelState(); });
   afterEach(() => setLiveModelsFetch(undefined));
 
-  it("fewer alternates as connections grow, none for a very large keyring", () => {
+  it("keeps at least one backup model per connection however large the keyring is", () => {
+    // A single failing model must not end that provider's turn; the request budget grows
+    // with the chain instead (see the router's per-candidate allowance).
     expect(alternatesPerConnection(3)).toBe(2);
     expect(alternatesPerConnection(10)).toBe(1);
-    expect(alternatesPerConnection(24)).toBe(0);
+    expect(alternatesPerConnection(24)).toBe(1);
   });
 
   it("fitCandidateBudget keeps every connection's first model and grants alternates in order", () => {

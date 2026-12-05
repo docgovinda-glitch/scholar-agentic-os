@@ -355,7 +355,9 @@ export const MAX_CHAIN_CANDIDATES = 40;
 
 /** Alternates asked for per connection: generous for a short keyring, none for a very large one (primaries first, always). */
 export function alternatesPerConnection(connections: number): number {
-  return connections <= 6 ? 2 : connections <= 12 ? 1 : 0;
+  // At least one backup per connection: one model failing must not end that provider's turn.
+  // The request budget grows with the chain (see the router), so this stays affordable.
+  return connections <= 6 ? 2 : 1;
 }
 
 /**

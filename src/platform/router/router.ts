@@ -36,6 +36,14 @@ export interface RouterOptions {
 const DEFAULT_RETRY = { maxAttempts: 2, baseDelayMs: 800, maxDelayMs: 8_000, maxWaitMs: 20_000 };
 const DEFAULT_TIMEOUTS = { firstTokenMs: 25_000, idleMs: 20_000 };
 const DEFAULT_MAX_TOTAL_MS = 150_000;
+/**
+ * Patience set aside for each connection in the chain. One slow provider used to be able
+ * to spend the whole 150 s and leave every connection behind it untried, so a person with
+ * many AI connections had a worse chance of an answer than one with three.
+ */
+const PER_CANDIDATE_BUDGET_MS = 30_000;
+/** The most one request may spend on its chain, however many connections it holds. */
+const MAX_TOTAL_MS = 10 * 60_000;
 
 /**
  * Failures that say the whole connection is unusable (same key, same account),
@@ -111,7 +119,7 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
   const metricsEvery = opts.metricsEveryMs ?? 500;
   const trace: AttemptTrace[] = [];
   const startedAtAll = now();
-  const maxTotal = opts.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS;
+  const maxTotal = opts.maxTotalMs ?? Math.min(MAX_TOTAL_MS, Math.max(DEFAULT_MAX_TOTAL_MS, chain.length * PER_CANDIDATE_BUDGET_MS));
   const deadGroups = new Set<string>();
   /** Output ceilings a connection said its balance can afford, so its other models (and later requests) start there instead of failing first. */
   const caps = opts.outputCaps ?? new TtlOutputCaps();

@@ -7,8 +7,9 @@
  * - Chain per request: the user's keys from `x-ai-keyring` (plus any saved to
  *   their account that the request did not send) → their local model.
  * - A provider failure moves to the next candidate with a visible event; it
- *   never silently hands the request to the browser. The browser hand-off
- *   (426) happens only when the next candidate really is a local model.
+ *   never silently hands the request to the browser. The browser hand-off (426)
+ *   happens only after every model this server can run has been tried, and only
+ *   when what remains is a model on the person's own device.
  * - Every routing event of the request is collected; `aiRouteDecorator`
  *   attaches a summary as `aiRoute` to the JSON response, and streaming
  *   callers forward the events live.
