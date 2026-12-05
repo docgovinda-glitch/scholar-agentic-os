@@ -72,44 +72,36 @@ describe("ScholarFilterBar — filter menus", () => {
   });
 });
 
-describe("ScholarFilterBar — compact in the phone options tray", () => {
-  it("keeps both filters on one row as square icon-only buttons", () => {
-    render(
-      <ScholarFilterBar
-        part="filters"
-        compact
-        mode="auto"
-        onModeChange={() => undefined}
-        filters={{ yearPreset: "2020-2026", scopes: ["peer_reviewed"] }}
-        onFiltersChange={() => undefined}
-      />
-    );
-    // The name and the current choice stay available to a screen reader...
-    const year = screen.getByRole("button", { name: "Publication years: 2020–2026" });
-    const sources = screen.getByRole("button", { name: /Source filters: / });
-    // ...while the visible button is a 36px square with the icon only (no text, no chevron).
+describe("ScholarFilterBar — the filter row under a phone's input", () => {
+  const row = (filters: typeof DEFAULT_SCHOLAR_FILTERS) =>
+    render(<ScholarFilterBar part="filters" mode="auto" onModeChange={() => undefined} filters={filters} onFiltersChange={() => undefined} />);
+
+  it("says each choice in words, with no icon to decode", () => {
+    row({ yearPreset: "2020-2026", scopes: ["peer_reviewed"] });
+    const year = screen.getByTestId("scholar-year-filter");
+    const sources = screen.getByTestId("scholar-source-filter");
+    // The value is visible at phone width, not hidden behind a picture.
+    expect(year).toHaveTextContent("2020–2026");
+    expect(sources).toHaveTextContent("Sources · 1");
+    // A chevron says "this opens something"; nothing else is drawn.
     for (const trigger of [year, sources]) {
-      expect(trigger.className).toContain("h-9");
-      expect(trigger.className).toContain("w-9");
       expect(trigger.querySelectorAll("svg")).toHaveLength(1);
+      expect(trigger.querySelector("svg")?.getAttribute("class")).toContain("lucide-chevron-down");
     }
-    expect(year).toHaveTextContent("Publication years: 2020–2026");
-    expect(year.textContent).not.toContain("Any year");
   });
 
-  it("offers Clear as an icon with a name, not a word that widens the row", () => {
+  it("offers Clear as a word, in the same row", () => {
     const onFilters = vi.fn();
     render(
       <ScholarFilterBar
         part="filters"
-        compact
         mode="auto"
         onModeChange={() => undefined}
         filters={{ yearPreset: "2020-2026", scopes: [] }}
         onFiltersChange={onFilters}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     expect(onFilters).toHaveBeenCalledWith(DEFAULT_SCHOLAR_FILTERS);
   });
 });

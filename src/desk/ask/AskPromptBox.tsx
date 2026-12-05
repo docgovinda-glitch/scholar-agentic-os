@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, FileText, Loader2, Paperclip, SlidersHorizontal, Square, X } from "lucide-react";
+import { ArrowUp, FileText, Loader2, Paperclip, Square, X } from "lucide-react";
 import { PromptBarActionMenu, type PromptMode } from "../PromptBarActionMenu";
 import type { AgentAttachmentItem } from "../dashboard";
 import { ScholarFilterBar, type ScholarVaultGroundingOption } from "./ScholarFilterBar";
@@ -71,11 +71,11 @@ export function AskPromptBox({
 }: AskPromptBoxProps) {
   const localRef = useRef<HTMLTextAreaElement | null>(null);
   const [dragging, setDragging] = useState(false);
-  // Phones keep the composer to the input and one toolbar row; the filters and settings open in a tray.
   const phone = useIsPhoneSheet();
-  const [optionsOpen, setOptionsOpen] = useState(false);
   const hasFilters = Boolean(filters && onFiltersChange);
-  const filtersActive = Boolean(filters && (filters.yearPreset !== "any" || filters.scopes.length > 0));
+  // On a phone the year, source and citation controls take one short row of their own under the
+  // input: nothing is folded behind an icon, so nothing costs a tap to find.
+  const filterRow = phone && (hasFilters || Boolean(children));
   const canSend = (value.trim().length > 0 || attachments.length > 0) && !isUploading;
 
   const setRefs = useCallback(
@@ -206,40 +206,22 @@ export function AskPromptBox({
         className="prompt-bare-input scholar-scrollbar w-full min-w-0 resize-none overflow-y-auto border-none bg-transparent px-1 text-base font-normal leading-relaxed text-neutral-900 shadow-none outline-none placeholder:text-neutral-500 focus:shadow-none focus:outline-none focus:ring-0 dark:text-neutral-100 dark:placeholder:text-neutral-400 sm:text-sm"
       />
 
-      {phone && optionsOpen && (
-        // One row: the citation selector passed in, then the same two filters the desktop bar
-        // shows — square and icon-only, so opening the tray costs a single row, not three.
-        <div id="ask-composer-options" className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-2 dark:border-white/10">
+      {filterRow && (
+        // The citation selector passed in, then the same two filters the desktop bar shows — all of
+        // them in words, in the bar, on the row nearest the question they narrow.
+        <div id="ask-composer-filters" className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-2 dark:border-white/10">
           {children}
           {hasFilters && (
-            <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" compact />
+            <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" />
           )}
         </div>
       )}
 
-      <div className={`mt-2.5 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-white/5 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
+      <div className={`${filterRow ? "mt-1.5" : "mt-2.5 border-t border-neutral-100 pt-2 dark:border-white/5"} flex items-center justify-between gap-2 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
         <div className="flex min-w-0 items-center gap-1.5">
-          {/* One clean row on every screen: attach (+), then the Ask/Research picker, then — on phones —
-              the options button that opens the tray holding the citation selector and the two filters
-              (the answering model lives in the header, not here). */}
+          {/* Attach (+), then the Ask/Research picker — the answering model lives in the header, not here. */}
           <PromptBarActionMenu onAttachFiles={onAttachFiles} />
           {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part={phone ? "mode" : "all"} />}
-          {phone && Boolean(children) && (
-            <button
-              type="button"
-              onClick={() => setOptionsOpen((v) => !v)}
-              aria-expanded={optionsOpen}
-              aria-controls="ask-composer-options"
-              aria-label="Referencing style and filters"
-              title="Referencing style and filters"
-              className={`relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors ${
-                optionsOpen ? "bg-neutral-100 text-neutral-900 dark:bg-white/10 dark:text-white" : "text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-white/10"
-              }`}
-            >
-              <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
-              {filtersActive && <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-[color:var(--research)]" aria-hidden="true" />}
-            </button>
-          )}
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
