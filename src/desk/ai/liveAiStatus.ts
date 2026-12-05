@@ -30,6 +30,11 @@ export const lastAiAnswer = {
     lastAnswer = { label, lane, switched, at: Date.now() };
     answerListeners.forEach((l) => l(lastAnswer));
   },
+  /** Forgets who answered, so a pill can tell "nothing ran yet" from "a backup ran". */
+  clear(): void {
+    lastAnswer = null;
+    answerListeners.forEach((l) => l(lastAnswer));
+  },
 };
 
 export const liveAiStatus = {
