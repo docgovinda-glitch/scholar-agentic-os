@@ -171,19 +171,28 @@ export interface ResearchActivity {
   text: string;
 }
 
+/** Stage 1's prompt text, built once and used by both the model call and the browser hand-off. */
+export interface ResearchPlanPrompts {
+  systemPrompt: string;
+  userPrompt: string;
+}
+
 /**
- * Stage 1: Formulate a compact, topic-anchored research plan from user topic, Vault sources, and attachments.
+ * The exact Stage 1 prompt, so a route can hand it to the browser (426) before calling a
+ * model and the replay matches it word for word.
  */
-export async function formulateResearchPlan(
+export function researchPlanPrompts(
   topic: string,
-  llm: ResearchLlm,
-  files?: Array<{ name: string; text?: string; type?: string }>,
-  images?: ResearchImage[],
-  vaultSources?: DeepResearchVaultSource[],
-  options?: { discipline?: string; signal?: AbortSignal }
-): Promise<ResearchPlan> {
-  const disciplineHint = options?.discipline && options.discipline !== "auto" && options.discipline !== "general"
-    ? ` Focus through the lens of ${options.discipline.replace(/_/g, " ")}.`
+  options?: {
+    discipline?: string;
+    vaultSources?: DeepResearchVaultSource[];
+    files?: Array<{ name: string; text?: string; type?: string }>;
+    images?: ResearchImage[];
+  }
+): ResearchPlanPrompts {
+  const { discipline, vaultSources, files, images } = options ?? {};
+  const disciplineHint = discipline && discipline !== "auto" && discipline !== "general"
+    ? ` Focus through the lens of ${discipline.replace(/_/g, " ")}.`
     : "";
   const systemPrompt = `Decompose the research question into 3 to 4 distinct sub-questions anchored specifically to the topic.${disciplineHint}
 Return STRICT JSON:
@@ -208,7 +217,26 @@ Keep each question concise and directly about "${topic.replace(/"/g, '\\"')}". E
     attachmentDetails += `\nImages: ${images.map((img, i) => img.name || `Image ${i + 1}`).join(", ")}`;
   }
 
-  const userPrompt = `Topic: ${topic}${attachmentDetails}\nReturn JSON only.`;
+  return { systemPrompt, userPrompt: `Topic: ${topic}${attachmentDetails}\nReturn JSON only.` };
+}
+
+/**
+ * Stage 1: Formulate a compact, topic-anchored research plan from user topic, Vault sources, and attachments.
+ */
+export async function formulateResearchPlan(
+  topic: string,
+  llm: ResearchLlm,
+  files?: Array<{ name: string; text?: string; type?: string }>,
+  images?: ResearchImage[],
+  vaultSources?: DeepResearchVaultSource[],
+  options?: { discipline?: string; signal?: AbortSignal }
+): Promise<ResearchPlan> {
+  const { systemPrompt, userPrompt } = researchPlanPrompts(topic, {
+    discipline: options?.discipline,
+    vaultSources,
+    files,
+    images,
+  });
 
   try {
     const raw = await llm(systemPrompt, userPrompt, "json", images, undefined, {

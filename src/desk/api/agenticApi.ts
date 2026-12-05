@@ -649,11 +649,13 @@ export async function fetchDeepResearchPlan(
   options?: { discipline?: string; signal?: AbortSignal }
 ): Promise<{ fromModel: boolean; subQuestions: string[] }> {
   try {
+    // No `skipLlmFallback`: when the researcher's only model runs in their browser, the
+    // server's 426 carries the exact plan prompt and this call finishes there.
     const res = await authedJsonFetch(
       "/api/ai/deep-research/plan",
       "POST",
       { question, discipline: options?.discipline },
-      { skipLlmFallback: true, signal: options?.signal }
+      { signal: options?.signal }
     );
     if (!res.ok) return { fromModel: false, subQuestions: [] };
     const data = (await res.json()) as { fromModel?: unknown; subQuestions?: unknown };

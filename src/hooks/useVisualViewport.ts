@@ -7,7 +7,15 @@
  * `window.visualViewport` lets the caller size the container to what is visible
  * and hide chrome (e.g. the bottom nav) while the keyboard is open.
  *
- * Only active when `enabled`; otherwise returns `{ height: null, keyboardOpen: false }`
+ * The page also cannot scroll (the app shell is `overflow-hidden`, so nothing
+ * extends the document), which means the phone reveals a focused field by
+ * *panning* the visual viewport instead: `offsetTop` becomes non-zero while
+ * `height` shrinks. A container that is only resized is therefore drawn
+ * `offsetTop` pixels above what the person can actually see, leaving an empty
+ * strip under the composer. `offsetTop` is reported so the caller can move the
+ * container down onto the visible area, not just shorten it.
+ *
+ * Only active when `enabled`; otherwise returns `{ height: null, offsetTop: 0, keyboardOpen: false }`
  * and attaches no listeners.
  */
 
@@ -18,6 +26,8 @@ export const KEYBOARD_MIN_DELTA_PX = 120;
 
 export interface VisualViewportState {
   height: number | null;
+  /** How far the visible area has been panned up from the top of the layout viewport. */
+  offsetTop: number;
   keyboardOpen: boolean;
 }
 
@@ -25,19 +35,36 @@ export function isKeyboardOpen(layoutHeight: number, visualHeight: number): bool
   return layoutHeight - visualHeight > KEYBOARD_MIN_DELTA_PX;
 }
 
+/**
+ * The inline style that puts the app shell exactly on the visible area: its
+ * height, and the pan the phone applied to reveal the composer. `undefined`
+ * while no keyboard is up, so the normal `100dvh` layout is untouched.
+ */
+export function visualViewportShellStyle(
+  state: VisualViewportState
+): { height: number; transform?: string } | undefined {
+  if (!state.height) return undefined;
+  return { height: state.height, ...(state.offsetTop ? { transform: `translateY(${state.offsetTop}px)` } : {}) };
+}
+
 export function useVisualViewport(enabled: boolean): VisualViewportState {
-  const [state, setState] = useState<VisualViewportState>({ height: null, keyboardOpen: false });
+  const [state, setState] = useState<VisualViewportState>({ height: null, offsetTop: 0, keyboardOpen: false });
 
   useEffect(() => {
     const vv = typeof window !== "undefined" ? window.visualViewport : null;
     if (!enabled || !vv) {
-      setState({ height: null, keyboardOpen: false });
+      setState({ height: null, offsetTop: 0, keyboardOpen: false });
       return;
     }
     const update = () => {
       const keyboardOpen = isKeyboardOpen(window.innerHeight, vv.height);
-      // Only override the container height while the keyboard is up.
-      setState({ height: keyboardOpen ? Math.round(vv.height) : null, keyboardOpen });
+      // Only override the container height while the keyboard is up. The pan is
+      // read at the same moment: resizing without it leaves the gap behind.
+      setState({
+        height: keyboardOpen ? Math.round(vv.height) : null,
+        offsetTop: keyboardOpen ? Math.round(vv.offsetTop || 0) : 0,
+        keyboardOpen,
+      });
     };
     update();
     vv.addEventListener("resize", update);

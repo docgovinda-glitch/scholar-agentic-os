@@ -57,7 +57,8 @@ export interface DeepResearchWorkflowCardProps {
   previewSources?: PreviewSource[];
   previewStatus?: "loading" | "ready" | "failed";
   onSetSourceChoice?: (index: number, choice: SourceChoice) => void;
-  onApprovePlan: (approvedPlanOrQuestions: any) => void;
+  /** The questions to research, cleaned of blanks. Never the plan object. */
+  onApprovePlan: (questions: string[]) => void;
   onCancel?: () => void;
   /** Who wrote the sub-questions shown: loading from AI, the model, AI unavailable, or edited by the researcher. */
   planSource?: "loading" | "ai" | "unavailable" | "starter" | "edited";
@@ -122,6 +123,11 @@ export function DeepResearchWorkflowCard({
 
   const [editableSubQuestions, setEditableSubQuestions] = useState<string[]>(initialQuestions);
   const [newSubQuestion, setNewSubQuestion] = useState("");
+  const addQuestionRef = useRef<HTMLInputElement | null>(null);
+  // A plan with no usable question cannot start a run. That is said in one click
+  // ("Add a question to start") instead of a greyed-out button with no way forward.
+  const canStart = editableSubQuestions.some((s) => s.trim().length > 0);
+  const writingPlan = planSource === "loading" && editableSubQuestions.length === 0;
 
   useEffect(() => {
     setEditableSubQuestions(initialQuestions);
@@ -261,13 +267,13 @@ export function DeepResearchWorkflowCard({
                   <p data-testid="deep-research-plan-source" role="status" className="text-xs text-[color:var(--text-muted)]">
                     {PLAN_SOURCE_NOTE[planSource]}
                   </p>
-                  {onRefineWithAi && (planSource === "unavailable" || planSource === "starter" || planSource === "edited") && (
+                  {onRefineWithAi && (editableSubQuestions.length === 0 || planSource === "unavailable" || planSource === "starter" || planSource === "edited") && (
                     <button
                       type="button"
                       onClick={onRefineWithAi}
                       className="cursor-pointer text-xs font-medium text-[color:var(--research)] hover:underline"
                     >
-                      {planSource === "unavailable" || planSource === "starter" ? "Retry with AI" : "Refine with AI"}
+                      {planSource === "unavailable" || planSource === "starter" || editableSubQuestions.length === 0 ? "Retry with AI" : "Refine with AI"}
                     </button>
                   )}
                 </div>
@@ -319,6 +325,7 @@ export function DeepResearchWorkflowCard({
             )}
             <div className="mt-2 flex items-center gap-2 pl-7">
               <input
+                ref={addQuestionRef}
                 type="text"
                 aria-label="Add a question"
                 placeholder="Add a question…"
@@ -422,27 +429,41 @@ export function DeepResearchWorkflowCard({
                 Cancel
               </button>
             )}
-            <button
-              type="button"
-              data-testid="approve-deep-research-plan-btn"
-              disabled={editableSubQuestions.every((s) => s.trim().length === 0)}
-              onClick={() => {
-                const cleaned = editableSubQuestions.filter((s) => s.trim().length > 0);
-                if (cleaned.length === 0) return;
-                if (plan) {
-                  onApprovePlan({
-                    ...resolvedPlan,
-                    subQuestions: cleaned,
-                  });
-                } else {
+            {writingPlan ? (
+              <button
+                type="button"
+                data-testid="approve-deep-research-plan-btn"
+                disabled
+                className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[color:var(--research-solid)] px-4 text-[14px] font-semibold text-[color:var(--research-on-solid)] shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--research)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Writing the plan…
+              </button>
+            ) : canStart ? (
+              <button
+                type="button"
+                data-testid="approve-deep-research-plan-btn"
+                onClick={() => {
+                  const cleaned = editableSubQuestions.filter((s) => s.trim().length > 0);
+                  if (cleaned.length === 0) return;
                   onApprovePlan(cleaned);
-                }
-              }}
-              className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[color:var(--research-solid)] px-4 text-[14px] font-semibold text-[color:var(--research-on-solid)] shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--research)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-            >
-              <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-              Start research
-            </button>
+                }}
+                className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[color:var(--research-solid)] px-4 text-[14px] font-semibold text-[color:var(--research-on-solid)] shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--research)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                Start research
+              </button>
+            ) : (
+              <button
+                type="button"
+                data-testid="add-question-to-start-btn"
+                onClick={() => addQuestionRef.current?.focus()}
+                className="inline-flex min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[color:var(--research-solid)] px-4 text-[14px] font-semibold text-[color:var(--research-on-solid)] shadow-sm transition-[filter,transform] hover:brightness-110 active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--research)] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add a question to start
+              </button>
+            )}
           </div>
         </div>
       ) : (

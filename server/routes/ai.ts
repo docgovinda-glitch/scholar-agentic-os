@@ -3,12 +3,12 @@ import express, { Request, Response } from "express";
 import { requireAuth } from "../src/middleware/auth.ts";
 import { brainRun } from "../src/services/scholarBrain.ts";
 import { requestKeyring } from "../src/ai/routerBridge.ts";
-import { BrowserAiRequiredError, InvalidLlmChallengeError, LocalModelUnreachableError, NoClientAiProviderError, sendAiFailure } from "../src/ai/aiRouteErrors.ts";
+import { BrowserAiRequiredError, InvalidLlmChallengeError, LocalModelUnreachableError, NoClientAiProviderError, UnusableAiResponseError, sendAiFailure } from "../src/ai/aiRouteErrors.ts";
 import { handOffPayload, readVerifiedBrowserResult } from "../src/ai/handoff.ts";
 import { aiAvailability, answeredByLabel } from "../src/ai/routerBridge.ts";
 import type { ResearchLlm } from "../src/research/deepResearchEngine.ts";
 import { executeWebSearch, formatSearchResultsForPrompt, type SearchResultItem } from "../src/research/webSearchEngine.ts";
-import { executeDeepResearch, formulateResearchPlan, DeepResearchBrowserHandOffError } from "../src/research/deepResearchEngine.ts";
+import { executeDeepResearch, formulateResearchPlan, researchPlanPrompts, DeepResearchBrowserHandOffError } from "../src/research/deepResearchEngine.ts";
 import { safeFetchHtml } from "../utils/ssrfGuard.ts";
 import { validateAndRefineCitations } from "../src/research/citationValidator.ts";
 import type { CitationStyleRegistry } from "../../src/citation_compliance/formattingEngine.ts";
@@ -355,8 +355,17 @@ export function registerAIRoutes(
   router.post("/deep-research/plan", requireAuth, async (req: Request, res: Response) => {
     const parsed = planBody.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: "A question of 3 to 2,000 characters is required." });
-    const where = await aiAvailability(req, "fast").catch(() => "server" as const);
-    if (where !== "server") return res.json({ fromModel: false, subQuestions: [] });
+    // A replay that already carries the browser's answer must not be handed off again.
+    const body = (req.body || {}) as { llmResult?: unknown; browserResults?: unknown };
+    const carriesBrowserAnswer = body.llmResult !== undefined || Array.isArray(body.browserResults);
+    const where = carriesBrowserAnswer ? "server" as const : await aiAvailability(req, "fast").catch(() => "server" as const);
+    if (where === "none") return sendAiFailure(res, new NoClientAiProviderError(), "Deep research plan");
+    if (where === "browser") {
+      // The plan is written by the researcher's own model in their browser: the same
+      // prompt comes back signed, and the replay below answers from it.
+      const { systemPrompt, userPrompt } = researchPlanPrompts(parsed.data.question, { discipline: parsed.data.discipline });
+      return void res.status(426).json(handOffPayload(req, { systemPrompt, userPrompt, taskType: "fast" }));
+    }
     try {
       const plan = await formulateResearchPlan(
         parsed.data.question,
@@ -366,12 +375,16 @@ export function registerAIRoutes(
         undefined,
         { discipline: parsed.data.discipline }
       );
+      if (!plan.fromModel || plan.subQuestions.length === 0) {
+        // No model wrote a plan. Said as a failure (with its reason), never as an empty success.
+        return sendAiFailure(res, new UnusableAiResponseError("research plan"), "Deep research plan");
+      }
       return res.json({
-        fromModel: Boolean(plan.fromModel),
-        subQuestions: plan.fromModel ? plan.subQuestions.map((q) => q.question) : [],
+        fromModel: true,
+        subQuestions: plan.subQuestions.map((q) => q.question),
       });
-    } catch {
-      return res.json({ fromModel: false, subQuestions: [] });
+    } catch (err) {
+      return sendAiFailure(res, err, "Deep research plan");
     }
   });
 

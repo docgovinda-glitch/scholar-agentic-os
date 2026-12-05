@@ -86,7 +86,7 @@ import { selectionFrom, setChoice as setSourceChoice, type PreviewSource } from 
 import { assessDeepResearchModel } from "../domain/ask/modelFitness";
 import { cleanVenue, normalizeAuthorList } from "../shared/authorNames";
 import { getCloudProvider } from "../config/providerCatalog";
-import { useVisualViewport } from "../hooks/useVisualViewport";
+import { useVisualViewport, visualViewportShellStyle } from "../hooks/useVisualViewport";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
 import { useBackToClose } from "../hooks/useBackToClose";
 import { useDeviceClass } from "../hooks/useDeviceClass";
@@ -101,6 +101,7 @@ import { AskPromptBox } from "./ask/AskPromptBox";
 import { ASK_BASE_IDENTITY, buildAskGeneralPrompt, platformFactsFor } from "../shared/askPrompts";
 import { askNeedsSearchPlan, decideAskMode, isGreeting, isTimeSensitiveQuery } from "../shared/askRouting";
 import { MAX_TURNS, withConversation } from "../shared/askConversation";
+import { withTimeout } from "../shared/abortSignal";
 import {
   ASK_SCHOLAR_CITATION_STYLES,
   formatAskScholarBibliography,
@@ -186,6 +187,9 @@ function LazyScreenFallback() {
   );
 }
 
+
+/** How long the plan step may wait before the researcher's own question stands in for it. */
+export const DEEP_RESEARCH_PLAN_TIMEOUT_MS = 20_000;
 
 /** The message that proposes a Deep Research plan (the report is a separate message). */
 function isResearchPlanMessage(msg: { id: string }): boolean {
@@ -371,7 +375,13 @@ export default function ProjectListScreen({
   // tiles below, and a bottom bar for the main places.
   const { isMobile: isPhone } = useDeviceClass();
   // Keyboard-aware sizing on phones (iOS keeps 100dvh when the keyboard opens).
-  const { height: visualViewportHeight } = useVisualViewport(isPhone);
+  // `height` is the visible area; `offsetTop` is how far the phone panned the page
+  // up to reveal the composer, so the shell is moved down by it instead of only
+  // being shortened — otherwise the composer floats with an empty strip below.
+  const { height: visualViewportHeight, offsetTop: visualViewportOffset, keyboardOpen } = useVisualViewport(isPhone);
+  // The home-indicator strip is under the keyboard while it is open, so its padding
+  // must not be kept: it would hold the composer off the keyboard with a visible gap.
+  const composerBottomPad = keyboardOpen ? "pb-2" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]";
   const drawerRef = useRef<HTMLElement | null>(null);
 
   // Phone: Back closes the chat / drawer instead of leaving the app.
@@ -1346,7 +1356,23 @@ export default function ProjectListScreen({
     const planAbort = new AbortController();
     planAbortControllerRef.current = planAbort;
     // Generate concise topic-anchored sub-questions via low-token AI call; never inject unrelated static templates on failure.
-    void fetchDeepResearchPlan(query, { discipline: askUserSettings.preferredDiscipline, signal: planAbort.signal })
+    // When no model writes a plan, the researcher's own question is the plan: it
+    // starts the run instead of leaving an empty list and a dead Start button.
+    const planWithoutAi = (m: WebsiteAssistantMessage): WebsiteAssistantMessage =>
+      m.id === planMsg.id && m.deepResearchState && m.deepResearchState.planSource !== "edited"
+        ? {
+          ...m,
+          deepResearchState: {
+            ...m.deepResearchState,
+            planSource: "unavailable",
+            subQuestions: m.deepResearchState.subQuestions.length > 0 ? m.deepResearchState.subQuestions : [query],
+          },
+        }
+        : m;
+    void fetchDeepResearchPlan(query, {
+      discipline: askUserSettings.preferredDiscipline,
+      signal: withTimeout(planAbort.signal, DEEP_RESEARCH_PLAN_TIMEOUT_MS),
+    })
       .then((aiPlan) =>
         setGuideMessages((prev) =>
           prev.map((m) => {
@@ -1354,19 +1380,11 @@ export default function ProjectListScreen({
             if (m.deepResearchState.planSource === "edited") return m;
             return aiPlan.fromModel && aiPlan.subQuestions.length > 0
               ? { ...m, deepResearchState: { ...m.deepResearchState, subQuestions: aiPlan.subQuestions, planSource: "ai" } }
-              : { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } };
+              : planWithoutAi(m);
           })
         )
       )
-      .catch(() =>
-        setGuideMessages((prev) =>
-          prev.map((m) =>
-            m.id === planMsg.id && m.deepResearchState && m.deepResearchState.planSource !== "edited"
-              ? { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } }
-              : m
-          )
-        )
-      );
+      .catch(() => setGuideMessages((prev) => prev.map(planWithoutAi)));
 
     // A preview of likely sources, so the researcher can pin or exclude before the run.
     void executeLiveSearch(query, { discipline: askUserSettings.preferredDiscipline, filters: askFilters, limit: 12 })
@@ -1404,26 +1422,34 @@ export default function ProjectListScreen({
           : m
       )
     );
-    void fetchDeepResearchPlan(query, { discipline: askUserSettings.preferredDiscipline })
+    // A retry keeps whatever questions are already on the card; with none, the
+    // researcher's own question stands in, so the button is never a dead end.
+    const withoutPlan = (m: WebsiteAssistantMessage): WebsiteAssistantMessage =>
+      m.id === planMsgId && m.deepResearchState
+        ? {
+          ...m,
+          deepResearchState: {
+            ...m.deepResearchState,
+            planSource: "unavailable",
+            subQuestions: m.deepResearchState.subQuestions.length > 0 ? m.deepResearchState.subQuestions : [query],
+          },
+        }
+        : m;
+    void fetchDeepResearchPlan(query, {
+      discipline: askUserSettings.preferredDiscipline,
+      signal: withTimeout(undefined, DEEP_RESEARCH_PLAN_TIMEOUT_MS),
+    })
       .then((aiPlan) =>
         setGuideMessages((prev) =>
           prev.map((m) => {
             if (m.id !== planMsgId || !m.deepResearchState || m.deepResearchState.phase !== "plan_proposed") return m;
             return aiPlan.fromModel && aiPlan.subQuestions.length > 0
               ? { ...m, deepResearchState: { ...m.deepResearchState, subQuestions: aiPlan.subQuestions, planSource: "ai" } }
-              : { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } };
+              : withoutPlan(m);
           })
         )
       )
-      .catch(() =>
-        setGuideMessages((prev) =>
-          prev.map((m) =>
-            m.id === planMsgId && m.deepResearchState
-              ? { ...m, deepResearchState: { ...m.deepResearchState, planSource: "unavailable" } }
-              : m
-          )
-        )
-      );
+      .catch(() => setGuideMessages((prev) => prev.map(withoutPlan)));
   }, [askUserSettings.preferredDiscipline]);
 
   const handleApproveDeepResearchPlan = useCallback(
@@ -1457,11 +1483,9 @@ export default function ProjectListScreen({
       );
       setGuideMessages(withPlanRunning);
       const succeeded = await handleSendGuideMessage(baseQuery, undefined, "deep-research", withPlanRunning, approvedSubQuestions, selection);
-      if (succeeded) {
-        updatePhase("report_ready");
-      } else if (askAbortRef.current) {
-        updatePhase("plan_proposed");
-      }
+      // A run that failed for any reason returns to the plan, so Start research is
+      // offered again instead of leaving the card on "Searching…" for good.
+      updatePhase(succeeded ? "report_ready" : "plan_proposed");
     },
     [guideMessages]
   );
@@ -2247,29 +2271,18 @@ export default function ProjectListScreen({
       inputRef={guideTextareaRef}
     >
       {!isAiSidebarOpen && (
-        <>
-          {userEmail && (
-            <AiModelSwitcher
-              workspace="ask-scholar"
-              direction="up"
-              testId="active-ai-pill"
-              fallbackLabel={aiPillLabel}
-              connectedOverride={Boolean(aiStatus?.connected)}
-              onOpenAiAccess={() => {
-                if (onOpenAiAccess) onOpenAiAccess();
-                else setActiveView("ai-access");
-              }}
-            />
-          )}
-          <CitationStylePicker value={askCitationStyle} onChange={handleUpdateCitationStyle} direction="up" />
-        </>
+        // The model in use belongs to the workspace, not to this box: it lives in the
+        // header (see the Ask Scholar panel) so it is found the same way everywhere.
+        <CitationStylePicker value={askCitationStyle} onChange={handleUpdateCitationStyle} direction="up" />
       )}
     </AskPromptBox>
   );
 
   return (
     <div
-      style={visualViewportHeight ? { height: visualViewportHeight } : undefined}
+      // Anchoring the shell on the visible area also re-anchors every `fixed` child in
+      // it (the phone composer bar is one), so there is exactly one bottom edge.
+      style={visualViewportShellStyle({ height: visualViewportHeight, offsetTop: visualViewportOffset, keyboardOpen })}
       className="h-dvh w-full flex overflow-hidden bg-paper-cool dark:bg-ink-850 text-neutral-900 dark:text-white font-sans selection:bg-neutral-100 selection:text-ink-850"
     >
       {/* Mobile Backdrop Overlay */}
@@ -2534,11 +2547,12 @@ export default function ProjectListScreen({
 
             {/* Theme switch lives only in the sidebar (desktop and phone drawer) — not duplicated in the top bar. */}
 
-            {userEmail && !isPhone && activeView === "projects" && !isAiSidebarOpen && (
+            {userEmail && activeView === "projects" && !isAiSidebarOpen && (
               <AiModelSwitcher
                 workspace="ask-scholar"
                 direction="down"
-                testId="projects-ai-pill"
+                compact={isPhone}
+                testId="active-ai-pill"
                 fallbackLabel={aiPillLabel}
                 connectedOverride={Boolean(aiStatus?.connected)}
                 onOpenAiAccess={() => {
@@ -2781,7 +2795,7 @@ export default function ProjectListScreen({
                   <section
                     aria-label="Ask Scholar"
                     data-testid="main-prompt-bar-wrapper"
-                    className="fixed inset-x-0 bottom-0 z-20 w-full pointer-events-none bg-gradient-to-t from-paper-cool dark:from-ink-850 via-paper-cool/95 dark:via-ink-850/95 to-transparent px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+                    className={`fixed inset-x-0 bottom-0 z-20 w-full pointer-events-none bg-gradient-to-t from-paper-cool dark:from-ink-850 via-paper-cool/95 dark:via-ink-850/95 to-transparent px-4 pt-3 ${composerBottomPad}`}
                   >
                     <div className="w-full max-w-5xl mx-auto pointer-events-auto">
                       {mainPromptForm}
@@ -2905,6 +2919,22 @@ export default function ProjectListScreen({
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2 relative shrink-0">
+                  {/* The model answering this workspace: in the header, the same place the
+                      presentation and studio workspaces keep theirs — not in the composer. */}
+                  {userEmail && (
+                    <AiModelSwitcher
+                      workspace="ask-scholar"
+                      direction="down"
+                      compact={isPhone}
+                      testId="active-ai-pill"
+                      fallbackLabel={aiPillLabel}
+                      connectedOverride={Boolean(aiStatus?.connected)}
+                      onOpenAiAccess={() => {
+                        if (onOpenAiAccess) onOpenAiAccess();
+                        else setActiveView("ai-access");
+                      }}
+                    />
+                  )}
                   {isPhone && hasStartedChatting && (
                     <button
                       type="button"
@@ -3432,7 +3462,7 @@ export default function ProjectListScreen({
               </div>
 
               {/* Pinned Floating Input Component (Module 3.4) */}
-              <div className="px-3 pt-2 sm:px-6 sm:py-3.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] bg-white dark:bg-ink-800 shrink-0">
+              <div className={`px-3 pt-2 sm:px-6 sm:py-3.5 ${composerBottomPad} bg-white dark:bg-ink-800 shrink-0`}>
                 <div className="w-full">
                   {/* A notice appears only when something needs attention; a healthy connection is silent. */}
                   {!isOnline ? (
@@ -3475,20 +3505,7 @@ export default function ProjectListScreen({
                     sendLabel="Send question"
                     inputRef={guideInputRef}
                   >
-                    {/* Active AI model, citation style, and filters sit cleanly in the composer */}
-                    {userEmail && (
-                      <AiModelSwitcher
-                        workspace="ask-scholar"
-                        direction="up"
-                        testId={isAiSidebarOpen ? "active-ai-pill" : undefined}
-                        fallbackLabel={aiPillLabel}
-                        connectedOverride={Boolean(aiStatus?.connected)}
-                        onOpenAiAccess={() => {
-                          if (onOpenAiAccess) onOpenAiAccess();
-                          else setActiveView("ai-access");
-                        }}
-                      />
-                    )}
+                    {/* The answering model sits in the panel header, outside the composer. */}
                     <CitationStylePicker
                       value={askCitationStyle}
                       onChange={handleUpdateCitationStyle}
