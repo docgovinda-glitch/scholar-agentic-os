@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-11-17
 
+### AI failover: every configured model gets its turn
+- **A device-local model no longer ends the chain.** `route` remembers the first model only the browser can run and hands off *after* every server-reachable model has been tried, so a pinned local model cannot hide the cloud keys behind it (`src/platform/router/router.ts`). `aiAvailability` asks the whole chain (server > browser > none) and `handOffBeforeStream` opens the stream whenever a server model exists.
+- **Patience grows with the chain.** One slow provider used to spend the whole 150 s and leave the rest of a large keyring untried; the budget is now 30 s per connection, capped at 10 minutes, and every connection keeps at least one backup model (`alternatesPerConnection`).
+- **The browser hand-off is the default.** Coursework steps, outline and section rewrites, thesis refine, source search, evidence extraction and journal references were opting out (`skipLlmFallback`) and failing with "open this step from the workspace screen" while the person was on it. They now complete the hand-off (`postWithBrowserHandOff`, which takes the caller's signal), and a guard test keeps new features from opting out silently (`src/__tests__/handOffPolicy.test.ts`).
+- **No success with nothing in it.** The Deep Research plan route hands the exact prompt to the browser (426) instead of answering an empty plan, reports a real failure when no model wrote one, and Coursework Build returns the router's own reason (503) instead of a bare 500. A plan that wrote nothing falls back to the researcher's own question, and a failed run returns to the plan, so Start research is never a dead button.
+- **"Try another model".** The recovery panel can retry with the next configured connection first (`requestNextModelOnce`) instead of repeating the order that just failed.
+- **"Why isn't my AI working?"** AI Access lists each connection's pause with a countdown, models the provider retired or rate-limited, unreadable model lists, and the 24-connection request limit (`src/desk/aiAccess/AiHealthPanel.tsx`).
+
+### Phone composer and model picker
+- **The composer sits on the keyboard.** The app shell reads `visualViewport.offsetTop` as well as its height, so the shell is moved onto the visible area instead of only shortened (the leftover pan was the gap under the composer), the home-indicator padding is dropped while the keyboard is open, and the phone composer bar shares that one bottom edge (`useVisualViewport`, `ProjectListScreen`).
+- **The answering model moved to the headers.** `AiModelSwitcher` left the composer and the phone options tray for the Ask Scholar panel header and the projects top bar, matching Presentation Studio and the studio shell.
+
 ### Login and signup audit
 - **One identifier rule.** Username, email and mobile detection and the uniform sign-in error now live in `src/domain/auth/identifier.ts`, used by both the browser service and `POST /api/auth/login`. They had been two copies of the same regular expressions.
 - **Dead signup CAPTCHA route removed.** `POST /api/auth/verify-signup` had no caller, and its server-side Turnstile check would spend the single-use token before Supabase Auth could verify it. Signup still relies on Supabase's CAPTCHA check.

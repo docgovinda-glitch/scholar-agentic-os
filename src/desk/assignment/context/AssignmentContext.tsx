@@ -18,6 +18,7 @@ isEphemeralProject,
 authedJsonFetch,
 UnauthenticatedError,
 } from "../../api";
+import { postWithBrowserHandOff } from "../../api/browserHandOff";
 import type {
 AssignmentPhaseId,AcademicLevel,
 AssignmentType,
@@ -964,7 +965,7 @@ export function AssignmentProvider({
         const controller = new AbortController();
         const timer = setTimeout(() => controller.abort(), OUTLINE_REWRITE_TIMEOUT_MS);
         try {
-          const res = await authedJsonFetch(`/api/projects/${activeProjectId}/assignment/outline`, "POST", instruction ? { instruction } : {}, { skipLlmFallback: true, signal: controller.signal });
+          const res = await postWithBrowserHandOff(authedJsonFetch, `/api/projects/${activeProjectId}/assignment/outline`, instruction ? { instruction } : {}, { signal: controller.signal });
           const body = await res.json().catch(() => null);
           if (!res.ok || !body?.structure?.headings?.length) {
             return { ok: false, error: body?.error || `The outline could not be written (${res.status}).` };
@@ -991,7 +992,7 @@ export function AssignmentProvider({
         const current = latestSections();
         await saveAnswers({ assignment_internal_sections: current });
         await saveChainRef.current;
-        const res = await authedJsonFetch(`/api/projects/${activeProjectId}/assignment/outline/section`, "POST", instruction ? { headingId, instruction } : { headingId }, { skipLlmFallback: true });
+        const res = await postWithBrowserHandOff(authedJsonFetch, `/api/projects/${activeProjectId}/assignment/outline/section`, instruction ? { headingId, instruction } : { headingId });
         const body = await res.json().catch(() => null);
         if (!res.ok || !body?.structure?.headings?.length) {
           return { ok: false, error: body?.error || `The section could not be rewritten (${res.status}).` };
@@ -1008,7 +1009,7 @@ export function AssignmentProvider({
   const refineThesis = useCallback(
     async (thesis: string, instruction?: string): Promise<{ ok: true; thesis: string; note: string } | { ok: false; error: string }> => {
       try {
-        const res = await authedJsonFetch(`/api/projects/${activeProjectId}/assignment/thesis/refine`, "POST", instruction ? { thesis, instruction } : { thesis }, { skipLlmFallback: true });
+        const res = await postWithBrowserHandOff(authedJsonFetch, `/api/projects/${activeProjectId}/assignment/thesis/refine`, instruction ? { thesis, instruction } : { thesis });
         const body = await res.json().catch(() => null);
         if (!res.ok || typeof body?.thesis !== "string") return { ok: false, error: body?.error || `The thesis could not be refined (${res.status}).` };
         return { ok: true, thesis: body.thesis, note: typeof body.note === "string" ? body.note : "" };

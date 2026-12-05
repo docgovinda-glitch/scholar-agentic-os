@@ -36,6 +36,14 @@ export interface RouterOptions {
 const DEFAULT_RETRY = { maxAttempts: 2, baseDelayMs: 800, maxDelayMs: 8_000, maxWaitMs: 20_000 };
 const DEFAULT_TIMEOUTS = { firstTokenMs: 25_000, idleMs: 20_000 };
 const DEFAULT_MAX_TOTAL_MS = 150_000;
+/**
+ * Patience set aside for each connection in the chain. One slow provider used to be able
+ * to spend the whole 150 s and leave every connection behind it untried, so a person with
+ * many AI connections had a worse chance of an answer than one with three.
+ */
+const PER_CANDIDATE_BUDGET_MS = 30_000;
+/** The most one request may spend on its chain, however many connections it holds. */
+const MAX_TOTAL_MS = 10 * 60_000;
 
 /**
  * Failures that say the whole connection is unusable (same key, same account),
@@ -111,7 +119,7 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
   const metricsEvery = opts.metricsEveryMs ?? 500;
   const trace: AttemptTrace[] = [];
   const startedAtAll = now();
-  const maxTotal = opts.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS;
+  const maxTotal = opts.maxTotalMs ?? Math.min(MAX_TOTAL_MS, Math.max(DEFAULT_MAX_TOTAL_MS, chain.length * PER_CANDIDATE_BUDGET_MS));
   const deadGroups = new Set<string>();
   /** Output ceilings a connection said its balance can afford, so its other models (and later requests) start there instead of failing first. */
   const caps = opts.outputCaps ?? new TtlOutputCaps();
@@ -122,9 +130,13 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
 
   let pending: { from: Candidate; failure: Failure; partial: boolean } | undefined;
   let lastFailure: Failure | undefined;
+  /** The first model that runs elsewhere (the user's browser), kept for a hand-off after the ones this machine can run. */
+  let deferredHandoff: Candidate | undefined;
+  const handoffReason = () =>
+    pending ? `${pending.from.label} failed: ${pending.failure.message}` : lastFailure ? lastFailure.message : "Runs on your device";
   let skippedForContext = 0;
 
-  for (const c of chain) {
+  for (const [index, c] of chain.entries()) {
     if (signal.aborted) { yield { type: "cancelled", outputTokensSoFar: 0 }; return; }
     if (now() - startedAtAll > maxTotal) {
       yield { type: "error", code: "exhausted", message: `No model answered within ${Math.round(maxTotal / 1000)}s.${lastFailure ? ` Last error: ${lastFailure.message}` : ""}`, trace };
@@ -137,8 +149,17 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
     }
 
     if (c.runsIn !== opts.site) {
-      // The server cannot reach the user's machine: the browser continues the chain from here.
-      yield { type: "handoff", to: c.id, label: c.label, reason: pending ? `${pending.from.label} failed: ${pending.failure.message}` : "Runs on your device", ...(pending?.partial ? { partialOutputDiscarded: true } : {}) };
+      // This machine cannot run that model. Hand off only once every model it *can*
+      // run has been tried: a browser-only model (or a local one pinned first) must not
+      // stop the cloud connections behind it from answering.
+      const runnableLater = chain.slice(index + 1).some((next) => next.runsIn === opts.site && !(next.group && deadGroups.has(next.group)));
+      if (runnableLater) {
+        deferredHandoff ??= c;
+        yield { type: "candidate_skipped", candidateId: c.id, label: c.label, reason: "runs_elsewhere", detail: `Runs on your device; the models this step can run are tried first` };
+        continue;
+      }
+      // Nothing left that runs here: the browser continues the chain from this model.
+      yield { type: "handoff", to: c.id, label: c.label, reason: handoffReason(), ...(pending?.partial ? { partialOutputDiscarded: true } : {}) };
       return;
     }
     if (c.lane === "byok" && !c.credential?.apiKey) {
@@ -277,6 +298,13 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
     }
     lastFailure = failure;
     pending = failure ? { from: c, failure, partial: streamed } : undefined;
+  }
+
+  if (deferredHandoff) {
+    // Every model this machine can run was tried and did not answer: the user's own
+    // device continues from here, with the reason the cloud ones gave.
+    yield { type: "handoff", to: deferredHandoff.id, label: deferredHandoff.label, reason: handoffReason(), ...(pending?.partial ? { partialOutputDiscarded: true } : {}) };
+    return;
   }
 
   if (skippedForContext === chain.length) {

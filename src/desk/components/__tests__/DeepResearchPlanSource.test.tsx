@@ -35,9 +35,33 @@ describe("DeepResearchWorkflowCard plan origin", () => {
       /AI is currently unavailable to generate research questions—please add or edit your questions manually\./
     );
     expect(screen.queryByText(/Up to 22 sources/i)).toBeNull();
-    expect(screen.getByTestId("approve-deep-research-plan-btn")).toBeDisabled();
+    // An empty plan is not a greyed-out Start button: it says what to do instead.
+    expect(screen.queryByTestId("approve-deep-research-plan-btn")).toBeNull();
+    expect(screen.getByTestId("add-question-to-start-btn")).toBeEnabled();
     screen.getByRole("button", { name: "Retry with AI" }).click();
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers the researcher's own question as the first row so a run can always start", () => {
+    const onApprovePlan = vi.fn();
+    render(
+      <DeepResearchWorkflowCard
+        phase="plan_proposed"
+        subQuestions={["Does remote work raise productivity?"]}
+        planSource="unavailable"
+        onApprovePlan={onApprovePlan}
+      />
+    );
+    const start = screen.getByTestId("approve-deep-research-plan-btn");
+    expect(start).toBeEnabled();
+    start.click();
+    expect(onApprovePlan).toHaveBeenCalledWith(["Does remote work raise productivity?"]);
+  });
+
+  it("says the plan is being written instead of showing a dead button while it loads", () => {
+    render(<DeepResearchWorkflowCard phase="plan_proposed" subQuestions={[]} planSource="loading" onApprovePlan={vi.fn()} />);
+    expect(screen.getByTestId("approve-deep-research-plan-btn")).toBeDisabled();
+    expect(screen.getByTestId("approve-deep-research-plan-btn")).toHaveTextContent("Writing the plan");
   });
 
   it("keeps editableSubQuestions synced when subQuestions or plan.subQuestions updates", () => {

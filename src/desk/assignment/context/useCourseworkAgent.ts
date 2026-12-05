@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { authedJsonFetch } from "../../api";
+import { postWithBrowserHandOff } from "../../api/browserHandOff";
 import type { DraftReview, Extraction, SourceAnalysis, Understanding } from "../../../domain/assignment/assignmentAgent";
 import { safeParseAnswerField } from "../../../shared/projectStateSchema";
 import { discoverRealScholarlySourcesFromServer } from "../services/realScholarlyDiscoveryService";
@@ -51,7 +52,9 @@ const IDLE: AgentStepState = { status: "idle" };
 
 /** The step's JSON answer; each caller reads (and narrows) the fields its step returns. */
 async function postStep(projectId: string, step: AgentStepId, body: object): Promise<Record<string, unknown>> {
-  const res = await authedJsonFetch(`/api/projects/${projectId}/assignment/agent/${step}`, "POST", body, { skipLlmFallback: true });
+  // A step runs one model call, so a server hand-off (426) is completed here and the
+  // request is replayed with the answer instead of failing while the model is on this device.
+  const res = await postWithBrowserHandOff(authedJsonFetch, `/api/projects/${projectId}/assignment/agent/${step}`, (body ?? {}) as Record<string, unknown>);
   const data = await res.json().catch(() => null);
   if (!res.ok) throw new Error(data?.error || `This step failed (${res.status}).`);
   return data;
