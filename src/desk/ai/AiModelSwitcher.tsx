@@ -238,22 +238,28 @@ export function AiModelSwitcher({
                               isActive ? "bg-[color:var(--surface-hover)] font-semibold text-[color:var(--text-primary)]" : "text-[color:var(--text-primary)]"
                             }`}
                           >
-                            <span className="min-w-0 flex items-center gap-1.5 flex-1">
-                              <span className="truncate">{m.displayName ?? m.id}</span>
-                              {recommended?.id === m.id && (
-                                <span
-                                  className="whitespace-nowrap shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:text-emerald-300"
-                                  title={`Suits ${why}`}
-                                >
-                                  Recommended
-                                </span>
-                              )}
-                              {m.badges[0] && (
-                                <span
-                                  title={m.badges[0].evidence}
-                                  className="whitespace-nowrap shrink-0 text-[10px] text-[color:var(--text-muted)]"
-                                >
-                                  {m.badges[0].label}
+                            <span className="min-w-0 flex-1">
+                              <span className="flex items-center gap-1.5">
+                                <span className="truncate">{m.displayName ?? m.id}</span>
+                                {recommended?.id === m.id && (
+                                  <span className="whitespace-nowrap shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 dark:text-emerald-300">
+                                    Recommended
+                                  </span>
+                                )}
+                                {m.badges[0] && (
+                                  <span
+                                    title={m.badges[0].evidence}
+                                    className="whitespace-nowrap shrink-0 text-[10px] text-[color:var(--text-muted)]"
+                                  >
+                                    {m.badges[0].label}
+                                  </span>
+                                )}
+                              </span>
+                              {/* Why this model is the one for this workspace, said where the choice is
+                                  made (a hover title alone is invisible on a phone). */}
+                              {recommended?.id === m.id && why && (
+                                <span className="mt-0.5 block text-[10px] leading-snug text-[color:var(--text-muted)]">
+                                  Best for {why}
                                 </span>
                               )}
                             </span>
