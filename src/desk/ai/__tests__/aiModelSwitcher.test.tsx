@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import type { CuratedModel } from "../../../platform/router/modelCuration";
@@ -35,6 +35,7 @@ vi.mock("../modelChoices", async (importOriginal) => {
 });
 
 import { AiModelSwitcher } from "../AiModelSwitcher";
+import { lastAiAnswer } from "../liveAiStatus";
 
 afterEach(cleanup);
 
@@ -57,5 +58,39 @@ describe("AiModelSwitcher", () => {
     await waitFor(() => expect(screen.getByText("Balanced One")).toBeInTheDocument());
     // journal's tiers are flagship → balanced, so the balanced model is its pick and the words change.
     expect(screen.getByText("Best for long, rigorous manuscript sections")).toBeInTheDocument();
+  });
+});
+
+describe("AiModelSwitcher state", () => {
+  const pill = (props: Partial<Parameters<typeof AiModelSwitcher>[0]> = {}) =>
+    render(<AiModelSwitcher workspace="ask-scholar" testId="model-pill" fallbackLabel="No AI connected" {...props} />);
+
+  beforeEach(() => {
+    lastAiAnswer.clear();
+    cleanup();
+  });
+
+  it("paints the engine icon in the pill's own charcoal, not a status colour", async () => {
+    const { container } = pill({ connectedOverride: true });
+    const icon = container.querySelector("svg.lucide-cpu");
+    expect(icon).toBeTruthy();
+    // Connected and nothing to report: no tint on the icon, and no pip either.
+    expect(icon?.getAttribute("class") ?? "").not.toMatch(/text-/);
+    expect(screen.queryByTestId("ai-model-state-dot")).not.toBeInTheDocument();
+  });
+
+  it("marks a workspace with no AI connected with one amber pip beside the icon", () => {
+    pill();
+    const dot = screen.getByTestId("ai-model-state-dot");
+    expect(dot.className).toContain("bg-[color:var(--state-warning)]");
+    expect(screen.getByTestId("model-pill").getAttribute("title")).toContain("Connect an AI in AI Access");
+  });
+
+  it("marks an answer that came from a backup with an ink pip, and says so", () => {
+    lastAiAnswer.record("Groq Llama", "byok", true);
+    pill({ connectedOverride: true });
+    const dot = screen.getByTestId("ai-model-state-dot");
+    expect(dot.className).toContain("bg-[color:var(--text-primary)]");
+    expect(screen.getByTestId("model-pill").getAttribute("title")).toContain("Backup answered Groq Llama");
   });
 });

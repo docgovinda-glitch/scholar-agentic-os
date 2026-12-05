@@ -112,6 +112,8 @@ export function AiModelSwitcher({
   }
 
   const isConnected = Boolean(active) || Boolean(connectedOverride);
+  const needsAttention = !isConnected;
+  const runningOnBackup = Boolean(answer?.switched);
   const modelName = (e: { model: string; via?: string; provider: string }) =>
     e.model === "auto"
       ? answer?.label
@@ -133,9 +135,17 @@ export function AiModelSwitcher({
         title={`${active ? `Active model: ${modelName(active)} (${active.via ?? active.provider})` : isConnected ? `Active AI: ${label}` : "Connect an AI in AI Access"}${answer ? ` · ${answer.switched ? "Backup answered" : "Answered by"} ${answer.label}` : ""}`}
         className="inline-flex items-center justify-center gap-1.5 h-8 min-w-8 px-2.5 py-1 rounded-full text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer transition-colors"
       >
-        {/* The engine answering right now (a cloud key, a runner on this device, or the
-            server later), not "AI wrote this" — that is Sparkles everywhere else. */}
-        <Cpu className={`w-3.5 h-3.5 shrink-0 ${answer?.switched || !isConnected ? "text-amber-500" : "text-emerald-500"}`} aria-hidden="true" />
+        {/* Charcoal, like the rest of the pill: the icon names the engine (a cloud key, a
+            runner on this device, or the server later), and one pip carries the state —
+            amber when nothing is connected, ink when a backup had to answer. */}
+        {(needsAttention || runningOnBackup) && (
+          <span
+            data-testid="ai-model-state-dot"
+            aria-hidden="true"
+            className={`w-1.5 h-1.5 shrink-0 rounded-full ${needsAttention ? "bg-[color:var(--state-warning)]" : "bg-[color:var(--text-primary)]"}`}
+          />
+        )}
+        <Cpu className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         {compact ? (
           <span className="hidden 2xl:inline max-w-[90px] truncate" data-testid="ai-model-short-name">{label}</span>
         ) : workspace === "ask-scholar" ? (
