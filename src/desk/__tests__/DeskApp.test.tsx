@@ -419,7 +419,7 @@ describe("Desk — AI Access", () => {
   it("has no separate AI Settings nav item — AI Access is the only one", async () => {
     mockFetchSequence([{ url: /\/api\/projects$/, body: { items: [] } }]);
     renderDeskApp();
-    await screen.findByRole("button", { name: /AI Access|AI Models|Manage AI/i });
+    await screen.findByRole("button", { name: "Manage AI Access" });
     expect(screen.queryByRole("button", { name: /^AI Settings$/ })).not.toBeInTheDocument();
   });
 
@@ -427,7 +427,7 @@ describe("Desk — AI Access", () => {
     mockFetchSequence([{ url: /\/api\/projects$/, body: { items: [] } }]);
     renderDeskApp();
 
-    fireEvent.click(await screen.findByRole("button", { name: /AI Access|AI Models|Manage AI/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Manage AI Access" }));
     expect(await screen.findByRole("heading", { name: "AI Access" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Skip for now" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument();
@@ -440,7 +440,7 @@ describe("Desk — AI Access", () => {
     mockFetchSequence([{ url: /\/api\/projects$/, body: { items: [] } }]);
     renderDeskApp();
 
-    fireEvent.click(await screen.findByRole("button", { name: /AI Access|AI Models|Manage AI/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Manage AI Access" }));
     await screen.findByRole("heading", { name: "AI Access" });
     expect(window.location.pathname).toBe("/ai-access");
 

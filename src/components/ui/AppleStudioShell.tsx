@@ -54,8 +54,10 @@ export interface AppleStudioHeaderProps {
   metricLabel?: string;
   /** Active AI model label */
   aiModelLabel?: string;
-  /** Click handler for AI model badge */
-  onOpenAiAccess?: () => void;
+  /** Opens AI Access; receives the connection to expand when a model badge sent the person. */
+  onOpenAiAccess?: (providerId?: string) => void;
+  /** The model pill: opens AI Access at the answering connection, for this workspace. */
+  onChangeModel?: (providerId?: string) => void;
   /** Shows the shared AI model switcher, tuned for this workspace. */
   aiWorkspace?: WorkspaceId;
   /** Autosave state */
@@ -104,6 +106,7 @@ export function AppleStudioHeader({
   metricLabel,
   aiModelLabel,
   onOpenAiAccess,
+  onChangeModel,
   aiWorkspace,
   autosaveStatus = "saved",
   projectVersion,
@@ -271,7 +274,7 @@ export function AppleStudioHeader({
         {aiModelLabel && (
           <button
             type="button"
-            onClick={onOpenAiAccess}
+            onClick={() => onOpenAiAccess?.()}
             data-testid="studio-ai-model-pill"
             title="Active AI Model & Routing Settings"
             className="hidden 2xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-surface-hover hover:bg-surface text-secondary hover:text-primary border border-border/60 transition-all duration-200 ease-out shrink-0 cursor-pointer whitespace-nowrap"
@@ -307,7 +310,7 @@ export function AppleStudioHeader({
           </button>
         )}
 
-        {aiWorkspace && <AiModelSwitcher workspace={aiWorkspace} onOpenAiAccess={onOpenAiAccess} />}
+        {aiWorkspace && <AiModelSwitcher testId="model-pill" onChangeModel={onChangeModel ?? onOpenAiAccess} />}
         {rightActions}
 
         {/* Collapse control for the right sidebar — always the far-right element, same icon in every workspace. */}

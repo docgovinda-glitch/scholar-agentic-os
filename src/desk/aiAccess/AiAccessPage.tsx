@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { isUndersizedForProse } from "../../platform/router/taskAffinity";
 import { routeDecision } from "./aiAccessApi";
@@ -24,6 +24,8 @@ import { canProbeUnprompted, setRunnerReach, useRunnerReach, type RunnerReach } 
 import { useAiAccess } from "./useAiAccess";
 import { UsageSection } from "./AiUsageSection";
 import { AiHealthPanel } from "./AiHealthPanel";
+import { OpenedWorkspaceProvider } from "./openedWorkspace";
+import type { WorkspaceId } from "../ai/modelChoices";
 import OnboardingProgress from "../setup/OnboardingProgress";
 import CredentialResetNotice from "../security/CredentialResetNotice";
 
@@ -64,6 +66,9 @@ export default function AiAccessPage({
   initialSection = "providers",
   section: controlledSection,
   onSectionChange,
+  openedProvider,
+  workspace,
+  backLabel,
 }: {
   onClose?: () => void;
   mode?: "onboarding" | "manage";
@@ -72,6 +77,12 @@ export default function AiAccessPage({
   initialSection?: SectionId | AnySectionId;
   section?: SectionId | AnySectionId;
   onSectionChange?: (section: SectionId) => void;
+  /** Connection to expand on arrival, when a workspace header linked here for one model. */
+  openedProvider?: string;
+  /** The workspace that linked here, whose model recommendation is marked in the list. */
+  workspace?: WorkspaceId;
+  /** The workspace's own name: renders "Back to <name>" instead of a plain Close. */
+  backLabel?: string;
 }) {
   const access = useAiAccess();
   const headerConnected = access.connected.length;
@@ -97,7 +108,7 @@ export default function AiAccessPage({
   }, [access]);
 
   /** Provider id whose inline detail card is expanded, or null when collapsed. */
-  const [openProvider, setOpenProvider] = useState<string | null>(null);
+  const [openProvider, setOpenProvider] = useState<string | null>(openedProvider ?? null);
 
   function go(next: SectionId) {
     if (onSectionChange) onSectionChange(next);
@@ -129,6 +140,7 @@ export default function AiAccessPage({
   }, [openProvider]);
 
   return (
+    <OpenedWorkspaceProvider workspace={workspace}>
     <div className="min-h-screen bg-[color:var(--surface-canvas)]">
       <header className="border-b border-[color:var(--border-subtle)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
@@ -162,7 +174,14 @@ export default function AiAccessPage({
               onClick={onClose}
               className="rounded-[var(--radius-sm)] px-2.5 py-1.5 text-sm text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)]"
             >
-              Close
+              {backLabel ? (
+                <span className="inline-flex items-center gap-1">
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  Back to {backLabel}
+                </span>
+              ) : (
+                "Close"
+              )}
             </button>
           )}
         </div>
@@ -238,6 +257,7 @@ export default function AiAccessPage({
         </div>
       </div>
     </div>
+    </OpenedWorkspaceProvider>
   );
 }
 

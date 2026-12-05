@@ -64,7 +64,7 @@ export default function DeskShell({
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
 }) {
   const session = useDeskSession();
   const [project, setProject] = useState<ProjectView | null>(null);

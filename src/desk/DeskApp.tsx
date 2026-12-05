@@ -2,6 +2,7 @@ import { useCallback,useEffect,useState,lazy,Suspense } from "react";
 import { LiveAiStatusDock } from "./ai/LiveAiStatusDock";
 import { AiUnavailableHost } from "./ai/AiUnavailableHost";
 import { Routes,Route,Navigate,Outlet,useNavigate,useLocation,useParams,useOutletContext } from "react-router-dom";
+import { aiAccessLink, parseProviderId, parseReturnPath, parseWorkspaceId } from "./ai/aiAccessLink";
 import { RequireAuth,PublicOnly,RequireRecovery,RequireOnboarding } from "./DeskAuthGate";
 import {
 ForgotRoute,
@@ -162,7 +163,8 @@ function ProjectsIndexRoute() {
       onOpen={(id) => navigate(`/projects/${id}`)}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
       onOpenVault={() => navigate("/vault", { state: { from: "/projects" } })}
-      onOpenAiAccess={() => navigate("/ai-access", { state: { from: "/projects" } })}
+      onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
+      onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "ask-scholar", from: location.pathname + location.search }))}
       showWelcome={justFinishedOnboarding}
       onWelcomeSeen={clearJustFinishedOnboarding}
     />
@@ -334,7 +336,8 @@ function ProjectRoute() {
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
         onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
-        onOpenAiAccess={() => navigate("/ai-access", { state: { from: location.pathname } })}
+        onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
+        onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "coursework", from: location.pathname + location.search }))}
       />
     );
   }
@@ -346,7 +349,8 @@ function ProjectRoute() {
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
         onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
-        onOpenAiAccess={() => navigate("/ai-access", { state: { from: location.pathname } })}
+        onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
+        onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "journal", from: location.pathname + location.search }))}
       />
     );
   }
@@ -358,7 +362,8 @@ function ProjectRoute() {
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
         onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
-        onOpenAiAccess={() => navigate("/ai-access", { state: { from: location.pathname } })}
+        onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
+        onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "presentation", from: location.pathname + location.search }))}
       />
     );
   }
@@ -372,7 +377,8 @@ function ProjectRoute() {
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
         onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
-        onOpenAiAccess={() => navigate("/ai-access", { state: { from: location.pathname } })}
+        onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
+        onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "journal", from: location.pathname + location.search }))}
       />
     );
   }
@@ -385,7 +391,7 @@ function ProjectRoute() {
       onClose={() => navigate("/projects")}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
       onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
-      onOpenAiAccess={() => navigate("/ai-access", { state: { from: location.pathname } })}
+      onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
     />
   );
 }
@@ -420,13 +426,17 @@ function VaultRoute() {
       onOpen={(id) => navigate(`/projects/${id}`)}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
       onOpenVault={() => {}}
-      onOpenAiAccess={() => navigate("/ai-access", { state: { from: "/vault" } })}
+      onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: "/vault" }))}
     />
   );
 }
 
 /**
  * AI Access route: provider configuration, BYOK credentials, and local runner discovery.
+ *
+ * This is the one place a model is chosen, so a workspace header links here with the
+ * connection to open, the workspace whose recommendation to mark, and the page to come
+ * back to ("from"). The address carries all three, so a reload or a bookmark keeps them.
  */
 function AiAccessRoute() {
   const navigate = useNavigate();
@@ -434,6 +444,10 @@ function AiAccessRoute() {
   const session = useDeskSession();
   const { section } = useParams<{ section?: string }>();
   const activeSection = normalizeSectionId(section);
+  const params = new URLSearchParams(location.search);
+  const returnPath = parseReturnPath(params.get("from"));
+  const openedProvider = parseProviderId(params.get("provider"));
+  const workspace = parseWorkspaceId(params.get("workspace"));
   const isLocalhost = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
   const userId = session.status === "signed-in" ? session.userId : (isLocalhost ? "localhost-dev" : null);
   const userEmail = session.status === "signed-in" ? session.email : (isLocalhost ? "localhost@scholar.internal" : null);
@@ -443,7 +457,11 @@ function AiAccessRoute() {
       userId={userId}
       userEmail={userEmail}
       aiAccessSection={activeSection}
-      onAiAccessSectionChange={(next) => navigate(next === "providers" ? "/ai-access" : `/ai-access/${next}`)}
+      // Switching tabs keeps the reason this page was opened.
+      onAiAccessSectionChange={(next) => navigate(`${next === "providers" ? "/ai-access" : `/ai-access/${next}`}${location.search}`)}
+      aiAccessProvider={openedProvider}
+      aiAccessWorkspace={workspace}
+      onBackToWorkspace={returnPath ? () => navigate(returnPath) : undefined}
       onOpen={(id) => navigate(`/projects/${id}`)}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
       onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}

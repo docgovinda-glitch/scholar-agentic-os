@@ -190,9 +190,14 @@ describe("Scholar Core Assignment Workspace", () => {
     expect(within(header).queryByText("Undergraduate")).not.toBeInTheDocument();
     expect(within(header).queryByText("Postgraduate")).not.toBeInTheDocument();
 
-    // 2. Purged Right Section: No Vault or AI Access buttons in workspace header
+    // 2. Purged Right Section: no Vault button and no separate "AI Access" nav button in the
+    //    workspace header. The model pill is the one AI control here: it names the model that is
+    //    answering and opens AI Access at that connection, which is the only place a model is chosen.
     expect(within(header).queryByRole("button", { name: /vault/i })).not.toBeInTheDocument();
-    expect(within(header).queryByRole("button", { name: /ai access/i })).not.toBeInTheDocument();
+    const aiButtons = within(header)
+      .queryAllByRole("button", { name: /ai access/i })
+      .filter((b) => b.getAttribute("data-testid") !== "model-pill");
+    expect(aiButtons).toHaveLength(0);
 
     // 3. No stage-count, tutor or Zen pills in the header — but the right-sidebar
     //    collapse control is present (far right) and opens the tutor drawer.

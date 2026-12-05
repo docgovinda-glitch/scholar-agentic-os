@@ -3,74 +3,60 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import type { CuratedModel } from "../../../platform/router/modelCuration";
+import type { KeyringEntry } from "../keyring";
 
-const model = (id: string, displayName: string, tier: CuratedModel["tier"]): CuratedModel => ({
-  id,
-  displayName,
-  tier,
-  badges: [],
-  contextWindow: 128_000,
-  free: true,
-  createdAt: 1_790_000_000,
-});
+let connection: KeyringEntry | undefined;
 
-const PROVIDERS = [
-  {
-    provider: "groq",
-    models: [model("balanced-1", "Balanced One", "balanced"), model("fast-1", "Fast One", "fast")],
-    free: [model("balanced-1", "Balanced One", "balanced"), model("fast-1", "Fast One", "fast")],
-    paid: [],
-    totalListed: 2,
-  },
-];
-
-vi.mock("../modelChoices", async (importOriginal) => {
-  const original = await importOriginal<typeof import("../modelChoices")>();
-  return {
-    ...original,
-    fetchLiveModels: async () => PROVIDERS,
-    activeConnection: async () => undefined,
-  };
-});
+vi.mock("../modelChoices", () => ({
+  activeConnection: async () => connection,
+}));
 
 import { AiModelSwitcher } from "../AiModelSwitcher";
 import { lastAiAnswer } from "../liveAiStatus";
 
+beforeEach(() => {
+  connection = undefined;
+  lastAiAnswer.clear();
+});
+
 afterEach(cleanup);
 
-describe("AiModelSwitcher", () => {
-  it("says, in words, why the recommended model suits this workspace", async () => {
-    render(<AiModelSwitcher workspace="ask-scholar" testId="model-pill" fallbackLabel="No AI connected" />);
-    fireEvent.click(screen.getByTestId("model-pill"));
+describe("AiModelSwitcher — the answering model, and the way to change it", () => {
+  it("names the model that is answering and hands its connection to AI Access", async () => {
+    connection = { provider: "groq", via: "groq", model: "Big Model", apiKey: "k" } as KeyringEntry;
+    const onChangeModel = vi.fn();
+    render(<AiModelSwitcher testId="model-pill" onChangeModel={onChangeModel} />);
 
-    await waitFor(() => expect(screen.getByText("Balanced One")).toBeInTheDocument());
-    // The reason used to live only in the chip's hover title, which a phone cannot show.
-    expect(screen.getByText("Best for quick, grounded answers in conversation")).toBeInTheDocument();
-    // And the reason belongs to the recommended model only.
-    expect(screen.getByText("Balanced One").closest("button")).toHaveTextContent("Best for");
-    expect(screen.getByText("Fast One").closest("button")).not.toHaveTextContent("Best for");
+    // The picker itself lives in AI Access: the pill reports, it does not choose.
+    await waitFor(() => expect(screen.getByTestId("model-pill")).toHaveTextContent("Big Model"));
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Recommended")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId("model-pill"));
+    expect(onChangeModel).toHaveBeenCalledWith("groq");
   });
 
-  it("uses the workspace's own need: journal sections want the strongest model", async () => {
-    render(<AiModelSwitcher workspace="journal" testId="model-pill" fallbackLabel="No AI connected" />);
-    fireEvent.click(screen.getByTestId("model-pill"));
-    await waitFor(() => expect(screen.getByText("Balanced One")).toBeInTheDocument());
-    // journal's tiers are flagship → balanced, so the balanced model is its pick and the words change.
-    expect(screen.getByText("Best for long, rigorous manuscript sections")).toBeInTheDocument();
+  it("says Auto plus who answered, when the connection chooses per task", async () => {
+    connection = { provider: "groq", via: "groq", model: "auto", apiKey: "k" } as KeyringEntry;
+    lastAiAnswer.record("Groq Llama 70B", "byok", false);
+    render(<AiModelSwitcher testId="model-pill" />);
+    await waitFor(() => expect(screen.getByTestId("model-pill")).toHaveTextContent("Auto · Groq Llama 70B"));
+  });
+
+  it("names AI Access in the accessible name and the hover title", () => {
+    connection = { provider: "groq", via: "groq", model: "Big Model", apiKey: "k" } as KeyringEntry;
+    render(<AiModelSwitcher testId="model-pill" />);
+    const pill = screen.getByTestId("model-pill");
+    expect(pill.getAttribute("aria-label")).toContain("Change it in AI Access");
+    expect(pill.getAttribute("title")).toContain("Change in AI Access");
   });
 });
 
 describe("AiModelSwitcher state", () => {
-  const pill = (props: Partial<Parameters<typeof AiModelSwitcher>[0]> = {}) =>
-    render(<AiModelSwitcher workspace="ask-scholar" testId="model-pill" fallbackLabel="No AI connected" {...props} />);
+  const pill = (props: { connectedOverride?: boolean } = {}) =>
+    render(<AiModelSwitcher testId="model-pill" fallbackLabel="No AI connected" {...props} />);
 
-  beforeEach(() => {
-    lastAiAnswer.clear();
-    cleanup();
-  });
-
-  it("paints the engine icon in the pill's own charcoal, not a status colour", async () => {
+  it("paints the engine icon in the pill's own charcoal, not a status colour", () => {
     const { container } = pill({ connectedOverride: true });
     const icon = container.querySelector("svg.lucide-cpu");
     expect(icon).toBeTruthy();

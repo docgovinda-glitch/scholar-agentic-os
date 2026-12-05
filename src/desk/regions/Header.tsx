@@ -33,7 +33,7 @@ export default function Header({
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
   onToggleRail?: () => void;
   onRenameProject?: (newTitle: string) => Promise<void> | void;
   /** Opens the Studio / Compliance panel, which is a drawer below 1024 px. */
@@ -139,7 +139,7 @@ export default function Header({
         </div>
         <button
           type="button"
-          onClick={onOpenAiAccess}
+          onClick={() => onOpenAiAccess?.()}
           className="flex items-center gap-1.5 rounded-full border border-[color:var(--border-default)] px-2.5 py-1 text-xs text-[color:var(--text-primary)] transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--surface-hover)] cursor-pointer max-w-[220px]"
           title={aiConfig.isConfigured ? `AI: ${aiConfig.providerName} (${aiConfig.modelId}). Open AI Access` : "No AI connected. Open AI Access"}
         >

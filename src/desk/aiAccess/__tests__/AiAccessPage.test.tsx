@@ -19,6 +19,9 @@ const status = {
 
 // Models come live from the provider (src/desk/ai/modelChoices.ts); the page never names one.
 vi.mock("../../ai/modelChoices", () => ({
+  WORKSPACE_LABEL: { "ask-scholar": "Ask Scholar", coursework: "Coursework", journal: "Journal", presentation: "Presentation" },
+  recommendFor: () => ({ recommended: undefined, why: "", ranked: [] }),
+  fetchLiveModels: vi.fn(async () => [{ provider: "groq", models: [] }]),
   fetchModelsForKey: vi.fn(async () => ({
     models: [{ id: "live-model-a", provider: "groq", family: "f", tier: "balanced", version: [1], badges: [] }],
   })),
@@ -488,3 +491,25 @@ describe("AI Access upgrade: honest status, quick start", () => {
   });
 });
 
+describe("AI Access — opened from a workspace header", () => {
+  it("offers the way back to that workspace instead of a bare Close", async () => {
+    const onClose = vi.fn();
+    render(<AiAccessPage onClose={onClose} backLabel="Journal" />);
+    const back = await screen.findByRole("button", { name: /Back to Journal/i });
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    fireEvent.click(back);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("opens the connection the workspace asked about, so the model is one look away", async () => {
+    render(<AiAccessPage onClose={() => {}} openedProvider="groq" />);
+    // The connection's own key field is on screen without a search or a click.
+    expect(await screen.findByPlaceholderText("Paste your key")).toBeInTheDocument();
+  });
+
+  it("leaves every connection collapsed when nothing asked for one", async () => {
+    render(<AiAccessPage onClose={() => {}} />);
+    await screen.findByRole("button", { name: "Providers" });
+    expect(screen.queryByPlaceholderText("Paste your key")).not.toBeInTheDocument();
+  });
+});

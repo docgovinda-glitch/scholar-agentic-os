@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-11-17
 
+### One model picker, in AI Access
+- **The workspace pill reports; AI Access chooses.** A model is one account-wide setting, yet four workspace headers each carried a full picker, which made every workspace look like it had its own model. The pill now names the model that is answering (with its state pip and "Auto · <model>"), and clicking it opens AI Access at that connection (`aiAccessLink`, `src/desk/ai/aiAccessLink.ts`).
+- **AI Access returns you to your place.** The page reads `?from=` and offers "Back to Journal" (or "Close" when opened from the sidebar or a URL), landing on the exact page and stage. Workspace routes keep their stage in the address, so a phase and its project come back; a Presentation deck's step is remembered for the session (`PresentationWorkspace`) and its deck, with the open slide, was already saved.
+- **The workspace's advice moved to where the choice is made.** The model control marks the pick for the workspace that opened the page, in that workspace's own words ("Best for Journal: … (long, rigorous manuscript sections)."), instead of a hint inside a header's menu.
+- **Nothing was lost with the menu.** "Show all N models" (past the curated shortlist) is now in AI Access under the same control; `selectModel` and `clearModelCache` had no callers left and are gone, along with the retired-`provider` rewrite they performed.
+
 ### AI failover: every configured model gets its turn
 - **A device-local model no longer ends the chain.** `route` remembers the first model only the browser can run and hands off *after* every server-reachable model has been tried, so a pinned local model cannot hide the cloud keys behind it (`src/platform/router/router.ts`). `aiAvailability` asks the whole chain (server > browser > none) and `handOffBeforeStream` opens the stream whenever a server model exists.
 - **Patience grows with the chain.** One slow provider used to spend the whole 150 s and leave the rest of a large keyring untried; the budget is now 30 s per connection, capped at 10 minutes, and every connection keeps at least one backup model (`alternatesPerConnection`).

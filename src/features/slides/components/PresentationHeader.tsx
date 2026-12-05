@@ -32,6 +32,8 @@ export interface PresentationHeaderProps {
   isSidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
   onOpenQaSimulator?: () => void;
+  /** Opens AI Access for the answering model; receives the connection to expand. */
+  onChangeModel?: (providerId?: string) => void;
   hideAutosaveBadge?: boolean;
   className?: string;
 }
@@ -55,6 +57,7 @@ export default function PresentationHeader({
   isSidebarCollapsed,
   onToggleSidebar,
   onOpenQaSimulator,
+  onChangeModel,
   hideAutosaveBadge = false,
   className = '',
 }: PresentationHeaderProps) {
@@ -106,7 +109,7 @@ export default function PresentationHeader({
             className="min-w-0 w-full flex-1 max-w-[300px] h-8 px-2 rounded-lg bg-transparent text-sm font-semibold text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-500 truncate hover:bg-neutral-900/[0.04] dark:hover:bg-white/[0.05] focus:bg-white dark:focus:bg-ink-750 focus:outline-none focus:ring-2 focus:ring-sky-600 transition-colors"
           />
           {/* Beside the title, where the title box can give way: the right-hand side has no spare room. */}
-          <AiModelSwitcher workspace="presentation" compact className="shrink-0" />
+          <AiModelSwitcher compact className="shrink-0" onChangeModel={onChangeModel} />
         </div>
 
         {/* Step switcher: its own full-width row until the header is wide enough. */}
