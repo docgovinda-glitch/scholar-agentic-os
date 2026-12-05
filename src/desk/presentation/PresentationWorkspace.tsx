@@ -37,10 +37,41 @@ export interface PresentationWorkspaceProps {
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
+  /** The model pill: opens AI Access at the answering connection, for this workspace. */
+  onChangeModel?: (providerId?: string) => void;
   initialCourseworkText?: string;
   initialDeck?: SlideDeck | null;
   initialStep?: PresentationStudioStep;
+}
+
+/** Steps the deck header offers as a place to be; anything else in storage is ignored. */
+const STUDIO_STEPS: readonly PresentationStudioStep[] = ['understand', 'design', 'scaffolding', 'themes', 'studio', 'delivery'];
+
+const stepKey = (projectId?: string) => `scholar.presentationStep.${projectId || 'new'}`;
+
+/**
+ * The step this deck was last being edited on, for this browser session.
+ *
+ * The deck and its active slide are saved on the server; the step is not part of the
+ * deck, so without this a trip to AI Access (the only place a model is chosen) would
+ * drop a person back on step 01 with slide 7 waiting behind it.
+ */
+export function rememberedStep(projectId?: string): PresentationStudioStep | undefined {
+  try {
+    const raw = sessionStorage.getItem(stepKey(projectId));
+    return STUDIO_STEPS.find((s) => s === raw);
+  } catch {
+    return undefined;
+  }
+}
+
+export function rememberStep(projectId: string | undefined, step: PresentationStudioStep): void {
+  try {
+    sessionStorage.setItem(stepKey(projectId), step);
+  } catch {
+    // A browser that refuses storage keeps working; it just forgets the step.
+  }
 }
 
 export default function PresentationWorkspace({
@@ -49,13 +80,19 @@ export default function PresentationWorkspace({
   onOpenAccountSettings,
   onOpenVault,
   onOpenAiAccess,
+  onChangeModel,
   initialCourseworkText,
   initialDeck,
   initialStep,
 }: PresentationWorkspaceProps) {
   const computedInitialStep =
     initialStep ?? (initialDeck || (initialCourseworkText && initialCourseworkText.trim()) ? 'studio' : 'understand');
-  const [currentStep, setCurrentStep] = useState<PresentationStudioStep>(computedInitialStep);
+  const [currentStep, setCurrentStep] = useState<PresentationStudioStep>(
+    () => initialStep ?? rememberedStep(projectId) ?? computedInitialStep
+  );
+  // Where the deck was being edited is place, not data: the deck itself (with its slide) is
+  // saved, so only the step needs remembering for the trip out to AI Access and back.
+  useEffect(() => rememberStep(projectId, currentStep), [projectId, currentStep]);
   const { isMobile: isPhone } = useDeviceClass();
   // Below 1024px the studio needs the full width, so the navigation starts closed.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
@@ -407,6 +444,7 @@ export default function PresentationWorkspace({
             setShowLivePlayer(true);
           }}
           onNavigateBack={handleNavigateBack}
+          onChangeModel={onChangeModel}
           isSidebarCollapsed={sidebarCollapsed}
           onToggleSidebar={() => setSidebarCollapsed(!sidebarCollapsed)}
           onOpenQaSimulator={() => {

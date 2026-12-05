@@ -7,7 +7,8 @@ import { readProviderKey } from "../../services/userAiSettings";
 import { verifyProviderKey } from "./aiAccessApi";
 import type { ConnectCloudResult } from "./useAiAccess";
 import { normalizeBaseUrl } from "../../platform/router/baseUrl";
-import { fetchLiveModels } from "../ai/modelChoices";
+import { fetchAllModelsFor, fetchLiveModels, recommendFor, WORKSPACE_LABEL } from "../ai/modelChoices";
+import { useOpenedWorkspace } from "./openedWorkspace";
 import type { CuratedModel } from "../../platform/router/modelCuration";
 import { catalogTier } from "../../platform/router/tierCascade";
 
@@ -62,13 +63,21 @@ export default function ProviderDetail({
   const [cascadeTier, setCascadeTier] = useState<"free" | "paid">(catalogTier(spec.id) === "paid" ? "paid" : "free");
   /** The connection's live verified models, for the connected view's model picker. */
   const [modelOptions, setModelOptions] = useState<CuratedModel[] | null>(null);
+  /** How many models the provider lists, before curation: the count "Show all" offers. */
+  const [listedCount, setListedCount] = useState(0);
+  /** The connection's full verified list, once the person asks for more than the curated picks. */
+  const [everyModel, setEveryModel] = useState<CuratedModel[] | null>(null);
+  const [loadingEvery, setLoadingEvery] = useState(false);
   useEffect(() => {
     if (!view.connected) return;
     let alive = true;
     fetchLiveModels()
       .then((ps) => {
         const p = ps.find((x) => x.provider === spec.id);
-        if (alive) setModelOptions(p?.models ?? []);
+        if (alive) {
+          setModelOptions(p?.models ?? []);
+          setListedCount(p?.totalListed ?? 0);
+        }
       })
       .catch(() => {
         if (alive) setModelOptions([]);
@@ -77,6 +86,21 @@ export default function ProviderDetail({
       alive = false;
     };
   }, [view.connected, spec.id]);
+
+  /** The curated picks are a shortlist, not a limit: this asks the provider for everything it lists. */
+  async function loadEveryModel() {
+    setLoadingEvery(true);
+    try {
+      setEveryModel(await fetchAllModelsFor(spec.id));
+    } catch {
+      // The shortlist stays; a failed listing is not a reason to lose the picker.
+    } finally {
+      setLoadingEvery(false);
+    }
+  }
+  /** Set when a workspace header sent the person here: its pick is marked in the list below. */
+  const openedIn = useOpenedWorkspace();
+  const { recommended, why } = openedIn ? recommendFor(openedIn, modelOptions ?? []) : { recommended: undefined, why: "" };
   const [baseUrl, setBaseUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -253,16 +277,34 @@ export default function ProviderDetail({
                 className="mt-1.5 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)] cursor-pointer"
               >
                 <option value="">Auto — choose for each task (Recommended)</option>
-                {(modelOptions ?? []).map((m) => (
+                {(everyModel ?? modelOptions ?? []).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.displayName ?? m.id}
                     {m.contextWindow ? ` · ${(m.contextWindow / 1000).toFixed(0)}k context` : ""}
+                    {openedIn && m.id === recommended?.id ? ` — best for ${WORKSPACE_LABEL[openedIn]}` : ""}
                   </option>
                 ))}
               </select>
               <p className="mt-1 text-xs text-[color:var(--text-muted)]">
                 Recommended: Auto picks the highest-capacity model with quota left for each task. A pinned model is used for every task.
               </p>
+              {!everyModel && listedCount > (modelOptions?.length ?? 0) && (
+                <button
+                  type="button"
+                  onClick={() => void loadEveryModel()}
+                  disabled={loadingEvery}
+                  className="mt-1 text-xs font-medium text-[color:var(--accent)] underline underline-offset-2 hover:opacity-80 disabled:opacity-50 cursor-pointer"
+                >
+                  {loadingEvery ? "Loading…" : `Show all ${listedCount} models`}
+                </button>
+              )}
+              {/* The workspace that sent the person here advises in its own words, at the point
+                  of choosing — the pill that used to carry this line is now just status. */}
+              {openedIn && recommended && (
+                <p className="mt-1 text-xs text-[color:var(--text-secondary)]" data-testid="workspace-recommendation">
+                  Best for {WORKSPACE_LABEL[openedIn]}: {recommended.displayName ?? recommended.id} ({why}).
+                </p>
+              )}
             </div>
 
             <div className="border-t border-[color:var(--border-subtle)] pt-3">

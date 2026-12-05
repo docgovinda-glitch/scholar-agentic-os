@@ -77,11 +77,14 @@ const AssignmentSubmissionStage = React.lazy(() => import("./stages/AssignmentSu
 function AssignmentWorkspaceInner({
   onClose,
   onOpenAiAccess,
+  onChangeModel,
 }: {
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
+  /** The model pill: opens AI Access at the answering connection, for this workspace. */
+  onChangeModel?: (providerId?: string) => void;
 }) {
   const {
     projectId,
@@ -281,6 +284,7 @@ function AssignmentWorkspaceInner({
           else if (typeof window !== "undefined") window.location.href = "/";
         }}
         onOpenAiAccess={onOpenAiAccess}
+        onChangeModel={onChangeModel}
         aiWorkspace="coursework"
         autosaveStatus={saveStatus}
         hidePhaseTabs
@@ -368,6 +372,7 @@ export default function AssignmentWorkspace({
   onOpenAccountSettings,
   onOpenVault,
   onOpenAiAccess,
+  onChangeModel,
 }: {
   projectId: string;
   initialStage: AssignmentPhaseId | null;
@@ -375,7 +380,9 @@ export default function AssignmentWorkspace({
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
+  /** The model pill: opens AI Access at the answering connection, for this workspace. */
+  onChangeModel?: (providerId?: string) => void;
 }) {
   return (
     <AssignmentProvider
@@ -388,6 +395,7 @@ export default function AssignmentWorkspace({
         onOpenAccountSettings={onOpenAccountSettings}
         onOpenVault={onOpenVault}
         onOpenAiAccess={onOpenAiAccess}
+        onChangeModel={onChangeModel}
       />
     </AssignmentProvider>
   );

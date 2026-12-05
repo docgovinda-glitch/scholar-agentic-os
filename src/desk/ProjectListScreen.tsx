@@ -134,6 +134,7 @@ import {
   DeepResearchWorkflowCard,
 } from "./components/DeepResearchWorkflowCard";
 import { AiModelSwitcher } from "./ai/AiModelSwitcher";
+import { WORKSPACE_LABEL, type WorkspaceId } from "./ai/modelChoices";
 
 import {
   type Attachment,
@@ -214,13 +215,18 @@ export default function ProjectListScreen({
   initialView = "projects",
   aiAccessSection,
   onAiAccessSectionChange,
+  aiAccessProvider,
+  aiAccessWorkspace,
+  onBackToWorkspace,
+  onChangeModel,
 }: {
   onOpen: (projectId: string) => void;
   userEmail: string | null;
   userId?: string | null;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  /** Opens AI Access; the connection to expand travels with it when a header pill sent the person. */
+  onOpenAiAccess?: (providerId?: string) => void;
   showWelcome?: boolean;
   onWelcomeSeen?: () => void;
   /** Who is signed in is still being resolved: say "loading", never "sign in". */
@@ -228,8 +234,22 @@ export default function ProjectListScreen({
   initialView?: DashboardView;
   aiAccessSection?: SectionId;
   onAiAccessSectionChange?: (next: SectionId) => void;
+  /** Connection to expand on arrival in AI Access. */
+  aiAccessProvider?: string;
+  /** The workspace that linked to AI Access: its model recommendation is marked there. */
+  aiAccessWorkspace?: WorkspaceId;
+  /** Returns to the page AI Access was opened from, when its address said where that was. */
+  onBackToWorkspace?: () => void;
+  /** The model pill: opens AI Access at the answering connection, for THIS workspace. */
+  onChangeModel?: (providerId?: string) => void;
 }) {
   const [activeView, setActiveView] = useState<DashboardView>(() => initialView ?? "projects");
+  /** The model pill's destination: AI Access at this connection, unless a host wires its own. */
+  const openModelSettings = (providerId?: string) => {
+    if (onChangeModel) onChangeModel(providerId);
+    else if (onOpenAiAccess) onOpenAiAccess(providerId);
+    else setActiveView("ai-access");
+  };
   const [isMounted, setIsMounted] = useState<boolean>(false);
 
   useEffect(() => {
@@ -2549,16 +2569,11 @@ export default function ProjectListScreen({
 
             {userEmail && activeView === "projects" && !isAiSidebarOpen && (
               <AiModelSwitcher
-                workspace="ask-scholar"
-                direction="down"
                 compact={isPhone}
                 testId="active-ai-pill"
                 fallbackLabel={aiPillLabel}
                 connectedOverride={Boolean(aiStatus?.connected)}
-                onOpenAiAccess={() => {
-                  if (onOpenAiAccess) onOpenAiAccess();
-                  else setActiveView("ai-access");
-                }}
+                onChangeModel={openModelSettings}
               />
             )}
 
@@ -2609,9 +2624,12 @@ export default function ProjectListScreen({
           <div className="flex-1 overflow-y-auto w-full relative">
             <Suspense fallback={<LazyScreenFallback />}>
               <AiAccessPage
-                onClose={handleCloseCentralView}
+                onClose={onBackToWorkspace ?? handleCloseCentralView}
                 section={aiAccessSection}
                 onSectionChange={onAiAccessSectionChange}
+                openedProvider={aiAccessProvider}
+                workspace={aiAccessWorkspace}
+                backLabel={aiAccessWorkspace ? WORKSPACE_LABEL[aiAccessWorkspace] : undefined}
               />
             </Suspense>
           </div>
@@ -2919,16 +2937,11 @@ export default function ProjectListScreen({
                       presentation and studio workspaces keep theirs — not in the composer. */}
                   {userEmail && (
                     <AiModelSwitcher
-                      workspace="ask-scholar"
-                      direction="down"
                       compact={isPhone}
                       testId="active-ai-pill"
                       fallbackLabel={aiPillLabel}
                       connectedOverride={Boolean(aiStatus?.connected)}
-                      onOpenAiAccess={() => {
-                        if (onOpenAiAccess) onOpenAiAccess();
-                        else setActiveView("ai-access");
-                      }}
+                      onChangeModel={openModelSettings}
                     />
                   )}
                   {isPhone && hasStartedChatting && (
@@ -3470,7 +3483,7 @@ export default function ProjectListScreen({
                     <p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-neutral-600 dark:text-neutral-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" aria-hidden="true" />
                       <span>No AI is connected.</span>
-                      <button type="button" onClick={onOpenAiAccess} className="cursor-pointer font-medium text-neutral-900 underline underline-offset-2 hover:opacity-80 dark:text-neutral-100">
+                      <button type="button" onClick={() => onOpenAiAccess?.()} className="cursor-pointer font-medium text-neutral-900 underline underline-offset-2 hover:opacity-80 dark:text-neutral-100">
                         Set up AI Access
                       </button>
                     </p>

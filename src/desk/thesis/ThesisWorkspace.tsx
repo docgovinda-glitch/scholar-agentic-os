@@ -119,7 +119,9 @@ interface ThesisWorkspaceProps {
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
+  /** The model pill: opens AI Access at the answering connection, for this workspace. */
+  onChangeModel?: (providerId?: string) => void;
 }
 
 export default function ThesisWorkspace({
@@ -127,6 +129,7 @@ export default function ThesisWorkspace({
   onClose,
   onOpenVault,
   onOpenAiAccess,
+  onChangeModel,
 }: ThesisWorkspaceProps) {
   const [currentStage, setCurrentStage] = useState<ThesisStage>("proposal_framing");
   const [zenMode, setZenMode] = useState(false);
@@ -395,6 +398,7 @@ export default function ThesisWorkspace({
         metricLabel={`${writtenWords.toLocaleString()} / ${thesisData.targetWordCount.toLocaleString()} words (${progressPercent}%)`}
         aiModelLabel="Dissertation Advisor AI"
         onOpenAiAccess={onOpenAiAccess}
+        onChangeModel={onChangeModel}
         aiWorkspace="journal"
         autosaveStatus={saveStatus}
         projectVersion={projectVersion}
@@ -973,7 +977,7 @@ export default function ThesisWorkspace({
               {onOpenAiAccess && (
                 <button
                   type="button"
-                  onClick={onOpenAiAccess}
+                  onClick={() => onOpenAiAccess?.()}
                   className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-secondary hover:text-primary bg-surface-hover border border-border/60 transition-colors cursor-pointer text-left"
                 >
                   Configure AI Model Routing

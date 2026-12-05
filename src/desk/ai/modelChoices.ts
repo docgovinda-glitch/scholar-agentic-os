@@ -4,11 +4,11 @@
  * The list of models comes from each connected provider's own API
  * (GET /api/ai/models, curated by src/platform/router/modelCuration.ts), so no
  * model name is written here. Recommendations are rules over what the provider
- * reports (tier, context window), never a list of names. Choosing a model
- * updates the one central AI setting that every workspace reads.
+ * reports (tier, context window), never a list of names. Choosing a model is one
+ * account-wide setting: the choice is made in AI Access, on the provider's own model
+ * control, and every workspace reads it from there.
  */
 import type { CuratedModel } from "../../platform/router/modelCuration";
-import { loadUserAiSettings, saveUserAiSettings } from "../../services/userAiSettings";
 import { authedFetch, json } from "../api/client";
 import { resolveRouterTarget } from "../../platform/router/providerMap";
 import { buildKeyring, encodeKeyring, type KeyringEntry } from "./keyring";
@@ -36,6 +36,14 @@ const WORKSPACE_NEEDS: Record<WorkspaceId, { tiers: Array<CuratedModel["tier"]>;
   presentation: { tiers: ["fast", "balanced"], why: "short slide copy generated quickly" },
 };
 
+/** What each workspace is called where a choice is made, in AI Access and in its link. */
+export const WORKSPACE_LABEL: Record<WorkspaceId, string> = {
+  "ask-scholar": "Ask Scholar",
+  coursework: "Coursework",
+  journal: "Journal",
+  presentation: "Presentation",
+};
+
 /** Ranks models for a workspace: the preferred tier first, then larger context. Pure. */
 export function recommendFor(workspace: WorkspaceId, models: CuratedModel[]): { recommended: CuratedModel | undefined; why: string; ranked: CuratedModel[] } {
   const { tiers, why } = WORKSPACE_NEEDS[workspace];
@@ -60,10 +68,6 @@ export async function fetchLiveModels(force = false): Promise<ProviderModels[]> 
   return body.providers;
 }
 
-export function clearModelCache(): void {
-  cache = null;
-}
-
 /**
  * The connection that answers first today (the keyring's first entry). Falls back
  * to the server's merged view when this device has no keys of its own yet, so a
@@ -74,17 +78,6 @@ export async function activeConnection(): Promise<KeyringEntry | undefined> {
   if (ring.length) return ring[0];
   if (!cache) await fetchLiveModels().catch(() => undefined);
   return cache?.entries[0];
-}
-
-/** Makes `model` on the provider (its AI Access catalog id) the model every workspace uses first. */
-export async function selectModel(catalogProviderId: string, model: string): Promise<{ ok: boolean; error?: string }> {
-  const id = catalogProviderId;
-  const settings = await loadUserAiSettings();
-  // An empty model removes the pin, so each task chooses from the models the key can use.
-  const { [`${id}Model`]: _old, ...rest } = settings.preferences;
-  void _old;
-  const result = await saveUserAiSettings({ provider: id, preferences: model ? { ...rest, [`${id}Model`]: model } : rest });
-  return result.success ? { ok: true } : { ok: false, error: result.error };
 }
 
 /** A connection's full verified model list, for the switcher's "Show all" (beyond the curated picks). */

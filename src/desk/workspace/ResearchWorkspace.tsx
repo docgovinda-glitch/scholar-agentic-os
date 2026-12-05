@@ -105,11 +105,14 @@ function ResearchWorkspaceInner({
   onClose,
   onOpenVault,
   onOpenAiAccess,
+  onChangeModel,
 }: {
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
+  /** The model pill: opens AI Access at the answering connection, for this workspace. */
+  onChangeModel?: (providerId?: string) => void;
 }) {
   const {
     project,
@@ -259,6 +262,7 @@ function ResearchWorkspaceInner({
             studio: targetWords > 0 ? `${actualWords}/${targetWords} words` : "Drafting",
           }}
           onOpenAiAccess={onOpenAiAccess}
+        onChangeModel={onChangeModel}
           aiWorkspace="journal"
           autosaveStatus={currentMode === "studio" ? studioSaveStatus : "saved"}
           projectVersion={autosaveVersion}
@@ -331,6 +335,7 @@ export default function ResearchWorkspace({
   onOpenAccountSettings,
   onOpenVault,
   onOpenAiAccess,
+  onChangeModel,
 }: {
   projectId: string;
   initialStage: ResearchStage | null;
@@ -338,7 +343,9 @@ export default function ResearchWorkspace({
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenVault?: () => void;
-  onOpenAiAccess?: () => void;
+  onOpenAiAccess?: (providerId?: string) => void;
+  /** The model pill: opens AI Access at the answering connection, for this workspace. */
+  onChangeModel?: (providerId?: string) => void;
 }) {
   return (
     <ResearchProvider 
@@ -351,6 +358,7 @@ export default function ResearchWorkspace({
         onOpenAccountSettings={onOpenAccountSettings}
         onOpenVault={onOpenVault}
         onOpenAiAccess={onOpenAiAccess}
+        onChangeModel={onChangeModel}
       />
     </ResearchProvider>
   );
