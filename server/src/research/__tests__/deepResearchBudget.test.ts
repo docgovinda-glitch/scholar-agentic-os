@@ -99,7 +99,6 @@ describe("Deep Research topic anchoring, stage-start telemetry, filters, and abo
         if (stage) events.push(stage);
       },
       undefined,
-      undefined,
       [{ id: "v1", title: "Test topic internal brief", authors: ["Doe, J."], year: 2025, summary: "Vault evidence for Test topic." }],
       "apa",
       {
@@ -114,7 +113,7 @@ describe("Deep Research topic anchoring, stage-start telemetry, filters, and abo
     const aborted = new AbortController();
     aborted.abort();
     await expect(
-      executeDeepResearch("Test topic", llm, undefined, undefined, undefined, undefined, "apa", { signal: aborted.signal })
+      executeDeepResearch("Test topic", llm, undefined, undefined, undefined, "apa", { signal: aborted.signal })
     ).rejects.toThrow(/stopped/i);
   });
 
@@ -151,7 +150,7 @@ describe("Deep Research topic anchoring, stage-start telemetry, filters, and abo
       retrievedAt: new Date().toISOString(),
     });
     const llm = vi.fn(async () => "Synthesis [1].");
-    const result = await executeDeepResearch("Gagan Kumar Thapa", llm, undefined, undefined, undefined, undefined, "apa", {
+    const result = await executeDeepResearch("Gagan Kumar Thapa", llm, undefined, undefined, undefined, "apa", {
       approvedSubQuestions: ["Gagan Kumar Thapa policy contributions"],
     });
     spy.mockRestore();

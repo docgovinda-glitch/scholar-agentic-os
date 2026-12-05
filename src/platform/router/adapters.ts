@@ -13,7 +13,7 @@
  * - Ollama `/api/chat` with `stream: true`: newline-delimited JSON.
  */
 import { ProviderHttpError } from "./errors";
-import type { AdapterChunk, Candidate, ChatMessage, ContentPart, ProviderAdapter, ProviderId, RouteRequest } from "./types";
+import type { AdapterChunk, Candidate, ChatMessage, ProviderAdapter, ProviderId, RouteRequest } from "./types";
 
 type FetchImpl = typeof fetch;
 
@@ -88,8 +88,6 @@ async function* ndjson(body: ReadableStream<Uint8Array>): AsyncGenerator<unknown
   }
 }
 
-const textOf = (c: ChatMessage["content"]) => (typeof c === "string" ? c : c.filter((p): p is Extract<ContentPart, { type: "text" }> => p.type === "text").map((p) => p.text).join(""));
-
 // ── OpenAI-compatible ────────────────────────────────────────────────────────
 const OPENAI_BASES: Partial<Record<ProviderId, string>> = {
   openai: "https://api.openai.com/v1",
@@ -103,13 +101,7 @@ const OPENAI_BASES: Partial<Record<ProviderId, string>> = {
  const SMALL_OUTPUT_TOKENS = 4_096;
 
 function openAiMessages(messages: ChatMessage[]) {
-  return messages.map((m) => {
-    if (typeof m.content === "string") return { role: m.role, content: m.content, ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}) };
-    return {
-      role: m.role,
-      content: m.content.map((p) => (p.type === "text" ? { type: "text", text: p.text } : { type: "image_url", image_url: { url: `data:${p.mediaType};base64,${p.data}` } })),
-    };
-  });
+  return messages.map((m) => ({ role: m.role, content: m.content, ...(m.toolCallId ? { tool_call_id: m.toolCallId } : {}) }));
 }
 
 export function openAiCompatibleAdapter(fetchImpl: FetchImpl = fetch): ProviderAdapter {
@@ -164,14 +156,10 @@ export function openAiCompatibleAdapter(fetchImpl: FetchImpl = fetch): ProviderA
 const CACHEABLE_SYSTEM_CHARS = 4_000;
 
 function anthropicBody(req: RouteRequest, c: Candidate, maxOutputTokens: number) {
-  const system = req.messages.filter((m) => m.role === "system").map((m) => textOf(m.content)).join("\n\n");
+  const system = req.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
   const messages = req.messages.filter((m) => m.role !== "system").map((m) => ({
     role: m.role === "assistant" ? "assistant" : "user",
-    content: m.role === "tool"
-      ? [{ type: "tool_result", tool_use_id: m.toolCallId, content: textOf(m.content) }]
-      : typeof m.content === "string"
-        ? m.content
-        : m.content.map((p) => (p.type === "text" ? { type: "text", text: p.text } : { type: "image", source: { type: "base64", media_type: p.mediaType, data: p.data } })),
+    content: m.role === "tool" ? [{ type: "tool_result", tool_use_id: m.toolCallId, content: m.content }] : m.content,
   }));
   return {
     model: c.model,
@@ -231,10 +219,10 @@ export function geminiAdapter(fetchImpl: FetchImpl = fetch): ProviderAdapter {
   return {
     async *stream(c, req, maxOutputTokens, signal): AsyncGenerator<AdapterChunk> {
       const base = c.credential?.baseUrl ?? "https://generativelanguage.googleapis.com/v1beta";
-      const system = req.messages.filter((m) => m.role === "system").map((m) => textOf(m.content)).join("\n\n");
+      const system = req.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
       const contents = req.messages.filter((m) => m.role !== "system").map((m) => ({
         role: m.role === "assistant" ? "model" : "user",
-        parts: typeof m.content === "string" ? [{ text: m.content }] : m.content.map((p) => (p.type === "text" ? { text: p.text } : { inlineData: { mimeType: p.mediaType, data: p.data } })),
+        parts: [{ text: m.content }],
       }));
       const res = await post(`${base}/models/${encodeURIComponent(c.model)}:streamGenerateContent?alt=sse`, { "x-goog-api-key": c.credential?.apiKey ?? "" }, {
         contents,
@@ -276,7 +264,7 @@ export function ollamaAdapter(fetchImpl: FetchImpl = fetch): ProviderAdapter {
       const res = await post(`${base}/api/chat`, {}, {
         model: c.model,
         stream: true,
-        messages: req.messages.map((m) => ({ role: m.role, content: textOf(m.content) })),
+        messages: req.messages.map((m) => ({ role: m.role, content: m.content })),
         options: { num_predict: maxOutputTokens, ...(req.temperature !== undefined ? { temperature: req.temperature } : {}) },
       }, signal, fetchImpl);
       for await (const line of ndjson(res.body!)) {

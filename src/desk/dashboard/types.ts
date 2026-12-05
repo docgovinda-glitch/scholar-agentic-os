@@ -11,11 +11,8 @@ export interface Attachment {
 export interface AgentAttachmentItem {
   id: string;
   name: string;
-  isImage: boolean;
   size: number;
   fileData?: { name: string; text: string; type: string };
-  imageData?: { data: string; dataUrl?: string; mimeType: string; name: string };
-  previewUrl?: string;
 }
 
 export interface AssistantAction {
@@ -109,7 +106,7 @@ export interface WebsiteAssistantMessage {
   liveSources?: LiveSearchResult[];
   /** When the search behind this answer ran (shown with its sources). */
   searchedAt?: string;
-  attachments?: Array<{ name: string; isImage: boolean; previewUrl?: string }>;
+  attachments?: Array<{ name: string }>;
   error?: boolean;
   /** An expected state (no AI connected, signed out), shown as a calm notice rather than a red error. */
   notice?: boolean;

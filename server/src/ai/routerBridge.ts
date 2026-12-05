@@ -117,8 +117,6 @@ export interface RoutedCall {
   /** Ask the model to continue when cut off at its output limit. Default: yes when no `maxOutputTokens` was given. */
   continueOnLength?: boolean;
   temperature?: number;
-  /** Images sent with the user prompt (base64, no data: prefix). */
-  images?: Array<{ mediaType: string; data: string }>;
   /** Forward live events (streaming endpoints). */
   onEvent?: (ev: RouterEvent) => void;
   signal?: AbortSignal;
@@ -170,7 +168,7 @@ export async function chainFor(req: Scoped, task: TaskClass): Promise<Candidate[
  * reasoning model's thinking) off. Quick tasks get a small limit so a runaway answer stays cheap.
  */
 export const DEFAULT_OUTPUT_BY_TASK: Record<TaskClass, number> = {
-  fast: 4_096, vision: 8_192, coding: 32_768, drafting: 32_768, reasoning: 32_768, "long-context": 32_768,
+  fast: 4_096, coding: 32_768, drafting: 32_768, reasoning: 32_768, "long-context": 32_768,
 };
 const MAX_CONTINUATIONS = 2;
 const CONTINUE_PROMPT = "Your last answer was cut off at the length limit. Continue exactly where it stopped: no preamble, no repetition of what you already wrote.";
@@ -197,12 +195,9 @@ export interface RoutedResult {
 export async function routedResult(req: Request, call: RoutedCall): Promise<RoutedResult> {
   const scoped = req as Scoped;
   scoped.aiRoute ??= { notices: [] };
-  const images = call.images?.filter((i) => i.data) ?? [];
-  const task: TaskClass = images.length ? "vision" : call.task;
+  const task: TaskClass = call.task;
   const chain = await chainFor(scoped, task);
-  const userContent: RouteRequest["messages"][number]["content"] = images.length
-    ? [{ type: "text", text: call.userPrompt }, ...images.map((i) => ({ type: "image" as const, mediaType: i.mediaType, data: i.data }))]
-    : call.userPrompt;
+  const userContent = call.userPrompt;
   const desired = call.maxOutputTokens ?? DEFAULT_OUTPUT_BY_TASK[task];
   const mayContinue = call.continueOnLength ?? call.maxOutputTokens === undefined;
   const byId = new Map(chain.map((c) => [c.id, c]));
@@ -310,7 +305,7 @@ export async function routedCompletion(req: Request, call: RoutedCall, handOff?:
     if (err instanceof RouterHandoffError) {
       const res = req.res;
       const open = call.handOff === "always" || (Boolean(res) && !res!.headersSent);
-      const canHandOff = Boolean(handOff) && call.handOff !== false && open && !call.images?.some((i) => i.data);
+      const canHandOff = Boolean(handOff) && call.handOff !== false && open;
       if (!canHandOff) throw serverCannotUseLocal(err.cloudFailure);
       throw new BrowserAiRequiredError(handOff!.payloadFor(req, { systemPrompt, userPrompt: call.userPrompt, taskType: call.task }));
     }

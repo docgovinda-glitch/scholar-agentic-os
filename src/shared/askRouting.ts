@@ -45,7 +45,6 @@ export function decideAskMode(input: {
   /** "search" | "deep-research" | "chat" | "normal" as sent by the client; anything else means "decide for me". */
   requestedMode?: string;
   hasFiles?: boolean;
-  hasImages?: boolean;
   /** Vault grounding is on: the answer is written from the person's own library (an exclusive citation ledger). */
   hasVaultSources?: boolean;
 }): AskMode {
@@ -60,7 +59,7 @@ export function decideAskMode(input: {
   if (EXPLICIT_SEARCH.test(q)) return "search";
 
   // Attached material, or the person's own Vault, is answered from that material unless they asked to check elsewhere.
-  if (input.hasFiles || input.hasImages || input.hasVaultSources) return "chat";
+  if (input.hasFiles || input.hasVaultSources) return "chat";
 
   if (!q || GREETING.test(q) || OWN_TEXT_TASK.test(q) || CODE_TASK.test(q) || ARITHMETIC.test(q)) return "chat";
   if (q.split(/\s+/).length <= 2 && !q.includes("?")) return "chat";
@@ -75,7 +74,7 @@ export function decideAskMode(input: {
 export function askNeedsSearchPlan(input: Parameters<typeof decideAskMode>[0]): boolean {
   const { requestedMode } = input;
   if (requestedMode && ["deep-research", "search", "chat", "normal"].includes(requestedMode)) return false;
-  if (input.hasFiles || input.hasImages || input.hasVaultSources) return false;
+  if (input.hasFiles || input.hasVaultSources) return false;
   if (decideAskMode(input) !== "search") return false;
   const q = input.query.trim();
   if (DEEP_PHRASES.some((p) => q.toLowerCase().includes(p)) || EXPLICIT_SEARCH.test(q)) return false;

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, FileText, Loader2, Paperclip, Square, X } from "lucide-react";
+import { ArrowUp, FileText, Loader2, Square, X } from "lucide-react";
 import { PromptBarActionMenu, type PromptMode } from "../PromptBarActionMenu";
 import type { AgentAttachmentItem } from "../dashboard";
 import { ScholarFilterBar, type ScholarVaultGroundingOption } from "./ScholarFilterBar";
@@ -146,15 +146,7 @@ export function AskPromptBox({
               key={att.id}
               className="flex max-w-full items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 py-1 pl-2.5 pr-1.5 text-xs text-neutral-800 dark:border-white/10 dark:bg-neutral-800 dark:text-neutral-200"
             >
-              {att.isImage ? (
-                att.previewUrl ? (
-                  <img src={att.previewUrl} alt="" className="h-4 w-4 rounded object-cover" />
-                ) : (
-                  <Paperclip className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
-                )
-              ) : (
-                <FileText className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
-              )}
+              <FileText className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
               <span className="max-w-[160px] truncate text-xs font-medium">{att.name}</span>
               <button
                 type="button"

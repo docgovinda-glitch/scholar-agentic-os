@@ -31,15 +31,11 @@ import { RouteLedger, usageSummary } from "../src/ai/usageLedger.ts";
 import { observeQuotaEvent, observeQuotaFailure } from "../src/ai/quotaStore.ts";
 import { recommendModels } from "../../src/platform/router/modelRecommendation.ts";
 
-const contentPart = z.union([
-  z.object({ type: z.literal("text"), text: z.string().max(400_000) }),
-  z.object({ type: z.literal("image"), mediaType: z.string().regex(/^image\/(png|jpeg|webp|gif)$/), data: z.string().max(8_000_000) }),
-]);
 const runBody = z.object({
-  task: z.enum(["reasoning", "drafting", "coding", "fast", "vision", "long-context"]),
+  task: z.enum(["reasoning", "drafting", "coding", "fast", "long-context"]),
   messages: z.array(z.object({
     role: z.enum(["system", "user", "assistant", "tool"]),
-    content: z.union([z.string().max(400_000), z.array(contentPart).max(20)]),
+    content: z.string().max(400_000),
     toolCallId: z.string().max(200).optional(),
   })).min(1).max(200),
   tools: z.array(z.object({ name: z.string().max(64), description: z.string().max(2000), parameters: z.record(z.string(), z.unknown()) })).max(32).optional(),

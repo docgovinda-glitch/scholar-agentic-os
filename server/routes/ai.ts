@@ -38,14 +38,13 @@ import type { ScholarFilters } from "../../src/domain/ask/scholarFilters.ts";
 import { deleteThread, listDeletedThreadIds, listThreads, parseThreads, saveThreads } from "../src/askThreads/threadStore.ts";
 
 /** Deep research runs each of its AI steps through the request's router chain. */
-const researchLlm = (req: Request, signal?: AbortSignal): ResearchLlm => (systemPrompt, userPrompt, _format, images, live, opts) =>
+const researchLlm = (req: Request, signal?: AbortSignal): ResearchLlm => (systemPrompt, userPrompt, _format, live, opts) =>
   brainRun(req, {
     task: opts?.task ?? "reasoning",
     systemPrompt,
     userPrompt,
     maxOutputTokens: opts?.maxOutputTokens,
     signal: opts?.signal ?? signal,
-    images: images?.filter((i) => i.data).map((i) => ({ mediaType: i.mimeType ?? "image/jpeg", data: i.data as string })),
     ...(live
       ? {
           onEvent: (ev: { type: string; text?: string }) => {
@@ -240,42 +239,15 @@ async function enrichTopSourcesWithFullText(
  * Intelligent Capability Determination:
  * Analyzes prompt content, attachments, and explicit mode to choose the optimal workflow.
  */
-interface AttachedImage {
-  name: string;
-  mimeType: string;
-  data: string;
-  dataUrl: string;
-}
 
-/** Images arrive as a data URL or bare base64; return both forms with a known MIME type. */
-function normalizeAttachedImages(images: unknown): AttachedImage[] {
-  if (!Array.isArray(images)) return [];
-  return images.map((img: { dataUrl?: unknown; data?: unknown; mimeType?: unknown; name?: unknown }) => {
-    const raw = typeof img?.dataUrl === "string" ? img.dataUrl : typeof img?.data === "string" ? img.data : "";
-    const mimeType =
-      typeof img?.mimeType === "string" && img.mimeType
-        ? img.mimeType
-        : raw.startsWith("data:")
-          ? raw.split(";")[0].replace("data:", "")
-          : "image/jpeg";
-    const base64 = raw.includes(";base64,") ? raw.split(";base64,")[1] : raw;
-    return {
-      name: typeof img?.name === "string" && img.name ? img.name : "image",
-      mimeType,
-      data: base64,
-      dataUrl: raw.startsWith("data:") ? raw : `data:${mimeType};base64,${base64}`,
-    };
-  });
-}
 
 function determineExecutionMode(
   prompt: string,
   explicitMode?: string,
   hasFiles?: boolean,
-  hasImages?: boolean,
   hasVaultSources?: boolean
 ): "chat" | "search" | "deep-research" {
-  return decideAskMode({ query: prompt, requestedMode: explicitMode, hasFiles, hasImages, hasVaultSources });
+  return decideAskMode({ query: prompt, requestedMode: explicitMode, hasFiles, hasVaultSources });
 }
 
 export function registerAIRoutes(
@@ -372,7 +344,6 @@ export function registerAIRoutes(
         researchLlm(req),
         undefined,
         undefined,
-        undefined,
         { discipline: parsed.data.discipline }
       );
       if (!plan.fromModel || plan.subQuestions.length === 0) {
@@ -418,12 +389,11 @@ export function registerAIRoutes(
         systemPrompt = ASK_BASE_IDENTITY,
         history = [],
         files = [],
-        images = [],
         mode: requestedMode,
         citationStyle = "apa",
       } = req.body || {};
 
-      if (!prompt && (!files || files.length === 0) && (!images || images.length === 0)) {
+      if (!prompt && (!files || files.length === 0)) {
         return res.status(400).json({ error: "Empty prompt or query supplied." });
       }
 
@@ -432,17 +402,8 @@ export function registerAIRoutes(
       // request's prompt is rebuilt, so the challenge is checked against it.
       const hasBrowserResult = req.body?.llmResult !== undefined && req.body?.llmResult !== null;
       let incomingLlmResult: string | null = null;
-      // Normalize images so dataUrl and base64 data are reliably present
-      const normalizedImages = normalizeAttachedImages(images);
 
-      const effectivePrompt = (
-        prompt ||
-        (normalizedImages.length > 0 && files.length > 0
-          ? "Analyze the attached image and document."
-          : normalizedImages.length > 0
-          ? "Analyze and explain the attached image."
-          : "Analyze and summarize the attached document.")
-      ).trim();
+      const effectivePrompt = (prompt || "Analyze and summarize the attached document.").trim();
 
       const deliverableIntent = detectDeliverableIntent(effectivePrompt);
       const isSubstantive = isSubstantiveAcademicQuery(effectivePrompt) || deliverableIntent !== null;
@@ -450,7 +411,6 @@ export function registerAIRoutes(
         effectivePrompt,
         requestedMode,
         files.length > 0,
-        normalizedImages.length > 0,
         Array.isArray(req.body?.vaultSources) && req.body.vaultSources.length > 0
       );
       const cleanStyle = (citationStyle || "apa").toLowerCase();
@@ -568,10 +528,6 @@ export function registerAIRoutes(
 
       if (mode === "deep-research") {
         const where = await aiAvailability(req, "reasoning").catch(() => "server" as const);
-        // The browser hand-off carries text only: a model there would be asked about images it never saw.
-        if (where !== "server" && !hasBrowserResult && normalizedImages.length > 0) {
-          return sendAiFailure(res, where === "none" ? new NoClientAiProviderError() : new LocalModelUnreachableError(), "Deep research");
-        }
         const wantsSse =
           where === "server" &&
           !hasBrowserResult &&
@@ -601,7 +557,6 @@ export function registerAIRoutes(
             researchLlm(req, deepAbort.signal),
             sse ? (status, stage) => sse.send({ type: "stage", status, stage }) : undefined,
             files,
-            normalizedImages,
             vaultSources,
             cleanStyle,
             {
@@ -693,12 +648,6 @@ export function registerAIRoutes(
         if (ragResult.chunks.length > 0) {
           contextBlocks.push(ragResult.formattedContext);
         }
-      }
-
-      // 1.5 Process Uploaded Images Metadata
-      if (normalizedImages && normalizedImages.length > 0) {
-        const imgDetails = normalizedImages.map((img, i) => `Attachment ${i + 1}: "${img.name}" (${img.mimeType})`).join(", ");
-        contextBlocks.push(`=== VISUAL MEDIA ATTACHMENTS ===\nThe user has attached ${normalizedImages.length} image(s): ${imgDetails}.\nThe image payload is delivered directly to your vision pipeline for detailed visual inspection.\n=== END OF VISUAL MEDIA ATTACHMENTS ===`);
       }
 
       // Platform facts only for questions about Scholar Core (keeps the system prompt stable and cacheable).
@@ -798,11 +747,7 @@ export function registerAIRoutes(
         assembledUserPrompt += contextBlocks.join("\n\n") + "\n\n";
       }
 
-      if (files.length > 0 && normalizedImages.length > 0) {
-        assembledUserPrompt += `User Inquiry: ${effectivePrompt}\n\nCarefully inspect both the attached visual image(s) and uploaded document(s) above. Directly answer the user's inquiry integrating insights from both the visual evidence and textual content.`;
-      } else if (normalizedImages.length > 0) {
-        assembledUserPrompt += `User Inquiry: ${effectivePrompt}\n\nCarefully examine the attached image(s) above. Directly describe, analyze, and answer the user's inquiry based on the visual contents, details, structures, and any text visible within the image(s).`;
-      } else if (files.length > 0 && mode === "search") {
+      if (files.length > 0 && mode === "search") {
         assembledUserPrompt += `User Inquiry: ${effectivePrompt}\n\nNote: You have access to both the user's uploaded document(s) and live verified search findings. Clearly distinguish facts derived from the uploaded file from facts obtained via external sources. Ground external facts in the retrieved sources using ${styleDescription}.`;
       } else if (files.length > 0) {
         assembledUserPrompt += `User Inquiry: ${effectivePrompt}\n\nAnalyze the uploaded document above and directly answer the user's inquiry based on the document text.`;
@@ -824,14 +769,9 @@ export function registerAIRoutes(
         `[ask] mode=${mode} sources=${citations.length} history=${conversationHistoryText.length}ch system=${effectiveSystemPrompt.length}ch user=${assembledUserPrompt.length}ch ~${Math.round((effectiveSystemPrompt.length + assembledUserPrompt.length) / 4)}tok`
       );
 
-      // 6. Execute Agent with Multimodal & Model Failover Support
-      const availability = incomingLlmResult ? "server" : await aiAvailability(req, normalizedImages.length > 0 ? "vision" : "drafting").catch(() => "server" as const);
-      // The browser hand-off carries text only: a model there would be asked about images it never saw.
-      if (availability !== "server" && normalizedImages.length > 0) {
-        return sendAiFailure(res, availability === "none" ? new NoClientAiProviderError() : new LocalModelUnreachableError(), "The answer");
-      }
+      const availability = incomingLlmResult ? "server" : await aiAvailability(req, "drafting").catch(() => "server" as const);
       const chatHandOff = () => res.status(426).json({
-        ...handOffPayload(req, { systemPrompt: effectiveSystemPrompt, userPrompt: assembledUserPrompt, taskType: normalizedImages.length > 0 ? "chat" : "reasoning" }),
+        ...handOffPayload(req, { systemPrompt: effectiveSystemPrompt, userPrompt: assembledUserPrompt, taskType: "reasoning" }),
         mode,
         canonicalSources,
         deliverableIntent,
@@ -840,7 +780,7 @@ export function registerAIRoutes(
       if (availability !== "server") return chatHandOff();
 
       const wantsStream = req.headers.accept?.includes("text/event-stream") || req.query.stream === "true";
-      if (wantsStream && (!normalizedImages || normalizedImages.length === 0)) {
+      if (wantsStream) {
         await scholarBrain.stream(
           req,
           {
@@ -887,34 +827,24 @@ export function registerAIRoutes(
         };
       } else {
         try {
-          if (normalizedImages.length === 0) {
-            const brainRes = await scholarBrain.complete({
-              req,
-              systemPrompt: effectiveSystemPrompt,
-              userPrompt: assembledUserPrompt,
-              taskClass: "drafting",
-              responseFormat: "text",
-              // The browser may be able to run its local model when no cloud connection answers.
-              browserFallback: true,
-              voice: "conversational",
-              signal: answerAbort.signal,
-              ...(wantsTokens
-                ? {
-                    onToken: (text: string) => openAnswerStream().send({ type: "token", text }),
-                    onReset: () => answerStream.sse?.send({ type: "reset" }),
-                  }
-                : {}),
-            });
-            result = { text: brainRes.text, provider: brainRes.provider, model: brainRes.model };
-          } else {
-            const text = await brainRun(req, {
-              task: "vision",
-              systemPrompt: effectiveSystemPrompt,
-              userPrompt: assembledUserPrompt,
-              images: normalizedImages.map((img: { mimeType: string; data: string }) => ({ mediaType: img.mimeType, data: img.data })),
-            });
-            result = { text, provider: answeredByLabel(req), model: answeredByLabel(req) };
-          }
+          const brainRes = await scholarBrain.complete({
+            req,
+            systemPrompt: effectiveSystemPrompt,
+            userPrompt: assembledUserPrompt,
+            taskClass: "drafting",
+            responseFormat: "text",
+            // The browser may be able to run its local model when no cloud connection answers.
+            browserFallback: true,
+            voice: "conversational",
+            signal: answerAbort.signal,
+            ...(wantsTokens
+              ? {
+                  onToken: (text: string) => openAnswerStream().send({ type: "token", text }),
+                  onReset: () => answerStream.sse?.send({ type: "reset" }),
+                }
+              : {}),
+          });
+          result = { text: brainRes.text, provider: brainRes.provider, model: brainRes.model };
         } catch (execErr: unknown) {
           // No AI, or the user's local model: the browser runs the prompt (426).
           // A provider failure is reported (502), never silently handed off.
@@ -924,7 +854,7 @@ export function registerAIRoutes(
             answerStream.sse.close();
             return;
           }
-          if (!normalizedImages.length && (execErr instanceof NoClientAiProviderError || execErr instanceof LocalModelUnreachableError || execErr instanceof BrowserAiRequiredError)) return chatHandOff();
+          if (execErr instanceof NoClientAiProviderError || execErr instanceof LocalModelUnreachableError || execErr instanceof BrowserAiRequiredError) return chatHandOff();
           return sendAiFailure(res, execErr, "The answer");
         }
       }
@@ -1034,7 +964,6 @@ export function registerAIRoutes(
 
       const validated = validateAndRefineCitations(result.text, citations, {
         files,
-        images: normalizedImages,
         requireSourcesSection: mode === "search",
         citationStyle: cleanStyle,
       });

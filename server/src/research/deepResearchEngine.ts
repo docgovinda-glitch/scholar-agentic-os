@@ -148,8 +148,6 @@ export interface DeepResearchResult {
   completedAt: string;
 }
 
-export type ResearchImage = { dataUrl?: string; data?: string; mimeType?: string; name?: string };
-
 /**
  * One AI call for the pipeline. The server passes a router-backed caller
  * (`brainRun`), so deep research uses the user's chain like every
@@ -159,7 +157,6 @@ export type ResearchLlm = (
   systemPrompt: string,
   userPrompt: string,
   responseFormat: "json" | "text",
-  images?: ResearchImage[],
   /** The report call streams: each token as the model writes it, and a reset when the router switched model. */
   live?: { onToken?: (text: string) => void; onReset?: () => void },
   options?: { maxOutputTokens?: number; task?: "fast" | "reasoning"; signal?: AbortSignal }
@@ -187,10 +184,9 @@ export function researchPlanPrompts(
     discipline?: string;
     vaultSources?: DeepResearchVaultSource[];
     files?: Array<{ name: string; text?: string; type?: string }>;
-    images?: ResearchImage[];
   }
 ): ResearchPlanPrompts {
-  const { discipline, vaultSources, files, images } = options ?? {};
+  const { discipline, vaultSources, files } = options ?? {};
   const disciplineHint = discipline && discipline !== "auto" && discipline !== "general"
     ? ` Focus through the lens of ${discipline.replace(/_/g, " ")}.`
     : "";
@@ -213,10 +209,6 @@ Keep each question concise and directly about "${topic.replace(/"/g, '\\"')}". E
       "\nFiles: " +
       files.map((f) => `${f.name} (${f.text ? f.text.slice(0, 160) : "doc"})`).join("; ");
   }
-  if (images && images.length > 0) {
-    attachmentDetails += `\nImages: ${images.map((img, i) => img.name || `Image ${i + 1}`).join(", ")}`;
-  }
-
   return { systemPrompt, userPrompt: `Topic: ${topic}${attachmentDetails}\nReturn JSON only.` };
 }
 
@@ -227,7 +219,6 @@ export async function formulateResearchPlan(
   topic: string,
   llm: ResearchLlm,
   files?: Array<{ name: string; text?: string; type?: string }>,
-  images?: ResearchImage[],
   vaultSources?: DeepResearchVaultSource[],
   options?: { discipline?: string; signal?: AbortSignal }
 ): Promise<ResearchPlan> {
@@ -235,13 +226,12 @@ export async function formulateResearchPlan(
     discipline: options?.discipline,
     vaultSources,
     files,
-    images,
   });
 
   try {
-    const raw = await llm(systemPrompt, userPrompt, "json", images, undefined, {
+    const raw = await llm(systemPrompt, userPrompt, "json", undefined, {
       maxOutputTokens: 320,
-      task: images?.length || files?.length ? "reasoning" : "fast",
+      task: files?.length ? "reasoning" : "fast",
       signal: options?.signal,
     });
     const jsonMatch = raw.match(/\{[\s\S]*\}/);
@@ -504,7 +494,7 @@ Return STRICT JSON: {"consensus": string[], "contradictions": string[], "gaps": 
 - followUpQuestions: up to 3 plain-text questions the user could ask next (do NOT include [n] citation numbers).
 Do not invent facts, numbers or sources. Empty arrays are correct when nothing qualifies.`;
   try {
-    const raw = await llm(system, `Research question: ${topic}\n\nSub-questions:\n${dimensions}\n\nSources:\n${registry}`, "json", undefined, undefined, { signal });
+    const raw = await llm(system, `Research question: ${topic}\n\nSub-questions:\n${dimensions}\n\nSources:\n${registry}`, "json", undefined, { signal });
     const json = raw.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
     const parsed = evidenceAnalysisSchema.safeParse(JSON.parse(json));
     if (!parsed.success) return null;
@@ -532,7 +522,6 @@ export async function executeDeepResearch(
   llm: ResearchLlm,
   onProgress?: (status: string, stage?: ResearchStageTelemetry) => void,
   files?: Array<{ name: string; text?: string; type?: string }>,
-  images?: ResearchImage[],
   vaultSources?: DeepResearchVaultSource[],
   citationStyle: string = "apa",
   options?: DeepResearchExecutionOptions
@@ -595,7 +584,7 @@ export async function executeDeepResearch(
       ? buildApprovedResearchPlan(topic, cleanApproved)
       : options?.forceBrowserHandOff || options?.verifyAndReadBrowserResult
       ? buildHeuristicResearchPlan(topic)
-      : await formulateResearchPlan(topic, llm, files, images, vaultSources, {
+      : await formulateResearchPlan(topic, llm, files, vaultSources, {
           discipline: options?.discipline,
           signal,
         });
@@ -956,15 +945,7 @@ export async function executeDeepResearch(
       }
     }
 
-    // 3. Primary Visual Attachments
-    if (images && images.length > 0) {
-      evidenceDigest += `\n### Primary Visual Attachments (Uploaded by User)\n`;
-      images.forEach((img, i) => {
-        evidenceDigest += `- [Visual Evidence ${i + 1}] ${img.name || `Image_${i + 1}`} (Multimodal visual data attached and inspected directly by the model)\n`;
-      });
-    }
-
-    // 4. Numbered Source Registry & Dimension Breakdown
+    // 3. Numbered Source Registry & Dimension Breakdown
     evidenceDigest += `\n### Numbered sources (cite with these exact [n] numbers)\n`;
     if (allCitations.length === 0) {
       evidenceDigest += "No external sources were retrieved.\n";
@@ -995,7 +976,7 @@ export async function executeDeepResearch(
   };
   let evidenceDigest = buildEvidenceDigest();
 
-  const hasAttachments = (files && files.length > 0) || (images && images.length > 0) || vaultItems.length > 0;
+  const hasAttachments = (files && files.length > 0) || vaultItems.length > 0;
   const synthesisSystemPrompt = `You are Scholar Core's research assistant. You have searched scholarly indexes and the web, read the strongest open-access sources in full, and cross-checked the evidence${
     hasAttachments ? ", together with the user's Knowledge Vault and uploaded documents" : ""
   }. Now write the research report for the student or researcher who asked.
@@ -1075,7 +1056,7 @@ Write the report now.`;
       for (let attempt = 1; ; attempt++) {
         checkAborted();
         try {
-          rawSynthesizedReport = await llm(synthesisSystemPrompt, synthesisUserPrompt, "text", images, reportLive, { signal });
+          rawSynthesizedReport = await llm(synthesisSystemPrompt, synthesisUserPrompt, "text", reportLive, { signal });
           break;
         } catch (reportErr: any) {
           const waitMs = reportRateLimitWaitMs(reportErr);
@@ -1115,7 +1096,7 @@ Write the report now.`;
       throw llmErr;
     }
   }
-  const validated = validateAndRefineCitations(rawSynthesizedReport, allCitations, { files, images });
+  const validated = validateAndRefineCitations(rawSynthesizedReport, allCitations, { files });
   // Each cited sentence, matched to the passage in its source that backs it (or nothing, said plainly in the UI).
   const tracedCitations = attachClaimPassages(validated.text, validated.citations, (c) => fullTextByKey.get(sourceKey(c)) || c.snippet || "");
 
