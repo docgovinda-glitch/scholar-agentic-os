@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Phone composer and model picker
 - **The composer sits on the keyboard.** The app shell reads `visualViewport.offsetTop` as well as its height, so the shell is moved onto the visible area instead of only shortened (the leftover pan was the gap under the composer), the home-indicator padding is dropped while the keyboard is open, and the phone composer bar shares that one bottom edge (`useVisualViewport`, `ProjectListScreen`).
 - **The answering model moved to the headers.** `AiModelSwitcher` left the composer and the phone options tray for the Ask Scholar panel header and the projects top bar, matching Presentation Studio and the studio shell.
+- **The model pill is charcoal.** The engine icon had been filled in emerald when a model answered and amber otherwise, which made the quietest control in the header the loudest. It now takes the pill's own ink colour, and one 6 px pip carries the state instead: amber when no AI is connected, ink when a backup had to answer, and no pip when the first choice is fine (`AiModelSwitcher`). `lastAiAnswer.clear()` lets the pill tell "nothing ran yet" from "a backup ran".
 
 ### Login and signup audit
 - **One identifier rule.** Username, email and mobile detection and the uniform sign-in error now live in `src/domain/auth/identifier.ts`, used by both the browser service and `POST /api/auth/login`. They had been two copies of the same regular expressions.
