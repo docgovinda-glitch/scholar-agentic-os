@@ -21,7 +21,7 @@
 import { createHash } from "node:crypto";
 import express from "express";
 import { aiAvailability, cloudFailureReason, serverCannotUseLocal } from "../../../src/services/scholarBrain.ts";
-import { AI_PROVIDER_REQUIRED_MESSAGE, LOCAL_MODEL_UNREACHABLE_MESSAGE, LocalModelUnreachableError, NoClientAiProviderError, UnusableAiResponseError } from "../../../src/ai/aiRouteErrors.ts";
+import { AI_PROVIDER_REQUIRED_MESSAGE, LOCAL_MODEL_UNREACHABLE_MESSAGE, LocalModelUnreachableError, NoClientAiProviderError, UnusableAiResponseError, sendAiFailure } from "../../../src/ai/aiRouteErrors.ts";
 import { openSse } from "../../../src/utils/sse.ts";
 import { cleanAnswerString, extractStandardizedInstructions } from "../../../../src/desk/assignment/types.ts";
 import { extractStep, StepNotReadyError, understandStep } from "./agentRoutes.ts";
@@ -79,7 +79,14 @@ router.post("/build", async (req: Req, res: express.Response) => {
     return res.status(409).json({ error: "Your brief is already being read. Wait for it to finish.", code: "build_running" });
   }
   // The build runs on the server's AI connections: say so now, while a status can still be sent.
-  const where = await aiAvailability(req, "reasoning");
+  // A chain in which every connection was skipped throws with the reasons; those reasons are
+  // the answer, not a bare 500.
+  let where: "server" | "browser" | "none";
+  try {
+    where = await aiAvailability(req, "reasoning");
+  } catch (err) {
+    return sendAiFailure(res, err, "Coursework build");
+  }
   if (where === "none") return res.status(400).json({ error: AI_PROVIDER_REQUIRED_MESSAGE, code: "ai_provider_required" });
   // A cloud connection that was skipped (dead key, unlisted models) is the real reason, so name it.
   if (where === "browser") return res.status(400).json({ error: cloudFailureReason(req) ? serverCannotUseLocal(cloudFailureReason(req)).message : LOCAL_MODEL_UNREACHABLE_MESSAGE, code: "ai_local_model_unreachable" });

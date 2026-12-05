@@ -1,8 +1,9 @@
 import { authedJsonFetch } from "../api";
+import { postWithBrowserHandOff } from "../api/browserHandOff";
 import type { ReferenceRecord } from "../../domain/journal/references";
 
 async function call<T>(pid: string, path: string, body: unknown, fallback: string): Promise<T> {
-  const res = await authedJsonFetch(`/api/projects/${encodeURIComponent(pid)}/agentic/references/${path}`, "POST", body, { skipLlmFallback: true });
+  const res = await postWithBrowserHandOff(authedJsonFetch, `/api/projects/${encodeURIComponent(pid)}/agentic/references/${path}`, (body ?? {}) as Record<string, unknown>);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((data as { error?: string }).error || fallback);
   return data as T;

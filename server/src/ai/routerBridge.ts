@@ -321,10 +321,18 @@ export async function routedCompletion(req: Request, call: RoutedCall, handOff?:
  * Where this request's AI would run, without calling it: "server" (a cloud key), "browser" (the first choice is the user's local model) or
  * "none". Lets a route hand off before doing expensive retrieval.
  */
+/**
+ * Where this step's AI would run, for a route that must say so before starting long work.
+ *
+ * A model this server can reach *anywhere* in the chain answers it (`"server"`): the router
+ * tries every model this machine can run before it hands the prompt to a browser, so a
+ * device-local model sitting first no longer hides the cloud connections behind it.
+ */
 export async function aiAvailability(req: Request, task: TaskClass): Promise<"server" | "browser" | "none"> {
   try {
     const chain = await chainFor(req as Scoped, task);
-    return chain[0]?.runsIn === "browser" ? "browser" : "server";
+    if (chain.some((c) => c.runsIn === "server")) return "server";
+    return chain.some((c) => c.runsIn === "browser") ? "browser" : "none";
   } catch (err) {
     if (err instanceof NoAiConnectedError) return "none";
     throw err;
@@ -340,7 +348,9 @@ export async function handOffBeforeStream(req: Request, res: Response, systemPro
   if ((req.body as { llmResult?: unknown } | undefined)?.llmResult) return false;
   try {
     const chain = await chainFor(req as Scoped, task);
-    if (chain[0]?.runsIn !== "browser") return false;
+    // Hand off only when nothing this server can run is left in the chain (the router
+    // itself tries those first, and reports a hand-off mid-stream if they all fail).
+    if (chain.some((c) => c.runsIn === "server")) return false;
   } catch (err) {
     if (!(err instanceof NoAiConnectedError)) throw err;
   }

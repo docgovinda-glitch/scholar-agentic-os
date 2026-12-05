@@ -12,6 +12,7 @@
  */
 import type { DiscoveredSource } from "../types";
 import { authedJsonFetch } from "../../api";
+import { postWithBrowserHandOff } from "../../api/browserHandOff";
 
 export interface SourceSearchRequest {
   /** Search phrases (the subject word of the brief is added on the server). */
@@ -24,7 +25,7 @@ export interface SourceSearchRequest {
 }
 
 export async function searchSourcesForProject(projectId: string, request: SourceSearchRequest): Promise<DiscoveredSource[]> {
-  const res = await authedJsonFetch(`/api/projects/${projectId}/assignment/sources/search`, "POST", request, { skipLlmFallback: true });
+  const res = await postWithBrowserHandOff(authedJsonFetch, `/api/projects/${projectId}/assignment/sources/search`, request as unknown as Record<string, unknown>);
   const data = (await res.json().catch(() => null)) as { sources?: DiscoveredSource[]; error?: string } | null;
   if (!res.ok) throw new Error(data?.error || `The search did not run (${res.status}).`);
   return Array.isArray(data?.sources) ? data.sources : [];

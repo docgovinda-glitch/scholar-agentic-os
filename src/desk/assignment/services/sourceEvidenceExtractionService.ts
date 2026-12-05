@@ -11,6 +11,7 @@
 
 import { DEFAULT_CITATION_STYLE } from "../../../domain/assignment/answerKeys";
 import { authedFetch, authedJsonFetch } from "../../api";
+import { postWithBrowserHandOff } from "../../api/browserHandOff";
 import { formatSourceBibliography, formatSourceInTextCitation } from "./citationFormatService";
 import type { EvidenceExtraction } from "../../../domain/assignment/assignmentAgent";
 import type { UploadedSourceDocument, EvidenceItem, ExtractedSourceEvidence } from "../types";
@@ -216,16 +217,11 @@ export async function extractProjectEvidence(
   let ai: EvidenceExtraction | null = null;
   if (projectId && assignmentQuestion.trim().length > 5 && candidates.length > 0) {
     try {
-      const res = await authedJsonFetch(
-        `/api/projects/${encodeURIComponent(projectId)}/assignment/agent/evidence`,
-        "POST",
-        {
-          title: cleanTitle(payload.title).slice(0, 300),
-          sourceType: payload.sourceType,
-          passages: candidates.map((c) => ({ location: c.location.slice(0, 120), text: c.text.slice(0, 4000) })),
-        },
-        { skipLlmFallback: true }
-      );
+      const res = await postWithBrowserHandOff(authedJsonFetch, `/api/projects/${encodeURIComponent(projectId)}/assignment/agent/evidence`, {
+        title: cleanTitle(payload.title).slice(0, 300),
+        sourceType: payload.sourceType,
+        passages: candidates.map((c) => ({ location: c.location.slice(0, 120), text: c.text.slice(0, 4000) })),
+      });
       if (res.ok) ai = ((await res.json()) as { evidence?: EvidenceExtraction }).evidence ?? null;
     } catch {
       ai = null; // the document's own sentences are used below
