@@ -7,10 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] - 2026-11-17
 
-### The composer's filters are in the bar, in words
-- **No filter icon.** On phones the referencing style, the Publication years and the Sources controls used to hide behind an icon that opened a tray, where two of them were icon-only. They now sit on one short row under the input, each saying its current choice ("Any year", "Sources · 2", "APA"), with the attach button and the Quick | Research toggle staying beside Send. Nothing costs a tap to find.
-- **No pictures to decode.** The calendar, filter and book icons are gone from these triggers at every width; the chevron stays, because it says the control opens something. `ScholarFilterBar` lost its `compact` mode, its icon prop and the active dot along with them.
-- **Nothing about the menus changed.** Each control still opens the same list (a bottom sheet on phones), and Clear is now a word in the same row rather than an icon that had to be guessed at.
+### The composer's controls fit one row, with no filter icon to open
+- **No filter icon, no tray, no second row.** On phones the referencing style, the publication years and the sources used to hide behind one icon that opened a tray, where two of them were icon-only. They now sit in the composer's single toolbar row beside attach, Quick | Research and Send: the citation shows its short label (`APA`), and the two filters are 36 px icons that carry a **badge** when set — a dot for a year range, the count of source scopes — instead of spelling the value out (`ScholarFilterBar`, `density="icons"`).
+- **Every value stays one tap away and named for a screen reader**, and the mode toggle and citation trigger tighten on a phone so the row fits a 360 px screen; on a 320 px screen the row scrolls rather than clipping, and Send never scrolls away.
+- **Desktop is unchanged** apart from the decorative icons: the same controls spell their choices out in one row (`density="words"`), where Clear stays a word.
 
 ### One model picker, in AI Access
 - **The workspace pill reports; AI Access chooses.** A model is one account-wide setting, yet four workspace headers each carried a full picker, which made every workspace look like it had its own model. The pill now names the model that is answering (with its state pip and "Auto · <model>"), and clicking it opens AI Access at that connection (`aiAccessLink`, `src/desk/ai/aiAccessLink.ts`).

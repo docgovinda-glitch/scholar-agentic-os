@@ -73,9 +73,6 @@ export function AskPromptBox({
   const [dragging, setDragging] = useState(false);
   const phone = useIsPhoneSheet();
   const hasFilters = Boolean(filters && onFiltersChange);
-  // On a phone the year, source and citation controls take one short row of their own under the
-  // input: nothing is folded behind an icon, so nothing costs a tap to find.
-  const filterRow = phone && (hasFilters || Boolean(children));
   const canSend = (value.trim().length > 0 || attachments.length > 0) && !isUploading;
 
   const setRefs = useCallback(
@@ -206,25 +203,34 @@ export function AskPromptBox({
         className="prompt-bare-input scholar-scrollbar w-full min-w-0 resize-none overflow-y-auto border-none bg-transparent px-1 text-base font-normal leading-relaxed text-neutral-900 shadow-none outline-none placeholder:text-neutral-500 focus:shadow-none focus:outline-none focus:ring-0 dark:text-neutral-100 dark:placeholder:text-neutral-400 sm:text-sm"
       />
 
-      {filterRow && (
-        // The citation selector passed in, then the same two filters the desktop bar shows — all of
-        // them in words, in the bar, on the row nearest the question they narrow.
-        <div id="ask-composer-filters" className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-2 dark:border-white/10">
-          {children}
-          {hasFilters && (
-            <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" />
-          )}
-        </div>
-      )}
-
-      <div className={`${filterRow ? "mt-1.5" : "mt-2.5 border-t border-neutral-100 pt-2 dark:border-white/5"} flex items-center justify-between gap-2 ${phone ? "flex-nowrap" : "flex-wrap"}`}>
-        <div className="flex min-w-0 items-center gap-1.5">
+      <div
+        className={`mt-2.5 flex items-center justify-between gap-2 border-t border-neutral-100 pt-2 dark:border-white/5 ${phone ? "flex-nowrap" : "flex-wrap"}`}
+        data-testid="composer-toolbar"
+      >
+        {/* One row on every screen. On a phone the citation style and the two filters join it as
+            36px icons, each with a badge when it is set: no tray to open, and no second line taken
+            from the answer. The row scrolls rather than clipping on a 320px screen; Send stays put. */}
+        <div className={`flex min-w-0 items-center ${phone ? "flex-nowrap gap-1 overflow-x-auto scholar-scrollbar" : "flex-wrap gap-1.5"}`}>
           {/* Attach (+), then the Ask/Research picker — the answering model lives in the header, not here. */}
           <PromptBarActionMenu onAttachFiles={onAttachFiles} />
-          {hasFilters && <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part={phone ? "mode" : "all"} />}
+          {hasFilters && (
+            <ScholarFilterBar
+              mode={mode}
+              onModeChange={onModeChange}
+              filters={filters!}
+              onFiltersChange={onFiltersChange!}
+              vaultGrounding={vaultGrounding}
+              part={phone ? "mode" : "all"}
+              density={phone ? "icons" : "words"}
+            />
+          )}
+          {phone && children}
+          {phone && hasFilters && (
+            <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" density="icons" />
+          )}
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
+        <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-end gap-1.5">
           {!phone && children}
           <div className="relative group shrink-0">
             {stopping ? (

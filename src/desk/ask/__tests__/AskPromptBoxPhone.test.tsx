@@ -43,31 +43,39 @@ afterEach(() => {
 });
 
 describe("AskPromptBox on a phone", () => {
-  it("puts the citation style, the years and the sources in the bar: no filter icon, no tray to open", () => {
+  it("keeps everything on one row: attach, Ask|Research, the citation style and two filter icons, then Send", () => {
     phoneScreen(true);
     box();
-    expect(screen.getByRole("button", { name: "Ask" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Research" })).toBeInTheDocument();
-    // Everything is on screen at once, in words.
-    expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
-    expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("Any year");
-    expect(screen.getByTestId("scholar-source-filter")).toHaveTextContent("Sources");
-    // The control that used to hide them is gone.
+    const row = screen.getByTestId("composer-toolbar");
+
+    // Every control is in the one row, with no button that has to be opened first.
+    for (const control of [
+      screen.getByRole("button", { name: "Ask" }),
+      screen.getByRole("button", { name: "Research" }),
+      screen.getByRole("button", { name: "APA 7th" }),
+      screen.getByTestId("scholar-year-filter"),
+      screen.getByTestId("scholar-source-filter"),
+      screen.getByRole("button", { name: "Send message" }),
+    ]) {
+      expect(row).toContainElement(control);
+    }
     expect(screen.queryByRole("button", { name: /Referencing style and filters/i })).toBeNull();
-    // And they sit on their own row under the input, with the mode toggle beside Send.
-    const row = document.getElementById("ask-composer-filters");
-    expect(row).toContainElement(screen.getByTestId("scholar-year-filter"));
-    expect(row).toContainElement(screen.getByRole("button", { name: "APA 7th" }));
-    expect(row).not.toContainElement(screen.getByRole("button", { name: "Ask" }));
+    // And no second row eating the space above the keyboard.
+    expect(document.getElementById("ask-composer-filters")).toBeNull();
   });
 
-  it("keeps the desktop bar in one row, controls visible", () => {
+  it("keeps the running filters named for a screen reader, since the icon row shows no words", () => {
+    phoneScreen(true);
+    box();
+    expect(screen.getByRole("button", { name: "Publication years: Any year" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Source filters: Sources" })).toBeInTheDocument();
+  });
+
+  it("keeps the desktop row in words, in one line", () => {
     phoneScreen(false);
     box();
     expect(screen.getByRole("button", { name: "APA 7th" })).toBeInTheDocument();
     expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("Any year");
     expect(screen.getByTestId("scholar-source-filter")).toHaveTextContent("Sources");
-    // No second row on a wide screen: the controls share the one toolbar row.
-    expect(document.getElementById("ask-composer-filters")).toBeNull();
   });
 });

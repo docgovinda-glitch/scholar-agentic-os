@@ -72,36 +72,53 @@ describe("ScholarFilterBar — filter menus", () => {
   });
 });
 
-describe("ScholarFilterBar — the filter row under a phone's input", () => {
+describe("ScholarFilterBar — the two filters as icons, in a phone's single row", () => {
   const row = (filters: typeof DEFAULT_SCHOLAR_FILTERS) =>
-    render(<ScholarFilterBar part="filters" mode="auto" onModeChange={() => undefined} filters={filters} onFiltersChange={() => undefined} />);
+    render(
+      <ScholarFilterBar part="filters" density="icons" mode="auto" onModeChange={() => undefined} filters={filters} onFiltersChange={() => undefined} />
+    );
 
-  it("says each choice in words, with no icon to decode", () => {
-    row({ yearPreset: "2020-2026", scopes: ["peer_reviewed"] });
+  it("draws one icon per filter and no words, keeping both name and choice for a screen reader", () => {
+    row(DEFAULT_SCHOLAR_FILTERS);
     const year = screen.getByTestId("scholar-year-filter");
     const sources = screen.getByTestId("scholar-source-filter");
-    // The value is visible at phone width, not hidden behind a picture.
-    expect(year).toHaveTextContent("2020–2026");
-    expect(sources).toHaveTextContent("Sources · 1");
-    // A chevron says "this opens something"; nothing else is drawn.
     for (const trigger of [year, sources]) {
+      // A 36px round button holding one glyph — no value text, no chevron.
+      expect(trigger.className).toContain("h-9");
+      expect(trigger.className).toContain("w-9");
       expect(trigger.querySelectorAll("svg")).toHaveLength(1);
-      expect(trigger.querySelector("svg")?.getAttribute("class")).toContain("lucide-chevron-down");
     }
+    expect(screen.getByRole("button", { name: "Publication years: Any year" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Source filters: Sources" })).toBeInTheDocument();
   });
 
-  it("offers Clear as a word, in the same row", () => {
-    const onFilters = vi.fn();
+  it("counts the source scopes on the icon, so a filter in force is visible without words", () => {
+    row({ yearPreset: "any", scopes: ["peer_reviewed", "full_text_oa"] });
+    const sources = screen.getByTestId("scholar-source-filter");
+    expect(sources).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: "Source filters: Sources · 2" })).toBeInTheDocument();
+  });
+
+  it("has no Clear of its own: each menu resets what it set", () => {
+    row({ yearPreset: "2020-2026", scopes: [] });
+    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    fireEvent.click(screen.getByTestId("scholar-year-filter"));
+    // "Any year" is the reset, one tap away, in the same list the choice came from.
+    expect(screen.getByRole("button", { name: "Any year" })).toBeInTheDocument();
+  });
+
+  it("still spells the choice out and offers Clear in the words row", () => {
     render(
       <ScholarFilterBar
         part="filters"
+        density="words"
         mode="auto"
         onModeChange={() => undefined}
         filters={{ yearPreset: "2020-2026", scopes: [] }}
-        onFiltersChange={onFilters}
+        onFiltersChange={() => undefined}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
-    expect(onFilters).toHaveBeenCalledWith(DEFAULT_SCHOLAR_FILTERS);
+    expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("2020–2026");
+    expect(screen.getByRole("button", { name: "Clear" })).toBeInTheDocument();
   });
 });
