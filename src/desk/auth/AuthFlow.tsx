@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Navigate, useNavigate, useLocation, type Location } from "react-router-dom";
-import { Fingerprint } from "lucide-react";
-import { isPasskeySupported, signInWithPasskey } from "../../services/passkeyService";
 import { getProfile,
   sendPasswordResetEmail,
   signIn,
@@ -193,21 +191,6 @@ export function SignInScreen({
     }
   }
 
-  async function handlePasskeySignIn() {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await signInWithPasskey();
-      if (!result.success) {
-        setError(result.error ?? "Biometric sign-in failed.");
-      }
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <AuthShell className={embedded ? "w-full" : undefined} maxWidth={embedded ? "w-full" : "max-w-md"}>
       <AuthHeading title="Sign in" subtitle="Reach your work." inDialog={embedded} />
@@ -242,20 +225,6 @@ export function SignInScreen({
       </AuthForm>
 
       <div className="mt-3.5">
-        <AuthDivider />
-      </div>
-      <div className="mt-3.5">
-        {isPasskeySupported() && (
-          <button
-            type="button"
-            onClick={handlePasskeySignIn}
-            disabled={busy}
-            className="w-full mb-2.5 h-10 px-4 rounded-xl border border-stone-200 bg-white hover:bg-stone-50 text-stone-800 text-sm font-medium flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-          >
-            <Fingerprint className="w-4 h-4 text-stone-600" aria-hidden="true" />
-            Sign in with Face ID / Fingerprint
-          </button>
-        )}
         <GoogleIdentityButton onError={(msg) => setError(msg)} />
       </div>
       <div className="mt-5 pt-4 border-t border-neutral-200/80 dark:border-white/10 text-center">

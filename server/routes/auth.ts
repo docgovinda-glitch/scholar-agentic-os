@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import express from "express";
-import passkeyRouter from "./passkey.ts";
 import { getBaseIp, rateLimit } from "../src/middleware/rateLimit.ts";
 import { revokeAccessToken } from "../src/middleware/tokenCacheStore.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
@@ -377,6 +376,4 @@ export function registerAuthRoutes(app: express.Express): void {
 
     return res.json({ success: true, revoked: true });
   });
-
-  app.use("/api/auth/passkey", passkeyRouter);
 }

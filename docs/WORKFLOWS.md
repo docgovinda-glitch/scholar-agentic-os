@@ -6,7 +6,7 @@ Step-by-step behaviour of the application as implemented. Endpoint details are i
 
 Components: `src/desk/auth/AuthFlow.tsx`, `src/desk/DeskAuthGate.tsx`, `src/desk/DeskApp.tsx` (`OnboardingGate`).
 
-1. **Sign-up** (`/signup`): full name, username, email, user type, level of education, institution (optional), and password. The client checks identifier availability (`POST /api/auth/check-availability`), Supabase Auth creates the account and sends a confirmation link to `/verify-email` (`/signup/check-email`, `/signup/resend`). Signed-in users on biometric-capable devices can also enroll a WebAuthn passkey (`POST /api/auth/passkey/register-*`) via the 1-tap `BiometricPromptBanner` for passwordless Face ID / Fingerprint login (`POST /api/auth/passkey/login-*`).
+1. **Sign-up** (`/signup`): full name, username, email, user type, level of education, institution (optional), and password. The client checks identifier availability (`POST /api/auth/check-availability`), Supabase Auth creates the account and sends a confirmation link to `/verify-email` (`/signup/check-email`, `/signup/resend`).
 2. **Sign-in** (`/signin`): one field accepting user ID, email or mobile number, plus password. `POST /api/auth/login` resolves the identifier and returns one uniform error for any failure; a Google Identity button (`GoogleIdentityButton.tsx`) is also present. Password reset: `/reset-password`, then `/reset-password/confirm`.
 3. **Onboarding** (`/onboarding`): role, highest education level, institution or company, mobile number.
 4. **AI setup interstitial**: until AI setup is complete or skipped (`useAiSetupStatus`), `OnboardingGate` shows `AiAccessPage` in onboarding mode.
