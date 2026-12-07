@@ -1,6 +1,6 @@
-# Scholar Core (`scholar-agentic-os`)
+# Ask Scholar (`scholar-agentic-os`)
 
-Scholar Core is a full-stack academic research and writing platform. It provides purpose-built workspaces for coursework, journal manuscripts, theses, research proposals and presentations, backed by AI agents, a citation engine and a cross-project source library (the "Universal Vault"). One Node process serves both the API and the React single-page app.
+Ask Scholar is a full-stack academic research and writing platform. It provides purpose-built workspaces for coursework, journal manuscripts, theses, research proposals and presentations, backed by AI agents, a citation engine and a cross-project source library (the "Universal Vault"). One Node process serves both the API and the React single-page app.
 
 - Production: https://scholar.gkshah.com.np (Render, Docker, free plan)
 - Stack: React 19 + Vite 6 + Tailwind CSS v4 (client), Express 4 + TypeScript (server), Supabase (Auth, Postgres, Storage, Edge Functions)

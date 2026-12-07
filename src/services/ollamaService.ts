@@ -1,5 +1,5 @@
 /**
- * Ollama Service & Connection Manager for Scholar Core.
+ * Ollama Service & Connection Manager for Ask Scholar.
  *
  * Provides comprehensive, self-diagnosing, and automated integration with local
  * Ollama instances running on the user's machine (macOS, Linux, Windows).
@@ -196,7 +196,7 @@ export function parseOllamaModels(data: any): OllamaModelInfo[] {
   });
 }
 
-/** Select the best recommended model for academic writing and research coding in Scholar Core */
+/** Select the best recommended model for academic writing and research coding in Ask Scholar */
 export function selectRecommendedModel(models: OllamaModelInfo[]): string | null {
   if (models.length === 0) return null;
 
@@ -349,7 +349,7 @@ export async function diagnoseOllamaConnection(customEndpoint?: string): Promise
       guidance: models.length > 0
         ? `Connected to Ollama (${models.length} model${models.length === 1 ? "" : "s"} ready).`
         : `Ollama is connected, but has no models downloaded yet. Run \`ollama pull qwen2.5-coder\` in your terminal.`,
-      actionableSteps: models.length > 0 ? [] : ["Open Terminal and run: `ollama pull qwen2.5-coder`", "Refresh models in Scholar Core."],
+      actionableSteps: models.length > 0 ? [] : ["Open Terminal and run: `ollama pull qwen2.5-coder`", "Refresh models in Ask Scholar."],
       latencyMs,
     };
   }
@@ -409,7 +409,7 @@ export async function diagnoseOllamaConnection(customEndpoint?: string): Promise
 
   const actionableSteps = [
     `1. Launch the Ollama application or run \`ollama serve\` in your terminal.`,
-    `2. Ensure Ollama allows Scholar Core by setting:`,
+    `2. Ensure Ollama allows Ask Scholar by setting:`,
     `   ${originCommand}`,
     `3. Click "Test connection" once Ollama is running.`,
   ];
@@ -438,7 +438,7 @@ export async function diagnoseOllamaConnection(customEndpoint?: string): Promise
 export function generateDiagnosticReport(diagnosis: OllamaDiagnosisResult): string {
   const timestamp = new Date().toISOString();
   return [
-    `# Scholar Core — Ollama Diagnostics Report`,
+    `# Ask Scholar — Ollama Diagnostics Report`,
     `Generated: ${timestamp}`,
     ``,
     `## Environment`,

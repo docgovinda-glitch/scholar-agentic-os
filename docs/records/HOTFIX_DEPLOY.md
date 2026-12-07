@@ -142,7 +142,7 @@ curl -sS -o /dev/null -w "Owner GET /files -> %{http_code}\n" \
 # 6b. Generate a valid, spec-compliant 1-page PDF with real xref table and text stream
 #     (pdf-parse requires a valid xref table and page tree; a 62-byte stub fails parsing):
 python3 - <<'PY' > /tmp/valid_1page.pdf
-content = b"BT /F1 12 Tf 72 720 Td (Scholar Core Containment Verification Test PDF) Tj ET"
+content = b"BT /F1 12 Tf 72 720 Td (Ask Scholar Containment Verification Test PDF) Tj ET"
 objs = [
     b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
     b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",

@@ -1,5 +1,5 @@
 /**
- * Scholar Core — Project-Specific Source Evidence Extraction Service
+ * Ask Scholar — Project-Specific Source Evidence Extraction Service
  *
  * Implements the lightweight, traceable, project-specific evidence layer:
  * 1. Accepts, parses, and analyzes all source formats (PDF, Word, PPTX, Excel/CSV, Images, URLs, Text).

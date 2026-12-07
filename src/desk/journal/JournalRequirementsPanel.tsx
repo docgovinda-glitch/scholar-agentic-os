@@ -226,7 +226,7 @@ export default function JournalRequirementsPanel({
 
         {noAiSource && (
           <div role="alert" className="mt-3 rounded-[var(--radius-md)] border border-[color:var(--border-default)] bg-[color:var(--surface-inset)] p-3">
-            <p className="text-sm text-[color:var(--text-primary)]">Scholar Core needs at least one connected AI model to continue this stage.</p>
+            <p className="text-sm text-[color:var(--text-primary)]">Ask Scholar needs at least one connected AI model to continue this stage.</p>
             <p className="mt-1 text-xs text-[color:var(--text-secondary)]">{noAiSource}</p>
             {onOpenAiAccess && (
               <button

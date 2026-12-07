@@ -97,7 +97,7 @@ describe("ollamaService — Architecture, Parsing & Diagnostics", () => {
       expect(parsed[0].formattedSize).toBe("940 MB");
     });
 
-    it("recommends the highest-priority coding/academic model for Scholar Core", () => {
+    it("recommends the highest-priority coding/academic model for Ask Scholar", () => {
       const models = parseOllamaModels({
         models: [
           { name: "llama3.1:8b", size: 4500000000, digest: "abc" },
@@ -250,7 +250,7 @@ describe("ollamaService — Architecture, Parsing & Diagnostics", () => {
       };
 
       const report = generateDiagnosticReport(dummyDiag);
-      expect(report).toContain("Scholar Core — Ollama Diagnostics Report");
+      expect(report).toContain("Ask Scholar — Ollama Diagnostics Report");
       expect(report).toContain("https://askscholar.net");
       expect(report).toContain("qwen2.5-coder:1.5b");
       expect(report).toContain("launchctl setenv OLLAMA_ORIGINS");

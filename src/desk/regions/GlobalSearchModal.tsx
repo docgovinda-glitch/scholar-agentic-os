@@ -173,7 +173,7 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
 
           {!query && (
             <div className="p-8 text-center text-[color:var(--text-muted)] text-sm">
-              Type to start searching your Scholar Core corpus.
+              Type to start searching your Ask Scholar corpus.
             </div>
           )}
         </div>

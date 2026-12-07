@@ -273,7 +273,7 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
     expect(aside).toHaveClass("flex-shrink-0");
 
     // Top Section: branding, ChatGPT-style New Project row, and search input
-    expect(within(aside!).getByText("Scholar Core")).toBeInTheDocument();
+    expect(within(aside!).getByText("Ask Scholar")).toBeInTheDocument();
     const sidebarNewBtn = within(aside!).getByRole("button", { name: /^New Project$/i });
     expect(sidebarNewBtn).toBeInTheDocument();
     expect(sidebarNewBtn).toHaveClass("w-full");
@@ -692,7 +692,7 @@ describe("landing workspace hero & academic workspace cards", () => {
     // 3. Welcome workspace heading (single one-liner above the four cards) and removed disclaimer footer
     expect(screen.getByRole("heading", { name: "Where will your research begin?" })).toBeInTheDocument();
     expect(screen.queryByText("Select an academic deliverable or paste your assignment guidelines below.")).not.toBeInTheDocument();
-    expect(screen.queryByText("Scholar Core Socratic Engine · Verify citations against official institutional rubrics.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Ask Scholar Socratic Engine · Verify citations against official institutional rubrics.")).not.toBeInTheDocument();
 
     // 4. Shadow & Border Fix on prompt bar
     expect(promptForm.className).toContain("border-neutral-200/90");
@@ -841,7 +841,7 @@ describe("minimal website assistant", () => {
     const sendBtn = screen.getByRole("button", { name: "Send question" });
     fireEvent.click(sendBtn);
 
-    expect(await screen.findByText(/Open-ended scholarly inquiries require signing in to Scholar Core/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Open-ended scholarly inquiries require signing in to Ask Scholar/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Sign In \/ Register to Use AI/i })).toBeInTheDocument();
     expect(browserCompleter).not.toHaveBeenCalled();
   });

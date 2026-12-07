@@ -164,7 +164,7 @@ Because the Express server uses PostgREST over HTTPS (`VITE_SUPABASE_URL` + `SUP
 5. **Check:** sign in, open AI Access, and confirm saved keys sync. The server logs `userKeyVault: N saved key row(s) could not be decrypted` and `GET /api/ai-access/keys/sync` returns `unreadable: N` if any row is left behind. Re-running the dry run with `OLD_MASTER_KEY` as `NEW_MASTER_KEY` and the new key as `OLD_MASTER_KEY` must report `unreadableWithOldKey: 0`.
 
 #### 6.2 Upstream LLM Provider Keys & Tavily Key to Rotate
-Because anyone who held both the leaked `SUPABASE_SERVICE_ROLE_KEY` and `MASTER_KEY`/`ENCRYPTION_KEY` before rotation could have decrypted saved user keys (or read `TAVILY_API_KEY`), rotate every configured platform key in its upstream dashboard and save the new key via the Scholar Core **Admin Panel → AI Infrastructure** (or `storeCredential`):
+Because anyone who held both the leaked `SUPABASE_SERVICE_ROLE_KEY` and `MASTER_KEY`/`ENCRYPTION_KEY` before rotation could have decrypted saved user keys (or read `TAVILY_API_KEY`), rotate every configured platform key in its upstream dashboard and save the new key via the Ask Scholar **Admin Panel → AI Infrastructure** (or `storeCredential`):
 1. **Tavily Search API** (`TAVILY_API_KEY` — update in both Render Environment and Supabase Edge Function secrets: `npx supabase secrets set TAVILY_API_KEY="<NEW_TAVILY_KEY>" --project-ref gfjhsijrwodjvkisouzw`)
 2. **Google Gemini** (`gemini` — Google AI Studio)
 3. **OpenAI** (`openai` — OpenAI Platform)
@@ -192,9 +192,9 @@ Because Google Drive, Microsoft OneDrive, Zotero, and Mendeley OAuth `access_tok
        -d "token=<GOOGLE_ACCESS_OR_REFRESH_TOKEN>"
      ```
 2. **Microsoft OneDrive Token Invalidations (`provider = 'onedrive'`)**:
-   - **Important Protocol Difference**: Unlike Google, the Microsoft identity platform (`login.microsoftonline.com/common/oauth2/v2.0`) does **not** provide an RFC 7009 single-token revocation endpoint for delegated `Files.Read` access/refresh tokens (Microsoft Graph's `POST /me/revokeSignInSessions` revokes all Microsoft sessions for the user and requires `User.ReadWrite.All` scope, which Scholar Core does not request).
+   - **Important Protocol Difference**: Unlike Google, the Microsoft identity platform (`login.microsoftonline.com/common/oauth2/v2.0`) does **not** provide an RFC 7009 single-token revocation endpoint for delegated `Files.Read` access/refresh tokens (Microsoft Graph's `POST /me/revokeSignInSessions` revokes all Microsoft sessions for the user and requires `User.ReadWrite.All` scope, which Ask Scholar does not request).
    - **How to Invalidate All Issued OneDrive Refresh Tokens Centrally**:
-     1. Open **Microsoft Entra Admin Center (`https://entra.microsoft.com`) → Applications → App registrations → Scholar Core → Certificates & secrets**.
+     1. Open **Microsoft Entra Admin Center (`https://entra.microsoft.com`) → Applications → App registrations → Ask Scholar → Certificates & secrets**.
      2. Create a new **Client secret** (`<NEW_MICROSOFT_CLIENT_SECRET>`), update `MICROSOFT_CLIENT_SECRET` in **Render Dashboard → Environment**, and **delete the old Client secret**. Any attacker attempting to exchange a leaked OneDrive `refresh_token` without the valid `MICROSOFT_CLIENT_SECRET` (for confidential web clients) is rejected by Microsoft's token endpoint.
      3. Instruct OneDrive users in `USER_NOTICE.md` to revoke app consent directly at `https://account.live.com/consent/Manage` (personal Microsoft accounts) or `https://myapps.microsoft.com` (work/school Entra ID accounts), which immediately invalidates both access and refresh tokens at Microsoft.
 3. **Database Purge Migration (`20261028010000_purge_plaintext_credentials.sql`) & Post-Rotation Wipe**:
@@ -222,7 +222,7 @@ Because Google Drive, Microsoft OneDrive, Zotero, and Mendeley OAuth `access_tok
 pip3 install git-filter-repo
 
 # 2. Clone a fresh mirror of the repository as a backup AND working copy
-cd "$HOME/Documents/Scholar Core"
+cd "$HOME/Documents/Ask Scholar"
 git clone --mirror https://github.com/docgovinda-glitch/scholar-agentic-os.git scholar-agentic-os-backup.git
 cp -R scholar-agentic-os-backup.git scholar-agentic-os-scrub.git
 cd scholar-agentic-os-scrub.git

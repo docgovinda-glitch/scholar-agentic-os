@@ -1,5 +1,5 @@
 /**
- * Scholar Core Academic Assignment Workspace Types
+ * Ask Scholar Academic Assignment Workspace Types
  * Dedicated domain models for undergraduate and postgraduate assignment research, thinking, and drafting.
  */
 

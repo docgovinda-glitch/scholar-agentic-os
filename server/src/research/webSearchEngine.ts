@@ -1,5 +1,5 @@
 /**
- * Web Search Engine for Scholar Core AI
+ * Web Search Engine for Ask Scholar AI
  *
  * Implements Perplexity-grade real-time web search, multi-source retrieval,
  * authoritative source tiering, and citation metadata:

@@ -22,7 +22,7 @@ let enabled: Set<string> | "all" = "all";
 
 /** One shared message for every disabled type, not a per-type explanation — there isn't a different reason for each of the 23, so there shouldn't be a different sentence for each either. */
 export const MAINTENANCE_MESSAGE =
-  "This document type is under maintenance. Scholar Core currently supports Journal Article only.";
+  "This document type is under maintenance. Ask Scholar currently supports Journal Article only.";
 
 export function isOutputTypeEnabled(id: string): boolean {
   return enabled === "all" || enabled.has(id);

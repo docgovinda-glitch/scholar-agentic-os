@@ -51,7 +51,7 @@ export function AuthShell({
 export function AuthHeading({
   title,
   subtitle,
-  badge = "SCHOLAR CORE",
+  badge = "ASK SCHOLAR",
   inDialog = false,
 }: {
   title: string;

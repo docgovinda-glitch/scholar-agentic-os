@@ -670,7 +670,7 @@ export default function AccountSettingsScreen({
               </div>
 
               <div className="rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-2">
-                <h3 className="text-lg font-bold text-[color:var(--text-primary)]">Scholar Core Premium</h3>
+                <h3 className="text-lg font-bold text-[color:var(--text-primary)]">Ask Scholar Premium</h3>
                 <span className="inline-flex text-xs font-bold px-3 py-1 rounded-full bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)] border border-[color:var(--border-subtle)]">Coming soon</span>
                 <p className="text-xs text-[color:var(--text-muted)]">A platform-managed AI service is planned. For now, connect a local model or your own API key in AI Access.</p>
               </div>

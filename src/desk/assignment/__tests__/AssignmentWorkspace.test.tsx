@@ -72,7 +72,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("Scholar Core Assignment Workspace", () => {
+describe("Ask Scholar Assignment Workspace", () => {
   beforeEach(() => {
     getProject.mockResolvedValue({
       projectId: "proj-123",
@@ -185,8 +185,8 @@ describe("Scholar Core Assignment Workspace", () => {
       );
     });
 
-    // Verify removed clutter on left: no Scholar Core logo or Undergraduate pill in header
-    expect(within(header).queryByText("SCHOLAR CORE")).not.toBeInTheDocument();
+    // Verify removed clutter on left: no Ask Scholar logo or Undergraduate pill in header
+    expect(within(header).queryByText("ASK SCHOLAR")).not.toBeInTheDocument();
     expect(within(header).queryByText("Undergraduate")).not.toBeInTheDocument();
     expect(within(header).queryByText("Postgraduate")).not.toBeInTheDocument();
 

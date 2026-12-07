@@ -60,7 +60,7 @@ describe("Desk — ManuscriptGenerationPanel", () => {
     render(<ManuscriptGenerationPanel projectId={PROJECT_ID} onOpenAiAccess={onOpenAiAccess} />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Generate "Introduction"/ }));
-    await screen.findByText("Scholar Core needs at least one connected AI model to continue this stage.");
+    await screen.findByText("Ask Scholar needs at least one connected AI model to continue this stage.");
     fireEvent.click(screen.getByRole("button", { name: "Configure AI Access" }));
     expect(onOpenAiAccess).toHaveBeenCalled();
   });

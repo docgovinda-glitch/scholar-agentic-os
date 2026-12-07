@@ -54,7 +54,7 @@ export function buildConversationContext(history: AskTurn[]): string {
   const lines = turns.map((t, i) => {
     const body = t.role === "assistant" ? stripReferenceList(t.content) : t.content;
     const text = clip(body, i >= firstRecent ? RECENT_CHARS : OLDER_CHARS);
-    return `${t.role === "user" ? "User" : "Scholar Core"}: ${text}`;
+    return `${t.role === "user" ? "User" : "Ask Scholar"}: ${text}`;
   });
   return `Prior Conversation Context (earlier turns shortened, reference lists omitted):\n${lines.join("\n")}\n`;
 }

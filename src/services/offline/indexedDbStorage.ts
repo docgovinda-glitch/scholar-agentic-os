@@ -1,5 +1,5 @@
 /**
- * Offline IndexedDB Storage Service for Scholar Core PWA & Pocket Desk.
+ * Offline IndexedDB Storage Service for Ask Scholar PWA & Pocket Desk.
  * Provides resilient offline caching for projects, vault sources, and mutation queues.
  */
 

@@ -176,7 +176,7 @@ export {
 
 /**
  * Desk's entry surface: the signed-in user's own projects — transformed into
- * the SCHOLAR CORE Research Command Center.
+ * the ASK SCHOLAR Research Command Center.
  */
 /** Shown while a lazily loaded full-page screen (Vault, AI Access) downloads. */
 function LazyScreenFallback() {
@@ -1596,7 +1596,7 @@ export default function ProjectListScreen({
         const assistantMsg: WebsiteAssistantMessage = {
           id: `assistant-${Date.now()}`,
           sender: "assistant",
-          text: "Open-ended scholarly inquiries require signing in to Scholar Core. Please log in and configure your AI provider in AI Access to use Ask Scholar.",
+          text: "Open-ended scholarly inquiries require signing in to Ask Scholar. Please log in and configure your AI provider in AI Access to use Ask Scholar.",
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           action: { type: "auth", label: "Sign In / Register to Use AI ↗" },
           followUps: ["How do I set up AI?", "What is Knowledge Vault?", "How do I create a research project?"],

@@ -86,7 +86,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               Workspace encountered an issue
             </h1>
             <p className="text-xs text-slate-500 dark:text-neutral-400 mb-6 leading-relaxed">
-              Scholar Core encountered an unexpected issue while loading this view. You can reload to reconnect your workspace session.
+              Ask Scholar encountered an unexpected issue while loading this view. You can reload to reconnect your workspace session.
             </p>
 
             {this.state.error && (

@@ -1,6 +1,6 @@
 import { errorText } from "../../../shared/errorText";
 /**
- * Scholar Core Academic Assignment Copilot Service
+ * Ask Scholar Academic Assignment Copilot Service
  * Client API service for interacting with phase-grounded personas:
  * - Phase 1 Understand: Advisor
  * - Phase 2 Sources: Librarian

@@ -333,7 +333,7 @@ export function CommandPalette({
               <span>to select</span>
             </span>
           </div>
-          <span>Scholar Core Command</span>
+          <span>Ask Scholar Command</span>
         </div>
       </div>
     </div>

@@ -1,5 +1,5 @@
 /**
- * SCHOLAR CORE logo component — reusable across all headers, navigation, and workspaces.
+ * ASK SCHOLAR logo component — reusable across all headers, navigation, and workspaces.
  *
  * Renders the animated "AI Breathing" Veena core logo:
  * - Image asset: cognitive_authority_veena_logo_v7b_colored_details.png
@@ -11,7 +11,7 @@
 interface ScholarCoreLogoProps {
   /** Size variant: 'sm' (24px), 'md' (32px), 'lg' (48px), 'xl' (64px) */
   size?: 'sm' | 'md' | 'lg' | 'xl';
-  /** Whether to include the wordmark "SCHOLAR CORE" text */
+  /** Whether to include the wordmark "ASK SCHOLAR" text */
   withText?: boolean;
   /** CSS class to apply to the container */
   className?: string;

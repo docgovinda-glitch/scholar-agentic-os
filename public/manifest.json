@@ -1,6 +1,6 @@
 {
-  "name": "Scholar Agentic OS",
-  "short_name": "Scholar",
+  "name": "Ask Scholar",
+  "short_name": "Ask Scholar",
   "description": "Autonomous multi-agent research workspace for academic writing, citations, and scholarly publishing",
   "start_url": "/",
   "scope": "/",

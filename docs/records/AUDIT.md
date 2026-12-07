@@ -282,7 +282,7 @@ Because Docker is not yet installed locally (pending confirmation on the bracket
 
 Running `npm audit --json` across the `903` total packages (`306` production, `582` dev) reported **52 vulnerabilities (`1` Critical, `14` High, `32` Moderate, `5` Low)**:
 
-| Package | Severity | Prod / Dev | CVEs / Advisories | Reachability in Scholar Core | Remediation |
+| Package | Severity | Prod / Dev | CVEs / Advisories | Reachability in Ask Scholar | Remediation |
 | :--- | :---: | :---: | :--- | :--- | :--- |
 | **`proxy-addr`** | **CRITICAL** | **Prod** (via `express`) | `GHSA-jqcg-44mw-7w3h` (IP spoofing via IPv4-mapped IPv6 trust subnet) | **Reachable** once `trust proxy` is enabled on Express for rate limiting (`req.ip`). | `npm audit fix` (updates `proxy-addr` / `express` transitive tree) — **Effort: S** |
 | **`xlsx` (`0.18.5`)** | **HIGH** | **Prod (Direct)** | `GHSA-4r6h-8v6p-xvw6` (Prototype Pollution), `GHSA-5pgg-2g8v-p4x9` (ReDoS) | **Directly reachable on 4 upload endpoints** (`vault.ts`, `project/parse.ts`, `evidenceRoutes.ts`, `presentations.ts`) parsing user-uploaded `.xlsx`/`.csv` files in the main Node process! | **No upstream fix on npm for `xlsx`**. Replace `xlsx` with `exceljs` (or `@e965/xlsx` patched build) — **Effort: M** |
@@ -358,7 +358,7 @@ Running `npm audit --json` across the `903` total packages (`306` production, `5
 
 ## 8. Hosting Fit Analysis (Render Free + Supabase Free vs. Actual Footprint)
 
-| Resource Dimension | Render Free Web Service Limit | Supabase Free Plan Limit | Scholar Core Actual Footprint (Measured) | Fit Verdict & 10x Load Behavior |
+| Resource Dimension | Render Free Web Service Limit | Supabase Free Plan Limit | Ask Scholar Actual Footprint (Measured) | Fit Verdict & 10x Load Behavior |
 | :--- | :--- | :--- | :--- | :--- |
 | **Memory (RAM)** | **512 MB** hard cgroup limit (OOM-kill on exceed) | N/A | **188 MiB** idle RSS; **~280–360 MiB** on 10 MB PDF parse (post-PR #71 cap); **502 MiB** on 25 MB PDF (pre-PR #71) | **TIGHT FIT**: With PR #71's 10 MB cap + `heavyParseConcurrencyGuard(1)`, single requests stay under ~360 MiB, leaving ~150 MiB headroom. Without PR #71, a single 25 MB upload crashes the server. Upgrading Render to **Starter (\$7/mo, 512 MB dedicated, 0 spin-down)** or **Standard (\$25/mo, 2 GB RAM)** is strongly recommended if concurrent heavy exports/parses are expected. |
 | **Availability / Cold Starts** | Spins down after **15 min** of inactivity; **~50–60s cold start**; 750 free instance hours/month | Pauses entire project after **7 days** of inactivity | SPA + API + WebSocket proxy all served by Render container | **POOR FIT FOR PRODUCTION**: First visitor after 15 min idle waits ~60s; if 7 days pass with no Supabase API traffic, the database pauses completely until manually resumed in the Supabase dashboard. |

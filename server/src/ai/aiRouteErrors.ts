@@ -13,7 +13,7 @@ export class NoClientAiProviderError extends CompletionInterrupted {
 
 /**
  * The user's AI is a model on their own computer, and this feature runs on
- * Scholar Core's server, which cannot reach it.
+ * Ask Scholar's server, which cannot reach it.
  */
 export class LocalModelUnreachableError extends CompletionInterrupted {
   constructor() {
@@ -62,7 +62,7 @@ export class InvalidLlmChallengeError extends Error {
 }
 
 export const LOCAL_MODEL_UNREACHABLE_MESSAGE =
-  "This feature runs on Scholar Core's server, which can't reach a model running on your computer. Add a cloud AI key in AI Access to use it.";
+  "This feature runs on Ask Scholar's server, which can't reach a model running on your computer. Add a cloud AI key in AI Access to use it.";
 
 export const BROWSER_AI_REQUIRED_MESSAGE =
   "The next AI in your chain is a model on your computer, which only your browser can run. Open this step from the workspace screen so it can run there, or add a cloud AI key in AI Access.";

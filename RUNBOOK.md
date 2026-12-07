@@ -1,6 +1,6 @@
 # Operations Runbook (`RUNBOOK.md`)
 
-How to deploy, check, roll back and change Scholar Core in production. Secrets are always referred to by **name**; values live in the Render dashboard, GitHub secrets, Supabase, or the operator's own `chmod 600` env file. Never in the repo.
+How to deploy, check, roll back and change Ask Scholar in production. Secrets are always referred to by **name**; values live in the Render dashboard, GitHub secrets, Supabase, or the operator's own `chmod 600` env file. Never in the repo.
 
 Production: https://scholar.gkshah.com.np (Render web service, Docker, free plan) · Database/Auth: Supabase project (Pro plan; daily backups).
 

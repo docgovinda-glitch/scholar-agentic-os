@@ -1,5 +1,5 @@
 /**
- * Sync Manager for Scholar Core & Pocket Desk.
+ * Sync Manager for Ask Scholar & Pocket Desk.
  * Manages online/offline state, cache hydration, and queue replay.
  */
 

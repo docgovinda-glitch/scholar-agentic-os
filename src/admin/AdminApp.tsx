@@ -56,7 +56,7 @@ export default function AdminApp() {
   }
 
   useEffect(() => {
-    document.title = "Admin | Scholar Core";
+    document.title = "Admin | Ask Scholar";
     void checkAdmin();
   }, []);
 

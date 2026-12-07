@@ -687,7 +687,7 @@ function EmailVerificationSuccessScreen({ email, onContinue }: { email?: string 
       </AuthNotice>
       <div className="mt-6">
         <SubmitButton busy={false} disabled={false} busyLabel="" onClick={onContinue}>
-          Continue to Scholar Core
+          Continue to Ask Scholar
         </SubmitButton>
       </div>
     </AuthShell>
@@ -845,7 +845,7 @@ function OnboardingScreen({ onDone }: { onDone: () => void }) {
         {error && <AuthError>{error}</AuthError>}
         
         <SubmitButton busy={busy} busyLabel="Saving…" disabled={!userType || !educationLevel}>
-          Continue to Scholar Core
+          Continue to Ask Scholar
         </SubmitButton>
       </AuthForm>
     </AuthShell>

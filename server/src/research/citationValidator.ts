@@ -1,6 +1,6 @@
 import { normalizeCitationMarkers } from "../../../src/shared/citationMarkers.ts";
 /**
- * Citation Validator & Anti-Hallucination Guardrail for Scholar Core
+ * Citation Validator & Anti-Hallucination Guardrail for Ask Scholar
  *
  * Implements strict Perplexity-grade citation integrity:
  * 1. Validates every inline link and bracket citation [N] against actually retrieved sources.

@@ -23,11 +23,11 @@ Before sending the notice below, verify that every remedial claim in the letter 
 
 ---
 
-**Subject**: Important Security Notice — Action Recommended for Your Scholar Core Account
+**Subject**: Important Security Notice — Action Recommended for Your Ask Scholar Account
 
-Dear Scholar Core User,
+Dear Ask Scholar User,
 
-We are writing to inform you of a security issue we identified during an internal security audit of Scholar Core (`scholar.gkshah.com.np`), the steps we have taken to secure the platform, and a few precautions we recommend you take to protect your account and connected services.
+We are writing to inform you of a security issue we identified during an internal security audit of Ask Scholar (`scholar.gkshah.com.np`), the steps we have taken to secure the platform, and a few precautions we recommend you take to protect your account and connected services.
 
 ### 1. What Happened and When
 During a comprehensive security review initiated on **October 28, 2026**, we identified two areas of exposure:
@@ -35,13 +35,13 @@ During a comprehensive security review initiated on **October 28, 2026**, we ide
 2. **Database, File Storage, and Token Protection Gaps**: Certain research workspace records introduced on **August 17, 2026** (generated research gap analyses, candidate manuscript titles, and target journal lists) and the storage area introduced on **August 20, 2026** holding uploaded project documents lacked strict per-user access policies, meaning an unauthorized party with knowledge of our public API endpoint could potentially query those records or download uploaded project files. In addition, personal AI provider API keys saved in account settings (available since **July 21, 2026**) and connection tokens for third-party cloud drives (Google Drive, Microsoft OneDrive, Zotero, and Mendeley, available since **August 25, 2026**) were stored in the database without encryption at rest.
 
 ### 2. What Information Was Potentially Involved
-Depending on how you used Scholar Core between **July 21, 2026** (or **August 4, 2026** for administrative credential exposure) and **[PLACEHOLDER: Date all database migrations & credential rotations are deployed]**, the following information could have been accessible if an unauthorized party exploited these exposures:
+Depending on how you used Ask Scholar between **July 21, 2026** (or **August 4, 2026** for administrative credential exposure) and **[PLACEHOLDER: Date all database migrations & credential rotations are deployed]**, the following information could have been accessible if an unauthorized party exploited these exposures:
 - **Account profile information**: Your name, username, email address, phone number, and institutional affiliation **[INCLUDE ONLY IF `PROD_CHECKS.md` Check 1.6 shows `id_doc_count > 0`: , as well as institutional ID verification documents uploaded on August 13, 2026 (between commits `b44484b` and `ffb3384`)]**.
 - **Research workspace content**: Your projects, manuscript drafts, notes, citations, research gap analyses, and documents uploaded to your projects.
-- **Saved personal AI API keys (Bring-Your-Own-Key / BYOK)**: Any third-party AI provider API key you previously saved in your Scholar Core account settings.
-- **Cloud integration connection tokens**: OAuth access and refresh tokens if you connected **Google Drive**, **Microsoft OneDrive**, **Zotero**, or **Mendeley** to your Scholar Core Vault.
+- **Saved personal AI API keys (Bring-Your-Own-Key / BYOK)**: Any third-party AI provider API key you previously saved in your Ask Scholar account settings.
+- **Cloud integration connection tokens**: OAuth access and refresh tokens if you connected **Google Drive**, **Microsoft OneDrive**, **Zotero**, or **Mendeley** to your Ask Scholar Vault.
 
-*(Note: Scholar Core does not process or store payment card numbers or bank account details.)*
+*(Note: Ask Scholar does not process or store payment card numbers or bank account details.)*
 
 ### 3. Findings from Our Forensic Investigation
 **[PLACEHOLDER — Choose Option A or Option B after running `COMPROMISE_CHECKS.md`]:**
@@ -58,17 +58,17 @@ We have deployed the following security updates:
 ### 5. What You Should Do Now
 Out of an abundance of caution, we strongly recommend taking the following steps:
 
-1. **Rotate Any Personal AI Provider API Keys (BYOK) You Used in Scholar Core**:
-   - If you ever entered a personal API key (such as OpenAI, Anthropic Claude, Google Gemini, OpenRouter, xAI (Grok), Qwen, DeepSeek, Groq, Mistral, or any other provider in AI Access) into Scholar Core:
+1. **Rotate Any Personal AI Provider API Keys (BYOK) You Used in Ask Scholar**:
+   - If you ever entered a personal API key (such as OpenAI, Anthropic Claude, Google Gemini, OpenRouter, xAI (Grok), Qwen, DeepSeek, Groq, Mistral, or any other provider in AI Access) into Ask Scholar:
      - Log in to that AI provider's dashboard and **revoke/delete the old API key immediately**, then generate a new key if needed.
-     - Please note that when you use a personal (BYOK) API key in Scholar Core, your key is kept in your browser for the active session and sent over HTTPS to our backend server on each AI request so our server can relay the request to the AI provider.
+     - Please note that when you use a personal (BYOK) API key in Ask Scholar, your key is kept in your browser for the active session and sent over HTTPS to our backend server on each AI request so our server can relay the request to the AI provider.
 2. **Revoke and Reconnect Google Drive, Microsoft OneDrive, Zotero, or Mendeley (If Connected)**:
    - Because we have cleared previously stored cloud connection tokens as a security precaution, you will need to reconnect your cloud integration the next time you use it. Before reconnecting, we recommend revoking the previous authorization in your provider's account settings:
-     - **Google Drive**: Visit [https://myaccount.google.com/connections](https://myaccount.google.com/connections), select **Scholar Core** (or the corresponding OAuth app), and click **Delete all connections you have with Scholar Core**. Review your Google Drive activity log for any unfamiliar file access since August 4, 2026.
-     - **Microsoft OneDrive**: Visit [https://account.live.com/consent/Manage](https://account.live.com/consent/Manage) (for personal Microsoft accounts) or [https://myapps.microsoft.com](https://myapps.microsoft.com) (for work/school accounts), locate the Scholar Core application, and remove its permissions.
-     - **Zotero / Mendeley**: Visit [https://www.zotero.org/settings/keys](https://www.zotero.org/settings/keys) or your Elsevier/Mendeley account settings and revoke any API key or token previously used with Scholar Core.
-3. **Update Your Scholar Core Password (If Reused Elsewhere)**:
-   - Account passwords in Scholar Core are hashed by our authentication provider and were never stored in plaintext. However, if you reuse your Scholar Core password on other websites, we recommend changing your password in **Account Settings → Security** (or via **Forgot Password** on the sign-in screen).
+     - **Google Drive**: Visit [https://myaccount.google.com/connections](https://myaccount.google.com/connections), select **Ask Scholar** (or the corresponding OAuth app), and click **Delete all connections you have with Ask Scholar**. Review your Google Drive activity log for any unfamiliar file access since August 4, 2026.
+     - **Microsoft OneDrive**: Visit [https://account.live.com/consent/Manage](https://account.live.com/consent/Manage) (for personal Microsoft accounts) or [https://myapps.microsoft.com](https://myapps.microsoft.com) (for work/school accounts), locate the Ask Scholar application, and remove its permissions.
+     - **Zotero / Mendeley**: Visit [https://www.zotero.org/settings/keys](https://www.zotero.org/settings/keys) or your Elsevier/Mendeley account settings and revoke any API key or token previously used with Ask Scholar.
+3. **Update Your Ask Scholar Password (If Reused Elsewhere)**:
+   - Account passwords in Ask Scholar are hashed by our authentication provider and were never stored in plaintext. However, if you reuse your Ask Scholar password on other websites, we recommend changing your password in **Account Settings → Security** (or via **Forgot Password** on the sign-in screen).
 
 ### 6. Questions or Assistance
 If you have any questions or need assistance rotating your keys or reviewing your account activity, please reply directly to this email or contact us at **[PLACEHOLDER: support/security email, e.g., doc.govinda@gmail.com]**.
@@ -77,4 +77,4 @@ We take our responsibility to safeguard your academic work seriously and sincere
 
 Sincerely,  
 **[PLACEHOLDER: Name / Title]**  
-Scholar Core (`scholar.gkshah.com.np`)
+Ask Scholar (`scholar.gkshah.com.np`)

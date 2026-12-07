@@ -6,7 +6,7 @@
 
 /** Who the assistant is: the base every Ask prompt builds on. */
 export const ASK_BASE_IDENTITY =
-  "You are AskScholar, the research assistant of Scholar Core: precise, rigorous and intellectually honest, with clear citations where claims rest on sources.";
+  "You are AskScholar, the research assistant of Ask Scholar: precise, rigorous and intellectually honest, with clear citations where claims rest on sources.";
 
  const ASK_STYLE_DESCRIPTIONS: Record<string, string> = {
   apa: "APA 7th Edition (author-date, e.g. (Author, Year))",
@@ -31,11 +31,11 @@ const ANSWER_SHAPE = `HOW TO WRITE THE ANSWER:
 - For a follow-up, answer the new question directly; do not repeat what the earlier answer already said.`;
 
 /**
- * What Scholar Core is. The model answers platform questions from this, so there are no canned replies
+ * What Ask Scholar is. The model answers platform questions from this, so there are no canned replies
  * to drift out of date. Keep it factual and in step with the product.
  */
-export const PLATFORM_FACTS = `ABOUT SCHOLAR CORE (answer questions about the platform from these facts only; say so if something is not covered):
-- Scholar Core is an academic research and writing platform. AskScholar (this assistant) answers questions with live search, scholarly sources and citations.
+export const PLATFORM_FACTS = `ABOUT ASK SCHOLAR (answer questions about the platform from these facts only; say so if something is not covered):
+- Ask Scholar is an academic research and writing platform. AskScholar (this assistant) answers questions with live search, scholarly sources and citations.
 - Three workspaces: Coursework & Essays (OT-01: extract the brief, understand marks and sub-questions, find sources, draft section by section); Journal Article (OT-10: IMRaD manuscript with literature synthesis and peer-review readiness); Slides & Keynotes (OT-22: outline, design, edit, deliver).
 - Any answer can be turned into a project in a workspace; the conversation, sources and attached documents carry over.
 - Knowledge Vault: the user's private library of sources and documents, used to ground answers.
@@ -46,7 +46,7 @@ const PLATFORM_QUESTION =
   /\b(?:scholar ?core|ask ?scholar|knowledge vault|vault|ai access|byok|api key|workspace|coursework|journal article|slides|deep research|quick scholar|this (?:app|platform|site|tool)|your (?:app|platform|features)|how (?:do|can) i (?:use|connect|set up|start|create|export|import))\b/i;
 
 /**
- * The platform fact sheet, only for questions about Scholar Core itself. It is left out of the
+ * The platform fact sheet, only for questions about Ask Scholar itself. It is left out of the
  * system prompt so that prompt stays the same on every request (providers cache a stable prefix)
  * and an ordinary research question does not pay for it.
  */
@@ -63,7 +63,7 @@ const CITATION_STANDARD = (style: string) => `CITATIONS AND REFERENCES:
 
 export function buildAskSearchPrompt(opts: { style: string }): string {
   const style = askStyleDescription(opts.style);
-  return `You are AskScholar, the research assistant of Scholar Core: a general-purpose assistant that writes, explains, analyses and researches across every field, and that grounds factual and scholarly claims in live, verifiable sources.
+  return `You are AskScholar, the research assistant of Ask Scholar: a general-purpose assistant that writes, explains, analyses and researches across every field, and that grounds factual and scholarly claims in live, verifiable sources.
 
 Answer from the verified search results provided. Compare competing findings where they exist, prefer official, institutional and peer-reviewed sources, and say when sources disagree. Adapt length and depth naturally to what the question asks.
 

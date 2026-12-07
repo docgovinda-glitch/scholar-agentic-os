@@ -213,7 +213,7 @@ const projectLimit = rateLimit({
 registerDefaultParsers();
 registerBuiltinAgents();
 
-// Citation Style Registry (Scholar Core OS) - registered once at startup
+// Citation Style Registry (Ask Scholar OS) - registered once at startup
 const citationStyleRegistry = CitationStyleRegistry.getInstance();
 citationStyleRegistry.register(new APA7Formatter());
 citationStyleRegistry.register(new IEEEFormatter());

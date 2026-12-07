@@ -23,8 +23,8 @@ describe("Ask token budget", () => {
     expect(buildAskGeneralPrompt({ base: "x", style: "apa", length: "standard" })).not.toContain(PLATFORM_FACTS);
   });
 
-  it("adds the fact sheet only for questions about Scholar Core", () => {
-    expect(platformFactsFor("How do I connect my API key in Scholar Core?")).toBe(PLATFORM_FACTS);
+  it("adds the fact sheet only for questions about Ask Scholar", () => {
+    expect(platformFactsFor("How do I connect my API key in Ask Scholar?")).toBe(PLATFORM_FACTS);
     expect(platformFactsFor("What is Knowledge Vault?")).toBe(PLATFORM_FACTS);
     expect(platformFactsFor("Does social media increase polarisation?")).toBe("");
   });

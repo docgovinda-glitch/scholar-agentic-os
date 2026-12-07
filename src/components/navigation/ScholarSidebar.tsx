@@ -242,13 +242,13 @@ export default function ScholarSidebar({
             type="button"
             onClick={onHome}
             className="flex items-center gap-2.5 min-w-0 cursor-pointer transition-opacity duration-200 hover:opacity-75 text-left"
-            title="Scholar Core Workspace"
+            title="Ask Scholar Workspace"
           >
             <span className="w-8 h-8 rounded-xl bg-[color:var(--accent-subtle)] border border-[color:var(--border-default)] text-[color:var(--text-primary)] flex items-center justify-center flex-shrink-0">
               <ScholarCoreLogo size="md" className="text-[color:var(--text-primary)]" />
             </span>
             <span className="flex flex-col min-w-0 justify-center">
-              <span className="font-bold text-sm tracking-tight text-neutral-900 dark:text-neutral-100 leading-tight truncate">Scholar Core</span>
+              <span className="font-bold text-sm tracking-tight text-neutral-900 dark:text-neutral-100 leading-tight truncate">Ask Scholar</span>
               <span className="text-xs font-medium text-neutral-500 dark:text-neutral-400">Workspace</span>
             </span>
           </button>

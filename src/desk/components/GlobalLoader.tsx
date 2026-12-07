@@ -1,5 +1,5 @@
 export default function GlobalLoader({
-  message = "Loading Scholar Core...",
+  message = "Loading Ask Scholar...",
 }: {
   message?: string;
 }) {

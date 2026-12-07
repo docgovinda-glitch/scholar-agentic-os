@@ -1,5 +1,5 @@
 /**
- * Citation Format Service for Scholar Core Assignment Workspace
+ * Citation Format Service for Ask Scholar Assignment Workspace
  * Seamlessly integrates the Canonical Citation Compliance Engine (APA 7, Harvard, MLA 9, Chicago, IEEE, Vancouver)
  * with DiscoveredSource and analytical syntheses.
  */

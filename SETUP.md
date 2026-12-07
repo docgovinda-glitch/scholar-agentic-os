@@ -1,6 +1,6 @@
 # Setup
 
-How to run Scholar Core locally and what each environment variable does. Commands and conventions are in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md); deployment is in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Secrets are always referred to by name here; never commit or print values.
+How to run Ask Scholar locally and what each environment variable does. Commands and conventions are in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md); deployment is in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Secrets are always referred to by name here; never commit or print values.
 
 ## 1. Prerequisites
 

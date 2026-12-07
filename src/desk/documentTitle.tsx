@@ -5,7 +5,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
 
-const APP = "Scholar Core";
+const APP = "Ask Scholar";
 let projectName = "";
 const listeners = new Set<() => void>();
 

@@ -42,7 +42,7 @@ import { structureLens } from "../../../../src/domain/assignment/briefScoping.ts
 
 
 export function streamSectionPrompt({ sectionTitle, academicFunction, targetWordCount, budgetRange, academicLevel, citationStyle, thesis, project, assignmentTopic, revisionInstruction, existingBlock, evidencePackPrompt, evidenceBlock, agentBlock, sectionGuidance, sectionIndex, sectionCount, outlineTitles, previousTail, mappedSources, writingStyle, frameworkGuidelines, isShortQA,  }: { sectionTitle: unknown; academicFunction: unknown; targetWordCount: number; budgetRange: { min: number; max: number }; academicLevel: unknown; citationStyle: unknown; thesis: unknown; project: { answers: Record<string, unknown> }; assignmentTopic: unknown; revisionInstruction: unknown; existingBlock: unknown; evidencePackPrompt: unknown; evidenceBlock: unknown; agentBlock: unknown; sectionGuidance: unknown; sectionIndex: unknown; sectionCount: unknown; outlineTitles: unknown; previousTail: unknown; mappedSources: ContractSource[]; writingStyle: unknown; frameworkGuidelines: unknown; isShortQA: unknown;  }): string {
-  return `You are the Scholar Core Grounded Academic Drafting Agent.
+  return `You are the Ask Scholar Grounded Academic Drafting Agent.
 Write the section prose for: "${sectionTitle}".
 Academic Function: ${academicFunction}
 WORD BUDGET: ${targetWordCount} words (acceptable range ${budgetRange.min}-${budgetRange.max}). Write a complete, cohesive, well-cited section that lands inside that range and ends on a finished sentence; never stop mid-sentence and never pad.
@@ -80,7 +80,7 @@ export function streamSectionContinuePrompt({ prompt, draft, missingWords }: { p
 }
 
 export function streamSectionSystemPrompt({ scholarlyDirectives }: { scholarlyDirectives: unknown }): string {
-  return `You are the Scholar Core Grounded Academic Drafting Agent.\n\n${scholarlyDirectives}`;
+  return `You are the Ask Scholar Grounded Academic Drafting Agent.\n\n${scholarlyDirectives}`;
 }
 
 /** The section's current text, sent with a revision request. */

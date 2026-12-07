@@ -100,7 +100,7 @@ export default function DeskShell({
       }
       setRubric(rub);
       // Resolved by id (unfiltered), not from the "choose a type" listing —
-      // that listing only offers Scholar Core's currently-active types, but
+      // that listing only offers Ask Scholar's currently-active types, but
       // a project created before that restriction (or of any other type,
       // since the catalog itself still defines all 24) must still resolve
       // its own spec correctly.

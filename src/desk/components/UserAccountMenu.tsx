@@ -88,7 +88,7 @@ export default function UserAccountMenu({
   async function handleSignOut() {
     const confirmed = await requestAppConfirm({
       title: "Sign Out",
-      message: "Sign out of Scholar Core and return to Home?",
+      message: "Sign out of Ask Scholar and return to Home?",
       confirmLabel: "Sign Out",
       variant: "danger",
     });

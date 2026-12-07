@@ -37,7 +37,7 @@ describe("askConversation", () => {
     ];
     const ctx = buildConversationContext(history);
     expect(ctx).toContain("User: Second question");
-    expect(ctx).toContain("Scholar Core: Second answer.");
+    expect(ctx).toContain("Ask Scholar: Second answer.");
     expect(ctx).not.toMatch(/## References|Someone \(2020\)|Other \(2021\)/);
     // The two oldest turns are cut to a short line.
     expect(ctx.length).toBeLessThan(long.length);

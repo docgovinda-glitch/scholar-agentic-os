@@ -2,7 +2,7 @@
  * Document Intelligence Engine
  *
  * Unified entry point for multi-format document ingestion, structure extraction,
- * and text parsing across the Scholar Core platform.
+ * and text parsing across the Ask Scholar platform.
  *
  * Guarantees:
  * 1. Strict ephemeral in-memory buffer handling (zero residual disk writes, Zero Document Storage policy).

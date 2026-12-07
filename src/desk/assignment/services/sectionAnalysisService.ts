@@ -1,5 +1,5 @@
 /**
- * Section Analytical Synthesis Service for Scholar Core Assignment Workspace (Phase II)
+ * Section Analytical Synthesis Service for Ask Scholar Assignment Workspace (Phase II)
  * Constructs research-grounded analytical argumentation for outline sections:
  * - Claim
  * - Evidence

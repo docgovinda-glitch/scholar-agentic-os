@@ -154,13 +154,13 @@ Code under test: `server/src/middleware/uploadGuard.ts:4-5,31-44,125-133`, `serv
 
 ### 4A. Positive Check (`< 10 MB` Valid Upload With Auth Succeeds)
 ```bash
-printf "Scholar Core post-deploy upload verification sample.\n" > /tmp/scholar_ok.txt
+printf "Ask Scholar post-deploy upload verification sample.\n" > /tmp/scholar_ok.txt
 curl -sS -w "\nHTTP %{http_code}\n" -X POST "https://scholar.gkshah.com.np/api/vault/parse-file" \
   -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -F "file=@/tmp/scholar_ok.txt;type=text/plain"
 rm -f /tmp/scholar_ok.txt
 ```
-- **Expected Result**: `HTTP 200` JSON containing extracted `"text"` (`"Scholar Core post-deploy upload verification sample."`).
+- **Expected Result**: `HTTP 200` JSON containing extracted `"text"` (`"Ask Scholar post-deploy upload verification sample."`).
 
 ### 4B. Negative Checks (`11 MB` Oversized File Rejected With `413`; Anonymous Upload Rejected With `401`)
 ```bash

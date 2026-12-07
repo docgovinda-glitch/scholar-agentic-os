@@ -3,10 +3,10 @@ import { titleFor } from "../documentTitle";
 
 describe("titleFor", () => {
   it("names each page, and shows a project name only on that project's pages", () => {
-    expect(titleFor("/projects/p1/sources", "Communist Movement")).toBe("Communist Movement | Scholar Core");
-    expect(titleFor("/projects", "Communist Movement")).toBe("Projects | Scholar Core");
-    expect(titleFor("/vault", "Communist Movement")).toBe("Knowledge Vault | Scholar Core");
-    expect(titleFor("/ai-access/providers", "x")).toBe("AI Access | Scholar Core");
-    expect(titleFor("/nonexistent", "x")).toBe("Page not found | Scholar Core");
+    expect(titleFor("/projects/p1/sources", "Communist Movement")).toBe("Communist Movement | Ask Scholar");
+    expect(titleFor("/projects", "Communist Movement")).toBe("Projects | Ask Scholar");
+    expect(titleFor("/vault", "Communist Movement")).toBe("Knowledge Vault | Ask Scholar");
+    expect(titleFor("/ai-access/providers", "x")).toBe("AI Access | Ask Scholar");
+    expect(titleFor("/nonexistent", "x")).toBe("Page not found | Ask Scholar");
   });
 });

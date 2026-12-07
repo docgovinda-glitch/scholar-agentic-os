@@ -546,7 +546,7 @@ router.post("/:id/copilot", async (req: Request, res: Response) => {
       const metricMatch = prompt.match(/(\d+(?:\.\d+)?\s*(?:%|x\b)?)/i);
       if (!metricMatch) {
         return res.status(400).json({
-          error: "Include the figure to highlight, for example \"metric callout 42%\". Scholar Core never invents a number.",
+          error: "Include the figure to highlight, for example \"metric callout 42%\". Ask Scholar never invents a number.",
         });
       }
       mutatedSlide.layoutType = "metric-focus";

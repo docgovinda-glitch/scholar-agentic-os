@@ -72,7 +72,7 @@ export function cloudFailureReason(req: { headers?: Request["headers"] }, handof
 /** The error for a server step that cannot hand over to the browser: the cloud failure when there was one. */
 export function serverCannotUseLocal(cloudFailure: string): Error {
   return cloudFailure
-    ? new RouterExhaustedError(`Your cloud AI could not answer. ${cloudFailure} The next model in your chain runs on your computer, which Scholar Core's server cannot reach. Check your cloud key in AI Access and try again.`, "exhausted")
+    ? new RouterExhaustedError(`Your cloud AI could not answer. ${cloudFailure} The next model in your chain runs on your computer, which Ask Scholar's server cannot reach. Check your cloud key in AI Access and try again.`, "exhausted")
     : new LocalModelUnreachableError();
 }
 

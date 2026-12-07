@@ -1,5 +1,5 @@
 /**
- * Deep Research Engine for Scholar Core AI
+ * Deep Research Engine for Ask Scholar AI
  *
  * Implements a genuine 7-stage agentic research pipeline:
  * Stage 1: Research Planning — Interpret question, scope, objectives, and sub-questions.
@@ -977,7 +977,7 @@ export async function executeDeepResearch(
   let evidenceDigest = buildEvidenceDigest();
 
   const hasAttachments = (files && files.length > 0) || vaultItems.length > 0;
-  const synthesisSystemPrompt = `You are Scholar Core's research assistant. You have searched scholarly indexes and the web, read the strongest open-access sources in full, and cross-checked the evidence${
+  const synthesisSystemPrompt = `You are Ask Scholar's research assistant. You have searched scholarly indexes and the web, read the strongest open-access sources in full, and cross-checked the evidence${
     hasAttachments ? ", together with the user's Knowledge Vault and uploaded documents" : ""
   }. Now write the research report for the student or researcher who asked.
 

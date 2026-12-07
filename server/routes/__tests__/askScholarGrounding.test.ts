@@ -37,7 +37,7 @@ describe("AskScholar Retrieval-Grounded Architecture & Anti-Hallucination Pipeli
 
     it("returns null for non-deliverable conversational inquiries", () => {
       expect(detectDeliverableIntent("How does photosynthesis work?")).toBeNull();
-      expect(detectDeliverableIntent("How do I set up AI in Scholar Core?")).toBeNull();
+      expect(detectDeliverableIntent("How do I set up AI in Ask Scholar?")).toBeNull();
     });
   });
 

@@ -132,8 +132,8 @@ export async function buildDeckPptx(deck: SlideDeck): Promise<PptxGenJS> {
   pptx.layout = 'LAYOUT_WIDE';
   pptx.title = xmlText(deck.title || 'Presentation');
   pptx.subject = xmlText(deck.topic || deck.title || '');
-  pptx.author = 'Scholar Core';
-  pptx.company = 'Scholar Core';
+  pptx.author = 'Ask Scholar';
+  pptx.company = 'Ask Scholar';
   pptx.theme = { headFontFace: PPTX_FONTS[theme.headingFont], bodyFontFace: PPTX_FONTS[theme.bodyFont] };
 
   for (let i = 0; i < deck.slides.length; i++) {

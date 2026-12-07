@@ -122,7 +122,7 @@ const minimalPdf = () => {
     null,
     '5 0 obj<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>endobj',
   ];
-  const stream = 'BT /F1 18 Tf 72 720 Td (Scholar Core smoke test document) Tj ET';
+  const stream = 'BT /F1 18 Tf 72 720 Td (Ask Scholar smoke test document) Tj ET';
   objs[3] = `4 0 obj<</Length ${stream.length}>>stream\n${stream}\nendstream endobj`;
   let out = '%PDF-1.4\n';
   const offs = [];

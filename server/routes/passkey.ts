@@ -40,7 +40,7 @@ function getRpConfig(req: Request) {
   const protocol = req.protocol === "https" || req.get("x-forwarded-proto") === "https" ? "https" : "http";
   const origin = process.env.WEBAUTHN_ORIGIN || `${protocol}://${host}`;
   const rpID = process.env.WEBAUTHN_RP_ID || hostname;
-  return { rpName: "Scholar Core", rpID, origin };
+  return { rpName: "Ask Scholar", rpID, origin };
 }
 
 async function getAuthenticatedUser(req: Request, supabaseUrl: string, serviceRoleKey: string) {

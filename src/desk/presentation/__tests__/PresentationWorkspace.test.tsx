@@ -369,7 +369,7 @@ Multi-agent verification delivers 100% citation accuracy across 5,000 tested ref
     // ScholarSidebar is mounted
     const sidebar = screen.getByTestId("scholar-sidebar");
     expect(sidebar).toBeInTheDocument();
-    expect(screen.getByText("Scholar Core")).toBeInTheDocument();
+    expect(screen.getByText("Ask Scholar")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /New Project/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Knowledge Vault/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Manage AI Access/i })).toBeInTheDocument();

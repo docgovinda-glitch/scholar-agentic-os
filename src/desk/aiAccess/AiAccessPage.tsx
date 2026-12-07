@@ -1067,7 +1067,7 @@ function SubscriptionSection() {
           Coming soon
         </span>
         <p className="mt-3 text-sm text-[color:var(--text-secondary)]">
-          Premium is not available yet. Everything in Scholar Core works today with your own AI: connect a local model or your own API key in Providers.
+          Premium is not available yet. Everything in Ask Scholar works today with your own AI: connect a local model or your own API key in Providers.
         </p>
         <ul className="mt-4 space-y-2.5">
           {roadmap.map((r) => (
@@ -1145,7 +1145,7 @@ function PreferencesSection({
               onChange={(e) => void access.setPreference("fallbackProvider", e.target.value)}
               className="w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-[color:var(--surface-inset)] px-3 py-2 text-sm text-[color:var(--text-primary)]"
             >
-              <option value="">Let Scholar Core decide</option>
+              <option value="">Let Ask Scholar decide</option>
               {connected.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -1244,8 +1244,8 @@ function PreferencesSection({
                 <p className="font-semibold text-[color:var(--text-primary)]">Data Privacy & Key Encryption</p>
                 <ul className="space-y-1 text-xs text-[color:var(--text-muted)] list-disc pl-3">
                   <li>Your API keys are saved to your account, each encrypted with its own key that is wrapped by a server-held master key, so they work on every device you sign in on. Each device keeps an encrypted copy in its browser storage. Removing a provider deletes its key from your account and, at their next sign-in, from your other devices.</li>
-                  <li>When an AI step runs on Scholar Core&apos;s server (project agents, drafting, Ask Scholar and Deep Research), your key is sent over HTTPS in a request header for that request only, used in memory, and never logged or stored. Other requests never include it.</li>
-                  <li>Local runners receive your text directly from this device; it never reaches Scholar Core&apos;s servers.</li>
+                  <li>When an AI step runs on Ask Scholar&apos;s server (project agents, drafting, Ask Scholar and Deep Research), your key is sent over HTTPS in a request header for that request only, used in memory, and never logged or stored. Other requests never include it.</li>
+                  <li>Local runners receive your text directly from this device; it never reaches Ask Scholar&apos;s servers.</li>
                 </ul>
               </div>
             )}

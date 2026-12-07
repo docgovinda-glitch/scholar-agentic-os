@@ -125,7 +125,7 @@ export default function Step04Delivery({ deck, onPrevStep, onStartPresentation }
   }, [menuOpen]);
 
   const provenance = slide
-    ? slide.methodologyNote || (slide.citations && slide.citations.length ? slide.citations.join('; ') : '') || 'Drafted in Scholar Core from your topic and sources. Check figures against the cited work before presenting.'
+    ? slide.methodologyNote || (slide.citations && slide.citations.length ? slide.citations.join('; ') : '') || 'Drafted in Ask Scholar from your topic and sources. Check figures against the cited work before presenting.'
     : '';
 
   const segBtn = (active: boolean) =>

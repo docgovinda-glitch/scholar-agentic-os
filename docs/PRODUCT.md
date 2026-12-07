@@ -1,6 +1,6 @@
 # Product Overview
 
-What Scholar Core does today, who uses it, and which parts are built. Behaviour is described step by step in [`WORKFLOWS.md`](WORKFLOWS.md).
+What Ask Scholar does today, who uses it, and which parts are built. Behaviour is described step by step in [`WORKFLOWS.md`](WORKFLOWS.md).
 
 ## 1. Audience and roles
 

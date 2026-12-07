@@ -1,7 +1,7 @@
 /**
  * Automated Snowball Sampling & Citation Network Expansion Service
  *
- * Implements Layer B of Scholar Core Ask Scholar 2.0:
+ * Implements Layer B of Ask Scholar Ask Scholar 2.0:
  * - Forward citation searching (identifying newer research, extensions, criticisms, replications)
  * - Backward citation searching (identifying foundational antecedents, theoretical roots)
  * - Recursive snowball expansion with configurable depth and breadth

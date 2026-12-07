@@ -1,4 +1,4 @@
-# Scholar Core Documentation
+# Ask Scholar Documentation
 
 This folder describes the application as it exists on `main`. Where a document and the code disagree, the code is right and the document should be fixed in the same pull request that changes the code.
 

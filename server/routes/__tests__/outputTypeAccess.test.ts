@@ -1,4 +1,4 @@
-// Scholar Core's active implementation scope (Journal Article only, docs
+// Ask Scholar's active implementation scope (Journal Article only, docs
 // per the current phase) vs. the Atlas catalog's full 24 types underneath
 // it. The generic engine's own behavior across all 24 types is exercised in
 // project.test.ts (which opts back into "all" via

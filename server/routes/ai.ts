@@ -650,7 +650,7 @@ export function registerAIRoutes(
         }
       }
 
-      // Platform facts only for questions about Scholar Core (keeps the system prompt stable and cacheable).
+      // Platform facts only for questions about Ask Scholar (keeps the system prompt stable and cacheable).
       const platformFacts = platformFactsFor(effectivePrompt);
       if (platformFacts) contextBlocks.push(platformFacts);
 
