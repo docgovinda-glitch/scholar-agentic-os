@@ -20,7 +20,7 @@ const arg = (n, d) => {
   const i = process.argv.indexOf(`--${n}`);
   return i > -1 ? process.argv[i + 1] : d;
 };
-const BASE = arg('base', process.env.SMOKE_BASE_URL || 'https://scholar.gkshah.com.np').replace(/\/$/, '');
+const BASE = arg('base', process.env.SMOKE_BASE_URL || 'https://askscholar.net').replace(/\/$/, '');
 const SUPA = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
 const ANON = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;

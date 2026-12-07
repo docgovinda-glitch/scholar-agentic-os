@@ -31,7 +31,7 @@ describe("ollamaService — Architecture, Parsing & Diagnostics", () => {
     });
 
     it("generates exact OS-tailored commands for OLLAMA_ORIGINS", () => {
-      const origin = "https://scholar.gkshah.com.np";
+      const origin = "https://askscholar.net";
       const macCmd = getOllamaOriginSetupCommand("macos", origin);
       expect(macCmd).toContain(`launchctl setenv OLLAMA_ORIGINS "${origin}"`);
       // Must kill both the GUI wrapper (`Ollama`) and `ollama serve` (`ollama`) case-insensitively before relaunching.
@@ -242,8 +242,8 @@ describe("ollamaService — Architecture, Parsing & Diagnostics", () => {
         os: "macos" as const,
         browser: "chrome" as const,
         browserVersion: "130.0",
-        currentOrigin: "https://scholar.gkshah.com.np",
-        requiredOriginCommand: 'launchctl setenv OLLAMA_ORIGINS "https://scholar.gkshah.com.np"',
+        currentOrigin: "https://askscholar.net",
+        requiredOriginCommand: 'launchctl setenv OLLAMA_ORIGINS "https://askscholar.net"',
         guidance: "Connected to Ollama",
         actionableSteps: [],
         latencyMs: 14,
@@ -251,7 +251,7 @@ describe("ollamaService — Architecture, Parsing & Diagnostics", () => {
 
       const report = generateDiagnosticReport(dummyDiag);
       expect(report).toContain("Scholar Core — Ollama Diagnostics Report");
-      expect(report).toContain("https://scholar.gkshah.com.np");
+      expect(report).toContain("https://askscholar.net");
       expect(report).toContain("qwen2.5-coder:1.5b");
       expect(report).toContain("launchctl setenv OLLAMA_ORIGINS");
     });

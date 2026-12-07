@@ -45,7 +45,7 @@ export type ProviderId =
   | "core"
   | "repository";
 
- const CROSSREF_USER_AGENT = "ScholarCore/2.0 (https://scholar.gkshah.com.np; mailto:support@scholar-core.org)";
+ const CROSSREF_USER_AGENT = "ScholarCore/2.0 (https://askscholar.net; mailto:support@scholar-core.org)";
 
 /** Plain text of an abstract or title: tags removed (inline ones without a gap, see stripTags), entities decoded. */
 export function stripMarkup(html: string): string {

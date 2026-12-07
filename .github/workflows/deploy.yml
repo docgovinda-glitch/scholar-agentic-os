@@ -145,7 +145,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: Production
-      url: https://scholar.gkshah.com.np
+      url: https://askscholar.net
     steps:
       - name: Trigger Render Deployment
         env:
@@ -168,7 +168,7 @@ jobs:
         run: |
           want="${GITHUB_SHA::7}"
           for i in $(seq 1 240); do
-            live=$(curl -s --max-time 10 https://scholar.gkshah.com.np/api/health | jq -r '.commit // empty' || true)
+            live=$(curl -s --max-time 10 https://askscholar.net/api/health | jq -r '.commit // empty' || true)
             if [ "$live" = "$want" ]; then echo "Live commit $live"; exit 0; fi
             # Render builds the newest main, so a later merge can replace this
             # commit before it is ever reported. A live commit that already
@@ -183,7 +183,7 @@ jobs:
           exit 1
 
       - name: Deep health check
-        run: curl -f -s --max-time 60 'https://scholar.gkshah.com.np/api/health?deep=1'
+        run: curl -f -s --max-time 60 'https://askscholar.net/api/health?deep=1'
 
       - name: Check smoke suite configuration
         id: smoke-cfg

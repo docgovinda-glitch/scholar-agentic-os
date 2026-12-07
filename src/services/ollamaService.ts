@@ -121,12 +121,12 @@ export function detectUserBrowser(): { name: "chrome" | "edge" | "safari" | "fir
   return { name: "unknown", version: "" };
 }
 
-/** Get the current web application origin (e.g. https://scholar.gkshah.com.np) */
+/** Get the current web application origin (e.g. https://askscholar.net) */
 export function getCurrentAppOrigin(): string {
   if (typeof window !== "undefined" && window.location?.origin) {
     return window.location.origin;
   }
-  return "https://scholar.gkshah.com.np";
+  return "https://askscholar.net";
 }
 
 /** Generate tailored 1-click terminal setup command for the user's OS */

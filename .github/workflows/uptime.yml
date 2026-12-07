@@ -16,7 +16,7 @@ jobs:
         run: |
           # Free Render instances sleep when idle; allow a cold start.
           for attempt in 1 2 3; do
-            code=$(curl -s -o body.json -w '%{http_code}' --max-time 90 'https://scholar.gkshah.com.np/api/health?deep=1' || true)
+            code=$(curl -s -o body.json -w '%{http_code}' --max-time 90 'https://askscholar.net/api/health?deep=1' || true)
             if [ "$code" = "200" ]; then cat body.json; echo; exit 0; fi
             echo "attempt $attempt: HTTP $code"; sleep 20
           done

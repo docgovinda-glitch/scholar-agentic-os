@@ -5,7 +5,7 @@ import { LOCAL_RUNNERS, type LocalRunnerSpec } from "../config/localRunnerCatalo
  *
  * Three things make this less obvious than "fetch and see".
  *
- * 1. CORS. The page is served from https://scholar.gkshah.com.np and the
+ * 1. CORS. The page is served from https://askscholar.net and the
  *    runner listens on http://localhost — a cross-origin request the runner
  *    must opt into. Ollama needs OLLAMA_ORIGINS, LM Studio has a toggle, and
  *    so on; every entry in the catalog carries its own `corsGuidance` for
