@@ -102,8 +102,6 @@ const PUBLIC_API_ALLOWLIST = new Set<string>([
   "GET /api/atlas/output-types",
   "GET /api/atlas/output-types/:id",
   "POST /api/auth/login",
-  "POST /api/auth/passkey/login-options",
-  "POST /api/auth/passkey/login-verify",
   "POST /api/auth/check-availability",
 ]);
 
