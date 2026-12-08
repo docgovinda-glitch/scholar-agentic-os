@@ -11,7 +11,7 @@ import path from "path";
 import * as inMemory from "../../app/conductor/projectStore";
 import { createPgProjectStore, createPool } from "./pgProjectStore";
 import { createRestProjectStore } from "./restProjectStore";
-import { applyAnswersPatch, type ProjectRecord, type ProjectStore } from "./types";
+import { applyAnswersPatch, type ProjectColumnPatch, type ProjectRecord, type ProjectStore } from "./types";
 
 function inMemoryAsStore(): ProjectStore {
   return {
@@ -100,8 +100,8 @@ export function createDiskFallbackStore(filePath: string = "data/.scholar_local_
   };
 }
 
-/** The store every caller gets: patchAnswers is always available. */
-export type PatchableProjectStore = ProjectStore & Required<Pick<ProjectStore, "patchAnswers">>;
+/** The store every caller gets: patchAnswers and updateColumns are always available. */
+export type PatchableProjectStore = ProjectStore & Required<Pick<ProjectStore, "patchAnswers" | "updateColumns">>;
 
 let store: PatchableProjectStore | undefined;
 
@@ -148,6 +148,22 @@ function withSaveListeners(inner: ProjectStore): PatchableProjectStore {
     async listSummariesByOwner(ownerId) {
       const list = inner.listSummariesByOwner ? inner.listSummariesByOwner(ownerId) : inner.listByOwner(ownerId);
       return (await list).map((r) => normalizeRecord(r));
+    },
+    async updateColumns(projectId: string, columns: ProjectColumnPatch) {
+      let updated: ProjectRecord | undefined;
+      if (inner.updateColumns) {
+        updated = await inner.updateColumns(projectId, columns);
+      } else {
+        // Backends without a targeted path get the same read-merge-write the
+        // full-row save always was, narrowed to the patched fields.
+        const current = await inner.get(projectId);
+        if (!current) return undefined;
+        updated = await inner.save({ ...current, ...columns });
+      }
+      if (!updated) return undefined;
+      const normalized = normalizeRecord(updated);
+      notifySaved(normalized);
+      return normalized;
     },
     async save(record) {
       const saved = await inner.save(normalizeRecord(record));

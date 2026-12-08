@@ -518,6 +518,38 @@ describe("restProjectStore: patchAnswers", () => {
   });
 });
 
+describe("restProjectStore.updateColumns", () => {
+  it("PATCHes only the named columns plus updated_at", async () => {
+    const { s, calls } = store(() => ({ body: [row({ title: "kept" })] }));
+    const out = await s.updateColumns!("proj-abc", { gates: { G0: { status: "in_progress" } as any }, document: undefined });
+
+    const call = calls[0];
+    expect(call.method).toBe("PATCH");
+    expect(call.url).toBe(`${URL_BASE}/rest/v1/projects?project_id=eq.proj-abc`);
+    expect(call.headers.Prefer).toBe("return=representation");
+    // The document (undefined in the patch) and the heavy columns the caller
+    // never named (evidence_ledger, peer_review_history, ...) are absent, so
+    // Postgres keeps the stored values.
+    const body = call.body as Record<string, unknown>;
+    expect(Object.keys(body).sort()).toEqual(["gates", "updated_at"].sort());
+    expect(out?.projectId).toBe("proj-abc");
+  });
+
+  it("never writes identity columns", async () => {
+    const { s, calls } = store(() => ({ body: [row()] }));
+    await s.updateColumns!("proj-abc", { answers: { title: "T" } } as never);
+    const body = calls[0].body as Record<string, unknown>;
+    expect(body).not.toHaveProperty("project_id");
+    expect(body).not.toHaveProperty("owner_id");
+    expect(body).not.toHaveProperty("output_type_id");
+  });
+
+  it("returns undefined when no row matched", async () => {
+    const { s } = store(() => ({ body: [] }));
+    await expect(s.updateColumns!("proj-missing", { gates: {} as any })).resolves.toBeUndefined();
+  });
+});
+
 describe("restProjectStore.delete", () => {
   it("asks PostgREST for the deleted rows and succeeds when one was removed", async () => {
     const { impl, calls } = fakeFetch(() => ({ body: [{ project_id: "proj-1" }] }));

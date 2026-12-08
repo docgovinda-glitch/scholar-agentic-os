@@ -259,14 +259,24 @@ export async function listOwnedProjectSummaries(store: ProjectStore, ownerId: st
 }
 
 /** The authenticated Supabase user attached by requireAuth. */
-export function saveClaimGraphChange(store: ProjectStore, record: ProjectRecord, claimGraph: ClaimEvidenceGraph) {
+export async function saveClaimGraphChange(store: ProjectStore, record: ProjectRecord, claimGraph: ClaimEvidenceGraph) {
+  // A targeted update: only the graph, the rubric it moves and the gates change,
+  // so the untouched heavy columns (the document body, the evidence ledger) are
+  // not rewritten on every claim edit. Falls back to the full save when the
+  // store has no targeted path or the row matched nothing.
   if (!record.document) {
-    const gates = recomputeG4({ ...record, claimGraph }, undefined);
-    return store.save({ ...record, claimGraph, gates });
+    const columns = { claimGraph, gates: recomputeG4({ ...record, claimGraph }, undefined) };
+    const updated = store.updateColumns ? await store.updateColumns(record.projectId, columns) : undefined;
+    return updated ?? store.save({ ...record, ...columns });
   }
   const { rubricReport, gates: gatesAfterG6 } = recomputeG6({ ...record, claimGraph }, record.document);
-  const gates = recomputeG4({ ...record, claimGraph, gates: gatesAfterG6 }, record.document);
-  return store.save({ ...record, claimGraph, rubricReport, gates });
+  const columns = {
+    claimGraph,
+    rubricReport,
+    gates: recomputeG4({ ...record, claimGraph, gates: gatesAfterG6 }, record.document),
+  };
+  const updated = store.updateColumns ? await store.updateColumns(record.projectId, columns) : undefined;
+  return updated ?? store.save({ ...record, ...columns });
 }
 
 export function currentUserId(req: express.Request): string {

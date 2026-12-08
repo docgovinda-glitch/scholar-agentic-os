@@ -22,6 +22,31 @@ export function applyAnswersPatch(answers: ProjectRecord["answers"] | undefined,
   return next as ProjectRecord["answers"];
 }
 
+/**
+ * The data columns `updateColumns` may write. Identity (projectId, ownerId,
+ * outputTypeId) never changes after creation and is deliberately absent: a
+ * targeted update can move a project's work forward, never re-assign it.
+ */
+export type ProjectColumnPatch = Partial<
+  Pick<
+    ProjectRecord,
+    | "answers"
+    | "authors"
+    | "gates"
+    | "document"
+    | "rubricReport"
+    | "claimGraph"
+    | "waivers"
+    | "submissions"
+    | "journalRequirements"
+    | "evidenceLedger"
+    | "generationJob"
+    | "peerReviewHistory"
+    | "coverLetter"
+    | "sourceCountOverride"
+  >
+>;
+
 export interface ProjectStore {
   /** `ownerId` is required — see ProjectRecord.ownerId for why it is not optional. */
   create(outputTypeId: string, ownerId: string): Promise<ProjectRecord>;
@@ -53,6 +78,16 @@ export interface ProjectStore {
    * slim path leave this out and callers fall back to `listByOwner`.
    */
   listSummariesByOwner?(ownerId: string): Promise<ProjectRecord[]>;
+  /**
+   * Writes only the given columns, keeping every other column of the stored row
+   * exactly as it is. For the hot paths that change one or two fields (a
+   * document resubmission, a claim-graph edit) so the untouched heavy columns —
+   * the document body, the evidence ledger, the peer-review history — are not
+   * rewritten on every save. Returns the updated record, or undefined when the
+   * project does not exist. Backends without a targeted path leave this out;
+   * `getProjectStore()` then supplies a read-merge-write fallback.
+   */
+  updateColumns?(projectId: string, columns: ProjectColumnPatch): Promise<ProjectRecord | undefined>;
   delete(projectId: string): Promise<void>;
 }
 

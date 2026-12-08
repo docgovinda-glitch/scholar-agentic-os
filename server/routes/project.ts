@@ -487,7 +487,9 @@ export function registerProjectRoutes(app: express.Express, projectLimit: expres
       const { rubricReport, gates: gatesAfterG6 } = recomputeG6(record, document);
       const gatesAfterG3 = recomputeG3({ ...record, gates: gatesAfterG6 }, document, record.answers);
       const gates = recomputeG4({ ...record, gates: gatesAfterG3 }, document);
-      const updated = await store.save({ ...record, document, rubricReport, gates });
+      // Targeted update: a resubmission rewrites the document, the rubric and the
+      // gates — not the evidence ledger and peer-review history it leaves alone.
+      const updated = await store.updateColumns(record.projectId, { document, rubricReport, gates });
       res.json({ ...projectView(updated), rubric: rubricReport });
     } catch (err) {
       if (err instanceof GateTransitionError) {
