@@ -26,6 +26,7 @@ import { LOCAL_RUNNERS } from "./src/config/localRunnerCatalog.ts";
 import { registerAiRunRoutes } from "./server/routes/aiRun.ts";
 import { startDiscoverySweeper } from "./server/src/ai/discovery.ts";
 import { startUsagePurgeTimer } from "./server/src/ai/usageLedger.ts";
+import { startThreadTombstonePurgeTimer } from "./server/src/askThreads/threadStore.ts";
 import { aiRouteDecorator } from "./server/src/ai/routerBridge.ts";
 import { legacyAgentPath } from "./server/src/middleware/legacyAgentPath.ts";
 import { onProjectSaved } from "./src/services/store/projectStore.ts";
@@ -237,6 +238,9 @@ startDiscoverySweeper();
 // Nightly ai_usage retention rollup (90-day raw window → monthly aggregates; off in tests,
 // AI_USAGE_PURGE_MS=0 disables).
 startUsagePurgeTimer();
+// Nightly ask_threads tombstone purge (deleted-thread markers older than 90 days; off in tests,
+// ASK_TOMBSTONE_PURGE_MS=0 disables).
+startThreadTombstonePurgeTimer();
 // Every other AI call site runs through the same router (server/src/ai/routerBridge.ts);
 // their JSON responses carry an `aiRoute` summary of which model answered and why.
 app.use(["/api/ai", "/api/projects/:id/agentic", "/api/projects/:id/assignment", "/api/projects/:id/thesis", "/api/projects/:id/presentation", "/api/projects/:id/manuscript", "/api/projects/:id/journal-requirements", "/api/projects/:id/cover-letter", "/api/studio/refine", "/api/presentations"], aiRouteDecorator);

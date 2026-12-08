@@ -27,9 +27,38 @@ export const threadSchema = z.object({
   citationStyle: z.string().max(40).optional(),
   messages: z.array(z.record(z.string(), z.unknown())).max(400),
   files: z.array(attachmentSchema).max(8).default([]),
+  /** Outgoing-only: true when the messages are present (a full thread), false/absent for a summary. */
+  contentComplete: z.boolean().optional(),
+  /** Outgoing-only: the summary listing's length of the conversation. */
+  messageCount: z.number().int().optional(),
 });
 
 export type AskThread = z.infer<typeof threadSchema>;
+
+/**
+ * A metadata-only thread for the listing: titles and shape for the sidebar, no
+ * message bodies (contentComplete false tells the client to fetch the whole
+ * thread when one is actually opened).
+ */
+export interface AskThreadSummary {
+  id: string;
+  title: string;
+  updatedAt: "";
+  updatedAtIso: string;
+  citationStyle?: string;
+  messages: [];
+  files: [];
+  contentComplete: false;
+  messageCount: number;
+}
+
+interface SummaryRow extends Record<string, unknown> {
+  id: string;
+  title: string;
+  citation_style: string | null;
+  updated_at: string;
+  message_count: number | null;
+}
 
 interface ThreadRow extends Record<string, unknown> {
   user_id: string;
@@ -77,6 +106,83 @@ export function parseThreads(input: unknown): { threads: AskThread[]; rejected: 
   return { threads, rejected };
 }
 
+/** The listing for the sidebar: metadata only, never the message bodies. */
+export async function listThreadSummaries(userId: string): Promise<AskThreadSummary[]> {
+  const t = table();
+  if (!t) {
+    return [...(memory.get(userId)?.values() ?? [])]
+      .sort((a, b) => (b.updatedAtIso ?? "").localeCompare(a.updatedAtIso ?? ""))
+      .map((thread) => ({
+        id: thread.id,
+        title: thread.title,
+        updatedAt: "",
+        updatedAtIso: thread.updatedAtIso ?? "",
+        citationStyle: thread.citationStyle,
+        messages: [],
+        files: [],
+        contentComplete: false,
+        messageCount: thread.messages.length,
+      }));
+  }
+  const rows = (await t.select(
+    `user_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null&select=id,title,citation_style,updated_at,message_count&order=updated_at.desc&limit=${MAX_THREADS_PER_USER}`
+  )) as unknown as SummaryRow[];
+  return (rows ?? []).map((row) => ({
+    id: row.id,
+    title: row.title,
+    updatedAt: "",
+    updatedAtIso: row.updated_at,
+    citationStyle: row.citation_style ?? undefined,
+    messages: [],
+    files: [],
+    contentComplete: false,
+    messageCount: row.message_count ?? 0,
+  }));
+}
+
+/** One full thread, messages included — fetched when a conversation is opened. */
+export async function getThread(userId: string, threadId: string): Promise<AskThread | undefined> {
+  const t = table();
+  if (!t) return memory.get(userId)?.get(threadId);
+  const rows = (await t.select(
+    `user_id=eq.${encodeURIComponent(userId)}&id=eq.${encodeURIComponent(threadId)}&deleted_at=is.null&limit=1`
+  )) as ThreadRow[];
+  return rows?.[0] ? { ...rowToThread(rows[0]), contentComplete: true } : undefined;
+}
+
+const DEFAULT_TOMBSTONE_PURGE_MS = 24 * 60 * 60_000;
+
+/** Nightly tombstone sweep timer, the same arrangement as the ai_usage purge: off in tests, ASK_TOMBSTONE_PURGE_MS=0 disables. */
+export function startThreadTombstonePurgeTimer(intervalMs?: number): ReturnType<typeof setInterval> | undefined {
+  if (process.env.NODE_ENV === "test" || process.env.VITEST) return undefined;
+  const raw = process.env.ASK_TOMBSTONE_PURGE_MS;
+  const ms = intervalMs ?? (raw === undefined || raw.trim() === "" ? DEFAULT_TOMBSTONE_PURGE_MS : Number(raw));
+  if (!Number.isFinite(ms) || ms <= 0) return undefined;
+  const t = setInterval(() => {
+    purgeOldThreadTombstones().catch((err) => {
+      console.warn("[ask_threads] tombstone purge failed:", err instanceof Error ? err.message : err);
+    });
+  }, ms);
+  t.unref?.();
+  return t;
+}
+
+/** Nightly retention sweep of delete tombstones older than the window (see migration 20261209000000). */
+export async function purgeOldThreadTombstones(): Promise<void> {
+  const config = getSupabaseRestConfig();
+  if (!config) return;
+  const res = await fetch(`${config.supabaseUrl.replace(/\/+$/, "")}/rest/v1/rpc/purge_old_ask_thread_tombstones`, {
+    method: "POST",
+    headers: {
+      apikey: config.serviceRoleKey,
+      Authorization: `Bearer ${config.serviceRoleKey}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) throw new Error(`purge_old_ask_thread_tombstones ${res.status}`);
+}
+
 export async function listThreads(userId: string): Promise<AskThread[]> {
   const t = table();
   if (!t) {
@@ -94,7 +200,7 @@ export async function listDeletedThreadIds(userId: string): Promise<string[]> {
 }
 
 /** Saves threads, keeping the stored copy when it is newer than the incoming one. */
-export async function saveThreads(userId: string, incoming: AskThread[]): Promise<AskThread[]> {
+export async function saveThreads(userId: string, incoming: AskThread[]): Promise<AskThreadSummary[]> {
   const existing = await listThreads(userId);
   const stored = new Map(existing.map((t) => [t.id, t]));
   const deleted = new Set(await listDeletedThreadIds(userId));
@@ -135,7 +241,9 @@ export async function saveThreads(userId: string, incoming: AskThread[]): Promis
       await t.delete(`user_id=eq.${encodeURIComponent(userId)}&id=eq.${encodeURIComponent(stale.id)}`);
     }
   }
-  return listThreads(userId);
+  // The save response only feeds listings (the client reads ok/rejected), so it
+  // answers with summaries — the full conversations are not shipped back either.
+  return listThreadSummaries(userId);
 }
 
 export async function deleteThread(userId: string, threadId: string): Promise<void> {

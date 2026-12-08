@@ -25,6 +25,7 @@ import {
   saveLocalAskScholarThreads,
   mergeAskScholarThreads,
   fetchAskScholarThreadSyncFromServer,
+  fetchAskScholarThreadFromServer,
   syncAskScholarThreadsToServer,
   deleteAskScholarThreadOnServer,
   mergeThreadFiles,
@@ -2436,6 +2437,20 @@ export default function ProjectListScreen({
           setSidebarTab("chats");
           setActiveAskThreadId(thread.id);
           setAskThreadFiles(thread.files ?? []);
+          // The sync listing ships metadata only; the messages load when the
+          // conversation is actually opened, then land in the local list too.
+          if (thread.messages.length === 0 && !thread.contentComplete && (thread.messageCount ?? 0) > 0) {
+            void fetchAskScholarThreadFromServer(thread.id, userEmail).then((full) => {
+              if (!full) return;
+              setGuideMessages(full.messages);
+              setAskThreadFiles(full.files ?? []);
+              setAskThreads((prev) => {
+                const next = prev.map((t) => (t.id === full.id ? full : t));
+                saveLocalAskScholarThreads(next, userEmail);
+                return next;
+              });
+            });
+          }
           setGuideMessages(thread.messages);
           if (thread.citationStyle && ASK_SCHOLAR_CITATION_STYLES.some((st) => st.id === thread.citationStyle)) {
             setAskCitationStyle(thread.citationStyle as AskCitationStyleId);
