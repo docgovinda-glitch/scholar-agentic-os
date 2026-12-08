@@ -75,7 +75,8 @@ jobs:
           supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
           # --remote: the linked project, not the runner's local docker stack (the
           # default, which has no database on a CI runner and fails ECONNREFUSED).
-          supabase db push --remote --dry-run | tee db-push-dry-run.log
+          # The CLI prints the pending-file list on stderr, so both streams are captured.
+          supabase db push --remote --dry-run 2>&1 | tee db-push-dry-run.log
       - name: Apply pending migrations
         if: steps.creds.outputs.ready == 'true'
         env:
@@ -99,4 +100,5 @@ jobs:
             exit 1
           fi
           echo "${pending:-0} migration(s) pending — safe to apply."
-          supabase db push --remote
+          # --yes: CI is not a terminal, so the CLI cannot ask for its confirmation.
+          supabase db push --remote --yes
