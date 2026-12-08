@@ -71,11 +71,32 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
+          set -euo pipefail
           supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
-          supabase db push --dry-run
+          # --remote: the linked project, not the runner's local docker stack (the
+          # default, which has no database on a CI runner and fails ECONNREFUSED).
+          supabase db push --remote --dry-run | tee db-push-dry-run.log
       - name: Apply pending migrations
         if: steps.creds.outputs.ready == 'true'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push
+        run: |
+          set -euo pipefail
+          # Safety gate. This workflow's first real apply is also the first time the
+          # remote migration history is consulted: the database was built by running
+          # the base schemas and migrations by hand, so supabase_migrations.schema_migrations
+          # may hold no rows. `db push` would then list EVERY migration ever written as
+          # pending, including ones that must never run again against live data
+          # (20260824_drop_user_vault_items, 20260907000000_reset_knowledge_vaults). A
+          # normal run has at most a handful pending; an unseeded history shows dozens.
+          # Stop there and seed the history with `supabase migration repair` instead.
+          pending=$(grep -oE '[0-9]{14}_[a-z0-9_]+\.sql' db-push-dry-run.log | sort -u | wc -l || true)
+          if [ "${pending:-0}" -gt 5 ]; then
+            echo "::error::${pending} migrations are pending — the remote migration history looks unseeded."
+            echo "::error::Do NOT let this run apply them: several old migrations are destructive if re-run (drop user_vault_items, reset knowledge vaults)."
+            echo "::error::Mark the already-applied migrations as applied with 'supabase migration repair --status applied <name>...' (or INSERT their (version, name) rows into supabase_migrations.schema_migrations), then re-run this workflow."
+            exit 1
+          fi
+          echo "${pending:-0} migration(s) pending — safe to apply."
+          supabase db push --remote
