@@ -68,14 +68,24 @@ cd /opt/askscholar
 sudo bash deploy/oracle/bootstrap.sh
 ```
 
-## 3. Fill in `.env`
+## 3. Fill in `.env` — the one-command way
 
-`bootstrap.sh` created `/opt/askscholar/.env` from `.env.example` (mode 600).
-Copy every value from your **Render dashboard** (the service's Environment tab)
-— `SUPABASE_SERVICE_ROLE_KEY`, `MASTER_KEY`, `ENCRYPTION_KEY`, the `VITE_*`
-build-time values, `CAPTCHA_SECRET_KEY`, the Resend pair, the admin emails,
-and `MAX_UPLOAD_MB=10` (the A1 has 12 GB, but the 10 MB ceiling is the
-product's own limit — keep it). `PORT`/`NODE_ENV` are set by compose.
+```bash
+RENDER_API_KEY=rnd_xxx RENDER_SERVICE_ID=srv-xxx \
+  bash scripts/oci/render-export-env.sh /opt/askscholar/.env
+```
+
+That pulls every service variable straight from Render's API (no
+dashboard copying, no typos in `SUPABASE_SERVICE_ROLE_KEY` or `MASTER_KEY`),
+writes `.env` at mode 600, and prints only the variable *names*. The API key
+is used once in that command and stored nowhere. The script skips
+`PORT`/`NODE_ENV` (compose sets them).
+
+Prefer doing it by hand? `bootstrap.sh` created `/opt/askscholar/.env` from
+`.env.example` (mode 600) — copy every value from the Render dashboard's
+Environment tab instead. Either way, make sure `MAX_UPLOAD_MB=10` stays (the
+A1 has 12 GB, but the 10 MB ceiling is the product's own limit), and that the
+three `VITE_*` values are real (file-type secrets are not returned by the API).
 
 Then start:
 
