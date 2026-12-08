@@ -62,6 +62,30 @@ export function decryptCloudToken(stored: string | null | undefined): string | n
   }
 }
 
+/**
+ * Tokens written before encryptCloudToken existed sit in the column as
+ * plaintext. When a read hands one back, re-encrypt it immediately, so the
+ * plaintext copy disappears at the first use rather than at the next
+ * reconnect. Best effort: a failed rotation only means the row keeps its
+ * legacy form until the next successful one.
+ */
+async function rotatePlaintextCloudToken(
+  config: NonNullable<ReturnType<typeof getSupabaseRestConfig>>,
+  userId: string,
+  provider: string,
+  rawStored: string | null
+): Promise<void> {
+  if (!rawStored || rawStored.startsWith(CLOUD_TOKEN_ENC_PREFIX)) return;
+  const encrypted = encryptCloudToken(rawStored);
+  if (!encrypted) return;
+  try {
+    await new SupabaseTable(config, "user_cloud_integrations").update(
+      `user_id=eq.${encodeURIComponent(userId)}&provider=eq.${encodeURIComponent(provider)}`,
+      { access_token: encrypted }
+    );
+  } catch {}
+}
+
 const router = Router();
 router.use(requireAuth);
 
@@ -561,6 +585,7 @@ router.get("/drive/files", requireAuth, async (req: Request, res: Response) => {
       if (rows && rows.length > 0) {
         const rawStored = ((rows[0] as any)?.access_token as string) || null;
         accessToken = decryptCloudToken(rawStored);
+        await rotatePlaintextCloudToken(config, user.id, "google_drive", rawStored);
       }
     }
 
@@ -641,6 +666,7 @@ router.get("/onedrive/files", requireAuth, async (req: Request, res: Response) =
       if (rows && rows.length > 0) {
         const rawStored = ((rows[0] as any)?.access_token as string) || null;
         accessToken = decryptCloudToken(rawStored);
+        await rotatePlaintextCloudToken(config, user.id, "onedrive", rawStored);
       }
     }
 

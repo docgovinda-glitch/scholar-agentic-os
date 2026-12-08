@@ -98,15 +98,18 @@ describe("SQL Runbooks & Hotfix Migrations — Schema & Column Verification", ()
       admin_users: ["user_id", "scopes", "granted_by", "granted_at", "note"],
       admin_audit_log: ["id", "admin_id", "action", "target_type", "target_id", "details", "created_at"],
       profiles: ["id", "username", "full_name", "phone", "phone_country_code", "phone_e164", "affiliation", "user_type", "education_level", "account_status", "created_at", "updated_at"],
-      credit_balances: ["user_id", "balance", "daily_used", "daily_reset_at", "monthly_used", "monthly_reset_at", "updated_at"],
-      credit_ledger: ["id", "user_id", "delta", "reason", "request_id", "note", "created_at"],
-      user_entitlements: ["user_id", "plan_id", "status", "start_date", "expiry", "granted_by", "updated_at"],
-      ai_usage_ledger: ["id", "user_id", "provider_id", "model_id", "tier", "task_type", "input_tokens", "output_tokens", "provider_cost_usd", "scholar_credits_charged", "request_id", "status", "created_at"],
+      // credit_balances / credit_ledger / user_entitlements / ai_usage_ledger:
+      // dropped from production (20261113000000 removed the premium/credit
+      // infrastructure) and from schema_ai_engine.sql's refreshed bootstrap —
+      // their runbook sections are historical records of checks that can no
+      // longer run, so they are not part of the live-schema guard.
       premium_requests: ["id", "user_id", "status"],
       project_files: ["id", "project_id", "filename", "storage_path", "size_bytes", "mime_type", "uploaded_at"],
       manuscript_versions: ["project_id", "section_name", "created_at"],
       peer_review_critiques: ["id", "project_id", "lens", "severity", "waived", "created_at"],
-      api_credentials: ["user_id", "provider", "encrypted_api_key", "api_key_hash", "updated_at"],
+      // api_credentials: retired by migration 20261209020000 (rows preserved in
+      // the _api_credentials_backup_20261209 backup table); the purge that once
+      // targeted it now tolerates its absence.
       user_cloud_integrations: ["user_id", "provider", "access_token", "refresh_token"],
       project_research_gaps: ["id", "project_id"],
       project_titles: ["id", "project_id"],
