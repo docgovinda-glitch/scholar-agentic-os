@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { authedJsonFetch } from "../api";
 import { currentUserId } from "../../services/userVault";
-import { listVaultItems, searchVaultItems, isVaultUnlocked } from "../../services/vaultContents";
+import { searchVaultItemsSmart, isVaultUnlocked } from "../../services/vaultContents";
 
 interface SearchResult {
   id: string;
@@ -49,12 +49,12 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
           data = await response.json();
         }
         
-        // Search Vault if unlocked
+        // Search Vault if unlocked. The smart search runs inside Postgres (full-text
+        // over every item's content) and never needs the corpus downloaded here.
         if (isVaultUnlocked()) {
           const userId = await currentUserId();
           if (userId) {
-            const vaultItems = await listVaultItems(userId);
-            const matches = searchVaultItems(vaultItems, query);
+            const matches = await searchVaultItemsSmart(userId, [], query);
             data.vaultSources = matches.map(m => ({
               id: m.id,
               title: m.title.length > 50 ? m.title.substring(0, 50) + "..." : m.title,

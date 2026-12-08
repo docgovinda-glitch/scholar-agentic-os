@@ -12,6 +12,9 @@ vi.mock("../../../services/vaultContents", () => ({
   isVaultUnlocked: () => unlocked,
   listVaultItems: (...a: unknown[]) => listVaultItems(...a),
   linkVaultItemToProject: (...a: unknown[]) => linkVaultItemToProject(...a),
+  // The slim listing no longer carries bodies; the picker hydrates the chosen
+  // ones. {} means "nothing to hydrate", so the items keep their own content.
+  getVaultItemContents: vi.fn(async () => ({})),
   searchVaultItems: (items: Array<{ title: string }>, q: string) => items.filter((i) => i.title.toLowerCase().includes(q.toLowerCase())),
 }));
 
