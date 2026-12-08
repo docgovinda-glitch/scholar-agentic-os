@@ -273,6 +273,34 @@ export async function addVaultItem(
 /**
  * Lists all vault items for the user, newest first.
  */
+/** Maps a user_vault_items row to the one VaultItem shape every caller reads. */
+function vaultRowToItem(d: any): VaultItem {
+  return {
+    id: d.id,
+    title: d.title,
+    content: d.content_text || "",
+    sourceType: d.source_type || "file",
+    filename: d.filename,
+    mimeType: d.mime_type,
+    externalReference: d.external_reference,
+    storageReference: d.storage_reference,
+    citation: d.citation,
+    citationStatus: d.citation_status || (d.citation ? "confirmed" : "missing"),
+    canonicalReference: d.canonical_reference,
+    authors: d.authors || [],
+    year: d.year,
+    journal: d.journal,
+    collection: d.metadata?.collection,
+    projects: d.metadata?.projects || (d.metadata?.collection ? [d.metadata.collection] : undefined),
+    tags: d.metadata?.tags || [],
+    retractionStatus: d.metadata?.retractionStatus || "clean",
+    retractionDetails: d.metadata?.retractionDetails,
+    metadata: d.metadata || {},
+    createdAt: d.created_at,
+    updatedAt: d.updated_at,
+  };
+}
+
 export async function listVaultItems(userId: string): Promise<VaultItem[]> {
   if (!isVaultUnlocked() && !explicitlyLocked) {
     try {
@@ -298,30 +326,7 @@ export async function listVaultItems(userId: string): Promise<VaultItem[]> {
         .order("created_at", { ascending: false });
 
       if (!error && data) {
-        return data.map((d: any) => ({
-          id: d.id,
-          title: d.title,
-          content: d.content_text || "",
-          sourceType: d.source_type || "file",
-          filename: d.filename,
-          mimeType: d.mime_type,
-          externalReference: d.external_reference,
-          storageReference: d.storage_reference,
-          citation: d.citation,
-          citationStatus: d.citation_status || (d.citation ? "confirmed" : "missing"),
-          canonicalReference: d.canonical_reference,
-          authors: d.authors || [],
-          year: d.year,
-          journal: d.journal,
-          collection: d.metadata?.collection,
-          projects: d.metadata?.projects || (d.metadata?.collection ? [d.metadata.collection] : undefined),
-          tags: d.metadata?.tags || [],
-          retractionStatus: d.metadata?.retractionStatus || "clean",
-          retractionDetails: d.metadata?.retractionDetails,
-          metadata: d.metadata || {},
-          createdAt: d.created_at,
-          updatedAt: d.updated_at,
-        }));
+        return data.map(vaultRowToItem);
       }
     } catch (e) {
       console.warn("Supabase listVaultItems failed, falling back to local storage:", e);
@@ -493,6 +498,66 @@ export function searchVaultItems(items: VaultItem[], query: string): VaultItem[]
       (i.collection ?? "").toLowerCase().includes(q) ||
       (i.tags ?? []).some((t) => t.toLowerCase().includes(q))
   );
+}
+
+/**
+ * Fetches the full text of specific vault items (synced mode, Supabase). The
+ * slim listing stops fetching content_text for every item; this is the
+ * on-demand path for the few features that actually read a source's body (the
+ * AI context, the detail view, the literature matrix). Returns id -> content;
+ * an item that is not there is simply absent from the map.
+ */
+export async function getVaultItemContents(userId: string, ids: string[]): Promise<Record<string, string>> {
+  const contents: Record<string, string> = {};
+  if (ids.length === 0 || activePassphrase !== null || !isSupabaseConfigured()) return contents;
+  try {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase
+      .from("user_vault_items")
+      .select("id, content_text")
+      .eq("user_id", userId)
+      .in("id", ids.slice(0, 200));
+    if (!error && Array.isArray(data)) {
+      for (const row of data) {
+        if (row?.id) contents[row.id] = row.content_text || "";
+      }
+    }
+  } catch (e) {
+    console.warn("Supabase getVaultItemContents failed:", e);
+  }
+  return contents;
+}
+
+/**
+ * Server-side Vault search (synced mode): full-text over title, filename and
+ * the whole content, run inside Postgres by search_vault_items
+ * (migration 20261208120000), returning the light metadata columns only.
+ * Passphrase mode keeps the local filter (the items are decrypted locally and
+ * already hold their content), and any RPC failure falls back to it too.
+ */
+export async function searchVaultItemsSmart(userId: string, items: VaultItem[], query: string): Promise<VaultItem[]> {
+  const q = query.trim();
+  if (!q) return items;
+  if (activePassphrase !== null || !isSupabaseConfigured()) return searchVaultItems(items, q);
+  try {
+    const supabase = getSupabaseClient();
+    const { data, error } = await supabase.rpc("search_vault_items", { p_query: q });
+    if (error) throw new Error(error.message);
+    if (Array.isArray(data)) {
+      // The RPC never returns content_text; callers that already hold hydrated
+      // bodies keep them, and the metadata the RPC returns is the same shape
+      // listVaultItems maps (vaultRowToItem).
+      const byId = new Map(items.map((i) => [i.id, i]));
+      return (data as any[]).map((d) => {
+        const local = byId.get(d.id);
+        const item = vaultRowToItem(d);
+        return local ? { ...item, content: local.content } : item;
+      });
+    }
+  } catch (e) {
+    console.warn("search_vault_items is unavailable; using the local search:", e);
+  }
+  return searchVaultItems(items, q);
 }
 
 /* -------------------------------------------------------------------------
