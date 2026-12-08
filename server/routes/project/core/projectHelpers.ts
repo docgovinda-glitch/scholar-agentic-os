@@ -239,10 +239,23 @@ export function projectView(record: ProjectRecord | undefined) {
     authors: record.authors || [],
     /** Fraction (0-1) of every intake field (required, recommended, and optional) that has an answer — informational, not gating (only required fields block G0). */
     intakeCompleteness: intakeCompleteness(spec, record.answers),
-    hasDocument: record.document !== undefined,
-    hasJournalRequirements: record.journalRequirements !== undefined,
+    // A summary record carries no body, only the existence flag — prefer it so
+    // the slim listing path reports `hasDocument` truthfully.
+    hasDocument: record.hasDocument ?? record.document !== undefined,
+    hasJournalRequirements: record.hasJournalRequirements ?? record.journalRequirements !== undefined,
     gates: summarize(record.gates),
   };
+}
+
+/**
+ * The listing routes' read: the light columns only, through the store's slim
+ * path when the backend has one (restProjectStore's list_project_summaries
+ * RPC) and the full list otherwise. A Projects page load then transfers
+ * titles and gate states, not every project's document and evidence ledger.
+ */
+export async function listOwnedProjectSummaries(store: ProjectStore, ownerId: string): Promise<ProjectRecord[]> {
+  if (store.listSummariesByOwner) return store.listSummariesByOwner(ownerId);
+  return store.listByOwner(ownerId);
 }
 
 /** The authenticated Supabase user attached by requireAuth. */

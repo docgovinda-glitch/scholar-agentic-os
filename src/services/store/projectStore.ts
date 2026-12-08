@@ -145,6 +145,10 @@ function withSaveListeners(inner: ProjectStore): PatchableProjectStore {
     async listByOwner(ownerId) {
       return (await inner.listByOwner(ownerId)).map((r) => normalizeRecord(r));
     },
+    async listSummariesByOwner(ownerId) {
+      const list = inner.listSummariesByOwner ? inner.listSummariesByOwner(ownerId) : inner.listByOwner(ownerId);
+      return (await list).map((r) => normalizeRecord(r));
+    },
     async save(record) {
       const saved = await inner.save(normalizeRecord(record));
       notifySaved(saved);

@@ -44,6 +44,15 @@ export interface ProjectStore {
   patchAnswers?(projectId: string, patch: AnswersPatch): Promise<ProjectRecord | undefined>;
   /** Owner-scoped listing — the only way to enumerate projects. */
   listByOwner(ownerId: string): Promise<ProjectRecord[]>;
+  /**
+   * Owner-scoped listing that fetches only the light columns (id, type,
+   * answers, authors, gates, existence flags). For routes that render lists,
+   * so a Projects page load does not transfer every project's document,
+   * evidence ledger and peer-review history. Records carry `hasDocument` /
+   * `hasJournalRequirements` instead of the heavy columns; backends without a
+   * slim path leave this out and callers fall back to `listByOwner`.
+   */
+  listSummariesByOwner?(ownerId: string): Promise<ProjectRecord[]>;
   delete(projectId: string): Promise<void>;
 }
 

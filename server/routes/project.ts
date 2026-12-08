@@ -1,5 +1,6 @@
 import { canonicalizeAssignmentUpdate } from "../../src/domain/assignment/answerKeys.ts";
 import express from "express";
+import { createClient } from "@supabase/supabase-js";
 import { requestCompleter } from "../src/ai/browserHandoff.ts";
 import { sendAiFailure } from "../src/ai/aiRouteErrors.ts";
 import { catalog } from "../../src/app/atlas/atlas.ts";
@@ -11,6 +12,7 @@ import {
   GateTransitionError,
 } from "../../src/app/conductor/conductor.ts";
 import { requireAuth } from "../src/middleware/auth.ts";
+import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
 import {
   buildReport,
   compileRubricFromOutputType,
@@ -51,6 +53,7 @@ import {
   projectView,
   saveClaimGraphChange,
   currentUserId,
+  listOwnedProjectSummaries,
   loadOwnedProject,
   asyncRoute,
   getSharedStore,
@@ -264,7 +267,10 @@ export function registerProjectRoutes(app: express.Express, projectLimit: expres
   }));
 
     app.get("/api/projects", projectLimit, asyncRoute(async (req, res) => {
-    const records = await store.listByOwner(currentUserId(req));
+    // The list view needs titles and gate states, not bodies: read through the
+    // slim path (list_project_summaries) so a page load does not transfer
+    // every project's document and evidence ledger.
+    const records = await listOwnedProjectSummaries(store, currentUserId(req));
     res.json({ items: records.map((r) => projectView(r)) });
   }));
 
@@ -275,11 +281,41 @@ export function registerProjectRoutes(app: express.Express, projectLimit: expres
   }));
 
   app.delete("/api/projects/:id", requireAuth, projectLimit, asyncRoute(async (req, res) => {
-    const record = await loadOwnedProject(store, req, res);
-    if (!record) return;
-    await store.delete(record.projectId);
-    res.json({ success: true, deleted: record.projectId });
-  }));
+  const record = await loadOwnedProject(store, req, res);
+  if (!record) return;
+
+  // The file rows cascade away with the project, but the Storage objects they
+  // point at do not: collect the paths first, delete the project, then remove
+  // the blobs. A cleanup failure is logged, never fatal — the project is gone
+  // either way, and a stray blob beats a half-deleted project.
+  const config = getSupabaseRestConfig();
+  let storagePaths: string[] = [];
+  if (config) {
+    try {
+      const rows = (await new SupabaseTable(config, "project_files").request(
+        `?project_id=eq.${encodeURIComponent(record.projectId)}&select=storage_path`,
+        { method: "GET" }
+      )) as Array<{ storage_path: string }>;
+      storagePaths = (rows ?? []).map((r) => r.storage_path).filter(Boolean);
+    } catch (err) {
+      console.error(`Failed to list files for deleted project ${record.projectId}:`, err);
+    }
+  }
+
+  await store.delete(record.projectId);
+
+  if (config && storagePaths.length > 0) {
+    try {
+      const supabase = createClient(config.supabaseUrl, config.serviceRoleKey);
+      const { error } = await supabase.storage.from("project-files").remove(storagePaths);
+      if (error) console.error(`Failed to remove ${storagePaths.length} storage objects of deleted project ${record.projectId}:`, error.message);
+    } catch (err) {
+      console.error(`Failed to remove storage objects of deleted project ${record.projectId}:`, err);
+    }
+  }
+
+  res.json({ success: true, deleted: record.projectId });
+}));
 
     app.patch("/api/projects/:id", projectLimit, asyncRoute(async (req, res) => {
     const record = await loadOwnedProject(store, req, res);

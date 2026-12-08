@@ -1,7 +1,7 @@
 import express, { type Request, type Response } from "express";
 import { z } from "zod";
 import { getProjectStore } from "../../src/services/store/projectStore.ts";
-import { currentUserId, asyncRoute } from "./project/core/projectHelpers.ts";
+import { currentUserId, asyncRoute, listOwnedProjectSummaries } from "./project/core/projectHelpers.ts";
 import { requireAuth } from "../src/middleware/auth.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest.ts";
 import { rateLimit } from "../src/middleware/rateLimit.ts";
@@ -23,9 +23,10 @@ export function registerSearchRoutes(app: express.Application) {
   router.get("/", asyncRoute(async (req, res) => {
     const query = (req.query.q as string || "").toLowerCase();
     
-    // Search projects
+    // Search projects. Only titles and answers are read here; the slim path
+    // keeps the full documents out of the transfer.
     const store = getProjectStore();
-    const projects = await store.listByOwner(currentUserId(req));
+    const projects = await listOwnedProjectSummaries(store, currentUserId(req));
     
     const matchingProjects = projects.filter(p => {
       const title = p.answers["working_title"] || p.answers["title"] || "";

@@ -419,6 +419,55 @@ describe("restProjectStore: listByOwner", () => {
   });
 });
 
+describe("restProjectStore: listSummariesByOwner", () => {
+  const summaryRow = (over: Partial<Record<string, unknown>> = {}) => ({
+    project_id: "proj-abc",
+    output_type_id: "OT-07",
+    answers: { title: "T" },
+    authors: [],
+    gates: {},
+    has_document: true,
+    has_journal_requirements: false,
+    updated_at: "2026-12-08T00:00:00Z",
+    created_at: "2026-12-08T00:00:00Z",
+    ...over,
+  });
+
+  it("reads the light columns through the list_project_summaries function", async () => {
+    const { s, calls } = store(() => ({ body: [summaryRow()] }));
+    const out = await s.listSummariesByOwner!(OWNER);
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(`${URL_BASE}/rest/v1/rpc/list_project_summaries`);
+    expect(calls[0].method).toBe("POST");
+    expect(calls[0].body).toEqual({ p_owner_id: OWNER });
+    // The heavy bodies stay absent; existence travels on the flags.
+    expect(out[0].document).toBeUndefined();
+    expect(out[0].hasDocument).toBe(true);
+    expect(out[0].hasJournalRequirements).toBe(false);
+    expect(out[0].answers).toEqual({ title: "T" });
+  });
+
+  it("falls back to the full list while the function is not deployed, and asks only once", async () => {
+    const { s, calls } = store((c) => {
+      if (c.url.includes("/rpc/list_project_summaries")) return { status: 404, body: { code: "PGRST202", message: "Could not find the function" } };
+      return { body: [row()] };
+    });
+    const out = await s.listSummariesByOwner!(OWNER);
+    expect(out[0].projectId).toBe("proj-abc");
+    const list = calls.find((c) => c.method === "GET" && c.url.includes("owner_id=eq."));
+    expect(list?.url).toContain("order=updated_at.desc");
+    // The missing function is not asked for again.
+    await s.listSummariesByOwner!(OWNER);
+    expect(calls.filter((c) => c.url.includes("/rpc/list_project_summaries"))).toHaveLength(1);
+  });
+
+  it("does not hide other failures", async () => {
+    const { s } = store(() => ({ status: 500, body: { message: "boom" } }));
+    await expect(s.listSummariesByOwner!(OWNER)).rejects.toThrow(/500/);
+  });
+});
+
 describe("restProjectStore: failures", () => {
   it("surfaces the API's own message rather than a bare status", async () => {
     const { s } = store(() => ({

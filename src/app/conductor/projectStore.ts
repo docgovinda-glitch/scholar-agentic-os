@@ -66,6 +66,15 @@ export interface ProjectRecord {
   submissions: SubmissionRecord[];
   /** The target journal's captured structural/citation/declaration requirements (docs 30 §10, G1). Undefined until PUT .../journal-requirements — a real, distinct "not yet captured" state, not defaulted to an empty object, same as `document`. */
   journalRequirements?: JournalRequirements;
+  /**
+   * Set only by list summaries (ProjectStore.listSummariesByOwner): the row
+   * exists but its heavy columns were not fetched. `projectView` prefers
+   * these flags over reading `document`/`journalRequirements`, which stay
+   * undefined in a summary record. Never write them.
+   */
+  hasDocument?: boolean;
+  /** See `hasDocument` — the journal-requirements existence flag of a summary record. */
+  hasJournalRequirements?: boolean;
   /** Discovered sources and their evidence-provenance state (domain/evidence). Starts empty, same as claimGraph: always present, possibly with nothing in it yet. */
   evidenceLedger: EvidenceLedger;
   /** The long-form generation engine's durable checkpoint (domain/manuscript). Undefined until POST .../manuscript/start — a real, distinct "never started" state, same as journalRequirements. */
