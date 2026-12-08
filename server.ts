@@ -250,6 +250,12 @@ registerSearchRoutes(app);
 registerVaultRoutes(app);
 registerPresentationRoutes(app);
 
+// Unmatched /api/* paths must answer as the API (JSON 404), never fall through
+// to the SPA catch-all below, which would mask the miss behind a 200 HTML shell.
+app.use("/api", (_req, res) => {
+  res.status(404).json({ error: "Not found", code: "API_ROUTE_NOT_FOUND" });
+});
+
 // Global Error Handler (must be registered after all routes)
 app.use(errorHandler);
 
