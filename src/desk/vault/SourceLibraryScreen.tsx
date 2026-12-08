@@ -21,6 +21,8 @@ import {
   lockVault,
   linkVaultItemToProject,
   unlinkVaultItemFromProject,
+  getVaultItemContents,
+  searchVaultItemsSmart,
 } from "../../services/vaultContents";
 import type { Source } from "../../services/vault/sourceTypes";
 import { vaultItemToSource } from "../../services/vault/sourceTypes";
@@ -147,9 +149,23 @@ export default function SourceLibraryScreen({
   useEffect(() => {
     const sourceId = searchParams.get("source");
     if (!sourceId || items.length === 0) return;
-    const found = items.find((i) => i.id === sourceId);
-    if (found) setSelectedDetailSource(vaultItemToSource(found));
+    if (items.some((i) => i.id === sourceId)) void handleOpenDetail(sourceId);
   }, [items, searchParams]);
+
+  /** Opens a source's detail view, fetching that one item's full text first. */
+  async function handleOpenDetail(sourceId: string) {
+    const target = items.find((i) => i.id === sourceId);
+    if (!target) return;
+    try {
+      // One body at a time: the listing is metadata-only, so the detail view
+      // fetches the item's full text when the reader actually opens it.
+      const bodies = await getVaultItemContents(userId, [sourceId]);
+      const hydrated = bodies[sourceId] !== undefined ? { ...target, content: bodies[sourceId] } : target;
+      setSelectedDetailSource(vaultItemToSource(hydrated));
+    } catch {
+      setSelectedDetailSource(vaultItemToSource(target));
+    }
+  }
 
   // Background integrity check (retractions)
   useEffect(() => {
@@ -179,14 +195,32 @@ export default function SourceLibraryScreen({
     return Array.from(set).filter(Boolean);
   }, [activeProjects, sources]);
 
-  // Semantic Concept Search map
-  const semanticResultsMap = useMemo(() => {
+  // Semantic Concept Search map. The Vault listing is metadata-only now, so the
+  // candidate set comes from the Postgres full-text search first and only the
+  // matched items' bodies are fetched for the semantic ranking — the whole
+  // corpus is never downloaded to rank a query.
+  const [semanticResultsMap, setSemanticResultsMap] = useState(new Map<string, SemanticSearchResult>());
+  useEffect(() => {
     if (!items || items.length === 0 || !searchQuery.trim() || !isSemanticMode) {
-      return new Map<string, SemanticSearchResult>();
+      setSemanticResultsMap(new Map<string, SemanticSearchResult>());
+      return;
     }
-    const semResults = searchVaultSemantically(items, searchQuery);
-    return new Map(semResults.map((r) => [r.item.id, r]));
-  }, [items, searchQuery, isSemanticMode]);
+    let active = true;
+    (async () => {
+      try {
+        const matches = await searchVaultItemsSmart(userId, items, searchQuery);
+        const bodies = await getVaultItemContents(userId, matches.map((m) => m.id));
+        const hydrated = matches.map((m) => (bodies[m.id] !== undefined ? { ...m, content: bodies[m.id] } : m));
+        const semResults = searchVaultSemantically(hydrated, searchQuery);
+        if (active) setSemanticResultsMap(new Map(semResults.map((r) => [r.item.id, r])));
+      } catch {
+        if (active) setSemanticResultsMap(new Map<string, SemanticSearchResult>());
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [items, searchQuery, isSemanticMode, userId]);
 
   // Project link / unlink action
   async function handleToggleProjectLink(sourceId: string, projectName: string) {
@@ -201,7 +235,10 @@ export default function SourceLibraryScreen({
     if (updated) {
       setItems((prev) => prev.map((i) => (i.id === sourceId ? updated : i)));
       if (selectedDetailSource?.id === sourceId) {
-        setSelectedDetailSource(vaultItemToSource(updated));
+        setSelectedDetailSource(await (async () => {
+          const bodies = await getVaultItemContents(userId, [sourceId]);
+          return vaultItemToSource(bodies[sourceId] !== undefined ? { ...updated, content: bodies[sourceId] } : updated);
+        })());
       }
     }
   }
@@ -926,7 +963,7 @@ export default function SourceLibraryScreen({
                             </span>
                             <h3 className="text-sm font-bold text-[color:var(--text-primary)] leading-snug">
                               <span
-                                onClick={() => setSelectedDetailSource(source)}
+                                onClick={() => void handleOpenDetail(source.id)}
                                 className="hover:text-[color:var(--accent)] cursor-pointer"
                               >
                                 {source.metadata.title}
@@ -969,7 +1006,7 @@ export default function SourceLibraryScreen({
                           </button>
                           <button
                             type="button"
-                            onClick={() => setSelectedDetailSource(source)}
+                            onClick={() => void handleOpenDetail(source.id)}
                             className="px-2 py-1 text-xs text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] cursor-pointer"
                             aria-label="View source details"
                           >

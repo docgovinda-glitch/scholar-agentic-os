@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import React, { useState, useEffect } from "react";
-import { searchVaultItems, type VaultItem, isVaultUnlocked } from "../../services/vaultContents";
+import { searchVaultItemsSmart, type VaultItem, isVaultUnlocked } from "../../services/vaultContents";
 import { getEvidenceLedger, addManualSource, extractEvidenceQuote } from "../api";
 import { showAppToast } from "../../components/ui/FeedbackSystem";
 
@@ -59,10 +59,12 @@ export default function ProjectVaultPanel({
         currentUserId().then((uid) => {
           if (uid) {
             setUserId(uid);
-            import("../../services/vaultContents").then(({ listVaultItems, searchVaultItems }) => {
+            import("../../services/vaultContents").then(({ listVaultItems, searchVaultItemsSmart }) => {
+              // The smart search runs in Postgres in synced mode; the local list is
+              // still fetched for the empty-query case (the panel shows every item).
               listVaultItems(uid)
-                .then((vaultItems) => {
-                  const filtered = searchVaultItems(vaultItems, query);
+                .then((vaultItems) => searchVaultItemsSmart(uid, vaultItems, query))
+                .then((filtered) => {
                   // Sort items linked to this project first
                   const sorted = [...filtered].sort((a, b) => {
                     const aLinked = (a.projects || a.metadata?.projects || (a.collection ? [a.collection] : [])).some(
@@ -171,7 +173,7 @@ export default function ProjectVaultPanel({
 
         // Refresh list
         const updated = await listVaultItems(userId);
-        setItems(searchVaultItems(updated, query));
+        setItems(await searchVaultItemsSmart(userId, updated, query));
       }
     } catch (err) {
       console.error(err);

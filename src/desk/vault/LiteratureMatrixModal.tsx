@@ -6,8 +6,10 @@ import { BarChart3, Folder, Lightbulb, MessageSquare, NotebookPen, Zap } from "l
  * narrative synthesis, and AI-isolated grounded inquiry across selected sources.
  */
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import type { VaultItem } from "../../services/vaultContents";
+import { getVaultItemContents } from "../../services/vaultContents";
+import { currentUserId } from "../../services/userVault";
 import {
   generateLiteratureMatrix,
   exportMatrixToMarkdown,
@@ -52,10 +54,32 @@ export default function LiteratureMatrixModal({
   const [qaResult, setQaResult] = useState<GroundedSynthesisResult | null>(null);
   const [qaError, setQaError] = useState<string | null>(null);
 
+  // The Vault listing no longer carries each item's full text; the matrix reads
+  // bodies (key findings), so the selected items' contents are fetched on open.
+  const [hydratedItems, setHydratedItems] = useState<VaultItem[] | null>(null);
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const uid = await currentUserId();
+        if (!uid) return;
+        const bodies = await getVaultItemContents(uid, items.map((i) => i.id));
+        if (!active || Object.keys(bodies).length === 0) return;
+        setHydratedItems(items.map((i) => (bodies[i.id] !== undefined ? { ...i, content: bodies[i.id] } : i)));
+      } catch {
+        /* the metadata-only items still produce a usable matrix */
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [items]);
+  const matrixItems = hydratedItems ?? items;
+
   // Generate Matrix data
   const matrix = useMemo(() => {
-    return generateLiteratureMatrix(items, activeProject);
-  }, [items, activeProject]);
+    return generateLiteratureMatrix(matrixItems, activeProject);
+  }, [matrixItems, activeProject]);
 
   // Copy feedback helper
   function triggerCopyFeedback(actionKey: string, text: string) {
@@ -77,7 +101,20 @@ export default function LiteratureMatrixModal({
         library.length === targetIds.length
           ? [...library, { id: "__unselected_library_item__", title: "", content: "", createdAt: "" } as VaultItem]
           : library;
-      const res = await askSelectedSources(pool, targetIds, queryText.trim());
+      // Only the asked sources' bodies matter to the synthesis; hydrate just those.
+      let hydratedPool = pool;
+      try {
+        const uid = await currentUserId();
+        if (uid) {
+          const bodies = await getVaultItemContents(uid, targetIds);
+          if (Object.keys(bodies).length > 0) {
+            hydratedPool = pool.map((i) => (bodies[i.id] !== undefined ? { ...i, content: bodies[i.id] } : i));
+          }
+        }
+      } catch {
+        /* the pool keeps whatever bodies it already has */
+      }
+      const res = await askSelectedSources(hydratedPool, targetIds, queryText.trim());
       setQaResult(res);
     } catch (err: any) {
       setQaError(err?.message || "Failed to synthesize answer across sources.");

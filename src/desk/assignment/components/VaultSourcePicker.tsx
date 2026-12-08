@@ -2,6 +2,7 @@ import { useCallback,useEffect,useMemo,useState } from "react";
 import { Archive,Check,Loader2,Lock,Plus,Search } from "lucide-react";
 import { currentUserId } from "../../../services/userVault";
 import {
+getVaultItemContents,
 isVaultUnlocked,
 linkVaultItemToProject,
 listVaultItems,
@@ -70,7 +71,11 @@ export function VaultSourcePicker({ projectId, existingSourceIds, onAdd }: Vault
     if (chosen.length === 0) return;
     setAdding(true);
     try {
-      await onAdd(chosen.map(vaultItemToDiscoveredSource));
+      // The listing no longer carries each item's full text (it would ship the
+      // whole corpus); fetch the bodies of only the chosen items for the snippet.
+      const bodies = userId ? await getVaultItemContents(userId, chosen.map((i) => i.id)) : {};
+      const withBodies = chosen.map((i) => ({ ...i, content: bodies[i.id] ?? i.content }));
+      await onAdd(withBodies.map(vaultItemToDiscoveredSource));
       if (userId) {
         // Record the link in the vault too, so the item shows which projects use it.
         await Promise.allSettled(chosen.map((i) => linkVaultItemToProject(userId, i.id, projectId)));

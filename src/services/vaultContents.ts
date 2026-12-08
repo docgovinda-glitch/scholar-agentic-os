@@ -319,9 +319,15 @@ export async function listVaultItems(userId: string): Promise<VaultItem[]> {
   if (activePassphrase === null && sessionUnlocked && isSupabaseConfigured()) {
     try {
       const supabase = getSupabaseClient();
+      // Metadata only: content_text (the full extracted text of every source)
+      // is NOT fetched — a Vault with 50 saved papers would otherwise ship its
+      // entire corpus over the wire on every open. A feature that reads a
+      // source's body calls getVaultItemContents for just the ids it needs.
       const { data, error } = await supabase
         .from("user_vault_items")
-        .select("*")
+        .select(
+          "id, title, source_type, filename, mime_type, external_reference, storage_reference, citation, citation_status, canonical_reference, authors, year, journal, metadata, created_at, updated_at"
+        )
         .eq("user_id", userId)
         .order("created_at", { ascending: false });
 
@@ -531,9 +537,11 @@ export async function getVaultItemContents(userId: string, ids: string[]): Promi
 /**
  * Server-side Vault search (synced mode): full-text over title, filename and
  * the whole content, run inside Postgres by search_vault_items
- * (migration 20261208120000), returning the light metadata columns only.
- * Passphrase mode keeps the local filter (the items are decrypted locally and
- * already hold their content), and any RPC failure falls back to it too.
+ * (migration 20261208120000), returning the light metadata columns only — the
+ * caller does not need a hydrated list for this to work. Passphrase mode keeps
+ * the local filter (the items are decrypted locally and already hold their
+ * content); if the RPC is not deployed yet, the full list is fetched and the
+ * local filter runs over it, so the behaviour is the old one until then.
  */
 export async function searchVaultItemsSmart(userId: string, items: VaultItem[], query: string): Promise<VaultItem[]> {
   const q = query.trim();
@@ -555,9 +563,10 @@ export async function searchVaultItemsSmart(userId: string, items: VaultItem[], 
       });
     }
   } catch (e) {
-    console.warn("search_vault_items is unavailable; using the local search:", e);
+    console.warn("search_vault_items is unavailable; searching the fetched list instead:", e);
   }
-  return searchVaultItems(items, q);
+  const all = items.length > 0 ? items : await listVaultItems(userId);
+  return searchVaultItems(all, q);
 }
 
 /* -------------------------------------------------------------------------
