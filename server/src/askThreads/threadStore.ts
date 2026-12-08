@@ -124,9 +124,19 @@ export async function listThreadSummaries(userId: string): Promise<AskThreadSumm
         messageCount: thread.messages.length,
       }));
   }
-  const rows = (await t.select(
-    `user_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null&select=id,title,citation_style,updated_at,message_count&order=updated_at.desc&limit=${MAX_THREADS_PER_USER}`
-  )) as unknown as SummaryRow[];
+  // Until migration 20261209000000 is applied, message_count does not exist and
+  // PostgREST answers 400 for the select — retry without it (counts read as 0,
+  // which the client already treats as "nothing to lazy-load").
+  let rows: SummaryRow[];
+  try {
+    rows = (await t.select(
+      `user_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null&select=id,title,citation_style,updated_at,message_count&order=updated_at.desc&limit=${MAX_THREADS_PER_USER}`
+    )) as unknown as SummaryRow[];
+  } catch {
+    rows = (await t.select(
+      `user_id=eq.${encodeURIComponent(userId)}&deleted_at=is.null&select=id,title,citation_style,updated_at&order=updated_at.desc&limit=${MAX_THREADS_PER_USER}`
+    )) as unknown as SummaryRow[];
+  }
   return (rows ?? []).map((row) => ({
     id: row.id,
     title: row.title,
