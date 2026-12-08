@@ -41,7 +41,7 @@ import { emptyGraph } from "../../domain/claim/graph";
 import { emptyLedger } from "../../domain/evidence/types";
 import { emptyPeerReviewHistory } from "../../domain/review/types";
 import { generateProjectId } from "../../app/conductor/projectStore";
-import { applyAnswersPatch, type AnswersPatch, type ProjectRecord, type ProjectStore } from "./types";
+import { applyAnswersPatch, type AnswersPatch, type ProjectColumnPatch, type ProjectRecord, type ProjectStore } from "./types";
 
 /** The subset of `fetch` this store uses, so tests can supply their own. */
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>;
@@ -109,6 +109,24 @@ interface SummaryRow {
   updated_at?: string;
   created_at?: string;
 }
+
+/** recordToRow's column names, keyed by the ProjectRecord field that maps to them. */
+const COLUMN_OF: Partial<Record<keyof ProjectRecord, string>> = {
+  answers: "answers",
+  authors: "authors",
+  gates: "gates",
+  document: "document",
+  rubricReport: "rubric_report",
+  claimGraph: "claim_graph",
+  waivers: "waivers",
+  submissions: "submissions",
+  journalRequirements: "journal_requirements",
+  evidenceLedger: "evidence_ledger",
+  generationJob: "generation_job",
+  peerReviewHistory: "peer_review_history",
+  coverLetter: "cover_letter",
+  sourceCountOverride: "source_count_override",
+};
 
 /** A summary record: heavy columns absent, existence carried by the `has*` flags (see ProjectRecord). */
 function summaryToRecord(row: SummaryRow, ownerId?: string): ProjectRecord {
@@ -307,6 +325,24 @@ export function createRestProjectStore(config: RestStoreConfig): ProjectStore {
         }
       }
       return store.listByOwner(ownerId);
+    },
+
+    async updateColumns(projectId: string, columns: ProjectColumnPatch): Promise<ProjectRecord | undefined> {
+      // A PATCH carries only the columns this call names (plus updated_at), so
+      // the untouched heavy columns — the document body, the evidence ledger, the
+      // peer-review history — are not rewritten on every save.
+      const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+      for (const [field, value] of Object.entries(columns)) {
+        if (value === undefined) continue;
+        const column = COLUMN_OF[field as keyof ProjectRecord];
+        if (column) patch[column] = value;
+      }
+      const rows = (await request(`${base}?project_id=eq.${encodeURIComponent(projectId)}`, {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(patch),
+      })) as ProjectRow[] | null;
+      return rows?.[0] ? rowToRecord(rows[0]) : undefined;
     },
 
     async delete(projectId: string): Promise<void> {
