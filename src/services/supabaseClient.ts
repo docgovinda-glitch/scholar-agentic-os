@@ -63,11 +63,14 @@ export function getSupabaseClient(): SupabaseClient {
     return (window as any).__mockSupabaseClient;
   }
   if (!isSupabaseConfigured()) {
-    throw new Error(
+    // The actionable setup guidance stays in the console for the developer; the thrown
+    // message is what a user could see in an edge case, so it stays plain and human.
+    console.error(
       "Supabase is not configured: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY " +
         "(see .env.example). Create a free project at https://supabase.com and run " +
         "supabase/schema.sql in its SQL Editor first."
     );
+    throw new Error("Ask Scholar's account service is not available right now. Please try again later.");
   }
   if (!client) {
     const url = resolveSupabaseUrl() || (rawUrl as string);

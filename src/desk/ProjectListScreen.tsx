@@ -40,6 +40,14 @@ import {
   matchesProjectSearch,
 } from "./projectNaming";
 import { markProjectDeleted, normalizeProjectList, readDeletedProjectIds, unmarkProjectDeleted, withoutDeletedProjects } from "./sidebarProjects";
+import {
+  deleteEphemeralProject,
+  isEphemeralProject,
+  listEphemeralProjects,
+  updateEphemeralProject,
+  type EphemeralProject,
+} from "./ephemeralProjectStore";
+import { syncKeysWithAccount } from "./aiAccess/accountKeys";
 import { hasVaultPassphraseOnThisDevice, currentUserId } from "../services/userVault";
 import { addVaultItem, setSessionUnlocked, listVaultItems, searchVaultItems, type VaultItem } from "../services/vaultContents";
 import { syncActiveSessionToRegistry } from "../services/auth/multiAccountService";
@@ -302,6 +310,9 @@ export default function ProjectListScreen({
   }, [location.pathname, navigate]);
 
   const [projects, setProjects] = useState<ProjectView[] | null>(null);
+  // Drafts kept in this browser (ephemeral store), listed beside the server projects so
+  // an interrupted start is visible instead of quietly evaporating.
+  const [draftProjects, setDraftProjects] = useState<EphemeralProject[]>([]);
   // A failed list load is shown as an error, never as "no projects" (B7).
   const [projectsLoadError, setProjectsLoadError] = useState<string | null>(null);
   const [projectsLoadNeedsSignIn, setProjectsLoadNeedsSignIn] = useState(false);
@@ -521,21 +532,30 @@ export default function ProjectListScreen({
   const [pinnedRecentIds, setPinnedRecentIds] = useState<string[]>([]);
 
   const recentProjectsList = useMemo(() => {
-    if (!userEmail || !projects || projects.length === 0) {
+    if (!userEmail || !projects) {
       return [];
     }
 
-    let filtered = projects;
+    // Browser-local drafts first (they are the freshest starts), then the server list.
+    const drafts = withoutDeletedProjects(draftProjects, deletedProjectIdsRef.current);
+    const combined = [...drafts, ...projects];
+    let filtered = combined;
     if (searchQuery.trim()) {
-      filtered = projects.filter((p) => matchesProjectSearch(p, searchQuery, projects));
+      filtered = combined.filter((p) => matchesProjectSearch(p, searchQuery, combined));
     }
 
     return normalizeProjectList(filtered, {
       deletedIds: deletedProjectIdsRef.current,
       pinnedIds: pinnedRecentIds,
-      contextProjects: projects,
-    }).map(({ id, projectId, title, project }) => ({ id, projectId, title, outputTypeId: project.outputTypeId }));
-  }, [userEmail, projects, searchQuery, pinnedRecentIds]);
+      contextProjects: combined,
+    }).map(({ id, projectId, title, project }) => ({
+      id,
+      projectId,
+      title,
+      outputTypeId: project.outputTypeId,
+      isDraft: projectId.startsWith("draft-"),
+    }));
+  }, [userEmail, projects, draftProjects, searchQuery, pinnedRecentIds]);
 
   const [activeProviderLabel, setActiveProviderLabel] = useState<string>("Ready");
 
@@ -556,6 +576,7 @@ export default function ProjectListScreen({
 
   const load = useCallback(() => {
     setError(null);
+    setDraftProjects(listEphemeralProjects());
     setProjectsLoadError(null);
     setProjectsLoadNeedsSignIn(false);
     // The local-development stand-in user has no server session, so there is
@@ -589,6 +610,13 @@ export default function ProjectListScreen({
     load();
     syncActiveSessionToRegistry();
   }, [load]);
+
+  // Coming back from a workspace may have migrated or deleted a draft; re-read the browser's drafts.
+  useEffect(() => {
+    const refreshDrafts = () => setDraftProjects(listEphemeralProjects());
+    window.addEventListener("focus", refreshDrafts);
+    return () => window.removeEventListener("focus", refreshDrafts);
+  }, []);
 
   // Load output types lazily when user clicks New Project
   useEffect(() => {
@@ -887,10 +915,15 @@ export default function ProjectListScreen({
   const [aiStatus, setAiStatus] = useState<AiOperationalStatus | null>(null);
   const isOnline = useOnlineStatus();
 
-  // Sync AI operational status
+  // Sync AI operational status. Signed-out visitors are skipped: the checks would only
+  // return 401s, so the landing page stays quiet instead of polling doomed requests.
   useEffect(() => {
+    if (!userEmail) return;
     let active = true;
     async function refreshStatus() {
+      // Keys saved to the account from another device land here first, so the pill stops
+      // denying what the AI Access page says ("connected on account") once they sync.
+      await syncKeysWithAccount().catch(() => undefined);
       try {
         const s = await getAiOperationalStatus();
         if (active) setAiStatus(s);
@@ -914,7 +947,7 @@ export default function ProjectListScreen({
       clearInterval(interval);
       window.removeEventListener("scholar:ai-config-changed", refreshStatus);
     };
-  }, []);
+  }, [userEmail]);
 
   // The status check can be slow on a cold start. After a few seconds stop saying
   // "Checking…" and offer the next step instead of leaving the user waiting.
@@ -941,9 +974,11 @@ export default function ProjectListScreen({
           if (providerName) return providerName;
           return "AI Connected";
         })()
-      : aiStatusResolved
-        ? "Connect an AI"
-        : "Checking AI…";
+      : aiStatus?.accountConnected
+        ? "AI on account \u00b7 add key here"
+        : aiStatusResolved
+          ? "Connect an AI"
+          : "Checking AI…";
 
   async function parseFilesToAttachments(
     files: FileList | File[] | null,
@@ -2081,6 +2116,11 @@ export default function ProjectListScreen({
 
   async function handleRecentAction(action: ScholarSidebarAction, item: ScholarSidebarProject) {
     if (action === "share") {
+      if (item.projectId && isEphemeralProject(item.projectId)) {
+        // A draft lives only in this browser; a shared link would dead-end elsewhere.
+        showAppToast("This draft is kept in this browser until it is saved. Share it after saving.", "info", 6000);
+        return;
+      }
       const shareUrl = `${window.location.origin}${item.projectId ? `/projects/${encodeURIComponent(item.projectId)}` : "/"}`;
       if (navigator.clipboard?.writeText) {
         navigator.clipboard
@@ -2104,8 +2144,18 @@ export default function ProjectListScreen({
       if (newTitle && newTitle.trim() && newTitle.trim() !== currentDisplayTitle && item.projectId) {
         const trimmed = newTitle.trim();
         // Check for duplicate title against other existing projects (case-insensitive)
-        if (isDuplicateProjectTitle(trimmed, item.projectId, projects || [])) {
+        if (isDuplicateProjectTitle(trimmed, item.projectId, [...(projects || []), ...draftProjects])) {
           showAppToast(`A project with the name "${trimmed}" already exists. Please choose a unique name.`, "error");
+          return;
+        }
+        // A draft is renamed in this browser's store; there is no server row to update yet.
+        if (isEphemeralProject(item.projectId)) {
+          updateEphemeralProject(item.projectId, {
+            title: trimmed,
+            working_title: trimmed,
+            assignment_title: trimmed,
+          });
+          setDraftProjects(listEphemeralProjects());
           return;
         }
         // Optimistic UI for Recents: update local React state instantly for a snappy UX
@@ -2199,6 +2249,13 @@ export default function ProjectListScreen({
 
     // 3. Instantly filter the project out of the local state
     setProjects((curr) => (curr ? curr.filter((p) => p.projectId !== targetId) : []));
+
+    // A draft never reached the server: remove it from this browser's store and stop there.
+    if (isEphemeralProject(targetId)) {
+      deleteEphemeralProject(targetId);
+      setDraftProjects(listEphemeralProjects());
+      return;
+    }
 
     // Blank rows that share this project's title are hidden clones; delete them too
     // so the next list load does not show one of them in its place.
@@ -2464,8 +2521,8 @@ export default function ProjectListScreen({
             )}
           </>
         }
-        showProjects={Boolean(userEmail && projects && projects.length > 0)}
-        projects={isMounted ? recentProjectsList.map((p) => ({ ...p, type: p.outputTypeId === "OT-22" ? "presentation" as const : "document" as const, isPinned: pinnedRecentIds.includes(p.id) })) : []}
+        showProjects={Boolean(userEmail && projects && recentProjectsList.length > 0)}
+        projects={isMounted ? recentProjectsList.map((p) => ({ ...p, type: p.outputTypeId === "OT-22" ? "presentation" as const : "document" as const, isPinned: pinnedRecentIds.includes(p.id), isDraft: p.isDraft })) : []}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
@@ -3469,9 +3526,13 @@ export default function ProjectListScreen({
                   ) : aiStatus && !aiStatus.connected ? (
                     <p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-neutral-600 dark:text-neutral-400">
                       <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" aria-hidden="true" />
-                      <span>No AI is connected.</span>
+                      <span>
+                        {aiStatus.accountConnected
+                          ? `Your AI providers are connected to your account, but this device has no key yet.`
+                          : `No AI is connected.`}
+                      </span>
                       <button type="button" onClick={() => onOpenAiAccess?.()} className="cursor-pointer font-medium text-neutral-900 underline underline-offset-2 hover:opacity-80 dark:text-neutral-100">
-                        Set up AI Access
+                        {aiStatus.accountConnected ? "Set up this device" : "Set up AI Access"}
                       </button>
                     </p>
                   ) : null}

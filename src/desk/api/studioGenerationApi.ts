@@ -2,6 +2,7 @@ import { getCloudProvider } from "../../config/providerCatalog";
 import { postWithBrowserHandOff } from "./browserHandOff";
 import { authedFetch, authedJsonFetch, json, UnauthenticatedError } from "./client";
 import { providersWithStoredKey } from "../../services/userAiSettings";
+import { getAiAccessStatus } from "../aiAccess/aiAccessApi";
 import type {
   CoverLetter,
   GateSummary,
@@ -130,6 +131,28 @@ export function sendCopilotMessage(
 /** "openrouter" reads as "OpenRouter", the way the provider spells itself. */
 const providerName = (id: string): string => getCloudProvider(id)?.name ?? id;
 
+/**
+ * The device has no usable key, but the account may still hold saved providers (the
+ * AI Access page lists those). Asking the account keeps the two surfaces honest with
+ * each other: "connected on your account, add a key on this device" instead of a
+ * flat "No AI is connected" that contradicts the AI Access page. Never throws.
+ */
+async function withAccountState(status: AiOperationalStatus): Promise<AiOperationalStatus> {
+  if (status.connected) return status;
+  try {
+    const account = await getAiAccessStatus();
+    const byok = (account.connections ?? []).filter((c) => c.tier === "byok");
+    if (byok.length === 0) return status;
+    return {
+      ...status,
+      accountConnected: true,
+      accountProviders: byok.map((c) => ({ id: c.provider_id, name: providerName(c.provider_id) })),
+    };
+  } catch {
+    return status;
+  }
+}
+
 export async function getAiOperationalStatus(): Promise<AiOperationalStatus> {
   let byokProviders: string[] = [];
   try {
@@ -147,7 +170,7 @@ export async function getAiOperationalStatus(): Promise<AiOperationalStatus> {
       const activeProvider = serverStatus.providers?.[0]?.name || (hasClientByok ? providerName(byokProviders[0]) : undefined);
       const activeModel = serverStatus.providers?.[0]?.model;
 
-      return {
+      return withAccountState({
         connected,
         statusText: connected ? "Ready" : "AI Disconnected",
         provider: activeProvider,
@@ -160,11 +183,11 @@ export async function getAiOperationalStatus(): Promise<AiOperationalStatus> {
           deepResearch: connected,
         },
         providers: serverStatus.providers || [],
-      };
+      });
     }
   } catch {}
 
-  return {
+  return withAccountState({
     connected: hasClientByok,
     statusText: hasClientByok ? "Ready" : "AI Disconnected",
     provider: hasClientByok ? providerName(byokProviders[0]) : undefined,
@@ -176,5 +199,5 @@ export async function getAiOperationalStatus(): Promise<AiOperationalStatus> {
       deepResearch: false,
     },
     providers: byokProviders.map((p: string) => ({ id: p, name: providerName(p), model: "byok", tier: "client" })),
-  };
+  });
 }

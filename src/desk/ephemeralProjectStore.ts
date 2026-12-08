@@ -238,6 +238,16 @@ export function updateEphemeralProject(
   return updated;
 }
 
+/** Every draft still local to this browser: not yet saved to the server, not migrated, not deleted. */
+export function listEphemeralProjects(): EphemeralProject[] {
+  loadStores();
+  const drafts: EphemeralProject[] = [];
+  for (const [id, project] of ephemeralProjects.entries()) {
+    if (isDraftId(id) && !migratedDrafts.has(id) && project) drafts.push(project);
+  }
+  return drafts;
+}
+
 export function deleteEphemeralProject(projectId: string): void {
   loadStores();
   ephemeralProjects.delete(projectId);
