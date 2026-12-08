@@ -26,6 +26,11 @@ export interface AskScholarConversationThread {
   citationStyle?: string;
   messages: WebsiteAssistantMessage[];
   files?: AskScholarAttachedFile[];
+  /** False/absent for a metadata-only summary from the sync listing: the
+   * messages were not fetched and load on demand when the thread is opened. */
+  contentComplete?: boolean;
+  /** A summary's length of the conversation, for the sidebar. */
+  messageCount?: number;
 }
 
 export interface AskScholarThreadSyncSnapshot {
@@ -88,6 +93,17 @@ export function mergeAskScholarThreads(
       byId.set(t.id, t);
       continue;
     }
+    const tIsSummary = t.contentComplete === false && t.messages.length === 0;
+    const existingIsSummary = existing.contentComplete === false && existing.messages.length === 0;
+    // A copy with its messages always beats a metadata-only summary, in either
+    // order — the summary is listing metadata, never a content replacement —
+    // so a reload keeps the local conversation bodies (offline opens still work)
+    // and a cross-device summary never wipes a hydrated copy.
+    if (existingIsSummary && t.messages.length > 0) {
+      byId.set(t.id, t);
+      continue;
+    }
+    if (tIsSummary && existing.messages.length > 0) continue;
     // Newest write wins, so a deleted-then-recreated or edited thread is never overwritten by a stale copy.
     if ((t.updatedAtIso || "") > (existing.updatedAtIso || "")) byId.set(t.id, t);
   }
@@ -143,6 +159,41 @@ export async function fetchAskScholarThreadSyncFromServer(
     };
   } catch {
     return { threads: [], deletedThreadIds: [] };
+  }
+}
+
+/**
+ * Fetches one conversation's full messages from the server, for the lazy-open
+ * path: the sync listing ships metadata only, and the messages arrive when the
+ * reader actually opens the thread. Returns undefined on any failure or when
+ * the thread is not there (deleted elsewhere). Never throws.
+ */
+export async function fetchAskScholarThreadFromServer(
+  threadId: string,
+  userEmail?: string | null,
+  options: { allowInTest?: boolean } = {}
+): Promise<AskScholarConversationThread | undefined> {
+  if (!userEmail || !threadId) return undefined;
+  if (
+    typeof import.meta !== "undefined" &&
+    import.meta.env?.MODE === "test" &&
+    !options.allowInTest
+  ) {
+    return undefined;
+  }
+  try {
+    const headers = await buildAuthHeaders();
+    if (!headers["Authorization"]) return undefined;
+    const res = await fetch(`/api/ai/threads/${encodeURIComponent(threadId)}`, {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(THREAD_TIMEOUT_MS),
+    });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as { thread?: AskScholarConversationThread };
+    return data.thread && Array.isArray(data.thread.messages) ? { ...data.thread, contentComplete: true } : undefined;
+  } catch {
+    return undefined;
   }
 }
 

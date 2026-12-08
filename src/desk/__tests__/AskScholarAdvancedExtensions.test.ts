@@ -168,6 +168,36 @@ Transformer architectures rely entirely on self-attention mechanisms to compute 
       expect(merged.some((t) => t.id === "thread-remote-only")).toBe(true);
     });
 
+    it("never lets a metadata-only summary replace a copy that has its messages", () => {
+      const local: AskScholarConversationThread[] = [
+        {
+          id: "thread-1",
+          title: "Local Full Copy",
+          updatedAt: "10:00 AM",
+          updatedAtIso: "2026-11-05T10:00:00Z",
+          contentComplete: true,
+          messages: [
+            { id: "m1", sender: "user", text: "Q1", timestamp: "10:00" },
+          ],
+        },
+      ];
+      const remote: AskScholarConversationThread[] = [
+        {
+          id: "thread-1",
+          title: "Remote Summary (newer)",
+          updatedAt: "10:30 AM",
+          updatedAtIso: "2026-11-05T10:30:00Z",
+          contentComplete: false,
+          messageCount: 1,
+          messages: [],
+        },
+      ];
+      const merged = mergeAskScholarThreads(local, remote);
+      expect(merged).toHaveLength(1);
+      expect(merged[0].title).toBe("Local Full Copy");
+      expect(merged[0].messages).toHaveLength(1);
+    });
+
     it("syncs and fetches threads from server endpoint gracefully", async () => {
       const fakeFetch = vi.fn().mockResolvedValue({
         ok: true,

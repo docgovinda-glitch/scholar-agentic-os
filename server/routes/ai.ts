@@ -35,7 +35,7 @@ import { applyScholarGuardrails } from "../../src/shared/scholarGuardrails.ts";
 import { ASK_BASE_IDENTITY, askStyleDescription, platformFactsFor } from "../../src/shared/askPrompts.ts";
 import { ASK_QUICK_MAX_SOURCES, budgetSourcesForPrompt } from "../../src/shared/askBudget.ts";
 import type { ScholarFilters } from "../../src/domain/ask/scholarFilters.ts";
-import { deleteThread, listDeletedThreadIds, listThreads, parseThreads, saveThreads } from "../src/askThreads/threadStore.ts";
+import { deleteThread, getThread, listDeletedThreadIds, listThreadSummaries, parseThreads, saveThreads } from "../src/askThreads/threadStore.ts";
 
 /** Deep research runs each of its AI steps through the request's router chain. */
 const researchLlm = (req: Request, signal?: AbortSignal): ResearchLlm => (systemPrompt, userPrompt, _format, live, opts) =>
@@ -1025,11 +1025,30 @@ export function registerAIRoutes(
     const userId = threadUser(req, res);
     if (!userId) return;
     try {
-      const [threads, deletedThreadIds] = await Promise.all([listThreads(userId), listDeletedThreadIds(userId)]);
+      // The listing is metadata-only (titles, counts): the sidebar never needs
+      // every message body on every load. A conversation's full messages are
+      // fetched from /threads/:threadId when it is opened.
+      const [threads, deletedThreadIds] = await Promise.all([listThreadSummaries(userId), listDeletedThreadIds(userId)]);
       res.json({ ok: true, threads, deletedThreadIds });
     } catch (err) {
       console.error("Thread list failed:", err);
       res.status(502).json({ ok: false, error: "Could not load conversations." });
+    }
+  });
+
+  router.get("/threads/:threadId", requireAuth, async (req: Request, res: Response) => {
+    const userId = threadUser(req, res);
+    if (!userId) return;
+    try {
+      const thread = await getThread(userId, String(req.params.threadId).slice(0, 80));
+      if (!thread) {
+        res.status(404).json({ ok: false, error: "Conversation not found." });
+        return;
+      }
+      res.json({ ok: true, thread });
+    } catch (err) {
+      console.error("Thread fetch failed:", err);
+      res.status(502).json({ ok: false, error: "Could not load the conversation." });
     }
   });
 
