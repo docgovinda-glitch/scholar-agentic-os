@@ -10,10 +10,13 @@ name: Database migrations
 on:
   pull_request:
     branches: [main]
-    paths: ['supabase/migrations/**']
+    paths: ['supabase/migrations/**', '.github/workflows/db-migrate.yml']
   push:
     branches: [main]
-    paths: ['supabase/migrations/**']
+    # The workflow's own path is included so a fix to the apply logic itself
+    # re-runs it on merge — otherwise a workflow-only change would never fire a
+    # migration run and the pending files would wait for a manual dispatch.
+    paths: ['supabase/migrations/**', '.github/workflows/db-migrate.yml']
   workflow_dispatch:
 
 concurrency:
@@ -75,7 +78,8 @@ jobs:
           supabase link --project-ref "${{ secrets.SUPABASE_PROJECT_REF }}"
           # --remote: the linked project, not the runner's local docker stack (the
           # default, which has no database on a CI runner and fails ECONNREFUSED).
-          supabase db push --remote --dry-run | tee db-push-dry-run.log
+          # The CLI prints the pending-file list on stderr, so both streams are captured.
+          supabase db push --remote --dry-run 2>&1 | tee db-push-dry-run.log
       - name: Apply pending migrations
         if: steps.creds.outputs.ready == 'true'
         env:
@@ -99,4 +103,5 @@ jobs:
             exit 1
           fi
           echo "${pending:-0} migration(s) pending — safe to apply."
-          supabase db push --remote
+          # --yes: CI is not a terminal, so the CLI cannot ask for its confirmation.
+          supabase db push --remote --yes
