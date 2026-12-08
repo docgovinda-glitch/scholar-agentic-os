@@ -523,14 +523,18 @@ export async function saveApiKeys(apiKeys: Record<string, string>): Promise<Serv
   }
 
   // Purge any legacy plaintext rows in public.api_credentials rather than
-  // ever writing unencrypted keys to the database (F-11).
+  // ever writing unencrypted keys to the database (F-11). The table was retired
+  // (migration 20261209020000, rows preserved in a backup), so its absence is
+  // the expected end state, not a failure.
   if (providers.length > 0) {
     const { error } = await supabase
       .from("api_credentials")
       .delete()
       .eq("user_id", userData.user.id)
       .in("provider", providers);
-    if (error) return { success: false, error: error.message };
+    if (error && !/does not exist|Could not find the table|PGRST205|42P01/i.test(error.message)) {
+      return { success: false, error: error.message };
+    }
   }
 
   return { success: true };
