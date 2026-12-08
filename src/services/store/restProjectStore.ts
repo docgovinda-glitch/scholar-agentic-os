@@ -97,6 +97,39 @@ function rowToRecord(row: ProjectRow): ProjectRecord {
   };
 }
 
+/** The light columns `list_project_summaries` returns — no heavy bodies, only existence flags. */
+interface SummaryRow {
+  project_id: string;
+  output_type_id: string;
+  answers: ProjectRecord["answers"];
+  authors: ProjectRecord["authors"] | null;
+  gates: ProjectRecord["gates"];
+  has_document: boolean;
+  has_journal_requirements: boolean;
+  updated_at?: string;
+  created_at?: string;
+}
+
+/** A summary record: heavy columns absent, existence carried by the `has*` flags (see ProjectRecord). */
+function summaryToRecord(row: SummaryRow, ownerId?: string): ProjectRecord {
+  return {
+    projectId: row.project_id,
+    version: 1,
+    ownerId: ownerId ?? "",
+    outputTypeId: normalizeOutputTypeId(row.output_type_id) as string,
+    answers: (row.answers ?? {}) as ProjectRecord["answers"],
+    authors: (row.authors as ProjectRecord["authors"] | null) ?? [],
+    gates: row.gates as ProjectRecord["gates"],
+    claimGraph: emptyGraph(),
+    waivers: {},
+    submissions: [],
+    evidenceLedger: emptyLedger(),
+    peerReviewHistory: emptyPeerReviewHistory(),
+    hasDocument: Boolean(row.has_document),
+    hasJournalRequirements: Boolean(row.has_journal_requirements),
+  };
+}
+
 function recordToRow(record: ProjectRecord): ProjectRow {
   return {
     project_id: record.projectId,
@@ -133,6 +166,9 @@ export function createRestProjectStore(config: RestStoreConfig): ProjectStore {
   // Until the patch_project_answers migration is applied, patches fall back to
   // read-merge-write (narrower than a whole-record save, but not atomic).
   let patchRpcMissing = false;
+  // Same arrangement for the listing RPC: until list_project_summaries is
+  // deployed, list requests fall back to the full-column list.
+  let summariesRpcMissing = false;
   const doFetch = config.fetchImpl ?? ((url, init) => fetch(url, init));
 
   async function request(url: string, init: RequestInit = {}): Promise<unknown> {
@@ -248,6 +284,29 @@ export function createRestProjectStore(config: RestStoreConfig): ProjectStore {
         `${base}?owner_id=eq.${encodeURIComponent(ownerId)}&order=updated_at.desc`
       )) as ProjectRow[];
       return (rows ?? []).map(rowToRecord);
+    },
+
+    async listSummariesByOwner(ownerId: string): Promise<ProjectRecord[]> {
+      // The listing routes need only the light columns; the RPC answers exactly
+      // those, so a Projects page load does not transfer every project's
+      // document / evidence ledger / peer-review history. Until the migration
+      // is applied this falls back to the full list, so deploying in either
+      // order is safe.
+      if (!summariesRpcMissing) {
+        try {
+          const rows = (await request(`${root}/rpc/list_project_summaries`, {
+            method: "POST",
+            body: JSON.stringify({ p_owner_id: ownerId }),
+          })) as Array<SummaryRow> | null;
+          return (rows ?? []).map((row) => summaryToRecord(row, ownerId));
+        } catch (err) {
+          // PostgREST answers 404 / PGRST202 for a function it does not know.
+          if (!/Data API 404|PGRST202/.test(err instanceof Error ? err.message : String(err))) throw err;
+          summariesRpcMissing = true;
+          console.warn("services/store: list_project_summaries is not deployed; using the full list. Apply migration 20261208100000.");
+        }
+      }
+      return store.listByOwner(ownerId);
     },
 
     async delete(projectId: string): Promise<void> {
