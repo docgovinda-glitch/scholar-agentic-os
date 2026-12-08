@@ -17,10 +17,13 @@ describe("supabaseClient", () => {
     expect(isSupabaseConfigured()).toBe(false);
   });
 
-  it("throws a clear, actionable error instead of failing deep inside a network call", async () => {
+  it("throws a user-safe message and logs the actionable setup guidance to the console", async () => {
     const { getSupabaseClient } = await import("../supabaseClient");
 
-    expect(() => getSupabaseClient()).toThrow(/VITE_SUPABASE_URL/);
-    expect(() => getSupabaseClient()).toThrow(/supabase\.com/);
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    expect(() => getSupabaseClient()).toThrow(/account service is not available/);
+    expect(() => getSupabaseClient()).not.toThrow(/VITE_SUPABASE_URL/);
+    expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining("VITE_SUPABASE_URL"));
+    consoleSpy.mockRestore();
   });
 });

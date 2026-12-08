@@ -28,6 +28,9 @@ export interface AiOperationalStatus {
     model: string;
     tier: string;
   }>;
+  /** True when no usable key sits on this device, but the user's account has saved AI providers. */
+  accountConnected?: boolean;
+  accountProviders?: Array<{ id: string; name: string }>;
 }
 
 export interface ResearchStageTelemetry {

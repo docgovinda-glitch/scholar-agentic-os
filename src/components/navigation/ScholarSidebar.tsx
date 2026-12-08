@@ -32,6 +32,8 @@ export interface ScholarSidebarProject {
   title: string;
   type?: "document" | "presentation" | "research";
   isPinned?: boolean;
+  /** A draft kept in this browser only, not yet saved to the server. */
+  isDraft?: boolean;
 }
 
 export interface ScholarSidebarChat {
@@ -518,6 +520,9 @@ export default function ScholarSidebar({
                         <Icon className="w-3.5 h-3.5 text-neutral-500 group-hover:text-neutral-300 transition-colors duration-200 flex-shrink-0" aria-hidden="true" />
                         {project.isPinned && <Pin className="w-3 h-3 text-amber-600 rotate-45 flex-shrink-0" aria-hidden="true" />}
                         <span className="truncate">{project.title}</span>
+                        {project.isDraft && (
+                          <span className="flex-shrink-0 px-1.5 py-px rounded bg-neutral-200/80 dark:bg-white/10 text-[10px] font-semibold uppercase tracking-wide text-neutral-600 dark:text-neutral-300" aria-label="Draft (kept in this browser, not yet saved)">Draft</span>
+                        )}
                       </button>
                       {onProjectAction && (
                         <span className={`flex items-center gap-0.5 flex-shrink-0 ${rowActionReveal} ${isMenuOpen ? "!opacity-100" : ""}`}>
