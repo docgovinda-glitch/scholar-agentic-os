@@ -1,0 +1,14 @@
+#cloud-config
+# Oracle Cloud instance launch user-data for the Always Free A1 Flex VM.
+# Paste into the "Paste user data" / custom script box at instance creation.
+# It clones the repo and runs bootstrap.sh as the ubuntu user; bootstrap stops
+# and asks you to fill in .env if it is not present yet.
+package_update: true
+packages:
+  - git
+  - curl
+runcmd:
+  - git clone https://github.com/docgovinda-glitch/scholar-agentic-os.git /opt/scholar-agentic-os
+  - chown -R ubuntu:ubuntu /opt/scholar-agentic-os
+  - chmod +x /opt/scholar-agentic-os/deploy/oracle/bootstrap.sh /opt/scholar-agentic-os/deploy/oracle/deploy.sh
+  - sudo -u ubuntu bash -lc "bash /opt/scholar-agentic-os/deploy/oracle/bootstrap.sh" || true

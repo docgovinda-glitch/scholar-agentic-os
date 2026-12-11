@@ -32,3 +32,6 @@ vitest.config.ts
 
 Dockerfile
 .dockerignore
+
+# Host-deployment kit (Oracle): not inputs to `npm run build`.
+deploy
