@@ -67,3 +67,5 @@ Expect `status: "healthy"`, `persistenceMode: "supabase-rest"`, `commit` equal t
 ## 7. Other hosts
 
 Nothing is Render-specific except `render.yaml` and the `RENDER_GIT_COMMIT` variable used for the reported `commit` (`GIT_COMMIT` is also read). Any Docker host that passes the three `VITE_*` build args, sets the runtime variables in section 3 and exposes `/api/health` can run the image.
+
+An Oracle Cloud Always Free ARM deployment (Docker Compose + Caddy, always-on, no cold starts) is documented in [`ORACLE-DEPLOYMENT.md`](ORACLE-DEPLOYMENT.md) with its kit in `deploy/oracle/`.
