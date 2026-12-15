@@ -200,11 +200,16 @@ jobs:
             --max-instances=3
 
       - name: Sync Render Backup (optional)
-        if: ${{ secrets.RENDER_DEPLOY_KEY != '' }}
         continue-on-error: true
         env:
           RENDER_DEPLOY_KEY: ${{ secrets.RENDER_DEPLOY_KEY }}
         run: |
+          # The secrets context is not available in `if` conditionals, so the
+          # key presence is checked here instead; without a key this is a no-op.
+          if [ -z "${RENDER_DEPLOY_KEY}" ]; then
+            echo "RENDER_DEPLOY_KEY not set; skipping Render backup sync."
+            exit 0
+          fi
           curl --fail --silent --show-error --request POST \
             --url "https://api.render.com/deploy/srv-d9lgbn710e5c73dl8sk0?key=${RENDER_DEPLOY_KEY}" \
             --header 'accept: application/json'
