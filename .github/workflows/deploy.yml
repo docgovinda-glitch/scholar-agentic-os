@@ -199,6 +199,16 @@ jobs:
             --min-instances=0 \
             --max-instances=3
 
+      - name: Sync Render Backup (optional)
+        if: ${{ secrets.RENDER_DEPLOY_KEY != '' }}
+        continue-on-error: true
+        env:
+          RENDER_DEPLOY_KEY: ${{ secrets.RENDER_DEPLOY_KEY }}
+        run: |
+          curl --fail --silent --show-error --request POST \
+            --url "https://api.render.com/deploy/srv-d9lgbn710e5c73dl8sk0?key=${RENDER_DEPLOY_KEY}" \
+            --header 'accept: application/json'
+
       - name: Wait until the new commit is live
         env:
           GH_TOKEN: ${{ github.token }}
