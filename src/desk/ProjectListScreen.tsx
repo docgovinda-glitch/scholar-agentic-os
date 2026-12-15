@@ -2708,6 +2708,10 @@ export default function ProjectListScreen({
                 creating={creating}
                 onPick={handleCreate}
                 onCancel={() => setChoosing(false)}
+                onOpenVault={() => {
+                  setChoosing(false);
+                  onOpenVault?.();
+                }}
               />
             </div>
           </div>

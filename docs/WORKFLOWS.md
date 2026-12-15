@@ -15,7 +15,7 @@ Components: `src/desk/auth/AuthFlow.tsx`, `src/desk/DeskAuthGate.tsx`, `src/desk
 
 ## 2. Creating a project
 
-1. On `/projects` (or the landing page) the user picks a format tile: Coursework & Essays (`OT-01`), Journal Article (`OT-10`), or Slides & Keynotes (`OT-22`); the picker also lists other catalog types. A signed-out visitor is asked to sign in first. An existing empty project of the same type is reused instead of creating another.
+1. On `/projects` (or the landing page) the user picks a format tile: Coursework & Essays (`OT-01`), Journal Article (`OT-10`) or Knowledge Vault (opens `/vault`); the picker also lists other catalog types. A signed-out visitor is asked to sign in first. An existing empty project of the same type is reused instead of creating another.
 2. `createProject` (`src/desk/api/projectsApi.ts`) makes a **local draft** (`draft-…` id kept in browser storage by `src/desk/ephemeralProjectStore.ts`) for every type except `OT-06`, which is created on the server immediately (`POST /api/projects` with `{ outputTypeId }`).
 3. The first authenticated project request for a draft (`authedFetch` in `src/desk/api/client.ts`) commits it to the database and rewrites the id; later requests use the real id.
 4. `/projects/:projectId` opens the workspace chosen by `outputTypeId` ([`PRODUCT.md`](PRODUCT.md) §2). Deep links use `/projects/:projectId/:view` (a journal stage id, or a shell view).

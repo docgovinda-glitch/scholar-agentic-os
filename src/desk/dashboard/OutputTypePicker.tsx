@@ -29,6 +29,12 @@ export function FormatIcon({ id, className = "w-4 h-4" }: { id: string; classNam
           <path strokeLinecap="round" strokeLinejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
         </svg>
       );
+    case "VAULT":
+      return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 7a8 3 0 0116 0v10a8 3 0 01-16 0V7zM4 7c0 1.66 3.58 3 8 3s8-1.34 8-3M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+        </svg>
+      );
     default:
       return (
         <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -43,13 +49,16 @@ export function ChooseOutputType({
   creating,
   onPick,
   onCancel,
+  onOpenVault,
 }: {
   types: OutputTypeSummary[] | null;
   creating: boolean;
   onPick: (id: string) => void;
   onCancel: () => void;
+  onOpenVault?: () => void;
 }) {
   const [selected, setSelected] = useState("");
+  const isVaultTile = (id: string) => id === "VAULT";
   return (
     <div className="max-w-6xl mx-auto py-6 animate-fade-in font-sans">
       <button
@@ -87,7 +96,7 @@ export function ChooseOutputType({
             className="sr-only"
           >
             <option value="" disabled>Choose a format...</option>
-            {FORMAT_TILES.map((tile) => (
+            {FORMAT_TILES.filter((tile) => !isVaultTile(tile.id)).map((tile) => (
               <option key={tile.id} value={tile.id}>
                 {tile.label}
               </option>
@@ -107,14 +116,19 @@ export function ChooseOutputType({
             {FORMAT_TILES.map((tile) => {
               const isSelected = selected === tile.id;
               const tileTheme = getFormatTileTheme(tile.id);
+              const vaultTile = isVaultTile(tile.id);
 
               return (
                 <button
                   key={tile.id}
                   type="button"
                   disabled={creating}
-                  aria-label={`Start ${tile.label}`}
-                  onClick={() => !creating && onPick(tile.id)}
+                  aria-label={`${vaultTile ? "Open" : "Start"} ${tile.label}`}
+                  onClick={() => {
+                    if (creating) return;
+                    if (vaultTile) onOpenVault?.();
+                    else onPick(tile.id);
+                  }}
                   className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isSelected
                     ? "ring-2 ring-neutral-400 dark:ring-white/30 border-neutral-400 dark:border-white/30"
                     : ""

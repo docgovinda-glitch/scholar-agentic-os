@@ -37,7 +37,7 @@ Dedicated workspaces (routing in `DeskApp.tsx`):
 | `OT-22` | Presentation Studio (`src/desk/presentation/`) |
 | everything else | Generic shell (`src/desk/DeskShell.tsx`) |
 
-Workspace ids match the catalog: the Thesis workspace is `OT-07`. Projects saved earlier under `OT-19` (proposal) or `OT-09` (thesis) are read as `OT-15` / `OT-07` (`src/app/atlas/legacyIds.ts`, applied by the project stores and `DeskApp`), and migration `20261109000000_align_output_type_ids.sql` rewrites the stored rows. Project creation tiles (`src/desk/dashboard/constants.ts`) are Coursework & Essays (`OT-01`), Journal Article (`OT-10`) and Slides & Keynotes (`OT-22`); the picker also lists the other catalog types except `OT-07`, which has its own thesis tile.
+Workspace ids match the catalog: the Thesis workspace is `OT-07`. Projects saved earlier under `OT-19` (proposal) or `OT-09` (thesis) are read as `OT-15` / `OT-07` (`src/app/atlas/legacyIds.ts`, applied by the project stores and `DeskApp`), and migration `20261109000000_align_output_type_ids.sql` rewrites the stored rows. Project creation tiles (`src/desk/dashboard/constants.ts`) are Coursework & Essays (`OT-01`), Journal Article (`OT-10`) and Knowledge Vault (which opens `/vault` instead of creating a project); the picker also lists the other catalog types except `OT-07`, which has its own thesis tile. Presentation Studio (`OT-22`) is no longer a tile but remains creatable from hand-offs and `?newFormat=OT-22` links.
 
 ## 3. Capabilities by area
 
@@ -49,7 +49,7 @@ Workspace ids match the catalog: the Thesis workspace is `OT-07`. Projects saved
 
 **Presentation Studio** (`OT-22`): topic or document to card outline, 8 curated themes, inline editing, presenter, audience Q&A simulator, PowerPoint/PDF/Markdown/JSON export. See [`presentation-studio.md`](presentation-studio.md).
 
-**Knowledge Vault** (`/vault`): per-user source library with DOI lookup, file and URL import, BibTeX/RIS import, Zotero and Mendeley sync endpoints, Google Drive and OneDrive file listing, semantic search, collections and tags, retraction metadata, and a reset action.
+**Knowledge Vault** (`/vault`): per-user source library with DOI lookup, file and URL import, BibTeX/RIS import, Zotero and Mendeley sync endpoints, Google Drive and OneDrive file listing, semantic search, collections and tags, retraction metadata, and a reset action. A NotebookLM-style Chat tab (`src/desk/vault/NotebookChatPanel.tsx`) answers questions from up to 5 user-checked sources only (the Vault AI isolation boundary), with inline citation chips, source-agreement badges, suggested questions and save-an-answer-as-note.
 
 **Citation engine** (`src/citation_compliance/`): formatters for APA 7, IEEE, MLA 9, Chicago (author-date and notes), Harvard and Vancouver registered at startup in `server.ts`; `scholarBrain` additionally accepts the `oscola` style key. BibTeX and RIS importers.
 
