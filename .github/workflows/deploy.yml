@@ -147,20 +147,57 @@ jobs:
       name: Production
       url: https://askscholar.net
     steps:
-      - name: Trigger Render Deployment
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and Deploy to Cloud Run
         env:
-          RENDER_DEPLOY_KEY: ${{ secrets.RENDER_DEPLOY_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CAPTCHA_SITE_KEY: ${{ secrets.VITE_CAPTCHA_SITE_KEY }}
         run: |
-          if [ -n "$RENDER_DEPLOY_KEY" ]; then
-            echo "🚀 Triggering Render deploy hook for service srv-d9lgbn710e5c73dl8sk0..."
-            curl --fail --silent --show-error --request POST \
-              --url "https://api.render.com/deploy/srv-d9lgbn710e5c73dl8sk0?key=${RENDER_DEPLOY_KEY}" \
-              --header 'accept: application/json'
-            echo "✅ Render deployment hook triggered successfully."
-          else
-            echo "ℹ️ RENDER_DEPLOY_KEY not set in GitHub repository secrets."
-            echo "ℹ️ Render native Git integration autoDeploy is enabled via render.yaml."
-          fi
+          cat > /tmp/cloudbuild.yaml << 'EOF'
+          steps:
+            - name: 'gcr.io/cloud-builders/docker'
+              args:
+                - 'build'
+                - '--build-arg'
+                - 'VITE_SUPABASE_URL=${_VITE_SUPABASE_URL}'
+                - '--build-arg'
+                - 'VITE_SUPABASE_ANON_KEY=${_VITE_SUPABASE_ANON_KEY}'
+                - '--build-arg'
+                - 'VITE_CAPTCHA_SITE_KEY=${_VITE_CAPTCHA_SITE_KEY}'
+                - '-t'
+                - 'us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${GITHUB_SHA}'
+                - '.'
+          images:
+            - 'us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${GITHUB_SHA}'
+          EOF
+          gcloud builds submit . \
+            --project=my-new-501916 \
+            --region=us-central1 \
+            --config=/tmp/cloudbuild.yaml \
+            --substitutions="_VITE_SUPABASE_URL=${VITE_SUPABASE_URL},_VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY},_VITE_CAPTCHA_SITE_KEY=${VITE_CAPTCHA_SITE_KEY}"
+          gcloud run deploy scholar-agentic-os \
+            --image="us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${GITHUB_SHA}" \
+            --project=my-new-501916 \
+            --region=us-central1 \
+            --platform=managed \
+            --allow-unauthenticated \
+            --port=3000 \
+            --memory=1Gi \
+            --cpu=1 \
+            --concurrency=100 \
+            --min-instances=0 \
+            --max-instances=3
 
       - name: Wait until the new commit is live
         env:
