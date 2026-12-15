@@ -176,16 +176,16 @@ jobs:
                 - '--build-arg'
                 - 'VITE_CAPTCHA_SITE_KEY=${_VITE_CAPTCHA_SITE_KEY}'
                 - '-t'
-                - 'us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${GITHUB_SHA}'
+                - 'us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${_IMAGE_TAG}'
                 - '.'
           images:
-            - 'us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${GITHUB_SHA}'
+            - 'us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${_IMAGE_TAG}'
           EOF
           gcloud builds submit . \
             --project=my-new-501916 \
             --region=us-central1 \
             --config=/tmp/cloudbuild.yaml \
-            --substitutions="_VITE_SUPABASE_URL=${VITE_SUPABASE_URL},_VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY},_VITE_CAPTCHA_SITE_KEY=${VITE_CAPTCHA_SITE_KEY}"
+            --substitutions="_VITE_SUPABASE_URL=${VITE_SUPABASE_URL},_VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY},_VITE_CAPTCHA_SITE_KEY=${VITE_CAPTCHA_SITE_KEY},_IMAGE_TAG=${GITHUB_SHA}"
           gcloud run deploy scholar-agentic-os \
             --image="us-central1-docker.pkg.dev/my-new-501916/cloud-run-source-deploy/scholar-agentic-os:${GITHUB_SHA}" \
             --project=my-new-501916 \
