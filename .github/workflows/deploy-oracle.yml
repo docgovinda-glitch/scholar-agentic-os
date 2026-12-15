@@ -1,0 +1,63 @@
+name: Deploy to Oracle (askscholar.net)
+
+# Deploys main to the Oracle Cloud always-free VM over SSH. Kept SEPARATE from
+# the Render deployment on purpose: during the migration both hosts run side by
+#, and once the Cloudflare DNS cutover is verified you delete the Render service
+# and this becomes the one deploy path.
+#
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   OCI_HOST     the VM's public IP
+#   OCI_SSH_KEY  the private SSH key (file contents, no passphrase) whose
+#                public half is in the VM user's ~/.ssh/authorized_keys
+#   OCI_USER     optional, defaults to "ubuntu"
+#
+# No Oracle Cloud account credential is involved anywhere in this pipeline —
+# the VM was created by you in the console; deploys authenticate to the VM
+# with an SSH key that lives only in GitHub's secret store.
+
+on:
+  workflow_dispatch:
+    # Automatic deploys are a one-line flip once the migration is verified:
+    # push: { branches: [main] }
+
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: SSH deploy + health check
+    runs-on: ubuntu-latest
+    environment: oracle-production
+    steps:
+      - name: Install SSH key
+        run: |
+          install -m 600 -D /dev/null ~/.ssh/oci_key <<< "${{ secrets.OCI_SSH_KEY }}"
+      - name: Deploy
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER || 'ubuntu' }}
+        run: |
+          ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_key "$OCI_USER@$OCI_HOST" bash -s <<'REMOTE'
+          set -euo pipefail
+          cd /opt/askscholar
+          git fetch --prune origin
+          git reset --hard origin/main
+          docker compose --env-file .env -f deploy/oracle/docker-compose.yml up -d --build
+          REMOTE
+      - name: Health check (on the VM, over SSH)
+        env:
+          OCI_HOST: ${{ secrets.OCI_HOST }}
+          OCI_USER: ${{ secrets.OCI_USER || 'ubuntu' }}
+        run: |
+          for i in $(seq 1 30); do
+            body=$(ssh -o StrictHostKeyChecking=accept-new -i ~/.ssh/oci_key \
+              "$OCI_USER@$OCI_HOST" "curl -fsS --max-time 10 http://127.0.0.1:3000/api/health" || true)
+            if echo "$body" | grep -q '"status":"healthy"'; then
+              echo "healthy: $body"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "health check never went green"
+          exit 1

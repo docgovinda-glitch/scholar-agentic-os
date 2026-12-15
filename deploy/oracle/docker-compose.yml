@@ -1,0 +1,58 @@
+# Ask Scholar on an Oracle Cloud always-free VM.
+#
+# One compose project, two services:
+#   app   — the repo's own Dockerfile (Node API + built SPA, PORT 3000)
+#   caddy — TLS termination for askscholar.net, automatic certificates,
+#           reverse-proxies :443 -> app:3000
+#
+# Everything secret lives in .env beside this file (chmod 600, never committed;
+# see docs/DEPLOYMENT-ORACLE.md for the full variable list). The VITE_* values
+# are BUILD args as well as runtime env — Vite inlines them into the SPA bundle
+# at image build time, exactly like Render's build args did.
+#
+# Run from the repo root:
+#   docker compose -f deploy/oracle/docker-compose.yml up -d --build
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
+        VITE_CAPTCHA_SITE_KEY: ${VITE_CAPTCHA_SITE_KEY}
+    restart: unless-stopped
+    env_file: ../../.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+    # Localhost only — Caddy is the public edge; this port is what the deploy
+    # pipeline's health check reads over SSH, and it is NOT reachable from
+    # outside the VM.
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy-data:
+  caddy-config:
