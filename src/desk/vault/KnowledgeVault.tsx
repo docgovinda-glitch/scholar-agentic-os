@@ -28,6 +28,7 @@ import {
   Check,
   LayoutGrid,
   List,
+  MessageSquare,
 } from "lucide-react";
 import { listProjects, deleteProject, listOutputTypes, saveIntakeAnswers } from "../api";
 import type { ProjectView, OutputTypeSummary } from "../types";
@@ -42,12 +43,13 @@ import {
 } from "../projectNaming";
 import { markProjectDeleted, unmarkProjectDeleted, withoutDeletedProjects } from "../sidebarProjects";
 import SourceLibraryScreen from "./SourceLibraryScreen";
+import NotebookChatPanel from "./NotebookChatPanel";
 import SettingsView from "./SettingsView";
 import { getConnectedCloudDrives, type CloudDriveAccount } from "../../services/vault/cloudDriveService";
 
 export interface KnowledgeVaultProps {
   userId: string;
-  initialTab?: "projects" | "sources" | "settings";
+  initialTab?: "projects" | "sources" | "chat" | "settings";
   onClose: () => void;
   onOpenProject?: (projectId: string) => void;
   onProjectRenamed?: (projectId: string, newTitle: string) => void;
@@ -94,7 +96,7 @@ export default function KnowledgeVault({
   onLock,
   onResetVault,
 }: KnowledgeVaultProps) {
-  const [activeTab, setActiveTab] = useState<"projects" | "sources" | "settings">(initialTab);
+  const [activeTab, setActiveTab] = useState<"projects" | "sources" | "chat" | "settings">(initialTab);
   const [projects, setProjects] = useState<ProjectView[] | null>(null);
   const [types, setTypes] = useState<OutputTypeSummary[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -336,6 +338,19 @@ export default function KnowledgeVault({
               >
                 <BookOpen className="w-3.5 h-3.5" />
                 <span>Sources</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("chat")}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  activeTab === "chat"
+                    ? "bg-white dark:bg-ink-850 text-gray-900 dark:text-gray-100 shadow-xs"
+                    : "text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200"
+                }`}
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span>Chat</span>
               </button>
 
               <button
@@ -960,6 +975,9 @@ export default function KnowledgeVault({
             projectCount={projects?.length ?? 0}
           />
         )}
+
+        {/* Chat Tab — NotebookLM-style grounded chat over selected sources */}
+        {activeTab === "chat" && <NotebookChatPanel userId={userId} />}
 
         {/* Settings Tab */}
         {activeTab === "settings" && (

@@ -23,15 +23,16 @@ export const FORMAT_TILES = [
     budget: "Standard paper format · Peer-review ready · 4,000 – 10,000 words",
   },
   {
-    id: "OT-22",
-    label: "Slides & Keynotes",
-    title: "Slides & Keynotes",
-    guidance: "Turn your research or paper into clean presentation slides with speaker notes and key takeaways.",
-    specs: "Slide outline · Speaker notes · 6 – 15 slides",
-    footer: "Slide outline · Speaker notes · 6 – 15 slides",
-    usp: "Speaker Notes · Clean Visual Slides",
-    features: "Slide outline · Speaker notes · 6 – 15 slides",
-    budget: "Slide outline · Speaker notes · 6 – 15 slides",
+    id: "VAULT",
+    kind: "vault",
+    label: "Knowledge Vault",
+    title: "Knowledge Vault",
+    guidance: "Chat with your sources. Add papers, PDFs, links and notes, then ask questions answered only from what you saved — with inline citations.",
+    specs: "Source-grounded chat · Inline citations · Notes",
+    footer: "Source-grounded chat · Inline citations · Notes",
+    usp: "Chat With Your Sources · Citations",
+    features: "Source-grounded chat · Inline citations · Notes",
+    budget: "Source-grounded chat · Inline citations · Notes",
   },
 ];
 
@@ -53,14 +54,6 @@ export const STAGE_BREAKDOWNS: Record<string, { phases: string[]; highlights: st
       "Phase III (Stages 15–18): Peer-Reviewed Agentic Drafting",
       "Phase IV (Stages 19–21): Academic Voice & Guideline Fit",
       "Phase V (Stages 22–25): LaTeX/PDF Export & Sign-Off",
-    ],
-  },
-  "OT-22": {
-    highlights: "Keynote presentation and conference defense slide deck architecture.",
-    phases: [
-      "Phase I: Core Thesis & Narrative Arc",
-      "Phase II: Slide Progression & Evidence Visuals",
-      "Phase III: Speaker Notes & Anticipated Defense Q&A",
     ],
   },
 };
@@ -121,7 +114,7 @@ export function getFormatTileTheme(id: string) {
         accentText: "text-slate-700 dark:text-slate-300",
         hoverBorder: "hover:border-slate-300 dark:hover:border-white/25",
       };
-    case "OT-22":
+    case "VAULT":
       return {
         badgeBg: "bg-teal-50/90 text-teal-600 dark:bg-teal-500/10 dark:text-teal-300/90 border border-teal-100 dark:border-teal-500/20",
         accentText: "text-teal-600 dark:text-teal-300/90",
@@ -137,10 +130,10 @@ export function getFormatTileTheme(id: string) {
 }
 
 /**
- * Formats a new project can be started in: the three tiles plus Master's Thesis
- * (reached from hand-offs). Anything else in a `?newFormat=` link (the retired
- * Research Proposal OT-15, old ids) goes back to /projects with a notice instead
- * of booting the generic shell.
+ * Formats a new project can be started in: the two creatable tiles plus
+ * Master's Thesis and Presentation Studio (reached from hand-offs). Anything
+ * else in a `?newFormat=` link (the retired Research Proposal OT-15, old ids)
+ * goes back to /projects with a notice instead of booting the generic shell.
  */
  const CREATABLE_FORMAT_IDS = ["OT-01", "OT-10", "OT-07", "OT-22"] as const;
 

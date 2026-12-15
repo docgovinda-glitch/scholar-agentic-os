@@ -103,8 +103,9 @@ describe("the document-type format selector", () => {
 
     expect(screen.getByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Slides & Keynotes" })).not.toBeInTheDocument();
   });
 
   it("creates the project directly when a format card is clicked", async () => {
@@ -121,8 +122,9 @@ describe("the document-type format selector", () => {
 
     expect(screen.getByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Slides & Keynotes" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Start Coursework & Essays" }));
     expect(createProject).toHaveBeenCalledWith("OT-01");
@@ -583,8 +585,8 @@ describe("landing workspace hero & academic workspace cards", () => {
     // 3 Academic Workspace Cards
     expect(await screen.findByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Slides & Keynotes" })).not.toBeInTheDocument();
 
     // Consolidated transparent AI prompt bar immediately below cards
     const promptBar = screen.getByPlaceholderText(/Ask a question, paste your brief, or drop files/i);
@@ -656,16 +658,16 @@ describe("landing workspace hero & academic workspace cards", () => {
     expect(journalCard.innerHTML).toContain("dark:text-slate-300");
     expect(journalCard.innerHTML).toContain("dark:bg-white/10");
 
-    const presentationHeading = screen.getByRole("heading", { name: "Slides & Keynotes" });
-    const presentationCard = presentationHeading.closest("button")!;
-    expect(presentationCard.className).toContain("bg-white");
-    expect(presentationCard.className).toContain("dark:bg-ink-750");
-    expect(presentationCard.className).toContain("border-neutral-200/90");
-    expect(presentationCard.className).toContain("dark:border-white/10");
-    expect(presentationHeading.className).toContain("dark:text-white");
-    expect(presentationCard.innerHTML).toContain("text-neutral-600");
-    expect(presentationCard.innerHTML).toContain("dark:text-teal-300/90");
-    expect(presentationCard.innerHTML).toContain("dark:bg-teal-500/10");
+    const vaultHeading = screen.getByRole("heading", { name: "Knowledge Vault" });
+    const vaultCard = vaultHeading.closest("button")!;
+    expect(vaultCard.className).toContain("bg-white");
+    expect(vaultCard.className).toContain("dark:bg-ink-750");
+    expect(vaultCard.className).toContain("border-neutral-200/90");
+    expect(vaultCard.className).toContain("dark:border-white/10");
+    expect(vaultHeading.className).toContain("dark:text-white");
+    expect(vaultCard.innerHTML).toContain("text-neutral-600");
+    expect(vaultCard.innerHTML).toContain("dark:text-teal-300/90");
+    expect(vaultCard.innerHTML).toContain("dark:bg-teal-500/10");
   });
 
   it("enforces shared max-w-3xl container, bottom-anchored prompt container, flat border-white/10 styling, w-full input, and dark canvas", async () => {
@@ -1068,14 +1070,14 @@ describe("distinct academic format USPs & specs", () => {
     expect(screen.getByText("Peer-review ready")).toBeInTheDocument();
     expect(screen.getByText("4,000 – 10,000 words")).toBeInTheDocument();
 
-    // 3. Slides & Keynotes
-    expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
+    // 3. Knowledge Vault
+    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Turn your research or paper into clean presentation slides with speaker notes and key takeaways\./i)
+      screen.getByText(/Chat with your sources\. Add papers, PDFs, links and notes, then ask questions answered only from what you saved/i)
     ).toBeInTheDocument();
-    expect(screen.getByText("Slide outline")).toBeInTheDocument();
-    expect(screen.getByText("Speaker notes")).toBeInTheDocument();
-    expect(screen.getByText("6 – 15 slides")).toBeInTheDocument();
+    expect(screen.getByText("Source-grounded chat")).toBeInTheDocument();
+    expect(screen.getByText("Inline citations")).toBeInTheDocument();
+    expect(screen.getByText("Notes")).toBeInTheDocument();
   });
 
   it("lists each deliverable spec on its own line, with no stranded separator dots", async () => {
@@ -1106,7 +1108,7 @@ describe("distinct academic format USPs & specs", () => {
     const headings = [
       "Coursework & Essays",
       "Journal Article",
-      "Slides & Keynotes",
+      "Knowledge Vault",
     ];
 
     for (const title of headings) {
@@ -1510,7 +1512,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     // Neither Presentation Studio nor Slides & Keynotes is duplicated in the left sidebar (Slides & Keynotes is on the landing page cards)
     expect(screen.queryByRole("button", { name: /^Presentation Studio$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Slides & Keynotes$/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Slides & Keynotes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
 
     // Chats tab replaces the redundant Ask Scholar nav row in the sidebar
     const chatsTab = within(navAside).getByRole("tab", { name: "Ask" });

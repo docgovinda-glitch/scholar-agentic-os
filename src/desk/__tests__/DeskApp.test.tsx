@@ -164,7 +164,7 @@ describe("Desk — project list", () => {
     renderDeskApp();
 
     // The main canvas is purged of project lists; accessing Knowledge Vault from sidebar shows empty state
-    fireEvent.click(await screen.findByRole("button", { name: /Knowledge Vault/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Knowledge Vault" }));
     // The Vault screen is code-split, so wait for it to load.
     fireEvent.click(await screen.findByRole("button", { name: /Projects/i }));
     expect(await screen.findByText("No projects yet")).toBeInTheDocument();
@@ -182,7 +182,7 @@ describe("Desk — project list", () => {
     renderDeskApp();
 
     // Access project management via Knowledge Vault in the left sidebar
-    fireEvent.click(await screen.findByRole("button", { name: /Knowledge Vault/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Knowledge Vault" }));
     fireEvent.click(screen.getByRole("button", { name: /Projects/i }));
 
     expect(await screen.findByText(/Workflow Completion/)).toBeInTheDocument();
