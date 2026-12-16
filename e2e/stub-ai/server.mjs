@@ -21,7 +21,49 @@ const PROSE = `${STUB_MARKER} This paragraph was written by the test stand-in AI
 
 let calls = 0;
 
+// Fixed answers for the research tools' JSON steps (Sources Finder, Gap Mapper,
+// Citation Audit). They describe only the test's own corpus indexes — no
+// invented authors, titles, DOIs or findings.
+function researchToolsAnswer(systemPrompt) {
+  if (systemPrompt.includes("objectives writer")) {
+    return { objectives: ["E2E stub objective one", "E2E stub objective two", "E2E stub objective three"] };
+  }
+  if (systemPrompt.includes("research-questions writer")) {
+    return { questions: ["E2E stub question one?", "E2E stub question two?", "E2E stub question three?"] };
+  }
+  if (systemPrompt.includes("research setup extractor")) {
+    return { title: "E2E stub research setup", objectives: ["E2E stub objective one"], questions: ["E2E stub question one?"] };
+  }
+  if (systemPrompt.includes("literature synthesist")) {
+    return {
+      themes: [
+        { name: "E2E stub theme", synthesis: "The corpus is described by the test stand-in AI; nothing was found in the real literature (Kumar, 2021).", sourceIndexes: [1, 2] },
+      ],
+      methodsMatrix: [{ approach: "E2E stub approach", dataTypes: "E2E stub data", settings: "E2E stub setting", sourceIndexes: [1] }],
+      findings: [{ kind: "consensus", statement: "E2E stub consensus statement.", sourceIndexes: [2] }],
+    };
+  }
+  if (systemPrompt.includes("research-gap mapper")) {
+    return {
+      gaps: [
+        { category: "methodological", statement: "E2E stub gap: the corpus shows no study of this kind.", evidenceIndexes: [1, 2], suggestedQuestion: "E2E stub suggested research question?" },
+      ],
+    };
+  }
+  if (systemPrompt.includes("claim detector")) {
+    return { claims: [] };
+  }
+  if (systemPrompt.includes("citation matcher")) {
+    return { matchIndex: -1, issue: "not found in scholarly indexes", claimSupported: false };
+  }
+  return null;
+}
+
 function answerFor(body) {
+  // Research tools prompts first, so the workspaces' JSON steps get valid shapes.
+  const systemPrompt = String(body?.messages?.find((m) => m.role === "system")?.content ?? "");
+  const research = researchToolsAnswer(systemPrompt);
+  if (research) return JSON.stringify(research);
   // Manuscript sections (the one section drafter) are plain prose, like every other draft.
   if (body?.response_format?.type === "json_object") return JSON.stringify({ text: PROSE });
   return PROSE;

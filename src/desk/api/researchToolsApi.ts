@@ -4,17 +4,14 @@
  * never searches a scholarly index itself; every record comes from these
  * server responses.
  */
-import { authedFetch } from "./client.ts";
+import { authedJsonFetch } from "./client.ts";
 import type { CitationFinding } from "../../domain/research/citationAudit.ts";
 import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifiedSource.ts";
 
 async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await authedFetch(`/api/research-tools${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  // authedJsonFetch also speaks the 426 browser hand-off, so a user whose only
+  // AI is a local model still gets these AI steps answered in their browser.
+  const res = await authedJsonFetch(`/api/research-tools${path}`, "POST", body, { signal });
   if (!res.ok) {
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(errBody.error || `Request failed (${res.status})`);

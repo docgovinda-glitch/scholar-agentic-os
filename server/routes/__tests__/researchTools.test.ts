@@ -189,6 +189,19 @@ describe("POST /api/research-tools/audit-citations", () => {
     expect(flagged?.issue).toBe("not_found");
   });
 
+  it("still audits structurally when the account has no reachable AI", async () => {
+    searchCrossrefMock.mockResolvedValue({ provider: "crossref", items: [] });
+    searchSemanticScholarMock.mockResolvedValue({ provider: "semantic_scholar", items: [] });
+    completeMock.mockRejectedValue(new Error("ai_unavailable"));
+    const res = await request(app)
+      .post("/api/research-tools/audit-citations")
+      .send({ text: draft, citationStyle: "APA" });
+    expect(res.status).toBe(200);
+    expect(res.body.citations.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.citations.every((c: { status: string }) => c.status === "flagged" || c.status === "verified")).toBe(true);
+    expect(res.body.claims).toEqual([]);
+  });
+
   it("rejects a draft that is too short", async () => {
     const res = await request(app)
       .post("/api/research-tools/audit-citations")
