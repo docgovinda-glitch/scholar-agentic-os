@@ -65,6 +65,7 @@ export function SharedFileDropzone({
           type="file"
           multiple={dropOptions.multiple}
           accept={drop.acceptAttribute}
+          aria-label={`Choose a file: ${label}`}
           className="sr-only"
           tabIndex={-1}
           onChange={(e) => {
