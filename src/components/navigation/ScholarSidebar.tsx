@@ -6,6 +6,8 @@ import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   ChevronsLeft,
   Database,
+  Map,
+  ShieldCheck,
   FileText,
   FolderPlus,
   Lightbulb,
@@ -63,6 +65,8 @@ export interface ScholarSidebarProps {
   onHome?: () => void;
   onNewProject: () => void;
   onOpenSourcesFinder: () => void;
+  onOpenLiteratureGapMapper?: () => void;
+  onOpenCitationAudit?: () => void;
   onOpenAiAccess: () => void;
   onOpenSettings?: () => void;
   onOpenAskScholar: () => void;
@@ -161,6 +165,8 @@ export default function ScholarSidebar({
   onHome,
   onNewProject,
   onOpenSourcesFinder,
+  onOpenLiteratureGapMapper,
+  onOpenCitationAudit,
   onOpenAiAccess,
   onOpenSettings,
   onOpenAskScholar,
@@ -340,6 +346,18 @@ export default function ScholarSidebar({
               <Database className={navIcon} aria-hidden="true" />
               <span>Sources Finder</span>
             </button>
+            {onOpenLiteratureGapMapper && (
+              <button type="button" onClick={onOpenLiteratureGapMapper} aria-label="Literature and Gap Mapper" className={navClass(activeItem === "literature-gap-mapper")}>
+                <Map className={navIcon} aria-hidden="true" />
+                <span>Literature & Gap Mapper</span>
+              </button>
+            )}
+            {onOpenCitationAudit && (
+              <button type="button" onClick={onOpenCitationAudit} aria-label="Citation Audit and Auto-Cite" className={navClass(activeItem === "citation-audit")}>
+                <ShieldCheck className={navIcon} aria-hidden="true" />
+                <span>Citation Audit & Auto-Cite</span>
+              </button>
+            )}
             <button type="button" onClick={onOpenAiAccess} aria-label="Manage AI Access" className={navClass(activeItem === "ai-access")}>
               <Sliders className={navIcon} aria-hidden="true" />
               <span>AI Access</span>

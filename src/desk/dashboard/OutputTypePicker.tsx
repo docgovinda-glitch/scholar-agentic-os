@@ -291,6 +291,16 @@ export function ChooseOutputType({
             <strong className="font-semibold text-gray-900 dark:text-gray-100">Sources Finder</strong>
             <span>— authentic, cited reading lists</span>
           </span>
+          <span aria-hidden="true" className="hidden sm:inline text-gray-300 dark:text-neutral-700">·</span>
+          <span className="flex items-center gap-1.5">
+            <strong className="font-semibold text-gray-900 dark:text-gray-100">Gap Mapper</strong>
+            <span>— synthesis & research gaps</span>
+          </span>
+          <span aria-hidden="true" className="hidden sm:inline text-gray-300 dark:text-neutral-700">·</span>
+          <span className="flex items-center gap-1.5">
+            <strong className="font-semibold text-gray-900 dark:text-gray-100">Citation Audit</strong>
+            <span>— verified citations for any draft</span>
+          </span>
         </div>
       </footer>
     </div>

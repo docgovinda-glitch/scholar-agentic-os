@@ -10,6 +10,8 @@ import { countManuscriptWords, journalTargetWords, readManuscriptMarkdown } from
 import WorkspaceAutosaveBadge, { type AutosaveState } from "../../components/ui/WorkspaceAutosaveBadge";
 import { getProjectDisplayName } from "../projectNaming";
 import { Minimize2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { saveResearchHandoff } from "../researchTools/handoff";
 
 const ProtocolBlueprintMode = React.lazy(() => import("./ProtocolBlueprintMode"));
 const EvidenceMatrixMode = React.lazy(() => import("./EvidenceMatrixMode"));
@@ -102,11 +104,13 @@ function WorkspaceModeSkeleton({ mode }: { mode: string }) {
 }
 
 function ResearchWorkspaceInner({
+  projectId,
   onClose,
   onOpenSourcesFinder,
   onOpenAiAccess,
   onChangeModel,
 }: {
+  projectId: string;
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenSourcesFinder?: () => void;
@@ -158,6 +162,30 @@ function ResearchWorkspaceInner({
 
   // The sources the Writing Studio can cite: the same list, counted once.
   const totalVerifiedSourcesAndData = React.useMemo(() => studioEvidence(project?.answers ?? {}).length, [project?.answers]);
+
+  // Navigation works inside the app's Router; when rendered outside one
+  // (tests), the hand-off falls back to a full page load.
+  let navigate: (path: string) => void;
+  try {
+    navigate = useNavigate();
+  } catch {
+    navigate = (path: string) => window.location.assign(path);
+  }
+  const auditCitations = React.useCallback(() => {
+    const draft = readManuscriptMarkdown(project?.answers);
+    if (!draft.trim()) return;
+    saveResearchHandoff({
+      kind: "draft-to-audit",
+      sources: [],
+      draft: {
+        text: draft,
+        citationStyle: String(project?.answers?.["citation_style"] ?? "APA"),
+        originWorkspace: "journal",
+        originProjectId: projectId,
+      },
+    });
+    navigate("/citation-audit");
+  }, [project?.answers, projectId, navigate]);
 
   const autosaveVersion = project?.version || 1;
   // The assistant follows the view on screen, not the last saved stage.
@@ -273,6 +301,7 @@ function ResearchWorkspaceInner({
               actualWords={actualWords}
               targetWords={targetWords}
               sourcesCount={totalVerifiedSourcesAndData}
+              onAuditCitations={auditCitations}
             />
           }
         />
@@ -354,6 +383,7 @@ export default function ResearchWorkspace({
       onStageChangeCallback={onStageChange}
     >
       <ResearchWorkspaceInner 
+        projectId={projectId}
         onClose={onClose}
         onOpenAccountSettings={onOpenAccountSettings}
         onOpenSourcesFinder={onOpenSourcesFinder}

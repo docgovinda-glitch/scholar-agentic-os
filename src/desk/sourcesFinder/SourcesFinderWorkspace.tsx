@@ -1,342 +1,589 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Copy, Loader2, Search, BookOpen } from "lucide-react";
-import { executeAgenticQuery } from "../api/agenticApi";
+import { ArrowLeft, Copy, Download, Loader2, Search, Sparkles, Trash2 } from "lucide-react";
+import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
+import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
 import {
-  ASK_SCHOLAR_CITATION_STYLES,
-  formatAskScholarBibliography,
-  type AskCitationStyleId,
-  type WebsiteCitationItem,
-} from "../scholarCitationEngine";
-import { showAppToast } from "../../components/ui/FeedbackSystem";
+  extractSetup,
+  findSources,
+  generateObjectives,
+  generateQuestions,
+  type FindSourcesResponse,
+} from "../api/researchToolsApi.ts";
+import { saveResearchHandoff } from "../researchTools/handoff.ts";
+import { sendToWritingWorkspace } from "../researchTools/sendToWorkspace.ts";
+import { copyText, VerifiedSourceCard } from "../researchTools/VerifiedSourceCard.tsx";
+import { formatSourceList, sourcesToBibtex, sourcesToRis } from "../researchTools/sourceFormat.ts";
+import type { AskCitationStyleId } from "../scholarCitationEngine.ts";
+import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifiedSource.ts";
 
 /**
- * Sources Finder — one purpose only: given a title or research topic, produce
- * a structured reading list of authentic, verifiable sources, each with a
- * properly formatted citation (via the existing citation engine) and exactly
- * one concise paragraph on what the source covers and why it matters for the
- * title. The AI is the account's already-configured provider, called through
- * the existing agentic API route; the guardrails below live in the system
- * prompt so the model never invents metadata and never drifts into essay
- * writing or chat.
+ * Sources Finder — a 2-step workspace. Step 1 sets the research framing
+ * (title required; objectives/RQs optional, AI-assisted or auto-filled from a
+ * dropped proposal). Step 2 is the verified reading list: every record comes
+ * from the strengthened authentic source engine (multi-provider retrieval,
+ * deduped, retraction-filtered, authority-ranked), with live citation-style
+ * switching and cross-workspace handoffs.
  */
 
-interface FoundSource {
-  title: string;
-  authors: string[];
-  year?: string;
-  venue?: string;
-  doi?: string;
-  url?: string;
-  summary: string;
+type SourceWithSummary = VerifiedSource & { summary: string };
+
+const STYLE_OPTIONS: Array<{ id: AskCitationStyleId; label: string }> = [
+  { id: "apa", label: "APA" },
+  { id: "mla", label: "MLA" },
+  { id: "chicago", label: "Chicago" },
+];
+
+function downloadFile(filename: string, content: string, mime: string): void {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
 }
 
-const SOURCES_FINDER_SYSTEM_PROMPT = `You are Sources Finder, a single-purpose academic reading-list builder for Ask Scholar.
-
-YOUR ONLY JOB: given a paper title or research topic, return authentic sources to read. You do nothing else.
-
-AUTHENTICITY RULES (absolute):
-- Only include sources that really exist and are verifiable: real authors, real titles, real publication years, real venues, real DOIs/URLs.
-- NEVER fabricate or guess any author, title, year, venue, DOI or URL. If you are not certain of a field, omit it.
-- Prefer peer-reviewed and scholarly sources; include authoritative institutional or official sources when they are the best fit.
-- Do not include retracted papers. Do not pad the list: fewer verified sources are better than invented ones.
-
-OUTPUT RULES:
-- Return STRICT JSON only, no prose, no markdown fences, in the shape:
-{"sources":[{"title":"...","authors":["..."],"year":"YYYY","venue":"...","doi":"...","url":"...","summary":"..."}]}
-- "authors": list of author names as published; omit if unknown.
-- "year", "venue", "doi", "url": omit each field when unverified. Never invent them.
-- "summary": EXACTLY ONE concise paragraph (2-4 sentences) on what the source covers and its relevance to the given title. One paragraph per source, never more.
-- 3 to 8 sources, ordered by relevance to the title.
-
-SCOPE RULES:
-- If the input is not a title or research topic, or the request drifts into essay writing, general chat, or any other task, refuse briefly in JSON: {"error":"..."} and nothing else.
-- Never write essays, outlines, or answers to the topic itself.`;
-
-function parseSourcesResponse(raw: string): FoundSource[] {
-  const fenced = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : raw;
-  const start = candidate.indexOf("{");
-  const end = candidate.lastIndexOf("}");
-  if (start === -1 || end === -1 || end <= start) return [];
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(candidate.slice(start, end + 1));
-  } catch {
-    return [];
-  }
-  const container = parsed as { sources?: unknown; error?: unknown };
-  if (typeof container.error === "string") {
-    throw new Error(container.error);
-  }
-  if (!Array.isArray(container.sources)) return [];
-  return container.sources
-    .filter((s): s is Record<string, unknown> => Boolean(s) && typeof s === "object")
-    .map((s) => ({
-      title: typeof s.title === "string" ? s.title.trim() : "",
-      authors: Array.isArray(s.authors)
-        ? s.authors.filter((a): a is string => typeof a === "string" && a.trim().length > 0)
-        : [],
-      year: typeof s.year === "string" || typeof s.year === "number" ? String(s.year) : undefined,
-      venue: typeof s.venue === "string" && s.venue.trim() ? s.venue.trim() : undefined,
-      doi: typeof s.doi === "string" && s.doi.trim() ? s.doi.trim() : undefined,
-      url: typeof s.url === "string" && s.url.trim() ? s.url.trim() : undefined,
-      summary: typeof s.summary === "string" ? s.summary.trim() : "",
-    }))
-    .filter((s) => s.title.length > 0 && s.summary.length > 0);
-}
-
-function sourceToCitationItem(src: FoundSource): WebsiteCitationItem {
-  return {
-    title: src.title,
-    authors: src.authors,
-    author: src.authors[0],
-    year: src.year,
-    venue: src.venue,
-    journal: src.venue,
-    doi: src.doi,
-    url: src.url,
-    sourceType: "scholarly",
-  };
+function EditableList({
+  items,
+  onChange,
+  placeholder,
+  addLabel,
+  aiLabel,
+  onGenerateAi,
+  aiBusy,
+}: {
+  items: string[];
+  onChange: (items: string[]) => void;
+  placeholder: string;
+  addLabel: string;
+  aiLabel: string;
+  onGenerateAi?: () => void;
+  aiBusy?: boolean;
+}) {
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {items.map((item, i) => (
+        <div key={i} className="flex items-start gap-2">
+          <textarea
+            value={item}
+            onChange={(e) => {
+              const next = [...items];
+              next[i] = e.target.value;
+              onChange(next);
+            }}
+            rows={2}
+            placeholder={placeholder}
+            className="w-full resize-y rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-1 focus:outline-[color:var(--research)] dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+          />
+          <button
+            type="button"
+            onClick={() => onChange(items.filter((_, idx) => idx !== i))}
+            aria-label="Remove item"
+            className="mt-1 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-red-500 dark:hover:bg-white/10"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => onChange([...items, ""])}
+          className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+        >
+          + {addLabel}
+        </button>
+        {onGenerateAi && (
+          <button
+            type="button"
+            onClick={onGenerateAi}
+            disabled={aiBusy}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[color:var(--research)]/40 px-3 py-1.5 text-xs font-medium text-[color:var(--research)] transition-colors hover:bg-[color:var(--research)]/10 disabled:opacity-50"
+          >
+            {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
+            {aiLabel}
+          </button>
+        )}
+      </div>
+    </div>
+  );
 }
 
 export default function SourcesFinderWorkspace() {
   const navigate = useNavigate();
+  const [step, setStep] = useState<1 | 2>(1);
   const [title, setTitle] = useState("");
+  const [objectives, setObjectives] = useState<string[]>([]);
+  const [questions, setQuestions] = useState<string[]>([]);
   const [style, setStyle] = useState<AskCitationStyleId>("apa");
-  const [loading, setLoading] = useState(false);
+  const [recency, setRecency] = useState<RecencyFilter>("any");
+  const [objectivesBusy, setObjectivesBusy] = useState(false);
+  const [questionsBusy, setQuestionsBusy] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sources, setSources] = useState<FoundSource[] | null>(null);
+  const [result, setResult] = useState<FindSourcesResponse | null>(null);
+  const [sources, setSources] = useState<SourceWithSummary[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [filterTag, setFilterTag] = useState<string>("all");
+  const [peerReviewedOnly, setPeerReviewedOnly] = useState(false);
+  const [openAccessOnly, setOpenAccessOnly] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
-  const formattedCitations = (sources ?? []).map((src) => {
-    const entries = formatAskScholarBibliography([sourceToCitationItem(src)], style);
-    return entries.length > 0 ? entries[0].formattedText : "";
-  });
+  useEffect(() => {
+    document.title = "Sources Finder — Ask Scholar";
+  }, []);
 
-  const handleGenerate = useCallback(async () => {
-    const query = title.trim();
-    if (!query || loading) return;
+  const visibleSources = sources.filter(
+    (s) =>
+      (filterTag === "all" || s.objectiveTag === filterTag) &&
+      (!peerReviewedOnly || s.isPeerReviewed) &&
+      (!openAccessOnly || s.isOpenAccess),
+  );
+
+  const tags = ["all", ...new Set(sources.map((s) => s.objectiveTag).filter((t): t is string => Boolean(t)))];
+
+  const toggleSelect = useCallback((id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const selectedSources = sources.filter((s) => selected.has(s.id));
+
+  const handleFindSources = useCallback(async () => {
+    const trimmed = title.trim();
+    if (!trimmed || searching) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    setLoading(true);
+    setSearching(true);
     setError(null);
     try {
-      const response = await executeAgenticQuery({
-        prompt: `Title / research topic: ${query}`,
-        systemPrompt: SOURCES_FINDER_SYSTEM_PROMPT,
-        mode: "normal",
-        citationStyle: style,
-        signal: controller.signal,
-      });
-      const found = parseSourcesResponse(response.text || "");
-      if (found.length === 0) {
-        setError("The AI could not return verifiable sources for this title. Try rephrasing it, or add more detail (field, method, or keywords).");
-      }
-      setSources(found);
+      const response = await findSources(
+        {
+          title: trimmed,
+          objectives: objectives.map((o) => o.trim()).filter(Boolean),
+          questions: questions.map((q) => q.trim()).filter(Boolean),
+          recency,
+          limit: 24,
+        },
+        controller.signal,
+      );
+      setSources(response.sources);
+      setSelected(new Set());
+      setResult(response);
+      setFilterTag("all");
+      setStep(2);
+      if (response.sources.length === 0 && response.message) setError(response.message);
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : "Could not find sources. Please try again.");
     } finally {
       if (abortRef.current === controller) {
-        setLoading(false);
+        setSearching(false);
         abortRef.current = null;
       }
     }
-  }, [title, style, loading]);
+  }, [title, objectives, questions, recency, searching]);
 
-  const handleCopy = useCallback(async (text: string, label: string) => {
-    if (!text) return;
+  const handleLoadMore = useCallback(async () => {
+    if (searching) return;
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setSearching(true);
     try {
-      await navigator.clipboard.writeText(text);
-      showAppToast(`${label} copied to clipboard.`, "success", 2000);
-    } catch {
-      showAppToast("Could not copy to clipboard.", "warning", 2500);
+      const response = await findSources(
+        {
+          title: title.trim(),
+          objectives: objectives.map((o) => o.trim()).filter(Boolean),
+          questions: questions.map((q) => q.trim()).filter(Boolean),
+          recency,
+          limit: Math.min(60, sources.length + 12),
+        },
+        controller.signal,
+      );
+      const known = new Set(sources.map((s) => s.id));
+      setSources((prev) => [...prev, ...response.sources.filter((s) => !known.has(s.id))]);
+      setResult(response);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setError(err instanceof Error ? err.message : "Could not load more sources.");
+    } finally {
+      setSearching(false);
     }
-  }, []);
+  }, [searching, title, objectives, questions, recency, sources.length]);
 
-  const readingList = (sources ?? [])
-    .map((src, i) => {
-      const citation = formattedCitations[i];
-      return citation ? `${i + 1}. ${citation}` : `${i + 1}. ${src.title}`;
-    })
-    .join("\n\n");
+  const handleAiObjectives = useCallback(async () => {
+    if (!title.trim() || objectivesBusy) return;
+    setObjectivesBusy(true);
+    try {
+      const response = await generateObjectives(title.trim());
+      setObjectives(response.objectives);
+    } catch (err) {
+      showAppToast(err instanceof Error ? err.message : "Could not generate objectives.", "warning");
+    } finally {
+      setObjectivesBusy(false);
+    }
+  }, [title, objectivesBusy]);
+
+  const handleAiQuestions = useCallback(async () => {
+    if (!title.trim() || questionsBusy) return;
+    setQuestionsBusy(true);
+    try {
+      const response = await generateQuestions(
+        title.trim(),
+        objectives.map((o) => o.trim()).filter(Boolean),
+      );
+      setQuestions(response.questions);
+    } catch (err) {
+      showAppToast(err instanceof Error ? err.message : "Could not generate research questions.", "warning");
+    } finally {
+      setQuestionsBusy(false);
+    }
+  }, [title, objectives, questionsBusy]);
+
+  const exportTargets = selectedSources.length > 0 ? selectedSources : visibleSources;
+
+  const handleMapGaps = useCallback(() => {
+    if (exportTargets.length === 0) return;
+    saveResearchHandoff({
+      kind: "sources-to-gap-mapper",
+      title: title.trim(),
+      objectives: objectives.map((o) => o.trim()).filter(Boolean),
+      questions: questions.map((q) => q.trim()).filter(Boolean),
+      sources: exportTargets,
+    });
+    navigate("/literature-gap-mapper");
+  }, [exportTargets, title, objectives, questions, navigate]);
+
+  const handleUseInDraft = useCallback(async () => {
+    if (exportTargets.length === 0) return;
+    showAppToast("Creating a draft workspace with your selected sources…", "info", 2500);
+    try {
+      await sendToWritingWorkspace({
+        target: "draft",
+        title: title.trim(),
+        question: questions[0]?.trim() || title.trim(),
+        sources: exportTargets,
+        citationStyle: style.toUpperCase(),
+        navigate,
+      });
+    } catch (err) {
+      showAppToast(err instanceof Error ? err.message : "Could not open a draft workspace.", "error");
+    }
+  }, [exportTargets, title, questions, style, navigate]);
+
+  const header = (
+    <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-ink-750/95">
+      <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+        <button
+          type="button"
+          onClick={() => (step === 2 ? setStep(1) : navigate("/projects"))}
+          aria-label={step === 2 ? "Edit setup" : "Back to projects"}
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-9 sm:min-w-9"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <span className="hidden sm:inline">{step === 2 ? "Edit setup" : "Back to projects"}</span>
+        </button>
+        <div className="min-w-0 flex-1 text-center">
+          <h1 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">Sources Finder</h1>
+          <p className="hidden text-[11px] text-neutral-500 dark:text-neutral-400 sm:block">
+            {step === 1 ? "Objective-aligned verified reading list" : title.trim()}
+          </p>
+        </div>
+        <span className="w-11" aria-hidden="true" />
+      </div>
+    </header>
+  );
 
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-ink-850">
-      <header className="sticky top-0 z-10 border-b border-neutral-200 dark:border-white/10 bg-white/95 dark:bg-ink-750/95 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-          <button
-            type="button"
-            onClick={() => navigate("/projects")}
-            aria-label="Back to projects"
-            className="inline-flex min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 items-center justify-center gap-2 rounded-full px-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 cursor-pointer dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Back to projects</span>
-          </button>
-          <div className="min-w-0 flex-1 text-center">
-            <h1 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">Sources Finder</h1>
-            <p className="hidden text-[11px] text-neutral-500 dark:text-neutral-400 sm:block">Authentic sources, formatted citations, one-paragraph summaries</p>
-          </div>
-          <span className="w-11" aria-hidden="true" />
-        </div>
-      </header>
-
+      {header}
       <main className="mx-auto max-w-3xl px-4 pb-16 pt-6">
-        <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-ink-750">
-          <label htmlFor="sources-finder-title" className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
-            Paper title or research topic
-          </label>
-          <input
-            id="sources-finder-title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void handleGenerate();
-              }
-            }}
-            placeholder="e.g. Transformer architectures for low-resource machine translation"
-            className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-1 focus:outline-[color:var(--research)] dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-          />
-          <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <label htmlFor="sources-finder-style" className="text-xs text-neutral-500 dark:text-neutral-400">
-              Citation style
-              <select
-                id="sources-finder-style"
-                value={style}
-                onChange={(e) => setStyle(e.target.value as AskCitationStyleId)}
-                className="ml-2 rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 cursor-pointer dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
-              >
-                {ASK_SCHOLAR_CITATION_STYLES.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button
-              type="button"
-              onClick={() => void handleGenerate()}
-              disabled={loading || !title.trim()}
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  <span>Finding sources…</span>
-                </>
-              ) : (
-                <>
-                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Find sources</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
+        {step === 1 ? (
+          <section aria-label="Research setup" className="flex flex-col gap-4">
+            <SharedFileDropzone
+              label="Drop a proposal, outline, or draft to auto-fill title, objectives & questions"
+              hint="PDF, DOCX, TXT or MD — or skip this and type below"
+              accept={["pdf", "docx", "txt", "md"]}
+              onFiles={async (files) => {
+                reportParsedFiles(files);
+                try {
+                  const setup = await extractSetup(files[0].text);
+                  if (setup.title) setTitle(setup.title);
+                  if (setup.objectives.length > 0) setObjectives(setup.objectives);
+                  if (setup.questions.length > 0) setQuestions(setup.questions);
+                  showAppToast("Setup filled from your file. Review and edit before finding sources.", "success", 3500);
+                } catch (err) {
+                  showAppToast(err instanceof Error ? err.message : "Could not read the file.", "warning");
+                }
+              }}
+            />
 
-        {error && (
-          <p role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
-            {error}
-          </p>
-        )}
+            <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-ink-750">
+              <label htmlFor="sources-finder-title" className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+                Research title or topic <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="sources-finder-title"
+                type="text"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleFindSources();
+                  }
+                }}
+                placeholder="e.g. Transformer architectures for low-resource machine translation"
+                className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-1 focus:outline-[color:var(--research)] dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+              />
 
-        {loading && (
-          <div className="mt-4 flex flex-col gap-3" aria-label="Searching for sources">
-            {[0, 1, 2].map((i) => (
-              <div key={i} className="animate-pulse rounded-2xl border border-neutral-200/80 bg-white p-5 dark:border-white/10 dark:bg-ink-750">
-                <div className="h-4 w-2/3 rounded bg-neutral-200 dark:bg-white/10" />
-                <div className="mt-3 h-3 w-1/3 rounded bg-neutral-200 dark:bg-white/10" />
-                <div className="mt-4 h-3 w-full rounded bg-neutral-100 dark:bg-white/5" />
-                <div className="mt-2 h-3 w-5/6 rounded bg-neutral-100 dark:bg-white/5" />
+              <div className="mt-4">
+                <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">Research objectives (optional)</p>
+                <EditableList
+                  items={objectives}
+                  onChange={setObjectives}
+                  placeholder="e.g. Measure translation quality for languages with under 1M speakers"
+                  addLabel="Add objective"
+                  aiLabel="Auto-generate with AI"
+                  onGenerateAi={() => void handleAiObjectives()}
+                  aiBusy={objectivesBusy}
+                />
               </div>
-            ))}
-          </div>
-        )}
 
-        {!loading && sources !== null && sources.length === 0 && !error && (
-          <div className="mt-6 rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500 dark:border-white/10 dark:bg-ink-750 dark:text-neutral-400">
-            No sources found for this title yet. Enter a paper title or research topic above.
-          </div>
-        )}
+              <div className="mt-4">
+                <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">Research questions (optional)</p>
+                <EditableList
+                  items={questions}
+                  onChange={setQuestions}
+                  placeholder="e.g. How do subword tokenization choices affect low-resource translation?"
+                  addLabel="Add question"
+                  aiLabel="Auto-generate with AI"
+                  onGenerateAi={() => void handleAiQuestions()}
+                  aiBusy={questionsBusy}
+                />
+              </div>
 
-        {!loading && sources !== null && sources.length > 0 && (
-          <section className="mt-6" aria-label="Reading list">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
-                Reading list ({sources.length})
-              </h2>
-              <button
-                type="button"
-                onClick={() => void handleCopy(readingList, "Reading list")}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 cursor-pointer dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
-              >
-                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Copy list</span>
-              </button>
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
+                  <label>
+                    Citation style
+                    <select
+                      value={style}
+                      onChange={(e) => setStyle(e.target.value as AskCitationStyleId)}
+                      className="ml-2 cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
+                    >
+                      {STYLE_OPTIONS.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Published
+                    <select
+                      value={recency}
+                      onChange={(e) => setRecency(e.target.value as RecencyFilter)}
+                      className="ml-2 cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
+                    >
+                      <option value="any">Any time</option>
+                      <option value="last-5-years">Last 5 years</option>
+                      <option value="last-10-years">Last 10 years</option>
+                    </select>
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleFindSources()}
+                  disabled={searching || !title.trim()}
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+                >
+                  {searching ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>Finding sources…</span>
+                    </>
+                  ) : (
+                    <>
+                      <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Find sources</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-            <ol className="mt-3 flex flex-col gap-3">
-              {sources.map((src, i) => {
-                const citation = formattedCitations[i];
-                return (
-                  <li
-                    key={`${src.title}-${i}`}
-                    className="rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-ink-750"
+
+            {error && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+                {error}
+              </p>
+            )}
+          </section>
+        ) : (
+          <section aria-label="Verified reading list" className="flex flex-col gap-4">
+            <div className="rounded-2xl border border-neutral-200/90 bg-white p-4 dark:border-white/10 dark:bg-ink-750">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
+                  Verified reading list ({visibleSources.length})
+                </h2>
+                <div className="flex items-center gap-2">
+                  <select
+                    value={style}
+                    onChange={(e) => setStyle(e.target.value as AskCitationStyleId)}
+                    aria-label="Citation style"
+                    className="cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <h3 className="text-sm font-semibold leading-snug text-neutral-900 dark:text-neutral-100">{src.title}</h3>
-                        <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-                          {[src.authors.length > 0 ? src.authors.join(", ") : null, src.year, src.venue].filter(Boolean).join(" · ")}
-                        </p>
-                      </div>
-                      <BookOpen className="h-4 w-4 shrink-0 text-neutral-400 dark:text-neutral-500" aria-hidden="true" />
+                    {STYLE_OPTIONS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setShowSetup((v) => !v)}
+                    className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                  >
+                    {showSetup ? "Hide setup" : "View setup"}
+                  </button>
+                </div>
+              </div>
+              {showSetup && (
+                <div className="mt-3 flex flex-col gap-1 border-t border-neutral-100 pt-3 text-xs text-neutral-600 dark:border-white/5 dark:text-neutral-300">
+                  <p>
+                    <span className="font-semibold">Title:</span> {title.trim()}
+                  </p>
+                  {objectives.filter(Boolean).length > 0 && (
+                    <div>
+                      <span className="font-semibold">Objectives:</span>
+                      <ul className="ml-4 list-disc">
+                        {objectives.filter(Boolean).map((o, i) => (
+                          <li key={i}>{o}</li>
+                        ))}
+                      </ul>
                     </div>
-                    {citation && (
-                      <div className="mt-3 rounded-xl bg-neutral-50 px-3.5 py-3 dark:bg-white/5">
-                        <p className="text-xs leading-relaxed text-neutral-700 dark:text-neutral-300">{citation}</p>
-                        <div className="mt-2 flex items-center gap-3">
-                          <button
-                            type="button"
-                            onClick={() => void handleCopy(citation, "Citation")}
-                            className="inline-flex items-center gap-1 text-[11px] font-medium text-neutral-500 transition-colors hover:text-neutral-900 cursor-pointer dark:text-neutral-400 dark:hover:text-white"
-                          >
-                            <Copy className="h-3 w-3" aria-hidden="true" />
-                            <span>Copy citation</span>
-                          </button>
-                          {src.doi && (
-                            <a
-                              href={`https://doi.org/${src.doi}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-[11px] font-medium text-sky-600 hover:underline dark:text-sky-400"
-                            >
-                              DOI: {src.doi}
-                            </a>
-                          )}
-                          {src.url && !src.doi && (
-                            <a
-                              href={src.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="truncate text-[11px] font-medium text-sky-600 hover:underline dark:text-sky-400"
-                            >
-                              {src.url}
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                    <p className="mt-3 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">{src.summary}</p>
-                  </li>
-                );
-              })}
+                  )}
+                  {questions.filter(Boolean).length > 0 && (
+                    <div>
+                      <span className="font-semibold">Research questions:</span>
+                      <ul className="ml-4 list-disc">
+                        {questions.filter(Boolean).map((q, i) => (
+                          <li key={i}>{q}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                <select
+                  value={filterTag}
+                  onChange={(e) => setFilterTag(e.target.value)}
+                  aria-label="Filter by objective or question"
+                  className="cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
+                >
+                  {tags.map((tag) => (
+                    <option key={tag} value={tag}>
+                      {tag === "all" ? "All objectives & questions" : tag}
+                    </option>
+                  ))}
+                </select>
+                <label className="flex cursor-pointer items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+                  <input type="checkbox" checked={peerReviewedOnly} onChange={(e) => setPeerReviewedOnly(e.target.checked)} className="h-3.5 w-3.5 cursor-pointer accent-[color:var(--research)]" />
+                  Peer-reviewed
+                </label>
+                <label className="flex cursor-pointer items-center gap-1.5 text-neutral-600 dark:text-neutral-300">
+                  <input type="checkbox" checked={openAccessOnly} onChange={(e) => setOpenAccessOnly(e.target.checked)} className="h-3.5 w-3.5 cursor-pointer accent-[color:var(--research)]" />
+                  Open access
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleLoadMore()}
+                  disabled={searching}
+                  className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                >
+                  {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+                  Load more sources
+                </button>
+              </div>
+            </div>
+
+            {error && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+                {error}
+              </p>
+            )}
+
+            {result && result.providers && (
+              <p className="text-[11px] text-neutral-400 dark:text-neutral-500">
+                Searched {result.providers.filter((p) => p.count > 0).map((p) => p.provider).join(", ")} · every record verified against scholarly indexes
+              </p>
+            )}
+
+            <ol className="flex flex-col gap-3">
+              {visibleSources.map((source) => (
+                <VerifiedSourceCard key={source.id} source={source} style={style} selected={selected.has(source.id)} onToggleSelect={toggleSelect} />
+              ))}
             </ol>
+
+            {visibleSources.length === 0 && !searching && (
+              <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500 dark:border-white/10 dark:bg-ink-750 dark:text-neutral-400">
+                No sources match these filters. Loosen them, or edit the setup and search again.
+              </div>
+            )}
+
+            <div className="sticky bottom-4 flex flex-wrap items-center gap-2 rounded-2xl border border-neutral-200/90 bg-white/95 p-3 shadow-[0_4px_16px_rgba(0,0,0,0.08)] backdrop-blur dark:border-white/10 dark:bg-ink-750/95">
+              <span className="text-xs text-neutral-500 dark:text-neutral-400">
+                {selected.size > 0 ? `${selected.size} selected` : `Acting on all ${visibleSources.length}`}
+              </span>
+              <div className="ml-auto flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void copyText(formatSourceList(exportTargets, style).map((c, i) => `${i + 1}. ${c}`).join("\n\n"), "Reading list")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                >
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                  Copy list
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadFile("sources.bib", sourcesToBibtex(exportTargets), "application/x-bibtex")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  BibTeX
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadFile("sources.ris", sourcesToRis(exportTargets), "application/x-research-info-systems")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  RIS
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleUseInDraft()}
+                  className="cursor-pointer rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10"
+                >
+                  Use in Draft →
+                </button>
+                <button
+                  type="button"
+                  onClick={handleMapGaps}
+                  className="cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95"
+                >
+                  Map Literature & Gaps →
+                </button>
+              </div>
+            </div>
           </section>
         )}
       </main>
