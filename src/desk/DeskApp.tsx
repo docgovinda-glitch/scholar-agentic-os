@@ -17,7 +17,6 @@ import type { ResearchStage } from "./workspace/types";
 import { STAGE_MAP } from "./workspace/types";
 import { getProject,UnauthenticatedError,getMigratedDraftRealId,createEphemeralProject,getEphemeralProject,isEphemeralProject } from "./api";
 import { useAiSetupStatus } from "./setup/useAiSetupStatus";
-import { useVaultSetupStatus } from "./setup/useVaultSetupStatus";
 import { useDeskSession } from "./useDeskSession";
 import { normalizeOutputTypeId } from "../app/atlas/legacyIds";
 import type { SectionId } from "./aiAccess/AiAccessPage";
@@ -37,7 +36,9 @@ const AssignmentWorkspace = lazy(() => import("./assignment/AssignmentWorkspace"
 const ThesisWorkspace = lazy(() => import("./thesis/ThesisWorkspace"));
 const PresentationWorkspace = lazy(() => import("./presentation/PresentationWorkspace"));
 const ProjectListScreen = lazy(() => import("./ProjectListScreen"));
-const VaultSetupScreen = lazy(() => import("./setup/VaultSetupScreen"));
+const SourcesFinderWorkspace = lazy(() => import("./sourcesFinder/SourcesFinderWorkspace"));
+const LiteratureGapMapperWorkspace = lazy(() => import("./literatureGap/LiteratureGapMapperWorkspace"));
+const CitationAuditWorkspace = lazy(() => import("./citationAudit/CitationAuditWorkspace"));
 
 import type { AssignmentPhaseId } from "./assignment/types";
 import { isAssignmentStageId,normalizeAssignmentPhase } from "./assignment/types";
@@ -63,7 +64,7 @@ function isResearchStage(value: string | undefined): value is ResearchStage {
 }
 
 
-/** Where to return to when closing Settings/Vault/AI Access — passed as router state on the way in, since these overlays aren't meant to grow their own history entries. */
+/** Where to return to when closing Settings/AI Access — passed as router state on the way in, since these overlays aren't meant to grow their own history entries. */
 interface CameFrom {
   from?: string;
   /** The page Settings was opened over: it stays mounted behind the dialog. */
@@ -95,9 +96,6 @@ function OnboardingGate() {
   const session = useDeskSession();
   const userId = session.status === "signed-in" ? session.userId : null;
   const aiSetup = useAiSetupStatus(userId);
-  // Gated on AI setup being finished so the two stages cannot render at once,
-  // and so the Vault query does not run before it is reachable.
-  const vaultSetup = useVaultSetupStatus(userId, aiSetup.status === "ready");
   // Tracks the transition when onboarding completes to show initial greeting on the dashboard.
   const [justFinishedOnboarding, setJustFinishedOnboarding] = useState(false);
 
@@ -113,20 +111,16 @@ function OnboardingGate() {
     );
   }
   if (aiSetup.status === "needed") {
-    return <AiAccessPage mode="onboarding" onContinue={aiSetup.complete} onSkip={aiSetup.skip} />;
-  }
-
-  // Knowledge Vault setup step - optional, offered once during onboarding.
-  if (vaultSetup.status === "offer") {
     return (
-      <VaultSetupScreen
-        onDone={() => {
+      <AiAccessPage
+        mode="onboarding"
+        onContinue={() => {
           setJustFinishedOnboarding(true);
-          vaultSetup.complete();
+          aiSetup.complete();
         }}
         onSkip={() => {
           setJustFinishedOnboarding(true);
-          vaultSetup.skip();
+          aiSetup.skip();
         }}
       />
     );
@@ -162,7 +156,6 @@ function ProjectsIndexRoute() {
       sessionPending={session.status === "loading"}
       onOpen={(id) => navigate(`/projects/${id}`)}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-      onOpenVault={() => navigate("/vault", { state: { from: "/projects" } })}
       onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
       onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "ask-scholar", from: location.pathname + location.search }))}
       showWelcome={justFinishedOnboarding}
@@ -335,7 +328,6 @@ function ProjectRoute() {
         onStageChange={onAssignmentStageChange}
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-        onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
         onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
         onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "coursework", from: location.pathname + location.search }))}
       />
@@ -348,7 +340,6 @@ function ProjectRoute() {
         projectId={targetProjectId}
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-        onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
         onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
         onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "journal", from: location.pathname + location.search }))}
       />
@@ -361,7 +352,6 @@ function ProjectRoute() {
         projectId={targetProjectId}
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-        onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
         onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
         onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "presentation", from: location.pathname + location.search }))}
       />
@@ -376,7 +366,6 @@ function ProjectRoute() {
         onStageChange={onResearchStageChange}
         onClose={() => navigate("/projects")}
         onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-        onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
         onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
         onChangeModel={(providerId) => navigate(aiAccessLink({ provider: providerId, workspace: "journal", from: location.pathname + location.search }))}
       />
@@ -390,7 +379,6 @@ function ProjectRoute() {
       onViewChange={onDeskShellViewChange}
       onClose={() => navigate("/projects")}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-      onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
       onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: location.pathname + location.search }))}
     />
   );
@@ -409,25 +397,48 @@ function SettingsRoute() {
   );
 }
 
-/** Knowledge Vault route: global cross-project literature repository. */
-function VaultRoute() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const session = useDeskSession();
-  const isLocalhost = typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1");
-  if (session.status !== "signed-in" && !isLocalhost) return null;
-  const userId = session.status === "signed-in" ? session.userId : "localhost-dev";
-  const userEmail = session.status === "signed-in" ? session.email : "localhost@scholar.internal";
+/** Sources Finder route: the dedicated reading-list workspace reached from the project selector. */
+function SourcesFinderRoute() {
   return (
-    <ProjectListScreen
-      initialView="vault"
-      userId={userId}
-      userEmail={userEmail}
-      onOpen={(id) => navigate(`/projects/${id}`)}
-      onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-      onOpenVault={() => {}}
-      onOpenAiAccess={(providerId) => navigate(aiAccessLink({ provider: providerId, from: "/vault" }))}
-    />
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-ink-850">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">Loading Sources Finder…</p>
+        </div>
+      }
+    >
+      <SourcesFinderWorkspace />
+    </Suspense>
+  );
+}
+
+/** Literature & Gap Mapper route: literature synthesis and research gaps, reached from the project selector. */
+function LiteratureGapMapperRoute() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-ink-850">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">Loading Literature & Gap Mapper…</p>
+        </div>
+      }
+    >
+      <LiteratureGapMapperWorkspace />
+    </Suspense>
+  );
+}
+
+/** Citation Audit & Auto-Cite route: citation verification and auto-citing, reached from the project selector. */
+function CitationAuditRoute() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-ink-850">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">Loading Citation Audit & Auto-Cite…</p>
+        </div>
+      }
+    >
+      <CitationAuditWorkspace />
+    </Suspense>
   );
 }
 
@@ -464,7 +475,6 @@ function AiAccessRoute() {
       onBackToWorkspace={returnPath ? () => navigate(returnPath) : undefined}
       onOpen={(id) => navigate(`/projects/${id}`)}
       onOpenAccountSettings={() => navigate("/settings", { state: { backgroundLocation: location } })}
-      onOpenVault={() => navigate("/vault", { state: { from: location.pathname } })}
       onOpenAiAccess={() => {}}
     />
   );
@@ -535,9 +545,11 @@ export default function DeskApp() {
                   <Route path="projects/:projectId/:view" element={<ProjectRoute />} />
                   {/* Opened by URL there is no page behind the dialog: show the projects under it. */}
                   <Route path="settings" element={<><ProjectsIndexRoute /><SettingsRoute /></>} />
-                  <Route path="vault" element={<VaultRoute />} />
                   <Route path="ai-access" element={<AiAccessRoute />} />
                   <Route path="ai-access/:section" element={<AiAccessRoute />} />
+                  <Route path="sources-finder" element={<SourcesFinderRoute />} />
+                  <Route path="literature-gap-mapper" element={<LiteratureGapMapperRoute />} />
+                  <Route path="citation-audit" element={<CitationAuditRoute />} />
                   <Route path="agents" element={<Navigate to="/projects" replace />} />
                   <Route path="*" element={<NotFoundScreen />} />
                 </Route>

@@ -541,7 +541,7 @@ function isCitationToken(inner: string): boolean {
   const t = inner.trim();
   return (
     /^\d+(?:\s*,\s*\d+)*$/.test(t) ||
-    /^(?:ev|src|source|ref|cite|evidence|vault)[-_][\w-]+$/i.test(t) ||
+    /^(?:ev|src|source|ref|cite|evidence)[-_][\w-]+$/i.test(t) ||
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(t)
   );
 }

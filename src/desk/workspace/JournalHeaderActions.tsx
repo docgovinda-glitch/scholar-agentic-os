@@ -1,7 +1,7 @@
 /**
  * The journal workspace's own controls, shown in the shared studio header:
  * words against the target and verified sources. (The activity-log and
- * Knowledge Vault header icons were removed — both live elsewhere.)
+ * workspace header icons were consolidated — both live elsewhere.)
  */
 export default function JournalHeaderActions({
   actualWords,

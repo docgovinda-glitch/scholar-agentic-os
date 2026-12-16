@@ -146,7 +146,7 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
     cleanup();
   });
 
-  it("Section 2, 8, 10, 13, 14: removes WebSearch mode, renders TOC for >=3 headings, enforces single-row non-wrapping tabs and exact 6 post-response actions, and filters invalid sources into Excluded Sources", async () => {
+  it("Section 2, 8, 10, 13, 14: removes WebSearch mode, renders TOC for >=3 headings, enforces single-row non-wrapping tabs and exact 5 post-response actions, and filters invalid sources into Excluded Sources", async () => {
     const { onOpen } = openAskScholar();
 
     // Section 2: No WebSearch toggle or mode exists anywhere
@@ -193,28 +193,26 @@ describe("AskScholar Authoritative Specification Compliance (Sections 2–16)", 
     expect(within(excludedList).getByText(/Unverified Wiki Entry on Alignment/i)).toBeInTheDocument();
     expect(within(excludedList).getByText(/author not verifiable/i)).toBeInTheDocument();
 
-    // Section 8: Exact 6 post-response actions in exact order on a single non-wrapping line
+    // Section 8: Exact 5 post-response actions in exact order on a single non-wrapping line
     const actionBar = screen.getByTestId("post-response-action-bar");
     const actionButtons = [
       within(actionBar).getByTestId("action-copy"),
       within(actionBar).getByTestId("action-export-word"),
       within(actionBar).getByTestId("action-bibtex"),
       within(actionBar).getByTestId("action-regenerate"),
-      within(actionBar).getByTestId("action-store-vault"),
       within(actionBar).getByTestId("action-continue"),
     ];
-    expect(actionButtons).toHaveLength(6);
+    expect(actionButtons).toHaveLength(5);
     expect(actionButtons[0]).toHaveTextContent("Copy");
     expect(actionButtons[1]).toHaveTextContent("Export to Word");
     expect(actionButtons[2]).toHaveTextContent("BibTeX");
     expect(actionButtons[3]).toHaveTextContent("Regenerate");
-    expect(actionButtons[4]).toHaveTextContent("Store to Knowledge Vault");
-    expect(actionButtons[5]).toHaveTextContent("Continue");
+    expect(actionButtons[4]).toHaveTextContent("Continue");
 
     // Section 8 & 11: Continue opens the 3-workspace picker (Assignment, Journal Article, Presentation)
     createProject.mockResolvedValueOnce({ projectId: "proj-seeded-99" });
     saveIntakeAnswers.mockResolvedValueOnce({ success: true });
-    fireEvent.click(actionButtons[5]);
+    fireEvent.click(actionButtons[4]);
 
     const picker = await screen.findByTestId("continue-workspace-picker");
     expect(within(picker).getByTestId("continue-workspace-OT-01")).toHaveTextContent("Coursework & Essays");

@@ -50,7 +50,7 @@ export async function syncSourceToRelational(projectId: string, source: Discover
     authority_tier: source.authorityTier,
     discovered_via: source.discoveredVia,
     discovered_at: source.discoveredAt,
-    vault_item_id: source.vaultItemId
+    vault_item_id: null
   }, "project_id,source_id").catch(e => console.error("syncSourceToRelational failed:", e));
 }
 

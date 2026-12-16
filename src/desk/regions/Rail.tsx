@@ -2,16 +2,14 @@ import { useEffect, useState } from "react";
 import { getOutputTypeSpec } from "../api";
 import type { CanonicalDocument, SectionSpec } from "../types";
 import ProjectFilesPanel from "./ProjectFilesPanel";
-import ProjectVaultPanel from "./ProjectVaultPanel";
 import ProjectSourcesPanel from "./ProjectSourcesPanel";
 
 const HEADING_KINDS = new Set(["heading1", "heading2", "heading3"]);
 
-type RailTab = "outline" | "sources" | "vault" | "files";
+type RailTab = "outline" | "sources" | "files";
 const TABS: { id: RailTab; label: string }[] = [
   { id: "outline", label: "Outline" },
   { id: "sources", label: "Sources" },
-  { id: "vault", label: "Vault" },
   { id: "files", label: "Files" },
 ];
 
@@ -22,12 +20,9 @@ const TABS: { id: RailTab; label: string }[] = [
  * yet" — this is what actually makes the sidebar depend on which document
  * type the project is bound to: a doctoral dissertation's chapters, a
  * journal article's Abstract/Introduction/Methods/Results/Discussion, an
- * essay's much shorter shape. Sources/Vault/Files have no backing data yet
- * (app/vault content-search integration, app/ingestion — not started, 13
- * §8.3 — the Vault destination itself does exist now, reached from Header,
- * but nothing here searches it from inside a project) and are shown as
- * honest not-built states rather than omitted, so the shell's shape matches
- * the spec even where the data behind a panel doesn't exist yet. */
+ * essay's much shorter shape. Sources/Files have no backing data yet and are
+ * shown as honest not-built states rather than omitted, so the shell's shape
+ * matches the spec even where the data behind a panel doesn't exist yet. */
 export default function Rail({
   projectId,
   document,
@@ -102,8 +97,6 @@ export default function Rail({
           <ProjectSourcesPanel />
         ) : tab === "files" ? (
           <ProjectFilesPanel projectId={projectId} />
-        ) : tab === "vault" ? (
-          <ProjectVaultPanel projectId={projectId} onJumpToBlock={onJumpToBlock} />
         ) : null}
       </div>
     </nav>

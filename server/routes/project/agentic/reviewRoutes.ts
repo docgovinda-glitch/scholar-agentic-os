@@ -491,10 +491,10 @@ reviewRoutes.post("/publication-readiness", async (req: express.Request<{ id: st
     {
       id: "chk-02",
       category: "Citations" as const,
-      rule: "100% Claim-to-Evidence Linkage across Vault Sources",
+      rule: "100% Claim-to-Evidence Linkage across Registered Sources",
       passed: citationReconciliation.pass,
       severity: "Mandatory" as const,
-      detail: `${citationReconciliation.matchedVaultCitations} citations reconciled. ${citationReconciliation.orphanCitations.length} orphan(s), ${citationReconciliation.unverifiedClaimsCount} unverified claim(s).`,
+      detail: `${citationReconciliation.matchedSourceCitations} citations reconciled. ${citationReconciliation.orphanCitations.length} orphan(s), ${citationReconciliation.unverifiedClaimsCount} unverified claim(s).`,
       recommendation: citationReconciliation.pass
         ? undefined
         : `Reconcile orphan citations: ${citationReconciliation.orphanCitations.join(", ")}`,

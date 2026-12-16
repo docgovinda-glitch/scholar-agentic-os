@@ -103,13 +103,13 @@ function WorkspaceModeSkeleton({ mode }: { mode: string }) {
 
 function ResearchWorkspaceInner({
   onClose,
-  onOpenVault,
+  onOpenSourcesFinder,
   onOpenAiAccess,
   onChangeModel,
 }: {
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
-  onOpenVault?: () => void;
+  onOpenSourcesFinder?: () => void;
   onOpenAiAccess?: (providerId?: string) => void;
   /** The model pill: opens AI Access at the answering connection, for this workspace. */
   onChangeModel?: (providerId?: string) => void;
@@ -333,7 +333,7 @@ export default function ResearchWorkspace({
   onStageChange,
   onClose,
   onOpenAccountSettings,
-  onOpenVault,
+  onOpenSourcesFinder,
   onOpenAiAccess,
   onChangeModel,
 }: {
@@ -342,7 +342,7 @@ export default function ResearchWorkspace({
   onStageChange: (stage: ResearchStage, options?: { replace?: boolean }) => void;
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
-  onOpenVault?: () => void;
+  onOpenSourcesFinder?: () => void;
   onOpenAiAccess?: (providerId?: string) => void;
   /** The model pill: opens AI Access at the answering connection, for this workspace. */
   onChangeModel?: (providerId?: string) => void;
@@ -356,7 +356,7 @@ export default function ResearchWorkspace({
       <ResearchWorkspaceInner 
         onClose={onClose}
         onOpenAccountSettings={onOpenAccountSettings}
-        onOpenVault={onOpenVault}
+        onOpenSourcesFinder={onOpenSourcesFinder}
         onOpenAiAccess={onOpenAiAccess}
         onChangeModel={onChangeModel}
       />

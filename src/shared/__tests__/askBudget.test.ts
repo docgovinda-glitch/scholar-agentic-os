@@ -25,7 +25,7 @@ describe("Ask token budget", () => {
 
   it("adds the fact sheet only for questions about Ask Scholar", () => {
     expect(platformFactsFor("How do I connect my API key in Ask Scholar?")).toBe(PLATFORM_FACTS);
-    expect(platformFactsFor("What is Knowledge Vault?")).toBe(PLATFORM_FACTS);
+    expect(platformFactsFor("How do I create a research project?")).toBe(PLATFORM_FACTS);
     expect(platformFactsFor("Does social media increase polarisation?")).toBe("");
   });
 

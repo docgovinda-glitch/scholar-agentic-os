@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 //
 // The canonical first-login journey, end to end, through the REAL DeskApp
-// and the REAL useAiSetupStatus/useVaultSetupStatus hooks — unlike
+// and the REAL useAiSetupStatus hook — unlike
 // DeskApp.test.tsx (which stubs both hooks to "already done" so its own
 // tests stay about the project list/shell) and AiSetup.test.tsx/
-// VaultSetup.test.tsx (which test each screen in isolation), this file is
+// a per-screen test (which tests the page in isolation), this file is
 // about whether the pieces actually gate each other in the right order:
 //
 //   LOGIN/SIGNUP -> AI SETUP -> KNOWLEDGE (OPTIONAL) -> WORKSHOP
@@ -205,17 +205,15 @@ describe("the canonical first-login journey", () => {
     expect(screen.queryByRole("heading", { name: "Journal Article" })).not.toBeInTheDocument();
   });
 
-  it("2. a returning user whose account already has a connected provider and a Vault goes straight to the workspace", async () => {
+  it("2. a returning user whose account already has a connected provider goes straight to the workspace", async () => {
     getAiAccessStatus.mockResolvedValue(ONE_CONNECTION_SOURCE);
-    db.user_vaults = { label: "My Knowledge Vault", created_at: "2026-01-01T00:00:00.000Z" };
 
     renderDeskApp();
     expect(await screen.findByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "AI Access" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/long-term library/i)).not.toBeInTheDocument();
   });
 
-  it("3. completing AI Access moves to Knowledge Setup next, not straight to the workspace", async () => {
+  it("3. completing AI Access moves straight to the workspace, with a one-time welcome", async () => {
     renderDeskApp();
     await screen.findByRole("heading", { name: "AI Access" });
 
@@ -232,45 +230,16 @@ describe("the canonical first-login journey", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-    expect(await screen.findByText(/long-term library/i)).toBeInTheDocument();
-  });
-
-  it("4. skipping Knowledge moves to the workspace", async () => {
-    renderDeskApp();
-    fireEvent.click(await screen.findByRole("button", { name: /Skip for now/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Next →/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
-
     expect(await screen.findByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
     expect(await screen.findByText("Welcome to your Scholar Workspace")).toBeInTheDocument();
   });
 
-  it("5. completing Knowledge moves to the workspace, with a one-time welcome", async () => {
+  it("4. skipping AI Access moves to the workspace", async () => {
     renderDeskApp();
     fireEvent.click(await screen.findByRole("button", { name: /Skip for now/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Next →/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Create a Secure Vault/ }));
-    fireEvent.change(await screen.findByLabelText("Vault passphrase"), { target: { value: "correct horse" } });
-    fireEvent.change(screen.getByLabelText("Confirm passphrase"), { target: { value: "correct horse" } });
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByText(/Save your recovery code/i);
-    fireEvent.click(screen.getByRole("checkbox"));
-    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByText("Your Vault is ready");
-    fireEvent.click(screen.getByRole("button", { name: "Go to your work" }));
 
     expect(await screen.findByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
     expect(await screen.findByText("Welcome to your Scholar Workspace")).toBeInTheDocument();
-  });
-
-  it("6. a user who finished AI Setup but not Knowledge resumes at Knowledge on a fresh mount, not back at AI Setup", async () => {
-    // AI Setup's own completion signal: a provider recorded server-side already.
-    getAiAccessStatus.mockResolvedValue(ONE_CONNECTION_SOURCE);
-    // Knowledge genuinely undecided: no Vault, and no skip recorded.
-
-    renderDeskApp();
-    expect(await screen.findByText(/long-term library/i)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Connect an AI provider" })).not.toBeInTheDocument();
   });
 
   it("9. a direct project URL mid-onboarding still shows AI Access first, never the project underneath it", async () => {
@@ -281,7 +250,6 @@ describe("the canonical first-login journey", () => {
 
   it("10. once onboarding is complete, a fresh mount does not loop back into it", async () => {
     getAiAccessStatus.mockResolvedValue(ONE_CONNECTION_SOURCE);
-    db.user_vaults = { label: "My Knowledge Vault", created_at: "2026-01-01T00:00:00.000Z" };
 
     const { unmount } = renderDeskApp();
     await screen.findByRole("heading", { name: "Journal Article" });
@@ -290,6 +258,5 @@ describe("the canonical first-login journey", () => {
     renderDeskApp();
     expect(await screen.findByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "AI Access" })).not.toBeInTheDocument();
-    expect(screen.queryByText(/long-term library/i)).not.toBeInTheDocument();
   });
 });

@@ -103,7 +103,7 @@ describe("the document-type format selector", () => {
 
     expect(screen.getByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sources Finder" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Slides & Keynotes" })).not.toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe("the document-type format selector", () => {
 
     expect(screen.getByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sources Finder" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Thesis / Dissertation" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Slides & Keynotes" })).not.toBeInTheDocument();
 
@@ -254,7 +254,6 @@ describe("the search bar & delete confirmation modal", () => {
 describe("dual-pane AI agent interface & navigation sidebar", () => {
   it("renders the fixed left sidebar with branding, full-width New Project, and vertical navigation", async () => {
     listProjects.mockResolvedValue({ items: [] });
-    const onOpenVault = vi.fn();
     const onOpenAiAccess = vi.fn();
     const onOpenAccountSettings = vi.fn();
 
@@ -263,7 +262,6 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
       <ProjectListScreen
         onOpen={vi.fn()}
         userEmail="scholar@research.edu"
-        onOpenVault={onOpenVault}
         onOpenAiAccess={onOpenAiAccess}
         onOpenAccountSettings={onOpenAccountSettings}
       />
@@ -283,10 +281,8 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
     expect(sidebarSearch).toBeInTheDocument();
 
     // Middle Section: wireframe nav links
-    const vaultBtn = within(aside!).getByRole("button", { name: /Knowledge Vault/i });
-    expect(vaultBtn).toBeInTheDocument();
-    fireEvent.click(vaultBtn);
-    expect(onOpenVault).toHaveBeenCalled();
+    const sourcesFinderBtn = within(aside!).getByRole("button", { name: /Sources Finder/i });
+    expect(sourcesFinderBtn).toBeInTheDocument();
 
     expect(within(aside!).queryByRole("button", { name: /Editorial Agents/i })).not.toBeInTheDocument();
 
@@ -453,7 +449,7 @@ describe("sidebar projects & platform navigation", () => {
     expect(icon?.getAttribute("class")).toContain("group-hover:text-neutral-300");
   });
 
-  it("places single Search Projects box directly below the Projects heading and removes it from above Knowledge Vault", async () => {
+  it("places single Search Projects box directly below the Projects heading and removes it from above Sources Finder", async () => {
     listProjects.mockResolvedValue({ items: [SAMPLE_PROJECT] });
     const { container } = renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
@@ -470,13 +466,13 @@ describe("sidebar projects & platform navigation", () => {
     // The search box is positioned after the Projects heading in DOM order
     expect(projectsHeading.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    // Verify Knowledge Vault button exists and is positioned BEFORE the Projects heading
-    const vaultBtn = within(aside!).getByRole("button", { name: /Knowledge Vault/i });
-    expect(vaultBtn.compareDocumentPosition(projectsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Verify Sources Finder button exists and is positioned BEFORE the Projects heading
+    const sourcesFinderBtn = within(aside!).getByRole("button", { name: /Sources Finder/i });
+    expect(sourcesFinderBtn.compareDocumentPosition(projectsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    // New Project is before Knowledge Vault and search input is after Projects heading
+    // New Project is before Sources Finder and search input is after Projects heading
     const newProjectBtn = within(aside!).getByRole("button", { name: /^New Project$/i });
-    expect(newProjectBtn.compareDocumentPosition(vaultBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(newProjectBtn.compareDocumentPosition(sourcesFinderBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(projectsHeading.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -585,7 +581,7 @@ describe("landing workspace hero & academic workspace cards", () => {
     // 3 Academic Workspace Cards
     expect(await screen.findByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Journal Article" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sources Finder" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Slides & Keynotes" })).not.toBeInTheDocument();
 
     // Consolidated transparent AI prompt bar immediately below cards
@@ -658,16 +654,16 @@ describe("landing workspace hero & academic workspace cards", () => {
     expect(journalCard.innerHTML).toContain("dark:text-slate-300");
     expect(journalCard.innerHTML).toContain("dark:bg-white/10");
 
-    const vaultHeading = screen.getByRole("heading", { name: "Knowledge Vault" });
-    const vaultCard = vaultHeading.closest("button")!;
-    expect(vaultCard.className).toContain("bg-white");
-    expect(vaultCard.className).toContain("dark:bg-ink-750");
-    expect(vaultCard.className).toContain("border-neutral-200/90");
-    expect(vaultCard.className).toContain("dark:border-white/10");
-    expect(vaultHeading.className).toContain("dark:text-white");
-    expect(vaultCard.innerHTML).toContain("text-neutral-600");
-    expect(vaultCard.innerHTML).toContain("dark:text-teal-300/90");
-    expect(vaultCard.innerHTML).toContain("dark:bg-teal-500/10");
+    const sourcesFinderHeading = screen.getByRole("heading", { name: "Sources Finder" });
+    const sourcesFinderCard = sourcesFinderHeading.closest("button")!;
+    expect(sourcesFinderCard.className).toContain("bg-white");
+    expect(sourcesFinderCard.className).toContain("dark:bg-ink-750");
+    expect(sourcesFinderCard.className).toContain("border-neutral-200/90");
+    expect(sourcesFinderCard.className).toContain("dark:border-white/10");
+    expect(sourcesFinderHeading.className).toContain("dark:text-white");
+    expect(sourcesFinderCard.innerHTML).toContain("text-neutral-600");
+    expect(sourcesFinderCard.innerHTML).toContain("dark:text-teal-300/90");
+    expect(sourcesFinderCard.innerHTML).toContain("dark:bg-teal-500/10");
   });
 
   it("enforces shared max-w-3xl container, bottom-anchored prompt container, flat border-white/10 styling, w-full input, and dark canvas", async () => {
@@ -1071,13 +1067,13 @@ describe("distinct academic format USPs & specs", () => {
     expect(screen.getByText("4,000 – 10,000 words")).toBeInTheDocument();
 
     // 3. Knowledge Vault
-    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sources Finder" })).toBeInTheDocument();
     expect(
-      screen.getByText(/Chat with your sources\. Add papers, PDFs, links and notes, then ask questions answered only from what you saved/i)
+      screen.getByText(/Enter a title or research topic and get a structured reading list of authentic sources/i)
     ).toBeInTheDocument();
-    expect(screen.getByText("Source-grounded chat")).toBeInTheDocument();
-    expect(screen.getByText("Inline citations")).toBeInTheDocument();
-    expect(screen.getByText("Notes")).toBeInTheDocument();
+    expect(screen.getByText("Verified sources only")).toBeInTheDocument();
+    expect(screen.getByText("APA, MLA, Chicago")).toBeInTheDocument();
+    expect(screen.getByText("One-paragraph summaries")).toBeInTheDocument();
   });
 
   it("lists each deliverable spec on its own line, with no stranded separator dots", async () => {
@@ -1108,7 +1104,7 @@ describe("distinct academic format USPs & specs", () => {
     const headings = [
       "Coursework & Essays",
       "Journal Article",
-      "Knowledge Vault",
+      "Sources Finder",
     ];
 
     for (const title of headings) {
@@ -1401,7 +1397,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
       ok: true,
       text: "Neural-symbolic architectures combine neural networks with formal symbolic reasoning.",
       mode: "chat",
-      followUps: ["What is Knowledge Vault?"],
+      followUps: ["What is Sources Finder?"],
     });
 
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
@@ -1420,13 +1416,13 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     expect(await screen.findByText(/^Follow-ups$/i)).toBeInTheDocument();
 
     // Click a related inquiry chip (e.g. What is Knowledge Vault?)
-    const inquiryChips = screen.getAllByRole("button", { name: /What is Knowledge Vault\?/i });
+    const inquiryChips = screen.getAllByRole("button", { name: /What is Sources Finder\?/i });
     fireEvent.click(inquiryChips[inquiryChips.length - 1]);
 
     // The chip sends that question to the assistant like any typed question (no canned reply)
     await waitFor(() => {
-      const viaLlm = browserCompleter.mock.calls.some((c) => (c[0] as { userPrompt?: string }).userPrompt === "What is Knowledge Vault?");
-      const viaQuery = executeAgenticQuery.mock.calls.some((c) => (c[0] as { prompt?: string })?.prompt === "What is Knowledge Vault?");
+      const viaLlm = browserCompleter.mock.calls.some((c) => (c[0] as { userPrompt?: string }).userPrompt === "What is Sources Finder?");
+      const viaQuery = executeAgenticQuery.mock.calls.some((c) => (c[0] as { prompt?: string })?.prompt === "What is Sources Finder?");
       expect(viaLlm || viaQuery).toBe(true);
     });
   });
@@ -1512,7 +1508,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     // Neither Presentation Studio nor Slides & Keynotes is duplicated in the left sidebar (Slides & Keynotes is on the landing page cards)
     expect(screen.queryByRole("button", { name: /^Presentation Studio$/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Slides & Keynotes$/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sources Finder" })).toBeInTheDocument();
 
     // Chats tab replaces the redundant Ask Scholar nav row in the sidebar
     const chatsTab = within(navAside).getByRole("tab", { name: "Ask" });

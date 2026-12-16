@@ -23,7 +23,7 @@
  * The legacy path encrypted keys and stored them in `api_credentials`. Its own
  * history is the argument against repeating it here: the encryption secret was
  * originally the login passcode hash, kept in the same localStorage blob as
- * the ciphertext, so the encryption protected nothing. userVault.ts
+ * the ciphertext, so the encryption protected nothing. Earlier revisions
  * fixed that by holding a passphrase in memory only — correct, but it means
  * re-entering a passphrase every session to read your own keys. Not sending
  * the secret at all is simpler and strictly stronger; the cost is that keys do

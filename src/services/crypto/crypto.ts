@@ -5,7 +5,7 @@
  * Scope, stated honestly: docs 46 §5.1 specifies a full local hierarchy —
  * a user passphrase stretched with Argon2id into a Key Encryption Key, which
  * wraps a Master Key sealed to the OS platform keystore (Keychain/DPAPI/
- * TPM), which in turn wraps per-workspace/project/vault Content Encryption
+ * TPM), which in turn wraps per-workspace/project Content Encryption
  * Keys. That hierarchy is inherently CLIENT-side (the passphrase and the
  * platform keystore both live on the user's device) and belongs to the
  * eventual local-first desktop client, which doesn't exist yet — building

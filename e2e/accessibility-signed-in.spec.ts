@@ -10,7 +10,7 @@ test.use({ storageState: AUTH_FILES.A });
 
 // 768 too: the Journal header overflowed only at tablet width.
 const WIDTHS = [375, 768, 1280];
-const PAGES = ["/projects", "/vault", "/ai-access", "/settings"];
+const PAGES = ["/projects", "/sources-finder", "/ai-access", "/settings"];
 const WORKSPACES = [
   { name: "coursework", outputTypeId: "OT-01" },
   { name: "thesis", outputTypeId: "OT-07" },

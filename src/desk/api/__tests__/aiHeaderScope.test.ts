@@ -21,7 +21,7 @@ describe("routeUsesClientAi: the user's AI key is sent only to AI routes", () =>
     "/api/projects/p1",
     "/api/projects/p1/files",
     "/api/projects/p1/document",
-    "/api/vault/parse-file",
+    "/api/parse-file",
     "/api/ai-access/settings",
     "/api/presentations/abc",
     "/api/auth/login",

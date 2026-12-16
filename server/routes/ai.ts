@@ -12,7 +12,6 @@ import { executeDeepResearch, formulateResearchPlan, researchPlanPrompts, DeepRe
 import { safeFetchHtml } from "../utils/ssrfGuard.ts";
 import { validateAndRefineCitations } from "../src/research/citationValidator.ts";
 import type { CitationStyleRegistry } from "../../src/citation_compliance/formattingEngine.ts";
-import type { CanonicalReference } from "../../src/citation_compliance/model/reference.ts";
 import {
   detectDeliverableIntent,
   isSubstantiveAcademicQuery,
@@ -244,10 +243,9 @@ async function enrichTopSourcesWithFullText(
 function determineExecutionMode(
   prompt: string,
   explicitMode?: string,
-  hasFiles?: boolean,
-  hasVaultSources?: boolean
+  hasFiles?: boolean
 ): "chat" | "search" | "deep-research" {
-  return decideAskMode({ query: prompt, requestedMode: explicitMode, hasFiles, hasVaultSources });
+  return decideAskMode({ query: prompt, requestedMode: explicitMode, hasFiles });
 }
 
 export function registerAIRoutes(
@@ -343,7 +341,6 @@ export function registerAIRoutes(
         parsed.data.question,
         researchLlm(req),
         undefined,
-        undefined,
         { discipline: parsed.data.discipline }
       );
       if (!plan.fromModel || plan.subQuestions.length === 0) {
@@ -410,78 +407,19 @@ export function registerAIRoutes(
       const mode = determineExecutionMode(
         effectivePrompt,
         requestedMode,
-        files.length > 0,
-        Array.isArray(req.body?.vaultSources) && req.body.vaultSources.length > 0
+        files.length > 0
       );
       const cleanStyle = (citationStyle || "apa").toLowerCase();
 
-      const vaultSources = Array.isArray(req.body?.vaultSources) ? req.body.vaultSources : [];
       const hasExplicitCanonical = Array.isArray(req.body?.canonicalSources) && req.body.canonicalSources.length > 0;
-      const isExplicitNormalChat =
-        requestedMode === "normal" ||
-        (requestedMode === "chat" && vaultSources.length === 0 && !hasExplicitCanonical);
-      const useStrictVaultLedger =
-        !isExplicitNormalChat &&
-        mode !== "search" &&
-        mode !== "deep-research" &&
-        (vaultSources.length > 0 || hasExplicitCanonical);
+      const isExplicitNormalChat = requestedMode === "normal" || (requestedMode === "chat" && !hasExplicitCanonical);
+      const useStrictCanonicalLedger = !isExplicitNormalChat && mode !== "search" && mode !== "deep-research" && hasExplicitCanonical;
 
-      // ── Canonical Scholarly Ingestion (OpenAlex, Crossref, Vault) via scholarBrain ──
+      // ── Canonical Scholarly Ingestion (OpenAlex, Crossref) via scholarBrain ──
       let canonicalSources: GroundedScholarSource[] = [];
       let unifiedEvidence: UnifiedEvidenceItem[] = [];
       if (hasExplicitCanonical) {
         canonicalSources = req.body.canonicalSources;
-      } else if (useStrictVaultLedger || (mode === "search" && vaultSources.length > 0)) {
-        try {
-          unifiedEvidence = await scholarBrain.retrieveEvidence({
-            query: effectivePrompt,
-            maxResults: 8,
-            vaultSources,
-          });
-
-          canonicalSources = unifiedEvidence.map((e) => {
-            const authorKeys = e.authors
-              .map((a) => {
-                const parts = a.trim().split(" ");
-                return (parts[parts.length - 1] || a).toLowerCase().replace(/[^a-z]/g, "");
-              })
-              .filter(Boolean);
-
-            const canonicalRef: CanonicalReference = {
-              kind: "JournalArticle",
-              title: e.title,
-              source: e.venue || "",
-              authors: e.authors.map((a, i) => {
-                const parts = a.trim().split(" ");
-                return {
-                  firstName: parts.slice(0, -1).join(" "),
-                  lastName: parts[parts.length - 1] || a,
-                  order: i + 1,
-                };
-              }),
-              publicationDate: e.year ? String(e.year) : undefined,
-              doi: e.doi,
-              url: e.url,
-            };
-
-            return {
-              id: e.id,
-              title: e.title,
-              authors: e.authors,
-              year: e.year,
-              doi: e.doi,
-              url: e.url,
-              venue: e.venue,
-              sourceType: e.sourceType === "vault" ? ("vault" as const) : ("scholarly" as const),
-              canonicalReference: canonicalRef,
-              inTextCitation: e.citationToken,
-              authorKeys,
-            };
-          });
-        } catch (err) {
-          console.warn("Scholarly canonical retrieval warning:", err);
-          canonicalSources = [];
-        }
       }
 
       // ── Workflow: Deep Research Mode ──
@@ -520,7 +458,7 @@ export function registerAIRoutes(
               scopes: Array.isArray(rawFilters.scopes)
                 ? rawFilters.scopes.filter(
                     (s: unknown): s is ScholarFilters["scopes"][number] =>
-                      s === "peer_reviewed" || s === "full_text_oa" || s === "vault_only"
+                      s === "peer_reviewed" || s === "full_text_oa"
                   )
                 : [],
             }
@@ -557,7 +495,6 @@ export function registerAIRoutes(
             researchLlm(req, deepAbort.signal),
             sse ? (status, stage) => sse.send({ type: "stage", status, stage }) : undefined,
             files,
-            vaultSources,
             cleanStyle,
             {
               approvedSubQuestions,
@@ -654,8 +591,8 @@ export function registerAIRoutes(
       const platformFacts = platformFactsFor(effectivePrompt);
       if (platformFacts) contextBlocks.push(platformFacts);
 
-      // 2. Canonical Citation Ledger Context Block (when operating in strict Vault/Canonical ledger mode)
-      if (useStrictVaultLedger && canonicalSources.length > 0) {
+      // 2. Canonical Citation Ledger Context Block (when operating in strict canonical ledger mode)
+      if (useStrictCanonicalLedger && canonicalSources.length > 0) {
         const verifiedCanonical = canonicalSources.filter((s) => s.authors && s.authors.length > 0 && s.year);
         if (verifiedCanonical.length > 0) {
           contextBlocks.push(
@@ -675,48 +612,15 @@ export function registerAIRoutes(
 
       // 3. Process Web & Scholarly Search (Reusing preRetrievedSources from client when present to eliminate duplicate retrieval)
       if (mode === "search") {
-        const vaultMapped = canonicalSources
-          .filter((s) => s.sourceType === "vault" && s.authors && s.authors.length > 0 && s.year)
-          .map((s) => ({
-            title: s.title,
-            url: s.url || (s.doi ? `https://doi.org/${s.doi}` : `#vault-${s.id}`),
-            doi: s.doi,
-            snippet: "",
-            venue: s.venue || "Knowledge Vault",
-            year: String(s.year),
-            authors: s.authors,
-            authorityBadge: "Knowledge Vault",
-            isPrimary: true,
-            sourceType: "vault" as const,
-            authorityScore: 98,
-          }));
         if (normalizedPreRetrieved.length > 0) {
-          citations = [...vaultMapped, ...normalizedPreRetrieved];
+          citations = [...normalizedPreRetrieved];
         } else {
           const searchResponse = await cachedAskScholarWebSearch(effectivePrompt, ASK_QUICK_MAX_SOURCES);
           const enrichedWeb = await enrichTopSourcesWithFullText(searchResponse.results || [], effectivePrompt);
-          citations = [...vaultMapped, ...enrichedWeb];
+          citations = [...enrichedWeb];
         }
         citations = budgetSourcesForPrompt(citations, undefined, undefined, effectivePrompt);
         contextBlocks.push(`=== LIVE VERIFIED WEB, INSTITUTIONAL & SCHOLARLY SEARCH RESULTS ===\n${formatSearchResultsForPrompt(citations)}\n=== END OF SEARCH RESULTS ===`);
-      } else if (isExplicitNormalChat && vaultSources.length > 0) {
-        citations = vaultSources
-          .filter((v: any) => v && v.title && (Array.isArray(v.authors) ? v.authors.length > 0 : Boolean(v.author)) && v.year)
-          .map((v: any, idx: number) => ({
-            title: v.title || `Vault Source ${idx + 1}`,
-            url: v.url || (v.doi ? `https://doi.org/${v.doi}` : `#vault-${idx + 1}`),
-            doi: v.doi,
-            snippet: v.snippet || v.notes || v.abstract || "",
-            venue: v.venue || v.journal || "Knowledge Vault",
-            year: String(v.year),
-            authors: Array.isArray(v.authors) ? v.authors : [String(v.author)],
-            authorityBadge: "Knowledge Vault",
-            isPrimary: true,
-            sourceType: "vault" as const,
-          }));
-        if (citations.length > 0) {
-          contextBlocks.push(`=== INTERNAL KNOWLEDGE VAULT CONTEXT ===\n${formatSearchResultsForPrompt(citations)}\n=== END OF KNOWLEDGE VAULT CONTEXT ===`);
-        }
       }
       if (citations.length === 0 && normalizedPreRetrieved.length > 0) {
         citations = budgetSourcesForPrompt(normalizedPreRetrieved, undefined, undefined, effectivePrompt);
@@ -731,7 +635,7 @@ export function registerAIRoutes(
 
       // 5. Build Mode-Specific System Prompt (prompt text lives in scholarBrain)
       let effectiveSystemPrompt = systemPrompt;
-      if (useStrictVaultLedger && (isSubstantive || canonicalSources.length > 0)) {
+      if (useStrictCanonicalLedger && (isSubstantive || canonicalSources.length > 0)) {
         effectiveSystemPrompt = buildGroundedAskScholarSystemPrompt(canonicalSources, deliverableIntent, cleanStyle);
       } else if (mode === "search") {
         effectiveSystemPrompt = scholarBrain.askSystemPrompt({ kind: "search", style: cleanStyle });
@@ -751,7 +655,7 @@ export function registerAIRoutes(
         assembledUserPrompt += `User Inquiry: ${effectivePrompt}\n\nNote: You have access to both the user's uploaded document(s) and live verified search findings. Clearly distinguish facts derived from the uploaded file from facts obtained via external sources. Ground external facts in the retrieved sources using ${styleDescription}.`;
       } else if (files.length > 0) {
         assembledUserPrompt += `User Inquiry: ${effectivePrompt}\n\nAnalyze the uploaded document above and directly answer the user's inquiry based on the document text.`;
-      } else if (useStrictVaultLedger && (isSubstantive || canonicalSources.length > 0)) {
+      } else if (useStrictCanonicalLedger && (isSubstantive || canonicalSources.length > 0)) {
         assembledUserPrompt += `User Inquiry: ${effectivePrompt}\n\nDeliver an authoritative, research-grounded synthesis. Strict requirements:\n1. Only cite sources from the Exclusive Citation Ledger above using verified [CITE:id] tokens.\n2. Do NOT fabricate authors, years, or citations not in the ledger.\n3. State plainly when a statistic has no verified source in the ledger instead of citing it. Never write a tag such as [Unverified Claim] into the prose.\n4. Do NOT output fake word count declarations.`;
       } else if (mode === "search") {
         // The answer and citation rules are in the search system prompt; they are not repeated here.
@@ -868,8 +772,8 @@ export function registerAIRoutes(
         return sendAiFailure(res, new Error("The AI returned an empty answer."), "The answer");
       }
 
-      // 7. Post-Generation Anti-Hallucination Lock & Quality-Control via scholarBrain (only for strict Vault/Canonical ledger mode)
-      if (useStrictVaultLedger && (isSubstantive || canonicalSources.length > 0 || unifiedEvidence.length > 0)) {
+      // 7. Post-Generation Anti-Hallucination Lock & Quality-Control via scholarBrain (only for strict canonical ledger mode)
+      if (useStrictCanonicalLedger && (isSubstantive || canonicalSources.length > 0 || unifiedEvidence.length > 0)) {
         const verifiedItems: VerifiedSourceItem[] = [
           ...unifiedEvidence
             .filter((e) => e.authors && e.authors.length > 0 && e.year)

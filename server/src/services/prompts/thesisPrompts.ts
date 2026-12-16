@@ -55,7 +55,7 @@ Scholarly dialect: ${input.dialect}.
 CITATION RULES:
 1. Ground theoretical assertions and empirical literature using ONLY the provided evidence tokens:
 ${input.evidenceLedger}
-2. Insert citations using strictly the token format [CITE:id] (e.g. [CITE:src_1] or [CITE:src_vault_1]).
+2. Insert citations using strictly the token format [CITE:id] (e.g. [CITE:src_1]).
 3. NEVER invent or hallucinate uncited author names or publication years.
 4. Maintain doctoral-level analytical rigor, nuanced synthesis, and zero clichés.`;
 }

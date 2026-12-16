@@ -122,10 +122,10 @@ export default function ManuscriptStudioMode({
   const datasetsRaw = answers["user_datasets"];
   const dataEntriesRaw = answers["user_data_entries"];
   const approvedRaw = answers["approved_vault_sources"];
-  const vaultRaw = answers["vault_sources"];
+  const pendingRaw = answers["vault_sources"];
   const evidence = useMemo(
-    () => studioEvidence({ user_datasets: datasetsRaw, user_data_entries: dataEntriesRaw, approved_vault_sources: approvedRaw, vault_sources: vaultRaw }),
-    [datasetsRaw, dataEntriesRaw, approvedRaw, vaultRaw]
+    () => studioEvidence({ user_datasets: datasetsRaw, user_data_entries: dataEntriesRaw, approved_vault_sources: approvedRaw, vault_sources: pendingRaw }),
+    [datasetsRaw, dataEntriesRaw, approvedRaw, pendingRaw]
   );
   const recordsRaw = answers["reference_records"];
   const figuresRaw = answers["manuscript_figures"];

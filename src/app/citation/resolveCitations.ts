@@ -12,7 +12,7 @@
  *     approved corpus is removed before this module ever runs;
  *   - src/citation_compliance's seven real style formatters (APA 7, MLA 9,
  *     Chicago author-date, Chicago Notes-Bibliography, Harvard, IEEE,
- *     Vancouver), which until now were only reachable from Vault imports
+ *     Vancouver), which until now were only reachable from reference imports
  *     and an unused mesh agent (AG-14) — never from a project's own
  *     document.
  *

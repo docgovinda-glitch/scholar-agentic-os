@@ -166,7 +166,7 @@ export interface JournalRequirementsProposal {
 }
 
 /** Mirrors src/domain/evidence/types.ts. */
-export type SourceType = "scholarly" | "official" | "web" | "media" | "user_provided" | "vault";
+export type SourceType = "scholarly" | "official" | "web" | "media" | "user_provided";
 export type AuthorityTier = "A" | "B" | "C" | "D";
 export type DiscoveryMethod =
   | "arxiv"
@@ -178,7 +178,6 @@ export type DiscoveryMethod =
   | "europepmc"
   | "multi_portal"
   | "user_upload"
-  | "vault"
   | "manual";
 
 export interface DiscoveredSource {
@@ -193,7 +192,6 @@ export interface DiscoveredSource {
   authorityTier: AuthorityTier;
   discoveredVia: DiscoveryMethod;
   discoveredAt: string;
-  vaultItemId?: string;
 }
 
 export type EvidenceState = "discovered" | "extracted" | "verified" | "proposed" | "user_approved" | "citable";
@@ -381,8 +379,7 @@ export interface OutputTypeSpec {
 
 /**
  * Claim–Evidence Graph types, mirroring src/domain/claim/types.ts. There is
- * no source registry yet (the Knowledge Vault only tracks that a vault
- * exists, not its contents — docs 25), so `sourceId` is free text the user
+ * there is no source registry yet, so `sourceId` is free text the user
  * types themselves, not a picker over an approved-source list.
  */
 export interface EvidenceSpan {

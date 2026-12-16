@@ -28,7 +28,7 @@ export interface SearchResultItem {
   claimPassages?: import("../../../src/domain/ask/passageMatch.ts").ClaimPassage[];
   domain: string;
   publisher?: string;
-  sourceType: "official" | "scholarly" | "media" | "web" | "vault";
+  sourceType: "official" | "scholarly" | "media" | "web";
   authorityTier: SourceAuthorityTier;
   authorityBadge: string;
   score: number;

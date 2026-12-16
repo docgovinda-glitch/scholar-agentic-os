@@ -16,7 +16,7 @@ export interface AgentAttachmentItem {
 }
 
 export interface AssistantAction {
-  type: "ai" | "ai-access" | "vault" | "workspaces" | "projects" | "auth" | "retry";
+  type: "ai" | "ai-access" | "workspaces" | "projects" | "auth" | "retry";
   label: string;
   /** For "retry": the question to ask again, and how. */
   query?: string;
@@ -31,7 +31,7 @@ export interface WebsiteAssistantMessage {
   action?: AssistantAction;
   followUps?: string[];
   mode?: "chat" | "search" | "deep-research" | "deliverable";
-  /** A built-in help/platform answer rather than a research answer: no export, citation or vault actions. */
+  /** A built-in help/platform answer rather than a research answer: no export or citation actions. */
   kind?: "help";
   provider?: string;
   model?: string;
@@ -92,7 +92,7 @@ export interface WebsiteAssistantMessage {
     authors?: string[];
     doi?: string;
     isPrimary?: boolean;
-    sourceType?: "official" | "scholarly" | "media" | "web" | "vault" | string;
+    sourceType?: "official" | "scholarly" | "media" | "web" | string;
     credibilityLevel?: "high" | "moderate" | "preprint - not peer-reviewed";
     openAccessUrl?: string;
     isRetracted?: boolean;
@@ -149,4 +149,4 @@ export interface WebsiteAssistantMessage {
 
 export type WebsiteCitationItem = NonNullable<WebsiteAssistantMessage["citations"]>[number];
 
-export type DashboardView = "projects" | "vault" | "ai-access";
+export type DashboardView = "projects" | "ai-access";

@@ -1,6 +1,5 @@
 import type { SetStateAction } from "react";
 import { LectureUploadDropzone } from "../LectureUploadDropzone";
-import { VaultSourcePicker } from "../VaultSourcePicker";
 import type {
 DiscoveredSource,
 UploadedSourceDocument,
@@ -12,7 +11,6 @@ FileUp
 
 export interface SourcesCourseMaterialsProps {
   citationStyle: string;
-  handleAddVaultSources: (vaultSources: DiscoveredSource[]) => Promise<void>;
   handleLectureRemove: (docId: string) => Promise<void>;
   handleLectureUpload: (docs: UploadedSourceDocument[], newEvidences?: EvidenceItem[]) => Promise<void>;
   isUploadOpen: boolean;
@@ -23,7 +21,7 @@ export interface SourcesCourseMaterialsProps {
   userUploadedSources: UploadedSourceDocument[];
 }
 
-export function SourcesCourseMaterials({ citationStyle, handleAddVaultSources, handleLectureRemove, handleLectureUpload, isUploadOpen, projectId, question, setIsUploadOpen, sources, userUploadedSources }: SourcesCourseMaterialsProps) {
+export function SourcesCourseMaterials({ citationStyle, handleLectureRemove, handleLectureUpload, isUploadOpen, projectId, question, setIsUploadOpen, sources, userUploadedSources }: SourcesCourseMaterialsProps) {
   return (
     <>
           {/* Section 1: Course Materials & Syllabus Upload (Sleek Collapsible Card) */}
@@ -70,13 +68,6 @@ export function SourcesCourseMaterials({ citationStyle, handleAddVaultSources, h
               />
             </div>
 
-            <div className="mt-4">
-              <VaultSourcePicker
-                projectId={projectId}
-                existingSourceIds={sources.map((s) => s.id)}
-                onAdd={handleAddVaultSources}
-              />
-            </div>
           </div>
     </>
   );

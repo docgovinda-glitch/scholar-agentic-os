@@ -54,7 +54,7 @@ describe("AskScholar Retrieval-Grounded Architecture & Anti-Hallucination Pipeli
 
     it("identifies platform FAQ prompts as non-substantive support queries", () => {
       expect(isSubstantiveAcademicQuery("how do i set up ai")).toBe(false);
-      expect(isSubstantiveAcademicQuery("what is knowledge vault")).toBe(false);
+      expect(isSubstantiveAcademicQuery("what is scholar ai engine")).toBe(false);
       expect(isSubstantiveAcademicQuery("where can i find my projects")).toBe(false);
     });
   });

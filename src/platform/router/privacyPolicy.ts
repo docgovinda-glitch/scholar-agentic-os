@@ -10,7 +10,7 @@
  *   including a person's own tunnelled GPU, always qualify: the text goes only where the person put the runner.
  *
  * Applied where the keyring is built (`assembleKeyring`), which both the browser and the server use, so it holds
- * on every device and for the account-vault path alike.
+ * on every device and for the account-key path alike.
  *
  * Pure.
  */

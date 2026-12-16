@@ -47,7 +47,7 @@ export default function DeskShell({
   onViewChange,
   onClose,
   onOpenAccountSettings,
-  onOpenVault,
+  onOpenSourcesFinder,
   onOpenAiAccess,
 }: {
   projectId: string;
@@ -63,7 +63,7 @@ export default function DeskShell({
   onViewChange: (view: DeskShellView, options?: { replace?: boolean }) => void;
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
-  onOpenVault?: () => void;
+  onOpenSourcesFinder?: () => void;
   onOpenAiAccess?: (providerId?: string) => void;
 }) {
   const session = useDeskSession();
@@ -233,7 +233,6 @@ export default function DeskShell({
         outputTypeLabel={outputType?.label ?? project.outputTypeId}
         onClose={onClose}
         onOpenAccountSettings={onOpenAccountSettings}
-        onOpenVault={onOpenVault}
         onOpenAiAccess={onOpenAiAccess}
         onRenameProject={handleRenameProject}
         onToggleStudio={() => setStudioOpen((v) => !v)}
@@ -290,7 +289,6 @@ export default function DeskShell({
               projectId={projectId}
               actor={session.status === "signed-in" ? (session.email ?? session.userId) : "unknown"}
               userId={session.status === "signed-in" ? session.userId : undefined}
-              onOpenVault={onOpenVault}
               onApproved={(newRubric) => {
                 setClaimsRefreshToken((t) => t + 1);
                 if (newRubric) setRubric(newRubric);

@@ -31,7 +31,7 @@ import { aiRouteDecorator } from "./server/src/ai/routerBridge.ts";
 import { legacyAgentPath } from "./server/src/middleware/legacyAgentPath.ts";
 import { onProjectSaved } from "./src/services/store/projectStore.ts";
 import { mirrorAssignmentProject } from "./server/src/assignmentRelational.ts";
-import { registerHealthRoutes, registerAdminRoutes, registerAuthRoutes, registerAIRoutes, registerStudioRoutes, registerProjectRoutes, registerAiAccessRoutes, registerSearchRoutes, registerVaultRoutes, registerPresentationRoutes, registerSupabaseProxy, registerSupabaseWsProxy } from "./server/routes/index.ts";
+import { registerHealthRoutes, registerAdminRoutes, registerAuthRoutes, registerAIRoutes, registerStudioRoutes, registerProjectRoutes, registerAiAccessRoutes, registerSearchRoutes, registerParseRoutes, registerPresentationRoutes, registerSupabaseProxy, registerSupabaseWsProxy } from "./server/routes/index.ts";
 import { registerProcessLifecycleGuards } from "./server/src/lifecycle.ts";
 
 if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
@@ -251,7 +251,7 @@ onProjectSaved(mirrorAssignmentProject);
 registerProjectRoutes(app, projectLimit);
 registerAiAccessRoutes(app);
 registerSearchRoutes(app);
-registerVaultRoutes(app);
+registerParseRoutes(app);
 registerPresentationRoutes(app);
 
 // Unmatched /api/* paths must answer as the API (JSON 404), never fall through

@@ -112,8 +112,8 @@ export const RESEARCH_PHASES: PhaseDefinition[] = [
     label: "II. Evidence",
     description: "Collect, extract, and analyze data",
     stages: [
-      { id: "vault_sources", number: 7, label: "Knowledge Vault", shortLabel: "Vault", description: "Pull sources from personal vault", icon: ICONS.database },
-      { id: "source_approval_vault", number: 8, label: "Vault Approval", shortLabel: "Approve Vault", description: "Approve vault sources", icon: ICONS.checkCircle },
+      { id: "vault_sources", number: 7, label: "Source Registry", shortLabel: "Sources", description: "Collect and register the project's sources", icon: ICONS.database },
+      { id: "source_approval_vault", number: 8, label: "Source Approval", shortLabel: "Approve", description: "Approve the project's sources", icon: ICONS.checkCircle },
       { id: "additional_data", number: 9, label: "Primary Data", shortLabel: "Upload Data", description: "Upload primary data or documents", icon: ICONS.upload },
       { id: "evidence_extraction", number: 10, label: "AI Extraction", shortLabel: "Extract", description: "Extract claims and evidence", icon: ICONS.cpu },
       { id: "external_research", number: 11, label: "External Research", shortLabel: "Web Search", description: "Web/database gap filling", icon: ICONS.globe },

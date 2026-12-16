@@ -20,16 +20,15 @@ const make = (i: number, over: Partial<SearchResultItem> = {}): SearchResultItem
   }) as SearchResultItem;
 
 describe("Deep Research report budget", () => {
-  it("sends at most DEEP_REPORT_MAX_SOURCES sources, Vault and scholarly first, with short excerpts", () => {
+  it("sends at most DEEP_REPORT_MAX_SOURCES sources, scholarly first, with short excerpts", () => {
     const all = [
       ...Array.from({ length: 60 }, (_, i) => make(i)),
       make(100, { sourceType: "scholarly" }),
-      make(101, { sourceType: "vault" }),
     ];
     const picked = selectReportSources(all);
     expect(picked).toHaveLength(DEEP_REPORT_MAX_SOURCES);
-    expect(picked[0].title).toBe("Source 101");
-    expect(picked[1].title).toBe("Source 100");
+    expect(picked[0].title).toBe("Source 100");
+    expect(picked[1].title).toBe("Source 0");
     expect(picked.every((s) => (s.snippet || "").length <= 600)).toBe(true);
   });
 
@@ -89,7 +88,7 @@ describe("Deep Research topic anchoring, stage-start telemetry, filters, and abo
     expect(plan.subQuestions[1].searchQuery).toContain("Gagan Kumar Thapa");
   });
 
-  it("emits running stage telemetry at Stage 3 (Read) and Stage 6 (Write) start, respects vault_only, and aborts when signal is aborted", async () => {
+  it("emits running stage telemetry at Stage 3 (Read) and Stage 6 (Write) start, and aborts when signal is aborted", async () => {
     const events: ResearchStageTelemetry[] = [];
     const llm = vi.fn(async () => "Report text [1].");
     const result = await executeDeepResearch(
@@ -99,11 +98,9 @@ describe("Deep Research topic anchoring, stage-start telemetry, filters, and abo
         if (stage) events.push(stage);
       },
       undefined,
-      [{ id: "v1", title: "Test topic internal brief", authors: ["Doe, J."], year: 2025, summary: "Vault evidence for Test topic." }],
       "apa",
       {
         approvedSubQuestions: ["Test topic overview"],
-        filters: { yearPreset: "any", scopes: ["vault_only"] },
       }
     );
     expect(result.synthesizedReport).toContain("Report text");
@@ -113,7 +110,7 @@ describe("Deep Research topic anchoring, stage-start telemetry, filters, and abo
     const aborted = new AbortController();
     aborted.abort();
     await expect(
-      executeDeepResearch("Test topic", llm, undefined, undefined, undefined, "apa", { signal: aborted.signal })
+      executeDeepResearch("Test topic", llm, undefined, undefined, "apa", { signal: aborted.signal })
     ).rejects.toThrow(/stopped/i);
   });
 
@@ -150,7 +147,7 @@ describe("Deep Research topic anchoring, stage-start telemetry, filters, and abo
       retrievedAt: new Date().toISOString(),
     });
     const llm = vi.fn(async () => "Synthesis [1].");
-    const result = await executeDeepResearch("Gagan Kumar Thapa", llm, undefined, undefined, undefined, "apa", {
+    const result = await executeDeepResearch("Gagan Kumar Thapa", llm, undefined, undefined, "apa", {
       approvedSubQuestions: ["Gagan Kumar Thapa policy contributions"],
     });
     spy.mockRestore();

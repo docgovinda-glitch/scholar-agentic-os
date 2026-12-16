@@ -60,7 +60,7 @@ export async function writeAssignmentSnapshot(
     await table("assignment_submission_checks").upsert(snap.submission as unknown as Row, "project_id,report_hash");
   }
 
-  // Every Stage 3 source (live, vault, upload, prescribed) with its channel and
+  // Every Stage 3 source (live, upload, prescribed) with its channel and
   // approval. Columns this mirror does not own (citation_status, themes...) are kept.
   if (snap.sources.length) await table("project_sources").upsert(snap.sources as unknown as Row[], "project_id,source_id");
 }

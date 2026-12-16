@@ -42,7 +42,7 @@ describe("ScholarFilterBar — filter menus", () => {
   });
 
   it("shows the chosen years and how many source filters are on", () => {
-    bar({ yearPreset: "2020-2026", scopes: ["peer_reviewed", "vault_only"] });
+    bar({ yearPreset: "2020-2026", scopes: ["peer_reviewed", "full_text_oa"] });
     expect(screen.getByTestId("scholar-year-filter")).toHaveTextContent("2020–2026");
     expect(screen.getByTestId("scholar-source-filter")).toHaveTextContent("Sources · 2");
   });
@@ -54,22 +54,6 @@ describe("ScholarFilterBar — filter menus", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("is after");
   });
 
-  it("indicates active Vault grounding in Sources without a separate Ground in my Vault toggle", () => {
-    render(
-      <ScholarFilterBar
-        mode="auto"
-        onModeChange={() => undefined}
-        filters={DEFAULT_SCHOLAR_FILTERS}
-        onFiltersChange={() => undefined}
-        vaultGrounding={{ enabled: true, itemCount: 5, signedIn: true, onToggle: () => undefined }}
-      />
-    );
-    const trigger = screen.getByTestId("scholar-source-filter");
-    expect(trigger).toHaveTextContent("Sources · Vault");
-    fireEvent.click(trigger);
-    expect(screen.queryByTestId("sources-vault-grounding-toggle")).not.toBeInTheDocument();
-    expect(screen.getByText("My Vault only")).toBeInTheDocument();
-  });
 });
 
 describe("ScholarFilterBar — the two filters as icons, in a phone's single row", () => {

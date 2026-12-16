@@ -236,7 +236,6 @@ interface SourceLike {
   isExcluded?: boolean;
   prescribedInBrief?: boolean;
   isUserUploaded?: boolean;
-  vaultItemId?: string;
   retrievalSource?: string;
 }
 
@@ -327,7 +326,6 @@ function stageStatus(snapshot: {
 export function sourceOrigin(s: SourceLike): AssignmentSourceOriginRow["origin"] {
   if (s.prescribedInBrief) return "prescribed";
   if (s.isUserUploaded) return "upload";
-  if (s.vaultItemId || s.retrievalSource === "vault") return "vault";
   return "live";
 }
 
@@ -413,7 +411,7 @@ export function buildAssignmentRelationalSnapshot(
         authority_tier: str(s.authorityTier) ?? (s.peerReviewed ? "A" : "B"),
         discovered_via: str(s.retrievalSource) ?? sourceOrigins[i].origin,
         discovered_at: str(s.retrievedAt) ?? at,
-        vault_item_id: str(s.vaultItemId) ?? null,
+        vault_item_id: null,
         relevance_score: Number.isFinite(score) ? Math.round(score <= 1 ? score * 100 : score) : null,
         updated_at: at,
       };

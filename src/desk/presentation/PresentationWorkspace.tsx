@@ -36,7 +36,6 @@ export interface PresentationWorkspaceProps {
   projectId?: string;
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
-  onOpenVault?: () => void;
   onOpenAiAccess?: (providerId?: string) => void;
   /** The model pill: opens AI Access at the answering connection, for this workspace. */
   onChangeModel?: (providerId?: string) => void;
@@ -78,7 +77,6 @@ export default function PresentationWorkspace({
   projectId,
   onClose,
   onOpenAccountSettings,
-  onOpenVault,
   onOpenAiAccess,
   onChangeModel,
   initialCourseworkText,
@@ -400,7 +398,7 @@ export default function PresentationWorkspace({
         activeItem="presentation"
         onHome={handleNavigateBack}
         onNewProject={() => goTo('/projects?new=1')}
-        onOpenVault={() => (onOpenVault ? onOpenVault() : goTo('/vault'))}
+        onOpenSourcesFinder={() => goTo('/sources-finder')}
         onOpenAiAccess={() => (onOpenAiAccess ? onOpenAiAccess() : goTo('/ai-access'))}
         onOpenSettings={() => (onOpenAccountSettings ? onOpenAccountSettings() : goTo('/settings'))}
         onOpenAskScholar={() => setIsAskScholarOpen((prev) => !prev)}

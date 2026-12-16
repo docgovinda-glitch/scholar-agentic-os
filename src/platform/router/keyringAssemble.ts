@@ -2,7 +2,7 @@
  * Turns a person's AI settings (default provider + per-provider preferences)
  * and their keys into the keyring the router uses. Pure, so the browser (keys
  * from this device) and the server (keys from the person's encrypted account
- * vault) build the same keyring from the same inputs: that is what makes AI
+ * key vault) build the same keyring from the same inputs: that is what makes AI
  * Access work identically on every device after sign-in.
  *
  * Privacy settings are applied here too (`privacyPolicy.ts`), so a connection the person has excluded is never

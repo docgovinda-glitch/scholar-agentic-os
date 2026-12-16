@@ -6,7 +6,7 @@
  * This module is the only place that issues, verifies, or revokes capability
  * tokens — the same "one sanctioned module" shape as platform/warden for
  * egress. A caller about to perform a guarded action (an agent about to
- * read the Vault, a plugin about to propose draft text) must call verify()
+ * read project data, a plugin about to propose draft text) must call verify()
  * immediately before acting, not once at startup — verifying early and
  * trusting the result later would make revocation meaningless.
  *

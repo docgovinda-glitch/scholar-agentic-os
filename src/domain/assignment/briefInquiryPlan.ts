@@ -4,7 +4,7 @@
  * Everything here comes from the student's own brief: its questions, its
  * command verbs and its title. There are no subject-to-theory tables, no
  * literature catalogs and no pre-selected citations; frameworks and sources
- * come only from the AI (scholarBrain) or from live discovery and the vault.
+ * come only from the AI (scholarBrain) or from live discovery.
  */
 
 import { groupBriefQuestions, parseBriefQuestions } from "../../utils/briefQuestions";
@@ -128,7 +128,7 @@ export function planBriefInquiries(options: BriefInquiryOptions): BriefInquiryPl
       debatesIncluded: false,
       recencyBalanced: false,
       clearProgression: true,
-      reviewNotes: `Plan maps ${subQuestions.length} question(s) from the brief. Sources are attached from live discovery, the vault or uploads.`,
+      reviewNotes: `Plan maps ${subQuestions.length} question(s) from the brief. Sources are attached from live discovery or uploads.`,
     },
     sources: [],
   };

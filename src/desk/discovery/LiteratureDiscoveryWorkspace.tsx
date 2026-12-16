@@ -7,8 +7,6 @@ import {
   ZoomOut,
   Maximize2,
   Download,
-  BookmarkPlus,
-  Check,
   Layers,
   ExternalLink,
   BookOpen,
@@ -32,13 +30,11 @@ export interface LiteratureDiscoveryWorkspaceProps {
   projectId?: string;
   seedPapers?: Array<Partial<CitationGraphNode> & { title: string }>;
   onClose?: () => void;
-  onSaveToVault?: (paper: CitationGraphNode) => void;
 }
 
 export default function LiteratureDiscoveryWorkspace({
   seedPapers = [],
   onClose,
-  onSaveToVault,
 }: LiteratureDiscoveryWorkspaceProps) {
   // Graph state
   const [graphState, setGraphState] = useState<CitationGraphState>(() =>
@@ -54,7 +50,6 @@ export default function LiteratureDiscoveryWorkspace({
   const [snowballDirection, setSnowballDirection] = useState<"backward" | "forward" | "bidirectional">("bidirectional");
   const [snowballBreadth, setSnowballBreadth] = useState<number>(6);
   const [statusMessage, setStatusMessage] = useState<string>("");
-  const [savedNodeIds, setSavedNodeIds] = useState<Set<string>>(new Set());
 
   // Viewport transforms (Zoom & Pan)
   const [zoom, setZoom] = useState(1);
@@ -134,11 +129,6 @@ export default function LiteratureDiscoveryWorkspace({
       setIsExpanding(false);
       setTimeout(() => setStatusMessage(""), 5000);
     }
-  };
-
-  const handleSaveNode = (node: CitationGraphNode) => {
-    setSavedNodeIds((prev) => new Set([...prev, node.id]));
-    onSaveToVault?.(node);
   };
 
   const handleExport = (format: "json" | "bibtex" | "graphml") => {
@@ -671,26 +661,6 @@ export default function LiteratureDiscoveryWorkspace({
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Expand Citation Snowball (Depth +1)</span>
-              </button>
-
-              {/* Save to Knowledge Vault */}
-              <button
-                type="button"
-                disabled={savedNodeIds.has(selectedNode.id) || selectedNode.isSavedToCollection}
-                onClick={() => handleSaveNode(selectedNode)}
-                className="w-full py-1.5 px-3 rounded-lg text-xs font-medium border border-neutral-200 dark:border-white/10 hover:bg-neutral-50 dark:hover:bg-white/5 text-neutral-700 dark:text-neutral-300 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-              >
-                {savedNodeIds.has(selectedNode.id) || selectedNode.isSavedToCollection ? (
-                  <>
-                    <Check className="w-3.5 h-3.5 text-emerald-500" />
-                    <span>Saved to Vault Collection</span>
-                  </>
-                ) : (
-                  <>
-                    <BookmarkPlus className="w-3.5 h-3.5 text-sky-500" />
-                    <span>Save to Knowledge Vault</span>
-                  </>
-                )}
               </button>
 
               {/* DOI / External Link */}

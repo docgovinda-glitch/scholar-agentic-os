@@ -1,5 +1,5 @@
 /**
- * The one workspace sidebar: the main screen (projects, Vault, AI Access) and Presentation Studio both render
+ * The one workspace sidebar: the main screen (projects, Sources Finder, AI Access) and Presentation Studio both render
  * this component, so navigation, project rows, search and the account area cannot drift apart.
  */
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
@@ -58,11 +58,11 @@ export interface ScholarSidebarProps {
   onCloseMobile?: () => void;
   asideRef?: Ref<HTMLElement>;
   activeItem?: string;
-  /** Phones reach Vault, AI and Ask from the bottom bar, so the drawer leaves them out. */
+  /** Phones reach Sources Finder, AI and Ask from the bottom bar, so the drawer leaves them out. */
   hideNavLinks?: boolean;
   onHome?: () => void;
   onNewProject: () => void;
-  onOpenVault: () => void;
+  onOpenSourcesFinder: () => void;
   onOpenAiAccess: () => void;
   onOpenSettings?: () => void;
   onOpenAskScholar: () => void;
@@ -160,7 +160,7 @@ export default function ScholarSidebar({
   hideNavLinks = false,
   onHome,
   onNewProject,
-  onOpenVault,
+  onOpenSourcesFinder,
   onOpenAiAccess,
   onOpenSettings,
   onOpenAskScholar,
@@ -336,9 +336,9 @@ export default function ScholarSidebar({
       <div className="flex-1 overflow-hidden px-3 flex flex-col w-[260px] min-h-0 antialiased">
         {!hideNavLinks && (
           <nav aria-label="Workspace" className="space-y-0.5">
-            <button type="button" onClick={onOpenVault} aria-label="Knowledge Vault" className={navClass(activeItem === "vault")}>
+            <button type="button" onClick={onOpenSourcesFinder} aria-label="Sources Finder" className={navClass(activeItem === "sources-finder")}>
               <Database className={navIcon} aria-hidden="true" />
-              <span>Knowledge Vault</span>
+              <span>Sources Finder</span>
             </button>
             <button type="button" onClick={onOpenAiAccess} aria-label="Manage AI Access" className={navClass(activeItem === "ai-access")}>
               <Sliders className={navIcon} aria-hidden="true" />

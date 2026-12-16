@@ -139,9 +139,9 @@ export function manuscriptToCanonicalDocument(
 }
 
 /**
- * 100% Citation-to-Vault Reconciliation Auditor:
- * Cross-checks manuscript in-text citations against Knowledge Vault sources
- * and checks for [Unverified Claim — Vault Citation Required] tags.
+ * 100% Citation-to-Source-Registry Reconciliation Auditor:
+ * Cross-checks manuscript in-text citations against the project's registered sources
+ * and checks for [Unverified Claim — Source Citation Required] tags.
  */
 export function reconcileManuscriptCitations(
   manuscriptText: string,
@@ -161,10 +161,10 @@ export function reconcileManuscriptCitations(
   );
 
   const unverifiedMatches =
-    normalized.match(/\[Unverified Claim\s*—\s*Vault Citation Required\]/gi) || [];
+    normalized.match(/\[Unverified Claim\s*—\s*(?:Vault Citation|Source Citation) Required\]/gi) || [];
   const unverifiedClaimsCount = unverifiedMatches.length;
 
-  const vaultSources: Array<{
+  const registeredSources: Array<{
     id?: string;
     title?: string;
     authors?: unknown;
@@ -176,28 +176,28 @@ export function reconcileManuscriptCitations(
     key?: string;
   }> = [];
 
-  const rawVault = project?.answers?.["approved_vault_sources"] || project?.answers?.["vault_sources"];
-  if (rawVault) {
-    const parsed = safeParseAnswerField<unknown[]>(rawVault, []);
-    if (Array.isArray(parsed)) vaultSources.push(...(parsed as typeof vaultSources));
+  const rawApproved = project?.answers?.["approved_vault_sources"] || project?.answers?.["vault_sources"];
+  if (rawApproved) {
+    const parsed = safeParseAnswerField<unknown[]>(rawApproved, []);
+    if (Array.isArray(parsed)) registeredSources.push(...(parsed as typeof registeredSources));
   }
   const rawExt =
     project?.answers?.["approved_external_sources"] || project?.answers?.["pending_external_sources"];
   if (rawExt) {
     const parsed = safeParseAnswerField<unknown[]>(rawExt, []);
-    if (Array.isArray(parsed)) vaultSources.push(...(parsed as typeof vaultSources));
+    if (Array.isArray(parsed)) registeredSources.push(...(parsed as typeof registeredSources));
   }
   const extraSources = (project as { sources?: Array<{ id?: string; title?: string; authors?: unknown; doi?: string; key?: string }> }).sources;
   if (Array.isArray(extraSources)) {
-    vaultSources.push(...extraSources);
+    registeredSources.push(...extraSources);
   }
 
-  const vaultKeys = new Set<string>();
-  const vaultAuthorYears = new Set<string>();
-  for (const s of vaultSources) {
-    if (s.id) vaultKeys.add(s.id.toLowerCase());
-    if (s.doi) vaultKeys.add(s.doi.toLowerCase());
-    if (s.key) vaultKeys.add(s.key.toLowerCase());
+  const sourceKeys = new Set<string>();
+  const sourceAuthorYears = new Set<string>();
+  for (const s of registeredSources) {
+    if (s.id) sourceKeys.add(s.id.toLowerCase());
+    if (s.doi) sourceKeys.add(s.doi.toLowerCase());
+    if (s.key) sourceKeys.add(s.key.toLowerCase());
     const authorStr =
       typeof s.author === "string"
         ? s.author
@@ -209,10 +209,10 @@ export function reconcileManuscriptCitations(
     const year = s.year || s.publicationDate || s.publication_year;
     if (authorStr && year) {
       const last = authorStr.split(/\s+/).pop()?.toLowerCase();
-      if (last) vaultAuthorYears.add(`${last}, ${year}`);
+      if (last) sourceAuthorYears.add(`${last}, ${year}`);
     }
     if (s.title) {
-      vaultKeys.add(s.title.toLowerCase());
+      sourceKeys.add(s.title.toLowerCase());
     }
   }
 
@@ -222,9 +222,9 @@ export function reconcileManuscriptCitations(
   for (const inText of allInTextKeys) {
     const lower = inText.toLowerCase();
     const isMatched =
-      vaultKeys.has(lower) ||
-      Array.from(vaultKeys).some((k) => lower.includes(k) || k.includes(lower)) ||
-      Array.from(vaultAuthorYears).some((ay) => lower.includes(ay)) ||
+      sourceKeys.has(lower) ||
+      Array.from(sourceKeys).some((k) => lower.includes(k) || k.includes(lower)) ||
+      Array.from(sourceAuthorYears).some((ay) => lower.includes(ay)) ||
       /^\d+$/.test(inText);
 
     if (isMatched) {
@@ -234,8 +234,8 @@ export function reconcileManuscriptCitations(
     }
   }
 
-  const uncitedVaultSources: string[] = [];
-  for (const s of vaultSources) {
+  const uncitedSources: string[] = [];
+  for (const s of registeredSources) {
     const title = s.title || s.id || "Untitled Source";
     const sid = s.id ? s.id.toLowerCase() : "";
     const sdoi = s.doi ? s.doi.toLowerCase() : "";
@@ -244,7 +244,7 @@ export function reconcileManuscriptCitations(
       return (sid && lk.includes(sid)) || (sdoi && lk.includes(sdoi)) || (title && normalized.includes(title));
     });
     if (!isCited && !allInTextKeys.some((k) => /^\d+$/.test(k))) {
-      uncitedVaultSources.push(title);
+      uncitedSources.push(title);
     }
   }
 
@@ -253,11 +253,9 @@ export function reconcileManuscriptCitations(
   return {
     totalInTextCitations: allInTextKeys.length,
     inTextKeys: allInTextKeys,
-    matchedVaultCitations: matchedCount,
-    vaultMatchCount: matchedCount,
+    matchedSourceCitations: matchedCount,
     orphanCitations,
-    uncitedVaultSources: uncitedVaultSources.slice(0, 10),
-    uncitedVaultItems: uncitedVaultSources.slice(0, 10),
+    uncitedSources: uncitedSources.slice(0, 10),
     unverifiedClaimsCount,
     pass,
   };

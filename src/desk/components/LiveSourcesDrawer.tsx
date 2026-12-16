@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Globe, ExternalLink, ChevronDown, ChevronUp, Calendar, User, BookmarkPlus, Check } from "lucide-react";
+import { Globe, ExternalLink, ChevronDown, ChevronUp, Calendar, User } from "lucide-react";
 import type { LiveSearchResult } from "../../services/liveSearchService";
 
 export interface LiveSourcesDrawerProps {
@@ -8,10 +8,6 @@ export interface LiveSourcesDrawerProps {
   className?: string;
   /** When the search ran, e.g. "09:40". */
   searchedAt?: string;
-  /** Optional 1-click handler to save a retrieved source into the user's Knowledge Vault. */
-  onSaveToVault?: (source: LiveSearchResult) => void;
-  /** Map of source URLs or titles already saved to the Vault in this session. */
-  savedUrls?: Record<string, boolean>;
   /** Inside the answer's Sources panel: no second header, the list is shown directly. */
   embedded?: boolean;
 }
@@ -21,8 +17,6 @@ export default function LiveSourcesDrawer({
   initialExpanded = false,
   className = "",
   searchedAt,
-  onSaveToVault,
-  savedUrls = {},
   embedded = false,
 }: LiveSourcesDrawerProps) {
   const [isOpenState, setIsOpen] = useState(initialExpanded);
@@ -81,8 +75,6 @@ export default function LiveSourcesDrawer({
           className={embedded ? "px-3 pb-3 space-y-2.5 max-h-80 overflow-y-auto scholar-scrollbar" : "p-3 border-t border-sky-200/60 dark:border-sky-900/40 space-y-2.5 max-h-80 overflow-y-auto scholar-scrollbar"}
         >
           {sources.map((src, i) => {
-            const key = src.url || src.title;
-            const isSaved = Boolean(key && savedUrls[key]);
             const isPrimary = src.source === "openalex" || src.source === "crossref" || src.source === "arxiv" || (src as any).isPrimary;
             let domain = "";
             try {
@@ -122,31 +114,6 @@ export default function LiveSourcesDrawer({
                     >
                       {isPrimary ? "Primary" : "Secondary"}
                     </span>
-                    {onSaveToVault && (
-                      <button
-                        type="button"
-                        onClick={() => onSaveToVault(src)}
-                        disabled={isSaved}
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs font-medium border transition-colors cursor-pointer ${
-                          isSaved
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/40"
-                            : "bg-neutral-50 dark:bg-white/[0.04] hover:bg-sky-50 dark:hover:bg-sky-950/40 text-neutral-600 dark:text-neutral-300 hover:text-sky-700 dark:hover:text-sky-300 border-neutral-200/80 dark:border-white/10"
-                        }`}
-                        title={isSaved ? "Saved in Knowledge Vault" : "Save source to Knowledge Vault"}
-                      >
-                        {isSaved ? (
-                          <>
-                            <Check className="w-2.5 h-2.5 text-emerald-500" />
-                            <span>Saved</span>
-                          </>
-                        ) : (
-                          <>
-                            <BookmarkPlus className="w-2.5 h-2.5" />
-                            <span>Save</span>
-                          </>
-                        )}
-                      </button>
-                    )}
                     <span
                       className="text-xs uppercase font-mono px-1.5 py-0.5 rounded bg-neutral-100 dark:bg-white/10 text-neutral-700 dark:text-neutral-300 shrink-0"
                       title={domain || undefined}

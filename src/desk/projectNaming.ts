@@ -102,7 +102,7 @@ export function getProjectTitle(p: ProjectTitleItem | null | undefined): string 
 
 /**
  * Canonical display heading for a project.
- * Ensures consistent rendering across Vault cards, Recents sidebar, Command Palette,
+ * Ensures consistent rendering across workspace cards, Recents sidebar, Command Palette,
  * and Workspace headers.
  * If user has entered or kept an explicit heading, returns that.
  * Otherwise, generates a distinct, unique heading placeholder (e.g. "Untitled Assignment 1").

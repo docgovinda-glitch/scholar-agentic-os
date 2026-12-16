@@ -12,8 +12,8 @@ const phoneScreen = (matches: boolean) => {
   );
 };
 
-const renderPicker = (onPick = vi.fn(), onCancel = vi.fn(), onOpenVault = vi.fn()) =>
-  render(<ChooseOutputType types={[]} creating={false} onPick={onPick} onCancel={onCancel} onOpenVault={onOpenVault} />);
+const renderPicker = (onPick = vi.fn(), onCancel = vi.fn(), onOpenWorkspace = vi.fn()) =>
+  render(<ChooseOutputType types={[]} creating={false} onPick={onPick} onCancel={onCancel} onOpenWorkspace={onOpenWorkspace} />);
 
 afterEach(() => {
   cleanup();
@@ -28,7 +28,9 @@ describe("ChooseOutputType on a phone", () => {
     expect(screen.getByRole("button", { name: "Back to projects" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start Coursework & Essays" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Start Journal Article" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Open Knowledge Vault" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Sources Finder" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Literature & Gap Mapper" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Citation Audit & Auto-Cite" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start Slides & Keynotes" })).toBeNull();
   });
 
@@ -41,14 +43,18 @@ describe("ChooseOutputType on a phone", () => {
     expect(onPick).toHaveBeenCalledWith("OT-10");
   });
 
-  it("opens the Knowledge Vault instead of creating a project when the vault card is clicked", () => {
+  it("opens a workspace instead of creating a project when a workspace card is clicked", () => {
     phoneScreen(true);
     const onPick = vi.fn();
-    const onOpenVault = vi.fn();
-    renderPicker(onPick, vi.fn(), onOpenVault);
+    const onOpenWorkspace = vi.fn();
+    renderPicker(onPick, vi.fn(), onOpenWorkspace);
 
-    fireEvent.click(screen.getByRole("button", { name: "Open Knowledge Vault" }));
-    expect(onOpenVault).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Open Sources Finder" }));
+    expect(onOpenWorkspace).toHaveBeenCalledWith("/sources-finder");
+    fireEvent.click(screen.getByRole("button", { name: "Open Literature & Gap Mapper" }));
+    expect(onOpenWorkspace).toHaveBeenCalledWith("/literature-gap-mapper");
+    fireEvent.click(screen.getByRole("button", { name: "Open Citation Audit & Auto-Cite" }));
+    expect(onOpenWorkspace).toHaveBeenCalledWith("/citation-audit");
     expect(onPick).not.toHaveBeenCalled();
   });
 

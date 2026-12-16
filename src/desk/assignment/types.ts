@@ -40,7 +40,7 @@ export const ASSIGNMENT_PHASES: AssignmentPhaseDefinition[] = [
     number: 3,
     label: "Phase 3: Sources",
     shortLabel: "Sources",
-    description: "Scholarly discovery, Knowledge Vault integration, & evidence ledger",
+    description: "Scholarly discovery & evidence ledger",
     iconKey: "Library",
   },
   {
@@ -275,7 +275,6 @@ export type SourceAcademicType =
   | "conference"
   | "institutional"
   | "report"
-  | "vault"
   | "web";
 
 export type SourceCredibilityTier =
@@ -321,16 +320,13 @@ export interface DiscoveredSource {
   citation: string;
   canonicalReference?: CanonicalReference;
   status: "unreviewed" | "kept" | "removed";
-  fromVault?: boolean;
   /** Named in the assignment brief itself (listed first, with a badge). */
   prescribedInBrief?: boolean;
 
   // Canonical Source Registry Fields (Production Spec §3.3)
   verificationStatus?: SourceVerificationStatus;
   isActive?: boolean;               // true = eligible for retrieval; false = excluded
-  retrievalSource?: string;         // e.g. "openalex", "crossref", "doaj", "arxiv", "datacite", "user_upload", "vault"
-  /** Id of the Knowledge Vault item this source was pulled from (vault channel). */
-  vaultItemId?: string;
+  retrievalSource?: string;         // e.g. "openalex", "crossref", "doaj", "arxiv", "datacite", "user_upload"
   retrievedAt?: string;             // ISO timestamp of discovery
   peerReviewed?: boolean | null;    // null = unknown
   volume?: string;
@@ -393,7 +389,7 @@ export interface EvidenceItem {
   claim: string;
   evidenceSnippet: string;
   sourceTitle: string;
-  sourceType: "file" | "vault" | "web" | "drive" | "custom";
+  sourceType: "file" | "web" | "drive" | "custom";
   authors?: string[];
   year?: string;
   citation: string;

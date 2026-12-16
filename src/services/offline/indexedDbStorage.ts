@@ -1,6 +1,6 @@
 /**
  * Offline IndexedDB Storage Service for Ask Scholar PWA & Pocket Desk.
- * Provides resilient offline caching for projects, vault sources, and mutation queues.
+ * Provides resilient offline caching for projects, sources, and mutation queues.
  */
 
 export interface OfflineMutation {
@@ -18,7 +18,6 @@ const DB_VERSION = 1;
 // In-memory fallback for environments where indexedDB is not available
 const memoryStorage = {
   projects: new Map<string, any>(),
-  vaultSources: new Map<string, any>(),
   syncQueue: new Map<string, OfflineMutation>(),
 };
 
@@ -38,9 +37,6 @@ function hasIndexedDb(): boolean {
       const db = (e.target as IDBOpenDBRequest).result;
       if (!db.objectStoreNames.contains("projects")) {
         db.createObjectStore("projects", { keyPath: "projectId" });
-      }
-      if (!db.objectStoreNames.contains("vault_sources")) {
-        db.createObjectStore("vault_sources", { keyPath: "id" });
       }
       if (!db.objectStoreNames.contains("sync_queue")) {
         db.createObjectStore("sync_queue", { keyPath: "id" });
@@ -232,15 +228,13 @@ export async function removePendingMutationsForProject(projectId: string): Promi
 
 export async function clearOfflineCache(): Promise<void> {
   memoryStorage.projects.clear();
-  memoryStorage.vaultSources.clear();
   memoryStorage.syncQueue.clear();
 
   if (hasIndexedDb()) {
     try {
       const db = await openScholarDb();
-      const tx = db.transaction(["projects", "vault_sources", "sync_queue"], "readwrite");
+      const tx = db.transaction(["projects", "sync_queue"], "readwrite");
       tx.objectStore("projects").clear();
-      tx.objectStore("vault_sources").clear();
       tx.objectStore("sync_queue").clear();
     } catch {
       // Ignored

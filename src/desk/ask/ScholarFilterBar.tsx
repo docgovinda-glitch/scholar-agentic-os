@@ -5,20 +5,11 @@ import { DEFAULT_SCHOLAR_FILTERS, type ScholarFilters, type SourceScope } from "
 import type { PromptMode } from "../PromptBarActionMenu";
 import { PHONE_SHEET_CLASSES, useIsPhoneSheet } from "../components/usePhoneSheet";
 
-export interface ScholarVaultGroundingOption {
-  enabled: boolean;
-  itemCount: number;
-  signedIn: boolean;
-  onToggle: () => void;
-}
-
 interface ScholarFilterBarProps {
   mode: PromptMode;
   onModeChange: (mode: PromptMode) => void;
   filters: ScholarFilters;
   onFiltersChange: (filters: ScholarFilters) => void;
-  /** Optional Knowledge Vault grounding toggle hosted cleanly inside the Sources popover. */
-  vaultGrounding?: ScholarVaultGroundingOption;
   /**
    * Which controls to render: all (the desktop toolbar row), only the answer-mode toggle, or
    * only the filter menus.
@@ -169,7 +160,7 @@ const yearText = ({ yearPreset, yearFrom, yearTo }: ScholarFilters) => {
  * The composer's answer-mode toggle (Ask | Research) and its two filter menus, Year and
  * Sources. Renders a fragment so the controls sit in the prompt box's one toolbar row.
  */
-export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, vaultGrounding, part = "all", density = "words" }: ScholarFilterBarProps) {
+export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange, part = "all", density = "words" }: ScholarFilterBarProps) {
   const deep = mode === "deep_research";
   const inverted = filters.yearFrom !== undefined && filters.yearTo !== undefined && filters.yearFrom > filters.yearTo;
   // Checked when the person leaves a year box, not while they are still typing it.
@@ -180,10 +171,8 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
   const sourceTriggerText =
     filters.scopes.length > 0
       ? `Sources · ${filters.scopes.length}`
-      : vaultGrounding?.enabled
-        ? "Sources · Vault"
-        : "Sources";
-  const sourceActive = filters.scopes.length > 0 || Boolean(vaultGrounding?.enabled);
+      : "Sources";
+  const sourceActive = filters.scopes.length > 0;
 
   const yearInput = (key: "yearFrom" | "yearTo", label: string) => (
     <input
@@ -302,11 +291,6 @@ export function ScholarFilterBar({ mode, onModeChange, filters, onFiltersChange,
                 {s.label}
               </Option>
             ))}
-            <div className="my-1 border-t border-neutral-200/80 dark:border-white/10" />
-            <div className="px-2 py-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">Knowledge Vault</div>
-            <Option selected={filters.scopes.includes("vault_only")} onClick={() => toggleScope("vault_only")}>
-              My Vault only
-            </Option>
           </div>
         )}
       </FilterMenu>

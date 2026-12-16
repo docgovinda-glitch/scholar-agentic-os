@@ -76,16 +76,6 @@ export interface AgenticQueryRequest {
   }>;
   files?: Array<{ name: string; text?: string; content?: string; type?: string; size?: number }>;
   history?: Array<{ role: "user" | "assistant"; content: string }>;
-  vaultSources?: Array<{
-    id?: string;
-    title: string;
-    authors?: string[];
-    year?: number | string;
-    doi?: string;
-    url?: string;
-    venue?: string;
-    notes?: string;
-  }>;
   onChunk?: (chunk: string) => void;
   /** The router switched model mid-answer: the words shown so far were dropped. */
   onReset?: () => void;
@@ -117,7 +107,7 @@ export interface AgenticQueryResponse {
     author?: string;
     authors?: string[];
     isPrimary?: boolean;
-    sourceType?: "official" | "scholarly" | "media" | "web" | "vault";
+    sourceType?: "official" | "scholarly" | "media" | "web";
     stance?: "supporting" | "contradicting" | "mentioning";
   }>;
   citationStyle?: string;

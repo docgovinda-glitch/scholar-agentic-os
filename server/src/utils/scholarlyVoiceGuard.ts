@@ -13,7 +13,6 @@ export type ScholarlyDialect = "en-GB" | "en-US";
 export interface ScholarlyVoiceOptions {
   dialect?: ScholarlyDialect;
   discipline?: string;
-  requireVaultEvidence?: boolean;
   lockedTerms?: string[];
   maxBurstinessRatio?: number;
 }

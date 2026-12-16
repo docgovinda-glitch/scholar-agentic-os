@@ -25,13 +25,13 @@ import { GateTransitionError, summarize } from "../../../src/app/conductor/condu
 import { ManualSourceSchema, EvidenceLocatorSchema } from "../../../src/domain/schemas/projectSchemas.ts";
 import { syncSourceToRelational, syncEvidenceItemToRelational, syncBindingToRelational } from "../../src/syncRelational.ts";
 
-const SOURCE_TYPES = new Set(["scholarly", "official", "web", "media", "user_provided", "vault"]);
+const SOURCE_TYPES = new Set(["scholarly", "official", "web", "media", "user_provided"]);
 const AUTHORITY_TIERS = new Set(["A", "B", "C", "D"]);
 const SUPPORT_STRENGTHS = new Set(["strong", "moderate", "weak", "contradicts"]);
 
 function isValidManualSource(
   value: unknown
-): value is Omit<DiscoveredSource, "id" | "discoveredAt" | "discoveredVia"> & { discoveredVia?: "manual" | "vault"; vaultItemId?: string } {
+): value is Omit<DiscoveredSource, "id" | "discoveredAt" | "discoveredVia"> & { discoveredVia?: "manual" } {
   return ManualSourceSchema.safeParse(value).success;
 }
 

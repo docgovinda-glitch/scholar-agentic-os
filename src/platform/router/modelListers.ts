@@ -5,7 +5,7 @@
  * entries are dropped, never guessed.
  *
  * Runs wherever the key is: the server for cloud providers (BYOK keys arrive as
- * transient request headers; Premium keys come from the vault), the browser for
+ * transient request headers; Premium keys come from the account key vault), the browser for
  * local runners on the user's machine.
  */
 import { z } from "zod";

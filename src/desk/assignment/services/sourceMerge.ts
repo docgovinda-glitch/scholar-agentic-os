@@ -2,7 +2,7 @@
  * Merging new search results into a project's source list (Stage 3).
  *
  * A new search never discards what the student chose or added: approved,
- * bookmarked, prescribed, Vault and hand-entered sources stay, and so do the
+ * bookmarked, prescribed and hand-entered sources stay, and so do the
  * ones they removed (so a search cannot bring them back). Only unreviewed
  * search results are replaced. New results are never approved here; the
  * student decides.
@@ -18,12 +18,10 @@ import { workKeys } from "../../../shared/retrieval/identity";
     Boolean(source.isBookmarked) ||
     Boolean(source.isExcluded) ||
     source.status === "removed" ||
-    Boolean(source.vaultItemId) ||
     source.sourceOrigin === "user_added" ||
     source.sourceOrigin === "user_uploaded" ||
     source.originTag === "user" ||
-    source.id.startsWith("src-custom-") ||
-    source.id.startsWith("vault-")
+    source.id.startsWith("src-custom-")
   );
 }
 

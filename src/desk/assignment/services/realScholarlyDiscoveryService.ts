@@ -8,7 +8,7 @@
  * The browser never calls a scholarly index itself and never invents a
  * record: a failed search throws, and the caller leaves the list as it is.
  * Merging into the list is the caller's job (mergeSearchResults), so
- * approved, prescribed, Vault and hand-added sources always stay.
+ * approved, prescribed and hand-added sources always stay.
  */
 import type { DiscoveredSource } from "../types";
 import { authedJsonFetch } from "../../api";

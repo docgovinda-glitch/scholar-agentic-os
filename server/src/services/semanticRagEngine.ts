@@ -326,7 +326,7 @@ export function chunkAndRerankEvidence(
   });
 
   const formattedContext = [
-    "=== RELEVANT EMPIRICAL & VAULT EVIDENCE (SEMANTIC BM25 RERANKED) ===",
+    "=== RELEVANT EMPIRICAL EVIDENCE (SEMANTIC BM25 RERANKED) ===",
     ...formattedBlocks,
     "=== END EVIDENCE EXCERPTS ===",
   ].join("\n\n");

@@ -34,26 +34,6 @@ vi.mock("../api", () => ({
   authedJsonFetch: vi.fn(),
 }));
 
-vi.mock("../../services/userVault", () => ({
-  loadVault: vi.fn().mockResolvedValue([]),
-}));
-
-vi.mock("../../services/vault/cloudDriveService", () => ({
-  getConnectedCloudDrives: vi.fn().mockResolvedValue([]),
-  connectCloudDrive: vi.fn(),
-  disconnectCloudDrive: vi.fn(),
-  listCloudDriveFiles: vi.fn().mockResolvedValue([]),
-}));
-
-vi.mock("../vault/SourceLibraryScreen", () => ({
-  default: () => <div data-testid="mock-source-library">Source Library Screen</div>,
-}));
-
-vi.mock("../vault/SettingsView", () => ({
-  default: () => <div data-testid="mock-settings-view">Settings View</div>,
-}));
-
-const { default: KnowledgeVault } = await import("../vault/KnowledgeVault");
 const { default: AssignmentWorkspace } = await import("../assignment/AssignmentWorkspace");
 
 describe("Forensic Remediation Batch 4 - UX, Ergonomics & Accessibility Suite", () => {
@@ -169,23 +149,6 @@ describe("Forensic Remediation Batch 4 - UX, Ergonomics & Accessibility Suite", 
     unmount();
     addSpy.mockRestore();
     removeSpy.mockRestore();
-  });
-
-  // 4. KnowledgeVault defaults to sources tab
-  it("KnowledgeVault defaults to the sources tab without duplicate projects list", async () => {
-    render(
-      <KnowledgeVault
-        userId="user-123"
-        onClose={vi.fn()}
-        onOpenProject={vi.fn()}
-      />
-    );
-
-    expect(await screen.findByRole("heading", { name: "Knowledge Vault" })).toBeInTheDocument();
-    // Sources view is mounted by default
-    expect(await screen.findByTestId("mock-source-library")).toBeInTheDocument();
-    // Projects card grid should not be mounted
-    expect(screen.queryByTestId("project-card-grid")).not.toBeInTheDocument();
   });
 
   // 5. WorkspaceAutosaveBadge and AriaLiveAnnouncer render with proper ARIA attributes

@@ -1,7 +1,7 @@
 /**
  * A provider can hold more than one key. The first is stored under the
  * provider's own id ("openai"); backups use "openai#2", "openai#3". Every
- * store (this device, the account vault, the keyring) uses these ids, so a
+ * store (this device, the account key vault, the keyring) uses these ids, so a
  * backup key travels between devices exactly like the main one.
  */
 export const MAX_KEYS_PER_PROVIDER = 3;

@@ -175,7 +175,6 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
     const scholarlyDirectives = buildScholarlyVoiceSystemPrompt({
       discipline: "Academic Coursework",
       dialect: "en-GB",
-      requireVaultEvidence: true,
     });
     const systemPrompt = scholarBrain.courseworkPrompts.streamSectionSystemPrompt({ scholarlyDirectives });
 
