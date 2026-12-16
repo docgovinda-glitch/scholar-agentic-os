@@ -2268,6 +2268,14 @@ export default function ProjectListScreen({
           setMobileMenuOpen(false);
           navigate("/sources-finder");
         }}
+        onOpenLiteratureGapMapper={() => {
+          setMobileMenuOpen(false);
+          navigate("/literature-gap-mapper");
+        }}
+        onOpenCitationAudit={() => {
+          setMobileMenuOpen(false);
+          navigate("/citation-audit");
+        }}
         onOpenAiAccess={() => {
           setMobileMenuOpen(false);
           if (!userEmail) {
@@ -3406,6 +3414,14 @@ export default function ProjectListScreen({
         onOpenSourcesFinder={() => {
           setIsCommandPaletteOpen(false);
           navigate("/sources-finder");
+        }}
+        onOpenLiteratureGapMapper={() => {
+          setIsCommandPaletteOpen(false);
+          navigate("/literature-gap-mapper");
+        }}
+        onOpenCitationAudit={() => {
+          setIsCommandPaletteOpen(false);
+          navigate("/citation-audit");
         }}
         onOpenAiAccess={() => {
           setIsCommandPaletteOpen(false);

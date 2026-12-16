@@ -16,6 +16,7 @@ import * as courseworkPrompts from "./prompts/courseworkPrompts.ts";
 import * as journalPrompts from "./prompts/journalPrompts.ts";
 import * as thesisPrompts from "./prompts/thesisPrompts.ts";
 import * as presentationPrompts from "./prompts/presentationPrompts.ts";
+import * as researchToolsPrompts from "./prompts/researchToolsPrompts.ts";
 import { draftSection, priorSectionsContext, researchContextFromAnswers, runSectionDraft } from "./sectionDrafter.ts";
 import { openSse } from "../utils/sse.ts";
 import { ASK_SEARCH_PLAN_SYSTEM, askSearchPlanPrompt, buildAskGeneralPrompt, buildAskSearchPrompt, parseAskSearchPlan, type AskSearchPlan } from "../../../src/shared/askPrompts.ts";
@@ -297,6 +298,9 @@ export const scholarBrain = {
   /** Thesis (OT-07) and Presentation Studio (OT-22) prompt text. */
   thesisPrompts,
   presentationPrompts,
+
+  /** Research tools (Sources Finder, Literature & Gap Mapper, Citation Audit) prompt text. */
+  researchToolsPrompts,
 
   /**
    * The one section drafter: every manuscript section the AI writes (the

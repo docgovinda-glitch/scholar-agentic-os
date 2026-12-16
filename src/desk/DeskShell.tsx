@@ -48,6 +48,8 @@ export default function DeskShell({
   onClose,
   onOpenAccountSettings,
   onOpenSourcesFinder,
+  onOpenLiteratureGapMapper,
+  onOpenCitationAudit,
   onOpenAiAccess,
 }: {
   projectId: string;
@@ -64,6 +66,8 @@ export default function DeskShell({
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
   onOpenSourcesFinder?: () => void;
+  onOpenLiteratureGapMapper?: () => void;
+  onOpenCitationAudit?: () => void;
   onOpenAiAccess?: (providerId?: string) => void;
 }) {
   const session = useDeskSession();

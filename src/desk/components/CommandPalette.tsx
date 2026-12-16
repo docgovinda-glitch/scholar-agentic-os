@@ -3,6 +3,8 @@ import {
   Search,
   FileText,
   Database,
+  Map as MapIcon,
+  ShieldCheck,
   Sliders,
   MessageSquare,
   Moon,
@@ -21,6 +23,8 @@ export interface CommandPaletteProps {
   onOpenProject: (projectId: string) => void;
   onCreateProject: (outputTypeId: string) => void;
   onOpenSourcesFinder: () => void;
+  onOpenLiteratureGapMapper?: () => void;
+  onOpenCitationAudit?: () => void;
   onOpenAiAccess: () => void;
   onOpenAskScholar: () => void;
   theme: "light" | "dark";
@@ -34,6 +38,8 @@ export function CommandPalette({
   onOpenProject,
   onCreateProject,
   onOpenSourcesFinder,
+  onOpenLiteratureGapMapper,
+  onOpenCitationAudit,
   onOpenAiAccess,
   onOpenAskScholar,
   theme,
@@ -150,6 +156,34 @@ export function CommandPalette({
           onOpenSourcesFinder();
         },
       },
+      ...(onOpenLiteratureGapMapper
+        ? [
+            {
+              id: "act-literature-gap-mapper",
+              title: "Literature & Gap Mapper",
+              subtitle: "Synthesize the literature and map evidence-locked research gaps",
+              icon: <MapIcon className="w-4 h-4 text-indigo-500" />,
+              action: () => {
+                onClose();
+                onOpenLiteratureGapMapper();
+              },
+            },
+          ]
+        : []),
+      ...(onOpenCitationAudit
+        ? [
+            {
+              id: "act-citation-audit",
+              title: "Citation Audit & Auto-Cite",
+              subtitle: "Audit a draft's citations and insert verified ones",
+              icon: <ShieldCheck className="w-4 h-4 text-emerald-500" />,
+              action: () => {
+                onClose();
+                onOpenCitationAudit();
+              },
+            },
+          ]
+        : []),
       {
         id: "act-ai",
         title: "AI Access Settings",
@@ -196,7 +230,7 @@ export function CommandPalette({
     }
 
     return list;
-  }, [query, projects, theme, onClose, onOpenProject, onCreateProject, onOpenSourcesFinder, onOpenAiAccess, onOpenAskScholar, onToggleTheme]);
+  }, [query, projects, theme, onClose, onOpenProject, onCreateProject, onOpenSourcesFinder, onOpenLiteratureGapMapper, onOpenCitationAudit, onOpenAiAccess, onOpenAskScholar, onToggleTheme]);
 
   // Keep selected index in bounds
   useEffect(() => {

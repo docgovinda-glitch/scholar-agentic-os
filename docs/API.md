@@ -139,6 +139,20 @@ GET `/status`; POST `/connections` (tier `local` or `byok`); DELETE `/connection
 
 `/api/vault/*` (`requireAuth`): POST `/parse-file` (multipart), `/parse-url` (SSRF-guarded), `/lookup-doi`, `/search-semantic`; GET `/drive/files`, `/onedrive/files`; GET, POST `/cloud/connections`; DELETE `/cloud/connections/:provider`. `POST /api/lookup-doi` is an alias of `/api/vault/lookup-doi`.
 
+## 7a. Research tools (`server/routes/researchTools.ts`, all `requireAuth`, rate-limited)
+
+The HTTP surface behind Sources Finder, Literature & Gap Mapper and Citation Audit & Auto-Cite. Every scholarly record comes from the one retrieval path; the AI steps run through `scholarBrain` with prompt text in `server/src/services/prompts/researchToolsPrompts.ts`.
+
+| Method | Path | Notes |
+| :--- | :--- | :--- |
+| POST | `/api/research-tools/find-sources` | `{ title, objectives?, questions?, recency?, limit? }` → verified, deduplicated, authority-ranked `VerifiedSource[]` with abstract-grounded summaries and objective/RQ tags |
+| POST | `/api/research-tools/extract-setup` | `{ text }` (a parsed dropped file) → `{ title, objectives, questions }` |
+| POST | `/api/research-tools/generate-objectives` | `{ title }` → 3-4 research objectives |
+| POST | `/api/research-tools/generate-questions` | `{ title, objectives? }` → 3-4 aligned research questions |
+| POST | `/api/research-tools/synthesize` | `{ title, sources[] }` → themes, methods matrix, consensus/contradiction findings, all citing corpus records by id |
+| POST | `/api/research-tools/map-gaps` | `{ title, sources[] }` → categorized, evidence-locked research gaps |
+| POST | `/api/research-tools/audit-citations` | `{ text, citationStyle?, verifyCitations?, detectClaims? }` → per-citation verification against scholarly indexes (retracted / not-found / claim-unsupported), unsupported claims with 2-3 verified supporting sources, and the audit health score |
+
 ## 8. Presentations library (`/api/presentations`, all `requireAuth`)
 
 GET `/`, `/:id`; POST `/`; PUT `/:id`; DELETE `/:id`; POST `/parse-document` (multipart); POST `/:id/copilot`.

@@ -1,0 +1,528 @@
+/**
+ * Research tools routes — the HTTP surface behind Sources Finder, the
+ * Literature & Gap Mapper and Citation Audit & Auto-Cite.
+ *
+ * - Every scholarly record comes from the one retrieval path
+ *   (`retrieveSources`, or the shared provider adapters for author-year
+ *   lookups); nothing is invented here.
+ * - Every AI step runs through `scholarBrain` with prompt text from
+ *   `scholarBrain.researchToolsPrompts`.
+ * - Draft structure facts (citation spans, sentences, insertion) come from the
+ *   pure `src/domain/research` modules.
+ */
+import express, { type Request } from "express";
+import { z } from "zod";
+import { requireAuth } from "../src/middleware/auth.ts";
+import { rateLimit } from "../src/middleware/rateLimit.ts";
+import { scholarBrain } from "../src/services/scholarBrain.ts";
+import * as prompts from "../src/services/prompts/researchToolsPrompts.ts";
+import { retrieveSources } from "../src/retrieval/retrievalService.ts";
+import { searchCrossref, searchSemanticScholar, type ProviderOptions } from "../../src/shared/retrieval/providers.ts";
+import {
+  buildAcademicQueryPlan,
+  filterVerifiedSources,
+  rankVerifiedSources,
+  summarizeFromAbstract,
+  toVerifiedSource,
+  type RecencyFilter,
+  type VerifiedSource,
+  type VerifiedSourceRecordInput,
+} from "../../src/domain/research/verifiedSource.ts";
+import {
+  auditHealthScore,
+  findCitationSpans,
+  findSentences,
+  type ClaimFinding,
+  type CitationFinding,
+  type CitationIssueKind,
+} from "../../src/domain/research/citationAudit.ts";
+
+const researchLimiter = rateLimit({ prefix: "research-tools", windowMs: 60_000, max: 20, limitBy: "ip+user" });
+const auditLimiter = rateLimit({ prefix: "research-tools-audit", windowMs: 60_000, max: 6, limitBy: "ip+user" });
+
+const MAX_AUDIT_CHARS = 60_000;
+const MAX_AUDIT_CITATIONS = 12;
+const MAX_CLAIM_SUGGESTIONS = 3;
+
+const verifiedSourceSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  authors: z.array(z.string()).default([]),
+  year: z.string().optional(),
+  venue: z.string().optional(),
+  doi: z.string().optional(),
+  url: z.string().optional(),
+  abstract: z.string().default(""),
+  isPeerReviewed: z.boolean().default(false),
+  isOpenAccess: z.boolean().default(false),
+  isRetracted: z.boolean().default(false),
+  isPreprint: z.boolean().default(false),
+  citationCount: z.number().default(0),
+  providerSource: z.string().default("imported"),
+  relevance: z.number().default(0),
+  authorityScore: z.number().default(0),
+  objectiveTag: z.string().optional(),
+});
+
+const findSourcesSchema = z.object({
+  title: z.string().trim().min(8, "Enter a research title or topic.").max(300),
+  objectives: z.array(z.string().trim().min(4).max(400)).max(8).optional(),
+  questions: z.array(z.string().trim().min(4).max(400)).max(8).optional(),
+  recency: z.enum(["any", "last-5-years", "last-10-years"]).default("any"),
+  limit: z.number().int().min(5).max(60).default(24),
+});
+
+const extractSetupSchema = z.object({
+  text: z.string().trim().min(50, "The dropped file did not contain readable text.").max(60_000),
+});
+
+const titleSchema = z.object({
+  title: z.string().trim().min(8, "Enter a research title or topic.").max(300),
+});
+
+const generateQuestionsSchema = z.object({
+  title: z.string().trim().min(8).max(300),
+  objectives: z.array(z.string().trim().min(4).max(400)).max(8).optional(),
+});
+
+const corpusSchema = z.object({
+  title: z.string().trim().min(8).max(300),
+  sources: z.array(verifiedSourceSchema).min(3, "Approve at least 3 sources before synthesizing.").max(60),
+});
+
+const auditSchema = z.object({
+  text: z.string().trim().min(200, "Paste or drop a draft of at least a few paragraphs.").max(MAX_AUDIT_CHARS),
+  citationStyle: z.enum(["APA", "MLA", "Chicago"]).default("APA"),
+  verifyCitations: z.boolean().default(true),
+  detectClaims: z.boolean().default(true),
+});
+
+function providerOptions(): ProviderOptions {
+  return {
+    mailto: process.env.OPENALEX_MAILTO,
+    openAlexApiKey: process.env.OPENALEX_API_KEY,
+    coreApiKey: process.env.CORE_API_KEY,
+  };
+}
+
+async function brainJson(
+  req: Request,
+  taskClass: "summarisation" | "verification" | "classification" | "rule_extraction",
+  systemPrompt: string,
+  userPrompt: string,
+): Promise<Record<string, unknown> | null> {
+  const brainRes = await scholarBrain.complete({
+    req,
+    browserFallback: true,
+    taskClass,
+    systemPrompt,
+    userPrompt,
+    responseFormat: "json",
+    voice: "conversational",
+  });
+  if (brainRes.parsedJson && typeof brainRes.parsedJson === "object") {
+    return brainRes.parsedJson as Record<string, unknown>;
+  }
+  try {
+    const parsed = JSON.parse((brainRes.text ?? "").replace(/```(?:json)?/g, "").trim());
+    return typeof parsed === "object" && parsed !== null ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function stringList(value: unknown, max: number): string[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((v): v is string => typeof v === "string" && v.trim().length > 0)
+    .map((v) => v.trim())
+    .slice(0, max);
+}
+
+/** One record per work: normalized DOI, then url, then title+year. */
+function dedupeVerified(sources: VerifiedSource[]): VerifiedSource[] {
+  const byId = new Map<string, VerifiedSource>();
+  const titleYear = new Map<string, VerifiedSource>();
+  for (const s of sources) {
+    if (s.doi) {
+      const key = `doi:${s.doi.toLowerCase()}`;
+      const existing = byId.get(key);
+      byId.set(key, existing ? mergeVerified(existing, s) : s);
+      continue;
+    }
+    if (s.url) {
+      const key = `url:${s.url.replace(/\/+$/, "").toLowerCase()}`;
+      if (!byId.has(key)) byId.set(key, s);
+      continue;
+    }
+    const key = `t:${s.title.toLowerCase()}|${s.year ?? ""}`;
+    const existing = titleYear.get(key);
+    if (!existing) {
+      titleYear.set(key, s);
+      byId.set(`t:${key}`, s);
+    }
+  }
+  return [...byId.values()];
+}
+
+/** Keeps the richest metadata of two records of the same work (merged provider provenance). */
+function mergeVerified(a: VerifiedSource, b: VerifiedSource): VerifiedSource {
+  return {
+    ...a,
+    authors: a.authors.length >= b.authors.length ? a.authors : b.authors,
+    year: a.year ?? b.year,
+    venue: a.venue ?? b.venue,
+    doi: a.doi ?? b.doi,
+    url: a.url ?? b.url,
+    abstract: a.abstract.length >= b.abstract.length ? a.abstract : b.abstract,
+    isPeerReviewed: a.isPeerReviewed || b.isPeerReviewed,
+    isOpenAccess: a.isOpenAccess || b.isOpenAccess,
+    isRetracted: a.isRetracted || b.isRetracted,
+    isPreprint: a.isPreprint || b.isPreprint,
+    citationCount: Math.max(a.citationCount, b.citationCount),
+    providerSource: a.providerSource === b.providerSource ? a.providerSource : `${a.providerSource}+${b.providerSource}`,
+    relevance: Math.max(a.relevance, b.relevance),
+    objectiveTag: a.objectiveTag ?? b.objectiveTag,
+  };
+}
+
+export function registerResearchToolsRoutes(app: express.Application) {
+  const router = express.Router();
+  router.use(requireAuth, researchLimiter);
+
+  /**
+   * Sources Finder step 2: verified reading list. Queries are expanded from
+   * the title and each objective/RQ (deterministic), every query runs through
+   * the one retrieval path, records are deduped across providers, retracted
+   * works are dropped and the balanced authority ranking orders the list.
+   */
+  router.post("/find-sources", async (req, res) => {
+    const parsed = findSourcesSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const { title, objectives = [], questions = [], recency, limit } = parsed.data;
+    const plan = buildAcademicQueryPlan(title, objectives, questions, 4);
+    const settled = await Promise.allSettled(
+      plan.map((p) =>
+        retrieveSources({ query: p.query, mode: "scholarly", limit: Math.max(12, Math.ceil(limit / 2)), candidateBudget: 40 })
+          .then((r) => ({ plan: p, response: r })),
+      ),
+    );
+    const collected: VerifiedSource[] = [];
+    const providers: Array<{ provider: string; count: number; error?: string }> = [];
+    for (const item of settled) {
+      if (item.status !== "fulfilled") continue;
+      for (const report of item.value.response.providers) {
+        const existing = providers.find((p) => p.provider === report.provider);
+        if (existing) existing.count += report.count;
+        else providers.push({ provider: String(report.provider), count: report.count, error: report.error });
+      }
+      for (const record of item.value.response.results) {
+        const verified = toVerifiedSource(
+          record as VerifiedSourceRecordInput,
+          String(record.provider),
+          record.relevance,
+          item.value.plan.origin.label,
+        );
+        if (verified) collected.push(verified);
+      }
+    }
+    const filtered = filterVerifiedSources(dedupeVerified(collected), { recency: recency as RecencyFilter });
+    const ranked = rankVerifiedSources(filtered).slice(0, limit);
+    const sources = ranked.map((s) => ({ ...s, summary: summarizeFromAbstract(s, title) }));
+    if (sources.length === 0) {
+      return res.json({
+        sources: [],
+        queries: plan.map((p) => ({ query: p.query, origin: p.origin })),
+        providers,
+        message: "No verified scholarly sources matched. Try a narrower title or add objectives.",
+      });
+    }
+    return res.json({ sources, queries: plan.map((p) => ({ query: p.query, origin: p.origin })), providers });
+  });
+
+  /** Sources Finder quick-fill: extract title/objectives/questions from a dropped file's text. */
+  router.post("/extract-setup", async (req, res) => {
+    const parsed = extractSetupSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const result = await brainJson(req, "rule_extraction", prompts.EXTRACT_SETUP_SYSTEM, prompts.extractSetupPrompt(parsed.data.text));
+    const extracted = (result ?? {}) as { title?: unknown; objectives?: unknown; questions?: unknown };
+    const title = typeof extracted.title === "string" && extracted.title.trim() ? extracted.title.trim().slice(0, 300) : "";
+    const objectives = stringList(extracted.objectives, 4);
+    const questions = stringList(extracted.questions, 4);
+    if (!title && objectives.length === 0 && questions.length === 0) {
+      return res.status(502).json({ error: "The AI could not read a research setup from this file. Fill the fields yourself and continue." });
+    }
+    return res.json({ title, objectives, questions });
+  });
+
+  router.post("/generate-objectives", async (req, res) => {
+    const parsed = titleSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const result = await brainJson(req, "verification", prompts.GENERATE_OBJECTIVES_SYSTEM, prompts.generateObjectivesPrompt(parsed.data.title));
+    const objectives = stringList((result ?? {}).objectives, 4);
+    if (objectives.length === 0) {
+      return res.status(502).json({ error: "The AI could not draft objectives just now. Write your own, or try again." });
+    }
+    return res.json({ objectives });
+  });
+
+  router.post("/generate-questions", async (req, res) => {
+    const parsed = generateQuestionsSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const result = await brainJson(
+      req,
+      "verification",
+      prompts.GENERATE_QUESTIONS_SYSTEM,
+      prompts.generateQuestionsPrompt(parsed.data.title, parsed.data.objectives ?? []),
+    );
+    const questions = stringList((result ?? {}).questions, 4);
+    if (questions.length === 0) {
+      return res.status(502).json({ error: "The AI could not draft research questions just now. Write your own, or try again." });
+    }
+    return res.json({ questions });
+  });
+
+  const corpusJson = (sources: VerifiedSource[]) =>
+    JSON.stringify(
+      sources.map((s, i) => ({
+        index: i + 1,
+        id: s.id,
+        title: s.title,
+        authors: s.authors,
+        year: s.year,
+        venue: s.venue,
+        doi: s.doi,
+        isRetracted: s.isRetracted,
+        abstract: s.abstract.slice(0, 900),
+      })),
+    );
+
+  const indexToId = (sources: VerifiedSource[], index: unknown): string | null =>
+    typeof index === "number" && Number.isInteger(index) && index >= 1 && index <= sources.length
+      ? sources[index - 1].id
+      : null;
+
+  const indexesToIds = (sources: VerifiedSource[], value: unknown): string[] => {
+    if (!Array.isArray(value)) return [];
+    const ids: string[] = [];
+    for (const index of value) {
+      const id = indexToId(sources, index);
+      if (id) ids.push(id);
+    }
+    return [...new Set(ids)];
+  };
+
+  /** Literature & Gap Mapper step 3: thematic synthesis locked to the approved corpus. */
+  router.post("/synthesize", async (req, res) => {
+    const parsed = corpusSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const sources = parsed.data.sources;
+    const result = await brainJson(req, "summarisation", prompts.SYNTHESIZE_SYSTEM, prompts.synthesizePrompt(parsed.data.title, corpusJson(sources)));
+    const raw = (result ?? {}) as {
+      themes?: unknown;
+      methodsMatrix?: unknown;
+      findings?: unknown;
+    };
+    const themes = (Array.isArray(raw.themes) ? raw.themes : []).map((t) => t as Record<string, unknown>)
+      .filter((t) => typeof t.name === "string" && typeof t.synthesis === "string")
+      .map((t) => ({
+        name: String(t.name),
+        synthesis: String(t.synthesis),
+        sourceIds: indexesToIds(sources, t.sourceIndexes),
+      }))
+      .filter((t) => t.sourceIds.length > 0);
+    const methodsMatrix = (Array.isArray(raw.methodsMatrix) ? raw.methodsMatrix : []).map((m) => m as Record<string, unknown>)
+      .filter((m) => typeof m.approach === "string")
+      .map((m) => ({
+        approach: String(m.approach),
+        dataTypes: typeof m.dataTypes === "string" ? m.dataTypes : "",
+        settings: typeof m.settings === "string" ? m.settings : "",
+        sourceIds: indexesToIds(sources, m.sourceIndexes),
+      }));
+    const findings = (Array.isArray(raw.findings) ? raw.findings : []).map((f) => f as Record<string, unknown>)
+      .filter((f) => typeof f.statement === "string" && (f.kind === "consensus" || f.kind === "contradiction"))
+      .map((f) => ({
+        kind: f.kind as "consensus" | "contradiction",
+        statement: String(f.statement),
+        sourceIds: indexesToIds(sources, f.sourceIndexes),
+      }))
+      .filter((f) => f.sourceIds.length > 0);
+    if (themes.length === 0) {
+      return res.status(502).json({ error: "The AI could not synthesize this corpus just now. Try again in a moment." });
+    }
+    return res.json({ themes, methodsMatrix, findings });
+  });
+
+  /** Literature & Gap Mapper step 3: categorized, evidence-locked research gaps. */
+  router.post("/map-gaps", async (req, res) => {
+    const parsed = corpusSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const sources = parsed.data.sources;
+    const result = await brainJson(req, "classification", prompts.MAP_GAPS_SYSTEM, prompts.mapGapsPrompt(parsed.data.title, corpusJson(sources)));
+    const rawGaps: unknown[] = Array.isArray((result ?? {}).gaps) ? ((result ?? {}).gaps as unknown[]) : [];
+    const gaps = rawGaps
+      .map((g) => g as Record<string, unknown>)
+      .filter((g) => typeof g.statement === "string" && typeof g.suggestedQuestion === "string")
+      .map((g) => {
+        const category =
+          g.category === "methodological" || g.category === "empirical" || g.category === "theoretical" || g.category === "population" || g.category === "temporal"
+            ? (g.category as "methodological" | "empirical" | "theoretical" | "population" | "temporal")
+            : "empirical";
+        return {
+          category,
+          statement: String(g.statement),
+          evidenceSourceIds: indexesToIds(sources, g.evidenceIndexes),
+          suggestedQuestion: String(g.suggestedQuestion),
+        };
+      })
+      .filter((g) => g.evidenceSourceIds.length > 0);
+    if (gaps.length === 0) {
+      return res.status(502).json({ error: "The AI could not map gaps from this corpus just now. Try again in a moment." });
+    }
+    return res.json({ gaps });
+  });
+
+  /**
+   * Citation Audit step 2: verify every author–year citation in the draft
+   * against real scholarly records and flag unsupported claims. The structure
+   * (spans, sentences) is computed here; the model only matches and classifies.
+   */
+  router.post("/audit-citations", auditLimiter, async (req, res) => {
+    const parsed = auditSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const { text, verifyCitations, detectClaims } = parsed.data;
+    const sentences = findSentences(text);
+    const citations = verifyCitations ? findCitationSpans(text).slice(0, MAX_AUDIT_CITATIONS) : [];
+
+    const citationFindings: CitationFinding[] = [];
+    for (const span of citations) {
+      const surname = span.authors[0] ?? "";
+      if (!surname) {
+        citationFindings.push({ span, status: "flagged", issue: "not_found", note: "The citation's author could not be read." });
+        continue;
+      }
+      const lookup = `${surname} ${span.year ?? ""}`.trim();
+      const [crossref, semantic] = await Promise.allSettled([
+        searchCrossref(lookup, 10, 1, providerOptions()),
+        searchSemanticScholar(lookup, 10, providerOptions()),
+      ]);
+      const records: Array<{ record: VerifiedSourceRecordInput; provider: string }> = [];
+      for (const settled of [crossref, semantic]) {
+        if (settled.status === "fulfilled") {
+          for (const item of settled.value.items) records.push({ record: item, provider: settled.value.provider });
+        }
+      }
+      const candidates = dedupeVerified(
+        records
+          .map((r) => toVerifiedSource(r.record, r.provider, 50))
+          .filter((v): v is VerifiedSource => v !== null),
+      )
+        .sort((a, b) => surnameSimilarity(a, surname) - surnameSimilarity(b, surname) || b.citationCount - a.citationCount)
+        .slice(0, 6);
+      const sentence = sentences.find((s) => span.start >= s.start && span.end <= s.end)?.text ?? "";
+      if (candidates.length === 0) {
+        citationFindings.push({
+          span,
+          status: "flagged",
+          issue: "not_found",
+          note: "No record in the scholarly indexes matches this author and year; it may be hallucinated or mistyped.",
+        });
+        continue;
+      }
+      const match = await brainJson(
+        req,
+        "classification",
+        prompts.MATCH_CITATION_SYSTEM,
+        prompts.matchCitationPrompt(
+          span.raw,
+          sentence,
+          JSON.stringify(candidates.map((c, i) => ({ index: i + 1, title: c.title, authors: c.authors, year: c.year, venue: c.venue, doi: c.doi, isRetracted: c.isRetracted, abstract: c.abstract.slice(0, 600) }))),
+        ),
+      );
+      const matchIndex = typeof (match ?? {}).matchIndex === "number" ? (match as { matchIndex: number }).matchIndex : -1;
+      const matched = matchIndex >= 1 && matchIndex <= candidates.length ? candidates[matchIndex - 1] : null;
+      if (matched && !matched.isRetracted && (match as { claimSupported?: boolean } | null)?.claimSupported !== false) {
+        citationFindings.push({ span, status: "verified", replacement: matched });
+        continue;
+      }
+      const issue: CitationIssueKind = matched?.isRetracted
+        ? "retracted"
+        : matched
+          ? "claim_not_supported"
+          : "not_found";
+      citationFindings.push({
+        span,
+        status: "flagged",
+        issue,
+        note:
+          issue === "retracted"
+            ? "This paper has been retracted; do not cite it."
+            : issue === "claim_not_supported"
+              ? "The work exists, but its abstract does not support the sentence it is attached to."
+              : (typeof (match ?? {}).issue === "string" ? String((match as { issue?: unknown }).issue) : "No scholarly record matches this citation."),
+        replacement: candidates.find((c) => c.id !== matched?.id && !c.isRetracted),
+      });
+    }
+
+    const claimFindings: ClaimFinding[] = [];
+    if (detectClaims) {
+      const claimsResult = await brainJson(req, "classification", prompts.DETECT_CLAIMS_SYSTEM, prompts.detectClaimsPrompt(text));
+      const rawClaims = (claimsResult ?? {}).claims;
+      const claimSentences = Array.isArray(rawClaims)
+        ? (rawClaims as unknown[]).map((c) => (typeof c === "string" ? c : (c as { sentence?: unknown })?.sentence))
+        : [];
+      const claims = stringList(claimSentences, 12);
+      for (const claim of claims) {
+        const sentence = sentences.find((s) => s.text === claim.trim()) ?? sentences.find((s) => s.text.includes(claim.trim()));
+        if (!sentence || sentence.citationCount > 0) continue;
+        const suggestionQuery = claim.replace(/\s+/g, " ").slice(0, 160);
+        const retrieval = await retrieveSources({ query: suggestionQuery, mode: "scholarly", limit: 9, candidateBudget: 24 });
+        const suggestions = rankVerifiedSources(
+          dedupeVerified(
+            retrieval.results
+              .map((r) => toVerifiedSource(r as VerifiedSourceRecordInput, String(r.provider), r.relevance))
+              .filter((v): v is VerifiedSource => v !== null),
+          ).filter((s) => !s.isRetracted),
+        ).slice(0, MAX_CLAIM_SUGGESTIONS);
+        if (suggestions.length > 0) {
+          claimFindings.push({
+            sentence,
+            reason: "A factual assertion a reader would expect a scholarly source for.",
+            suggestions,
+          });
+        }
+      }
+    }
+
+    const verified = citationFindings.filter((f) => f.status === "verified").length;
+    return res.json({
+      citations: citationFindings.map((f) => ({ ...f, span: { start: f.span.start, end: f.span.end, raw: f.span.raw, authors: f.span.authors, year: f.span.year } })),
+      claims: claimFindings.map((c) => ({ sentence: c.sentence.text, start: c.sentence.start, end: c.sentence.end, reason: c.reason, suggestions: c.suggestions })),
+      healthScore: auditHealthScore(citationFindings.length, citationFindings.length - verified, claimFindings.length),
+      auditedCitations: citationFindings.length,
+    });
+  });
+
+  app.use("/api/research-tools", router);
+}
+
+/** Rank helper: how well a candidate's authors contain the cited surname. */
+function surnameSimilarity(source: VerifiedSource, surname: string): number {
+  const target = surname.toLowerCase();
+  const hit = source.authors.some((a) => a.toLowerCase().includes(target)) ? 0 : 1;
+  return hit;
+}
