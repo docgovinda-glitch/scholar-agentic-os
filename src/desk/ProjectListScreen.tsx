@@ -149,6 +149,7 @@ import {
   type DashboardView,
   FORMAT_TILES,
   isCreatableFormat,
+  workspaceTileRoute,
   STAGE_BREAKDOWNS,
   WEBSITE_ASSISTANT_FAQS,
   getFormatTileTheme,
@@ -333,6 +334,11 @@ export default function ProjectListScreen({
       openAuth("signup", `Sign in or create an account to initialize your ${tile?.label || "research"} workspace.`, outputTypeId);
       return;
     }
+    const workspaceRoute = workspaceTileRoute(outputTypeId);
+    if (workspaceRoute) {
+      navigate(workspaceRoute);
+      return;
+    }
     if (creating || isCreatingRef.current) return;
 
     // Check if an existing zero-content draft of this format exists to reuse and prevent project bloat
@@ -386,7 +392,7 @@ export default function ProjectListScreen({
     } finally {
       isCreatingRef.current = false;
     }
-  }, [userEmail, creating, openAuth, onOpen, projects]);
+  }, [userEmail, creating, openAuth, onOpen, projects, navigate]);
 
   const [types, setTypes] = useState<OutputTypeSummary[] | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -2569,6 +2575,11 @@ export default function ProjectListScreen({
                                 if (creating) return;
                                 if (!userEmail) {
                                   openAuth("signin", `Sign in to boot your ${tile.label} workspace.`, tile.id);
+                                  return;
+                                }
+                                const workspaceRoute = workspaceTileRoute(tile.id);
+                                if (workspaceRoute) {
+                                  navigate(workspaceRoute);
                                   return;
                                 }
                                 handleCreate(tile.id);
