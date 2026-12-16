@@ -2471,9 +2471,9 @@ export default function ProjectListScreen({
                 creating={creating}
                 onPick={handleCreate}
                 onCancel={() => setChoosing(false)}
-                onOpenSourcesFinder={() => {
+                onOpenWorkspace={(route) => {
                   setChoosing(false);
-                  navigate("/sources-finder");
+                  navigate(route);
                 }}
               />
             </div>

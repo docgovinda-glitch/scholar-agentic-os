@@ -37,6 +37,8 @@ const ThesisWorkspace = lazy(() => import("./thesis/ThesisWorkspace"));
 const PresentationWorkspace = lazy(() => import("./presentation/PresentationWorkspace"));
 const ProjectListScreen = lazy(() => import("./ProjectListScreen"));
 const SourcesFinderWorkspace = lazy(() => import("./sourcesFinder/SourcesFinderWorkspace"));
+const LiteratureGapMapperWorkspace = lazy(() => import("./literatureGap/LiteratureGapMapperWorkspace"));
+const CitationAuditWorkspace = lazy(() => import("./citationAudit/CitationAuditWorkspace"));
 
 import type { AssignmentPhaseId } from "./assignment/types";
 import { isAssignmentStageId,normalizeAssignmentPhase } from "./assignment/types";
@@ -410,6 +412,36 @@ function SourcesFinderRoute() {
   );
 }
 
+/** Literature & Gap Mapper route: literature synthesis and research gaps, reached from the project selector. */
+function LiteratureGapMapperRoute() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-ink-850">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">Loading Literature & Gap Mapper…</p>
+        </div>
+      }
+    >
+      <LiteratureGapMapperWorkspace />
+    </Suspense>
+  );
+}
+
+/** Citation Audit & Auto-Cite route: citation verification and auto-citing, reached from the project selector. */
+function CitationAuditRoute() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-ink-850">
+          <p className="text-sm text-neutral-500 dark:text-neutral-400">Loading Citation Audit & Auto-Cite…</p>
+        </div>
+      }
+    >
+      <CitationAuditWorkspace />
+    </Suspense>
+  );
+}
+
 /**
  * AI Access route: provider configuration, BYOK credentials, and local runner discovery.
  *
@@ -516,6 +548,8 @@ export default function DeskApp() {
                   <Route path="ai-access" element={<AiAccessRoute />} />
                   <Route path="ai-access/:section" element={<AiAccessRoute />} />
                   <Route path="sources-finder" element={<SourcesFinderRoute />} />
+                  <Route path="literature-gap-mapper" element={<LiteratureGapMapperRoute />} />
+                  <Route path="citation-audit" element={<CitationAuditRoute />} />
                   <Route path="agents" element={<Navigate to="/projects" replace />} />
                   <Route path="*" element={<NotFoundScreen />} />
                 </Route>

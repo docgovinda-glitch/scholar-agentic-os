@@ -25,6 +25,7 @@ export const FORMAT_TILES = [
   {
     id: "SOURCES-FINDER",
     kind: "sources-finder",
+    route: "/sources-finder",
     label: "Sources Finder",
     title: "Sources Finder",
     guidance: "Enter a title or research topic and get a structured reading list of authentic sources — each with a properly formatted citation and a one-paragraph summary.",
@@ -34,7 +35,47 @@ export const FORMAT_TILES = [
     features: "Verified sources only · APA, MLA, Chicago · One-paragraph summaries",
     budget: "Verified sources only · APA, MLA, Chicago · One-paragraph summaries",
   },
+
+  {
+    id: "LITERATURE-GAP-MAPPER",
+    kind: "sources-finder",
+    route: "/literature-gap-mapper",
+    label: "Literature & Gap Mapper",
+    title: "Literature & Gap Mapper",
+    guidance: "Enter a research title or question and get a synthesis of the literature — the major themes, methods and findings — plus concrete, categorized research gaps, each tied to real cited sources.",
+    specs: "Thematic synthesis · Categorized gaps · Cited sources only",
+    footer: "Thematic synthesis · Categorized gaps · Cited sources only",
+    usp: "Literature Synthesis · Research Gaps",
+    features: "Thematic synthesis · Categorized gaps · Cited sources only",
+    budget: "Thematic synthesis · Categorized gaps · Cited sources only",
+  },
+  {
+    id: "CITATION-AUDIT",
+    kind: "sources-finder",
+    route: "/citation-audit",
+    label: "Citation Audit & Auto-Cite",
+    title: "Citation Audit & Auto-Cite",
+    guidance: "Paste or upload a draft and get a citation audit — existing citations verified or flagged, unsupported claims highlighted, and authentic supporting citations suggested and inserted where needed.",
+    specs: "Citation verification · Missing-citation suggestions · Clean insertion",
+    footer: "Citation verification · Missing-citation suggestions · Clean insertion",
+    usp: "Verify Citations · Auto-Cite Claims",
+    features: "Citation verification · Missing-citation suggestions · Clean insertion",
+    budget: "Citation verification · Missing-citation suggestions · Clean insertion",
+  },
 ];
+
+/** Tiles that open a dedicated workspace instead of creating a project. */
+const WORKSPACE_TILE_ROUTES: Record<string, string> = Object.fromEntries(
+  FORMAT_TILES.filter((t): t is (typeof FORMAT_TILES)[number] & { route: string } => typeof (t as { route?: unknown }).route === "string").map((t) => [t.id, t.route])
+);
+
+export function isWorkspaceTile(id: string): boolean {
+  return id in WORKSPACE_TILE_ROUTES;
+}
+
+export function workspaceTileRoute(id: string): string | undefined {
+  return WORKSPACE_TILE_ROUTES[id];
+}
 
 export const STAGE_BREAKDOWNS: Record<string, { phases: string[]; highlights: string }> = {
   "OT-01": {
@@ -113,6 +154,18 @@ export function getFormatTileTheme(id: string) {
         badgeBg: "bg-slate-100/90 text-slate-700 dark:bg-white/10 dark:text-slate-300 border border-slate-200/80 dark:border-white/10",
         accentText: "text-slate-700 dark:text-slate-300",
         hoverBorder: "hover:border-slate-300 dark:hover:border-white/25",
+      };
+    case "LITERATURE-GAP-MAPPER":
+      return {
+        badgeBg: "bg-violet-50/90 text-violet-600 dark:bg-violet-500/10 dark:text-violet-300/90 border border-violet-100 dark:border-violet-500/20",
+        accentText: "text-violet-600 dark:text-violet-300/90",
+        hoverBorder: "hover:border-violet-300 dark:hover:border-violet-500/40",
+      };
+    case "CITATION-AUDIT":
+      return {
+        badgeBg: "bg-amber-50/90 text-amber-600 dark:bg-amber-500/10 dark:text-amber-300/90 border border-amber-100 dark:border-amber-500/20",
+        accentText: "text-amber-600 dark:text-amber-300/90",
+        hoverBorder: "hover:border-amber-300 dark:hover:border-amber-500/40",
       };
     case "SOURCES-FINDER":
       return {

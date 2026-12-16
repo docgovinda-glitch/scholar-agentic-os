@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { OutputTypeSummary } from "../types";
-import { FORMAT_TILES, getFormatTileTheme } from "./constants";
+import { FORMAT_TILES, getFormatTileTheme, isWorkspaceTile, workspaceTileRoute } from "./constants";
 
 /** Modern wireframe icon for academic formats */
 export function FormatIcon({ id, className = "w-4 h-4" }: { id: string; className?: string }) {
@@ -35,6 +35,24 @@ export function FormatIcon({ id, className = "w-4 h-4" }: { id: string; classNam
           <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.25-5.25M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
         </svg>
       );
+    case "LITERATURE-GAP-MAPPER":
+      return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 10h16M4 14h10M4 18h7M17 14l4 4m0-4l-4 4" />
+        </svg>
+      );
+    case "CITATION-AUDIT":
+      return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m-2 9a9 9 0 11-9-9 9 9 0 019 9z" transform="translate(1.5 0)" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h9l3 3v4M6 3v18h6" />
+        </svg>
+      );
+      return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.25-5.25M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
+        </svg>
+      );
     default:
       return (
         <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -49,16 +67,15 @@ export function ChooseOutputType({
   creating,
   onPick,
   onCancel,
-  onOpenSourcesFinder,
+  onOpenWorkspace,
 }: {
   types: OutputTypeSummary[] | null;
   creating: boolean;
   onPick: (id: string) => void;
   onCancel: () => void;
-  onOpenSourcesFinder?: () => void;
+  onOpenWorkspace: (route: string) => void;
 }) {
   const [selected, setSelected] = useState("");
-  const isSourcesFinderTile = (id: string) => id === "SOURCES-FINDER";
   return (
     <div className="max-w-6xl mx-auto py-6 animate-fade-in font-sans">
       <button
@@ -96,7 +113,7 @@ export function ChooseOutputType({
             className="sr-only"
           >
             <option value="" disabled>Choose a format...</option>
-            {FORMAT_TILES.filter((tile) => !isSourcesFinderTile(tile.id)).map((tile) => (
+            {FORMAT_TILES.filter((tile) => !isWorkspaceTile(tile.id)).map((tile) => (
               <option key={tile.id} value={tile.id}>
                 {tile.label}
               </option>
@@ -116,17 +133,17 @@ export function ChooseOutputType({
             {FORMAT_TILES.map((tile) => {
               const isSelected = selected === tile.id;
               const tileTheme = getFormatTileTheme(tile.id);
-              const sourcesFinderTile = isSourcesFinderTile(tile.id);
+              const workspaceRoute = workspaceTileRoute(tile.id);
 
               return (
                 <button
                   key={tile.id}
                   type="button"
                   disabled={creating}
-                  aria-label={`${sourcesFinderTile ? "Open" : "Start"} ${tile.label}`}
+                  aria-label={`${workspaceRoute ? "Open" : "Start"} ${tile.label}`}
                   onClick={() => {
                     if (creating) return;
-                    if (sourcesFinderTile) onOpenSourcesFinder?.();
+                    if (workspaceRoute) onOpenWorkspace(workspaceRoute);
                     else onPick(tile.id);
                   }}
                   className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isSelected
