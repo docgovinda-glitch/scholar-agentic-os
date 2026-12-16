@@ -1,7 +1,7 @@
 /** Scholarly search filters set from the prompt bar. Pure. */
 
 export type YearPreset = "any" | "2020-2026" | "custom";
-export type SourceScope = "peer_reviewed" | "full_text_oa" | "vault_only";
+export type SourceScope = "peer_reviewed" | "full_text_oa";
 
 export interface ScholarFilters {
   yearPreset: YearPreset;
@@ -33,7 +33,6 @@ export function describeFilters(f: ScholarFilters): string[] {
   if (from || to) out.push(`${from ?? "…"}–${to ?? "…"}`);
   if (f.scopes.includes("peer_reviewed")) out.push("Peer-reviewed only");
   if (f.scopes.includes("full_text_oa")) out.push("Full-text OA");
-  if (f.scopes.includes("vault_only")) out.push("Knowledge Vault only");
   return out;
 }
 

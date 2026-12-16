@@ -7,7 +7,7 @@ export interface LiteratureItem {
   authors: string[];
   year?: number;
   journal: string;
-  source: "vault" | "external";
+  source: "external";
   relevanceScore: number;
   themes: string[];
   abstract: string;

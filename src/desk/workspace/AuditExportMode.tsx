@@ -99,7 +99,7 @@ export default function AuditExportMode() {
     }
   }, [answers]);
 
-  // Vault sources in Mode 2
+  // Registered sources in Mode 2
 
   // ── 1. Word Count Compliance ──
   // The same target and the same count the Studio and the header show:

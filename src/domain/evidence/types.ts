@@ -25,7 +25,7 @@
  * queryable fact even after "citable" is reached.
  */
 
-export type SourceType = "scholarly" | "official" | "web" | "media" | "user_provided" | "vault";
+export type SourceType = "scholarly" | "official" | "web" | "media" | "user_provided";
 
 /** A (never-invented) authority tier: A = primary/official/peer-reviewed, D = unverified/low-authority. Assigned from what discovery actually observed (a .gov domain, a preprint host, etc.), never guessed for a source discovery can't classify. */
 export type AuthorityTier = "A" | "B" | "C" | "D";
@@ -41,12 +41,12 @@ export type DiscoveryMethod =
   | "europepmc"
   | "multi_portal"
   | "user_upload"
-  | "vault"
   | "manual";
 
 
 import type { CanonicalReference } from "../../citation_compliance/model/reference";
-import type { CitationStatus } from "../../services/vaultContents";
+
+export type CitationStatus = "missing" | "needs_user_review" | "confirmed";
 
 export interface DiscoveredSource {
   id: string;
@@ -60,8 +60,6 @@ export interface DiscoveredSource {
   authorityTier: AuthorityTier;
   discoveredVia: DiscoveryMethod;
   discoveredAt: string;
-  /** The Knowledge Vault item this source was pulled from, present only when discoveredVia is "vault" — traceability back to the researcher's own saved item, never resolved server-side (the Vault's contents are client-side encrypted; the server never sees them). */
-  vaultItemId?: string;
   citationStatus?: CitationStatus;
   canonicalReference?: CanonicalReference;
 }

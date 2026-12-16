@@ -40,7 +40,6 @@ export async function executeAgenticQuery(
     preRetrievedSources: req.preRetrievedSources,
     files: req.files,
     history: req.history,
-    vaultSources: req.vaultSources,
     // A normal answer streams its words as the model writes them (deep research streams stages instead).
     ...(req.mode !== "deep-research" && req.onChunk ? { streamTokens: true } : {}),
   };
@@ -154,7 +153,7 @@ export async function parseFileForAgent(
 
   const formData = new FormData();
   formData.append("file", file);
-  const res = await authedFetch("/api/vault/parse-file", {
+  const res = await authedFetch("/api/parse-file", {
     method: "POST",
     body: formData,
   });
@@ -508,7 +507,7 @@ export interface ThesisChapterDraftStream {
 }
 
 /**
- * Drafts one chapter with the user's AI, grounded in retrieved and Vault sources.
+ * Drafts one chapter with the user's AI, grounded in retrieved sources.
  * With `onToken` the words arrive as they are written; the result is the
  * finished chapter (citations formatted, trimmed to the target) either way.
  */

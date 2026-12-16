@@ -49,8 +49,6 @@ import {
   type EphemeralProject,
 } from "./ephemeralProjectStore";
 import { syncKeysWithAccount } from "./aiAccess/accountKeys";
-import { hasVaultPassphraseOnThisDevice, currentUserId } from "../services/userVault";
-import { addVaultItem, setSessionUnlocked, listVaultItems, searchVaultItems, type VaultItem } from "../services/vaultContents";
 import { syncActiveSessionToRegistry } from "../services/auth/multiAccountService";
 import type { OutputTypeSummary, ProjectView } from "./types";
 import ScholarCoreLogo from "../components/ScholarCoreLogo";
@@ -60,7 +58,6 @@ import { showAppToast, requestAppPrompt } from "../components/ui/FeedbackSystem"
 import UserAccountMenu from "./components/UserAccountMenu";
 import EmbeddedAuthModal from "./auth/EmbeddedAuthModal";
 // Heavy screens that are not part of the first paint of the landing page.
-const KnowledgeVault = lazy(() => import("./vault/KnowledgeVault"));
 const AiAccessPage = lazy(() => import("./aiAccess/AiAccessPage"));
 import type { SectionId } from "./aiAccess/AiAccessPage";
 import { CommandPalette } from "./components/CommandPalette";
@@ -112,7 +109,6 @@ import { MAX_TURNS, withConversation } from "../shared/askConversation";
 import { withTimeout } from "../shared/abortSignal";
 import {
   ASK_SCHOLAR_CITATION_STYLES,
-  formatAskScholarBibliography,
   stripRawReferencesSection,
   type AskCitationStyleId,
 } from "./scholarCitationEngine";
@@ -186,7 +182,7 @@ export {
  * Desk's entry surface: the signed-in user's own projects — transformed into
  * the ASK SCHOLAR Research Command Center.
  */
-/** Shown while a lazily loaded full-page screen (Vault, AI Access) downloads. */
+/** Shown while a lazily loaded full-page screen (AI Access) downloads. */
 function LazyScreenFallback() {
   return (
     <div role="status" aria-live="polite" className="flex-1 flex items-center justify-center py-16 text-sm text-neutral-600 dark:text-neutral-400">
@@ -215,7 +211,6 @@ export default function ProjectListScreen({
   userEmail = null,
   userId = null,
   onOpenAccountSettings,
-  onOpenVault,
   onOpenAiAccess,
   showWelcome,
   onWelcomeSeen,
@@ -232,7 +227,6 @@ export default function ProjectListScreen({
   userEmail: string | null;
   userId?: string | null;
   onOpenAccountSettings?: () => void;
-  onOpenVault?: () => void;
   /** Opens AI Access; the connection to expand travels with it when a header pill sent the person. */
   onOpenAiAccess?: (providerId?: string) => void;
   showWelcome?: boolean;
@@ -279,7 +273,7 @@ export default function ProjectListScreen({
   const location = useLocation();
   const navigate = useNavigate();
   // Phones: /projects is the project list; /projects?tab=ask is the Ask Scholar home. The address carries the tab,
-  // so it survives a visit to Vault or AI Access and the Back button.
+  // so it survives a visit to AI Access and the Back button.
   const phoneProjectsOpen =
     location.pathname === "/projects" && new URLSearchParams(location.search).get("tab") !== "ask" && !showWelcome;
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -668,7 +662,6 @@ export default function ProjectListScreen({
     const saved = loadAskScholarSettings().preferredCitationStyle;
     return ASK_SCHOLAR_CITATION_STYLES.some((st) => st.id === saved) ? (saved as AskCitationStyleId) : "apa";
   });
-  const [storedToVaultMessageIds, setStoredToVaultMessageIds] = useState<Record<string, boolean>>({});
   const [guideMessages, setGuideMessages] = useState<WebsiteAssistantMessage[]>([]);
   const [isGuideThinking, setIsGuideThinking] = useState(false);
   const [streamingGuideText, setStreamingGuideText] = useState("");
@@ -695,7 +688,6 @@ export default function ProjectListScreen({
   const isLandingPage = activeView === "projects" && !choosing;
   const hasStartedChatting = guideMessages.some((m) => m.sender === "user") || isGuideThinking;
   const [expandedPlanIds] = useState<Record<string, boolean>>({});
-  const [savedVaultSourceUrls, setSavedVaultSourceUrls] = useState<Record<string, boolean>>({});
   const [editingUserMsgId, setEditingUserMsgId] = useState<string | null>(null);
   const [editingUserMsgText, setEditingUserMsgText] = useState("");
   const [activeAskThreadId, setActiveAskThreadId] = useState<string>(() => `thread-${Date.now()}`);
@@ -709,44 +701,6 @@ export default function ProjectListScreen({
   // Documents attached anywhere in this conversation: kept for every follow-up and handed to workspaces.
   const [askThreadFiles, setAskThreadFiles] = useState<AskScholarAttachedFile[]>([]);
   const [askThreads, setAskThreads] = useState<AskScholarConversationThread[]>(() => loadLocalAskScholarThreads(userEmail));
-  const [userVaultItems, setUserVaultItems] = useState<VaultItem[]>([]);
-  const [isVaultGroundingActive, setIsVaultGroundingActive] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem("scholar_vault_grounding_active") === "true";
-    } catch {
-      return false;
-    }
-  });
-
-  // Grounding needs something to ground in: with an empty Vault the switch reads as off.
-  const vaultGroundingOn = Boolean(userEmail && isVaultGroundingActive && userVaultItems.length > 0);
-  const handleToggleVaultGrounding = useCallback(() => {
-    if (!userEmail) {
-      openAuth("signin", "Sign in to ground Ask Scholar in your personal Knowledge Vault.");
-      return;
-    }
-    if (userVaultItems.length === 0) {
-      showAppToast("Your Knowledge Vault has no items yet. Add a source to ground answers in it.", "info", 3000);
-      return;
-    }
-    setIsVaultGroundingActive((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("scholar_vault_grounding_active", String(next));
-      } catch {
-        // ignore
-      }
-      showAppToast(
-        next
-          ? `Knowledge Vault Grounding enabled (${userVaultItems.length} items).`
-          : "Knowledge Vault Grounding disabled.",
-        next ? "success" : "info",
-        2000
-      );
-      return next;
-    });
-  }, [userEmail, userVaultItems.length, openAuth]);
-
   // The signed-in email usually arrives after the first render. That account's saved conversations are read then
   // (replacing any guest list), so a reload never hides them or lets the next save overwrite them.
   useEffect(() => {
@@ -765,27 +719,6 @@ export default function ProjectListScreen({
           saveLocalAskScholarThreads(merged, userEmail);
           return merged;
         });
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [userEmail]);
-
-  // Load user's knowledge vault items for AI co-pilot grounding
-  useEffect(() => {
-    if (!userEmail) {
-      setUserVaultItems([]);
-      return;
-    }
-    let active = true;
-    (async () => {
-      try {
-        const uid = (await currentUserId()) || userEmail;
-        const items = await listVaultItems(uid);
-        if (active) setUserVaultItems(items);
-      } catch {
-        // ignore
       }
     })();
     return () => {
@@ -1071,8 +1004,6 @@ export default function ProjectListScreen({
   function handleAssistantAction(action: AssistantAction) {
     if (action.type === "ai" || action.type === "ai-access") {
       onOpenAiAccess?.();
-    } else if (action.type === "vault") {
-      onOpenVault?.();
     } else if (action.type === "workspaces") {
       window.scrollTo({ top: 0, behavior: "smooth" });
     } else if (action.type === "projects") {
@@ -1183,56 +1114,6 @@ export default function ProjectListScreen({
     }
   }, [isPhone, location.pathname, location.search, navigate]);
 
-  const handleSaveSourceToVault = useCallback(
-    async (src: {
-      title?: string;
-      url?: string;
-      snippet?: string;
-      authors?: string[];
-      publicationDate?: string;
-      publishedDate?: string;
-      year?: string | number;
-      venue?: string;
-    }) => {
-      const key = src.url || src.title || "";
-      if (!userEmail) {
-        openAuth("signin", "Sign in to save sources directly to your Knowledge Vault.");
-        return;
-      }
-      try {
-        const uid = (await currentUserId()) || userEmail;
-        const hasPass = await hasVaultPassphraseOnThisDevice().catch(() => false);
-        if (!hasPass) {
-          setSessionUnlocked(true);
-        }
-        const yearStr = src.year
-          ? String(src.year)
-          : (src.publicationDate || src.publishedDate || "").match(/\b(19\d{2}|20\d{2})\b/)?.[1];
-        await addVaultItem(uid, {
-          title: src.title || "Saved Ask Scholar Source",
-          content: src.snippet || src.title || "",
-          sourceType: "web",
-          externalReference: src.url,
-          authors: Array.isArray(src.authors) ? src.authors : [],
-          year: yearStr,
-          journal: src.venue,
-          tags: ["Ask Scholar"],
-        });
-        if (key) {
-          setSavedVaultSourceUrls((prev) => ({ ...prev, [key]: true }));
-        }
-        showAppToast(`Saved "${(src.title || "source").slice(0, 56)}" to Knowledge Vault.`, "success", 3500);
-      } catch (err) {
-        showAppToast(
-          err instanceof Error ? err.message : "Could not save source to Knowledge Vault.",
-          "warning",
-          4500
-        );
-      }
-    },
-    [userEmail, openAuth]
-  );
-
 
   interface NormalizedCitationSource {
     title?: string;
@@ -1245,7 +1126,7 @@ export default function ProjectListScreen({
     snippet?: string;
     doi?: string;
     authorityBadge?: string;
-    sourceType?: "official" | "scholarly" | "media" | "web" | "vault";
+    sourceType?: "official" | "scholarly" | "media" | "web";
     stance?: "supporting" | "contradicting" | "mentioning";
   }
 
@@ -1308,63 +1189,6 @@ export default function ProjectListScreen({
     []
   );
 
-
-  const handleStoreResponseToVault = useCallback(
-    async (msg: WebsiteAssistantMessage) => {
-      if (!userEmail) {
-        openAuth("signin", "Sign in to store research responses and CSL-JSON citations to your Knowledge Vault.");
-        return;
-      }
-      try {
-        const uid = (await currentUserId()) || userEmail;
-        const hasPass = await hasVaultPassphraseOnThisDevice().catch(() => false);
-        if (!hasPass) {
-          setSessionUnlocked(true);
-        }
-        const activeStyle = msg.citationStyle || askCitationStyle;
-        const citations =
-          msg.citations && msg.citations.length > 0
-            ? msg.citations
-            : liveSourcesAsCitations(msg.liveSources) || [];
-        const bibEntries = formatAskScholarBibliography(citations, activeStyle);
-
-        await addVaultItem(uid, {
-          title: msg.originatingQuestion || msg.text.split("\n")[0].replace(/^#+\s*/, "").slice(0, 90) || "AskScholar Research Synthesis",
-          content: msg.text,
-          sourceType: "text",
-          tags: [
-            "Ask Scholar",
-            msg.discipline || "academic",
-            activeStyle.toUpperCase(),
-          ],
-          metadata: {
-            originatingQuestion: msg.originatingQuestion,
-            discipline: msg.discipline || "general",
-            citationStyle: activeStyle,
-            createdAt: new Date().toISOString(),
-            cslItems: msg.cslItems || [],
-            searchedCount: msg.searchedCount,
-            readCount: msg.readCount,
-            citedCount: msg.citedCount,
-          },
-        });
-
-        setStoredToVaultMessageIds((prev) => ({ ...prev, [msg.id]: true }));
-        showAppToast(
-          `Stored research response and ${bibEntries.length} verified CSL-JSON reference${bibEntries.length === 1 ? "" : "s"} to Knowledge Vault.`,
-          "success",
-          3500
-        );
-      } catch (err) {
-        showAppToast(
-          err instanceof Error ? err.message : "Could not store response to Knowledge Vault.",
-          "warning",
-          4500
-        );
-      }
-    },
-    [userEmail, openAuth, askCitationStyle]
-  );
 
   const handleProposeDeepResearchPlan = useCallback((rawQuery: string, prePinnedSources?: WebsiteCitationItem[]) => {
     const query = rawQuery.trim();
@@ -1634,7 +1458,7 @@ export default function ProjectListScreen({
           text: "Open-ended scholarly inquiries require signing in to Ask Scholar. Please log in and configure your AI provider in AI Access to use Ask Scholar.",
           timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           action: { type: "auth", label: "Sign In / Register to Use AI ↗" },
-          followUps: ["How do I set up AI?", "What is Knowledge Vault?", "How do I create a research project?"],
+          followUps: ["How do I set up AI?", "How do I create a research project?"],
           kind: "help",
         };
         setGuideMessages((prev) => [...prev, assistantMsg]);
@@ -1661,7 +1485,6 @@ export default function ProjectListScreen({
         const autoMode = decideAskMode({
           query,
           hasFiles: currentAttachments.length > 0,
-          hasVaultSources: Boolean(isVaultGroundingActive && userEmail && userVaultItems.length > 0),
         });
 
         let liveRetrievedSources: LiveSearchResult[] = [];
@@ -1671,7 +1494,7 @@ export default function ProjectListScreen({
         const searchPlan =
           modeToSend === undefined &&
           sidebarAiMode === "auto" &&
-          askNeedsSearchPlan({ query, hasFiles: currentAttachments.length > 0, hasVaultSources: Boolean(isVaultGroundingActive && userEmail && userVaultItems.length > 0) })
+          askNeedsSearchPlan({ query, hasFiles: currentAttachments.length > 0 })
             ? await fetchAskSearchPlan(query, previousQuestions)
             : null;
         // A greeting is conversation: nothing is searched or cited, whichever composer sent it.
@@ -1728,21 +1551,6 @@ export default function ProjectListScreen({
 
         if (askAbortRef.current) return false;
 
-        const matchingVault = userEmail && userVaultItems.length > 0 ? searchVaultItems(userVaultItems, query) : [];
-        const selectedVaultSources = ((isVaultGroundingActive || askFilters.scopes.includes("vault_only")) && userEmail && userVaultItems.length > 0)
-          ? (matchingVault.length > 0 ? matchingVault : userVaultItems).slice(0, 5).map((v) => ({
-            id: v.id,
-            title: v.title,
-            snippet: v.content ? v.content.slice(0, 400) : v.citation || "",
-            notes: v.citation,
-            authors: Array.isArray(v.authors) ? v.authors : [],
-            year: v.year,
-            journal: v.journal,
-            url: v.externalReference,
-            doi: v.canonicalReference?.doi || (v.metadata as any)?.doi,
-          }))
-          : undefined;
-
         let effectiveSystemPrompt = liveRetrievedSources.length > 0
           ? injectLiveGroundingToSystemPrompt(systemPrompt, liveRetrievedSources)
           : systemPrompt;
@@ -1768,7 +1576,6 @@ export default function ProjectListScreen({
                 : liveRetrievedSources,
               files: threadFiles,
               history,
-              vaultSources: selectedVaultSources,
               onStageUpdate: (update) => {
                 if (!askAbortRef.current) {
                   const stageNum = update?.stage?.stageNumber ?? 0;
@@ -2216,27 +2023,6 @@ export default function ProjectListScreen({
     }
   }
 
-  const handleProjectRenamed = useCallback((projectId: string, newTitle: string) => {
-    setProjects((curr) =>
-      curr
-        ? curr.map((p) =>
-          p.projectId === projectId
-            ? {
-              ...p,
-              title: newTitle,
-              answers: {
-                ...p.answers,
-                title: newTitle,
-                working_title: newTitle,
-                assignment_title: newTitle,
-              },
-            }
-            : p
-        )
-        : []
-    );
-  }, []);
-
   async function handleConfirmDelete() {
     if (!projectToDelete) return;
     const targetId = projectToDelete.projectId;
@@ -2326,12 +2112,6 @@ export default function ProjectListScreen({
       onModeChange={setMainAiMode}
       filters={askFilters}
       onFiltersChange={setAskFilters}
-      vaultGrounding={{
-        enabled: vaultGroundingOn,
-        itemCount: userVaultItems.length,
-        signedIn: Boolean(userEmail),
-        onToggle: handleToggleVaultGrounding,
-      }}
       isThinking={isGuideThinking}
       onStop={handleStopGuideGeneration}
       placeholder={isPhone ? "Ask a research question…" : "Ask a question, paste your brief, or drop files…"}
@@ -2484,14 +2264,9 @@ export default function ProjectListScreen({
           }
           setChoosing(true);
         }}
-        onOpenVault={() => {
+        onOpenSourcesFinder={() => {
           setMobileMenuOpen(false);
-          if (!userEmail) {
-            openAuth("signin", "Sign in to access your Knowledge Vault references.");
-            return;
-          }
-          setActiveView("vault");
-          onOpenVault?.();
+          navigate("/sources-finder");
         }}
         onOpenAiAccess={() => {
           setMobileMenuOpen(false);
@@ -2674,20 +2449,8 @@ export default function ProjectListScreen({
           </div>
         </div>
 
-        {/* Dynamic Central Content (Knowledge Vault, AI Access, or Projects reading column) */}
-        {activeView === "vault" ? (
-          <div className="flex-1 overflow-y-auto w-full relative">
-            <Suspense fallback={<LazyScreenFallback />}>
-              <KnowledgeVault
-                userId={userId || "local-user"}
-                initialTab="sources"
-                onClose={handleCloseCentralView}
-                onOpenProject={(pId) => onOpen(pId)}
-                onProjectRenamed={handleProjectRenamed}
-              />
-            </Suspense>
-          </div>
-        ) : activeView === "ai-access" ? (
+        {/* Dynamic Central Content (AI Access, or Projects reading column) */}
+        {activeView === "ai-access" ? (
           <div className="flex-1 overflow-y-auto w-full relative">
             <Suspense fallback={<LazyScreenFallback />}>
               <AiAccessPage
@@ -2708,9 +2471,9 @@ export default function ProjectListScreen({
                 creating={creating}
                 onPick={handleCreate}
                 onCancel={() => setChoosing(false)}
-                onOpenVault={() => {
+                onOpenSourcesFinder={() => {
                   setChoosing(false);
-                  onOpenVault?.();
+                  navigate("/sources-finder");
                 }}
               />
             </div>
@@ -2733,7 +2496,7 @@ export default function ProjectListScreen({
                       <div>
                         <p className="text-sm font-bold text-neutral-900 dark:text-gray-100 font-sans">Welcome to your Scholar Workspace</p>
                         <p className="text-xs text-neutral-600 dark:text-neutral-400 mt-1 font-normal leading-relaxed font-sans">
-                          Select an academic workspace to begin, or upload reference PDFs to your Vault.
+                          Select an academic workspace to begin, or find authentic sources for a paper title.
                         </p>
                       </div>
                       <div className="flex items-center justify-center gap-1.5 mt-2" aria-hidden="true">
@@ -3269,8 +3032,6 @@ export default function ProjectListScreen({
                                       sources={msg.liveSources}
                                       searchedAt={msg.searchedAt}
                                       initialExpanded={Boolean(msg.error) || msg.liveSources.length <= 3}
-                                      onSaveToVault={handleSaveSourceToVault}
-                                      savedUrls={savedVaultSourceUrls}
                                     />
                                   )}
                                   {!msg.error && (
@@ -3300,7 +3061,7 @@ export default function ProjectListScreen({
 
                           {/* Exact 6 Post-Response Actions in Single Non-Wrapping Row (Sections 8, 11, 13) */}
                           {msg.sender === "assistant" && !msg.error && msg.kind === "help" && (
-                            // Help answers are not research: Export to Word / BibTeX / Save to Vault make no sense on them.
+                            // Help answers are not research: Export to Word / BibTeX make no sense on them.
                             <div className="mt-2">
                               <button
                                 type="button"
@@ -3348,7 +3109,6 @@ export default function ProjectListScreen({
                                     : liveSourcesAsCitations(msg.liveSources) || [],
                               }}
                               citationStyle={askCitationStyle}
-                              isSavedToVault={Boolean(storedToVaultMessageIds[msg.id])}
                               onRegenerate={() => {
                                 const msgIdx = guideMessages.findIndex((m) => m.id === msg.id);
                                 const precedingUser =
@@ -3362,9 +3122,6 @@ export default function ProjectListScreen({
                                     msg.mode === "deep-research" ? "deep-research" : "normal"
                                   );
                                 }
-                              }}
-                              onStoreToVault={() => {
-                                void handleStoreResponseToVault(msg);
                               }}
                               onContinueToWorkspace={(formatId) => {
                                 void handleBootProjectFromResearch(msg, formatId);
@@ -3568,12 +3325,6 @@ export default function ProjectListScreen({
                     onModeChange={setSidebarAiMode}
                     filters={askFilters}
                     onFiltersChange={setAskFilters}
-                    vaultGrounding={{
-                      enabled: vaultGroundingOn,
-                      itemCount: userVaultItems.length,
-                      signedIn: Boolean(userEmail),
-                      onToggle: handleToggleVaultGrounding,
-                    }}
                     isThinking={isGuideThinking}
                     onStop={handleStopGuideGeneration}
                     placeholder="Ask a research question…"
@@ -3652,14 +3403,9 @@ export default function ProjectListScreen({
           setIsCommandPaletteOpen(false);
           handleCreate(formatId);
         }}
-        onOpenVault={() => {
+        onOpenSourcesFinder={() => {
           setIsCommandPaletteOpen(false);
-          if (!userEmail) {
-            openAuth("signin", "Sign in to access your Knowledge Vault references.");
-            return;
-          }
-          setActiveView("vault");
-          onOpenVault?.();
+          navigate("/sources-finder");
         }}
         onOpenAiAccess={() => {
           setIsCommandPaletteOpen(false);

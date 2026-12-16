@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowUp, FileText, Loader2, Square, X } from "lucide-react";
 import { PromptBarActionMenu, type PromptMode } from "../PromptBarActionMenu";
 import type { AgentAttachmentItem } from "../dashboard";
-import { ScholarFilterBar, type ScholarVaultGroundingOption } from "./ScholarFilterBar";
+import { ScholarFilterBar } from "./ScholarFilterBar";
 import type { ScholarFilters } from "../../domain/ask/scholarFilters";
 import { useIsPhoneSheet } from "../components/usePhoneSheet";
 
@@ -34,8 +34,6 @@ export interface AskPromptBoxProps {
   /** When both are given, a Quick Scholar | Deep Research toggle and the Year and Sources filter menus are shown. */
   filters?: ScholarFilters;
   onFiltersChange?: (filters: ScholarFilters) => void;
-  /** Optional Knowledge Vault grounding option housed inside the Sources popover. */
-  vaultGrounding?: ScholarVaultGroundingOption;
 }
 
 /**
@@ -67,7 +65,6 @@ export function AskPromptBox({
   className = "",
   filters,
   onFiltersChange,
-  vaultGrounding,
 }: AskPromptBoxProps) {
   const localRef = useRef<HTMLTextAreaElement | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -211,14 +208,13 @@ export function AskPromptBox({
               onModeChange={onModeChange}
               filters={filters!}
               onFiltersChange={onFiltersChange!}
-              vaultGrounding={vaultGrounding}
               part={phone ? "mode" : "all"}
               density={phone ? "icons" : "words"}
             />
           )}
           {phone && children}
           {phone && hasFilters && (
-            <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} vaultGrounding={vaultGrounding} part="filters" density="icons" />
+            <ScholarFilterBar mode={mode} onModeChange={onModeChange} filters={filters!} onFiltersChange={onFiltersChange!} part="filters" density="icons" />
           )}
         </div>
 

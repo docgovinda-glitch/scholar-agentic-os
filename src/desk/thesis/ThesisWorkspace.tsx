@@ -38,7 +38,7 @@ import { downloadBlob } from "../assignment/services/assignmentExportService";
 import WorkspaceAutosaveBadge from "../../components/ui/WorkspaceAutosaveBadge";
 import AppleStudioHeader, { type AppleStudioPhaseId } from "../../components/ui/AppleStudioShell";
 import { useUnsavedChangesGuard } from "../../hooks/useUnsavedChangesGuard";
-import { Sparkles, Plus, CheckCircle2, Download, PenLine, Landmark, Library, Microscope, Lightbulb, GraduationCap, type LucideIcon } from "lucide-react";
+import { Sparkles, Plus, Download, PenLine, Landmark, Library, Microscope, Lightbulb, GraduationCap, type LucideIcon } from "lucide-react";
 
 export type ThesisStage =
   | "proposal_framing"
@@ -118,7 +118,6 @@ interface ThesisWorkspaceProps {
   projectId: string;
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
-  onOpenVault?: () => void;
   onOpenAiAccess?: (providerId?: string) => void;
   /** The model pill: opens AI Access at the answering connection, for this workspace. */
   onChangeModel?: (providerId?: string) => void;
@@ -127,7 +126,6 @@ interface ThesisWorkspaceProps {
 export default function ThesisWorkspace({
   projectId,
   onClose,
-  onOpenVault,
   onOpenAiAccess,
   onChangeModel,
 }: ThesisWorkspaceProps) {
@@ -964,16 +962,6 @@ export default function ThesisWorkspace({
             <ExportButtons onDocx={handleExportDocx} onMarkdown={handleExportMarkdown} onLatex={handleExportLatex} disabled={thesisData.chapters.length === 0} stacked />
 
             <div className="space-y-2">
-              {onOpenVault && (
-                <button
-                  type="button"
-                  onClick={onOpenVault}
-                  className="w-full px-3 py-2 rounded-xl text-xs font-semibold text-secondary hover:text-primary bg-surface-hover border border-border/60 transition-colors cursor-pointer text-left flex items-center justify-between"
-                >
-                  <span>Open Knowledge Vault</span>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-accent" />
-                </button>
-              )}
               {onOpenAiAccess && (
                 <button
                   type="button"

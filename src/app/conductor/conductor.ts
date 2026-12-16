@@ -335,10 +335,10 @@ export function computeG4ExitCriteria(
     const chapterWords = chapterText.trim().split(/\s+/).filter(Boolean).length;
 
     // Provenance check: no unverified claim tags
-    const hasUnverified = chapterText.includes("[Unverified Claim — Vault Citation Required]");
+    const hasUnverified = chapterText.includes("[Unverified Claim — Source Citation Required]");
     const provenanceCriterion: ExitCriterion = {
       id: `chapter-provenance-${chapterId}`,
-      description: `"${targetSections[0]?.title || chapterId}" has no unverified claims without vault citations`,
+      description: `"${targetSections[0]?.title || chapterId}" has no unverified claims without source citations`,
       satisfied: !hasUnverified,
       blocking: true,
     };

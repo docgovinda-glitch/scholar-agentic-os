@@ -306,12 +306,12 @@ describe("Stage 24: Conductor Gate G7 Audit & Citation Reconciliation (/publicat
     // 2. Citation Vault Reconciliation
     expect(citationReconciliation).toBeDefined();
     expect(citationReconciliation.totalInTextCitations).toBeGreaterThanOrEqual(1);
-    expect(citationReconciliation.vaultMatchCount).toBeGreaterThanOrEqual(1);
+    expect(citationReconciliation.matchedSourceCitations).toBeGreaterThanOrEqual(1);
     // Uncited author should be flagged as orphan citation
     expect(citationReconciliation.orphanCitations.length).toBeGreaterThanOrEqual(1);
     expect(citationReconciliation.orphanCitations).toContain("Uncited, 2025");
     // Orphan vault item should be flagged as uncited bibliography
-    expect(citationReconciliation.uncitedVaultItems.length).toBeGreaterThanOrEqual(1);
+    expect(citationReconciliation.uncitedSources.length).toBeGreaterThanOrEqual(1);
 
     // 3. 2026 ICMJE/COPE ethics checklist
     expect(ethics2026Checklist).toBeDefined();

@@ -10,7 +10,7 @@ import { warmServer } from './services/serverWarmup';
  *
  * Configures the top-level BrowserRouter routing between:
  * - /admin/*: Dedicated Admin AI Infrastructure panel (lazy-loaded chunk)
- * - /*: Main Desk application (auth, onboarding, projects, workspaces, vault, settings)
+ * - /*: Main Desk application (auth, onboarding, projects, workspaces, sources finder, settings)
  */
 
 // Hydrate saved theme across all environments

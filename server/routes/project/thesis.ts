@@ -295,7 +295,7 @@ router.get(
 
 /**
  * POST /api/projects/:projectId/thesis/draft-chapter
- * Drafts a doctoral dissertation chapter grounded in live scholarly evidence and vault sources.
+ * Drafts a doctoral dissertation chapter grounded in live scholarly evidence and the project's sources.
  */
 router.post(
   "/draft-chapter",
@@ -325,16 +325,14 @@ router.post(
       ? String(req.body.prompt)
       : `Draft Chapter ${chapterNumber}: "${chapterTitle}" for this ${degreeLevel}.`;
 
-    // 1. Gather Vault sources and user datasets from project record
-    const rawVault = Array.isArray(record.evidenceLedger?.sources)
+    // 1. Gather the project's pre-verified sources and user datasets from the project record
+    const rawProjectSources = Array.isArray(record.evidenceLedger?.sources)
       ? record.evidenceLedger.sources
-      : Array.isArray(answers.vaultSources)
-      ? (answers.vaultSources as Array<{ id?: string; title?: string; authors?: string[]; year?: number | string; doi?: string; url?: string; journal?: string; keyFindings?: string }>)
       : [];
 
-    const vaultSources: VerifiedSourceItem[] = rawVault.map((s) => ({
-      id: s.id || "src_vault",
-      title: s.title || "Untitled Vault Source",
+    const projectSources = rawProjectSources.map((s) => ({
+      id: s.id || "src_project",
+      title: s.title || "Untitled Project Source",
       authors: s.authors || ["Unknown"],
       year: s.year ?? "n.d.",
       doi: s.doi,
@@ -348,7 +346,7 @@ router.post(
     const evidenceItems = await scholarBrain.retrieveEvidence({
       query: searchQuery,
       maxResults: 15,
-      vaultSources,
+      projectSources,
     });
 
     const sourcesForScrubber: VerifiedSourceItem[] = evidenceItems.map((e) => ({

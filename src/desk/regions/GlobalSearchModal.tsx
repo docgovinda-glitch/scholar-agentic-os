@@ -1,20 +1,18 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { authedJsonFetch } from "../api";
-import { currentUserId } from "../../services/userVault";
-import { searchVaultItemsSmart, isVaultUnlocked } from "../../services/vaultContents";
 
 interface SearchResult {
   id: string;
   title: string;
-  type: "project" | "vault" | "claim";
+  type: "project" | "claim";
   projectId?: string;
 }
 
 export default function GlobalSearchModal({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{ projects: SearchResult[], vaultSources: SearchResult[], claims: SearchResult[] } | null>(null);
+  const [results, setResults] = useState<{ projects: SearchResult[], claims: SearchResult[] } | null>(null);
   const [loading, setLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -44,23 +42,9 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
       setLoading(true);
       try {
         const response = await authedJsonFetch(`/api/search?q=${encodeURIComponent(query)}`, "GET", null);
-        let data: { projects: SearchResult[], vaultSources: SearchResult[], claims: SearchResult[] } = { projects: [], vaultSources: [], claims: [] };
+        let data: { projects: SearchResult[], claims: SearchResult[] } = { projects: [], claims: [] };
         if (response.ok) {
           data = await response.json();
-        }
-        
-        // Search Vault if unlocked. The smart search runs inside Postgres (full-text
-        // over every item's content) and never needs the corpus downloaded here.
-        if (isVaultUnlocked()) {
-          const userId = await currentUserId();
-          if (userId) {
-            const matches = await searchVaultItemsSmart(userId, [], query);
-            data.vaultSources = matches.map(m => ({
-              id: m.id,
-              title: m.title.length > 50 ? m.title.substring(0, 50) + "..." : m.title,
-              type: "vault"
-            }));
-          }
         }
         
         setResults(data);
@@ -88,7 +72,7 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
             ref={inputRef}
             type="text"
             className="flex-1 bg-transparent text-[color:var(--text-primary)] focus:outline-none text-lg"
-            placeholder="Search projects, vault, or claims..."
+            placeholder="Search projects or claims..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -107,7 +91,7 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
           
           {!loading && results && (
             <>
-              {results.projects.length === 0 && results.vaultSources.length === 0 && results.claims.length === 0 && (
+              {results.projects.length === 0 && results.claims.length === 0 && (
                 <div className="p-4 text-center text-[color:var(--text-muted)]">No results found for "{query}"</div>
               )}
               
@@ -123,25 +107,6 @@ export default function GlobalSearchModal({ onClose }: { onClose: () => void }) 
                         className="w-full flex items-center justify-between px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] focus:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] cursor-pointer"
                       >
                         <span>{p.title}</span>
-                        <span aria-hidden="true" className="text-[color:var(--text-muted)]">→</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {results.vaultSources.length > 0 && (
-                <div className="mb-4">
-                  <h3 className="px-3 py-1 text-xs font-semibold text-[color:var(--text-muted)] uppercase tracking-wider">Vault Sources</h3>
-                  <div className="mt-1">
-                    {results.vaultSources.map((v) => (
-                      <button
-                        key={v.id}
-                        type="button"
-                        onClick={() => openResult(`/vault?source=${encodeURIComponent(v.id)}`)}
-                        className="w-full flex items-center justify-between px-3 py-2 rounded hover:bg-[color:var(--surface-hover)] focus:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] cursor-pointer"
-                      >
-                        <span>{v.title}</span>
                         <span aria-hidden="true" className="text-[color:var(--text-muted)]">→</span>
                       </button>
                     ))}

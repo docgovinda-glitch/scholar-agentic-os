@@ -3,7 +3,7 @@
  *
  * Implements Perplexity/Consensus-grade scholarly grounding for Ask Scholar:
  * 1. Intent Detection: Identifies requests for essays, papers, proposals, theses, or presentations.
- * 2. Retrieval-First Ingestion: Discovers verified canonical works from OpenAlex, Crossref, and Vault.
+ * 2. Retrieval-First Ingestion: Discovers verified canonical works from OpenAlex, Crossref.
  * 3. Exclusive Citation Ledger: Injects retrieved works into system prompts as the only allowable sources.
  * 4. Anti-Hallucination Citation Lock: Strips or converts fabricated (Author, Year) citations to [Unverified Claim].
  * 5. Scholarly Voice Enforcement: Applies British English, Unicode NFC diacritic preservation, and cliché suppression.
@@ -44,7 +44,7 @@ export interface GroundedScholarSource {
   doi?: string;
   url?: string;
   venue?: string;
-  sourceType: "scholarly" | "official" | "vault" | "web";
+  sourceType: "scholarly" | "official" | "web";
   canonicalReference: CanonicalReference;
   inTextCitation: string;
   authorKeys: string[];
@@ -202,7 +202,6 @@ export function isSubstantiveAcademicQuery(prompt: string): boolean {
     "configure ai",
     "ai provider",
     "byok",
-    "what is knowledge vault",
     "how to create a research project",
     "where can i find my projects",
     "what is scholar ai engine",
@@ -287,7 +286,7 @@ export function buildGroundedAskScholarSystemPrompt(
   if (sources.length > 0) {
     ledgerText = `
 [EXCLUSIVE CITATION LEDGER — RETRIEVED CANONICAL SOURCES]
-The following ${sources.length} sources have been retrieved from verified academic databases (OpenAlex, Crossref, Vault):
+The following ${sources.length} sources have been retrieved from verified academic databases (OpenAlex, Crossref):
 ${sources
   .map(
     (s, idx) =>

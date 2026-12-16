@@ -14,14 +14,13 @@ import { useActiveAi } from "../ai/useActiveAi";
  * configuration lives entirely under "AI Access" (the single source of truth
  * for it — there is no separate AI Settings anymore); "Account Settings" is
  * accessed strictly via the user profile popover. Below 768 px Search,
- * Vault and Account move into a "More" menu so the header never overflows.
+ * Account moves into a "More" menu so the header never overflows.
  */
 export default function Header({
   project,
   outputTypeLabel,
   onClose,
   onOpenAccountSettings,
-  onOpenVault,
   onOpenAiAccess,
   onToggleRail,
   onRenameProject,
@@ -32,7 +31,6 @@ export default function Header({
   outputTypeLabel: string;
   onClose?: () => void;
   onOpenAccountSettings?: () => void;
-  onOpenVault?: () => void;
   onOpenAiAccess?: (providerId?: string) => void;
   onToggleRail?: () => void;
   onRenameProject?: (newTitle: string) => Promise<void> | void;
@@ -126,11 +124,6 @@ export default function Header({
           <button type="button" onClick={() => setSearchOpen(true)} className={quietButton}>
             Search
           </button>
-          {onOpenVault && (
-            <button type="button" onClick={onOpenVault} className={quietButton}>
-              Vault
-            </button>
-          )}
           {onOpenAccountSettings && (
             <button type="button" onClick={onOpenAccountSettings} className={quietButton}>
               Account
@@ -179,11 +172,6 @@ export default function Header({
               <button role="menuitem" type="button" className={`${quietButton} text-left`} onClick={() => { setMoreOpen(false); setSearchOpen(true); }}>
                 Search
               </button>
-              {onOpenVault && (
-                <button role="menuitem" type="button" className={`${quietButton} text-left`} onClick={() => { setMoreOpen(false); onOpenVault(); }}>
-                  Vault
-                </button>
-              )}
               {onOpenAccountSettings && (
                 <button role="menuitem" type="button" className={`${quietButton} text-left`} onClick={() => { setMoreOpen(false); onOpenAccountSettings(); }}>
                   Account

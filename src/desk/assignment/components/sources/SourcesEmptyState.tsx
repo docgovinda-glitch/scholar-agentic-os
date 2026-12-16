@@ -1,5 +1,4 @@
 import { LectureUploadDropzone } from "../LectureUploadDropzone";
-import { VaultSourcePicker } from "../VaultSourcePicker";
 import type {
 DiscoveredSource,
 UploadedSourceDocument,
@@ -11,7 +10,6 @@ ArrowRight
 
 export interface SourcesEmptyStateProps {
   citationStyle: string;
-  handleAddVaultSources: (vaultSources: DiscoveredSource[]) => Promise<void>;
   handleContinue: () => void;
   handleLectureRemove: (docId: string) => Promise<void>;
   handleLectureUpload: (docs: UploadedSourceDocument[], newEvidences?: EvidenceItem[]) => Promise<void>;
@@ -21,7 +19,7 @@ export interface SourcesEmptyStateProps {
   userUploadedSources: UploadedSourceDocument[];
 }
 
-export function SourcesEmptyState({ citationStyle, handleAddVaultSources, handleContinue, handleLectureRemove, handleLectureUpload, projectId, question, sources, userUploadedSources }: SourcesEmptyStateProps) {
+export function SourcesEmptyState({ citationStyle, handleContinue, handleLectureRemove, handleLectureUpload, projectId, question, sources, userUploadedSources }: SourcesEmptyStateProps) {
   return (
     <>
         <div
@@ -44,12 +42,6 @@ export function SourcesEmptyState({ citationStyle, handleAddVaultSources, handle
             assignmentQuestion={question}
             citationStyle={citationStyle}
             projectId={projectId}
-          />
-
-          <VaultSourcePicker
-            projectId={projectId}
-            existingSourceIds={sources.map((s) => s.id)}
-            onAdd={handleAddVaultSources}
           />
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-[color:var(--border-subtle)]">

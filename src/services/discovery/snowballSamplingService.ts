@@ -11,7 +11,7 @@
  * - Export to JSON, BibTeX, GraphML, and SVG
  */
 
-import { normalizeDoi, normalizeTitle, calculateTokenSimilarity } from "../vault/duplicateDetection";
+import { normalizeDoi, normalizeTitle, calculateTokenSimilarity } from "./sourceMatching";
 import type { RawSourceInput } from "../../citation_compliance/cslEngine";
 import { fetchOpenAlexCitedBy, fetchOpenAlexReferences } from "../../shared/retrieval/providers";
 

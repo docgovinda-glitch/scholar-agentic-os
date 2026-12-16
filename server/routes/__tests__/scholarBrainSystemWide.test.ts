@@ -23,6 +23,36 @@ import { scholarBrain, type UnifiedEvidenceItem } from "../../src/services/schol
 
 const originalFetch = global.fetch;
 
+
+/** A fully-specified canonical source the /api/ai/agent route accepts as an explicit citation ledger. */
+const canonical = (over: Partial<{ id: string; title: string; authors: string[]; year: number; venue: string; doi?: string }> = {}): Record<string, unknown> => {
+  const base = {
+    id: "src_vault_1",
+    title: "Benchmarking Non-Markovian Quantum Error Suppressions",
+    authors: ["Finch, A.", "Thorne, A."],
+    year: 2023,
+    venue: "Physical Review Letters",
+    ...over,
+  };
+  return {
+    ...base,
+    sourceType: "scholarly",
+    canonicalReference: {
+      kind: "JournalArticle",
+      title: base.title,
+      source: base.venue,
+      authors: base.authors.map((a, i) => {
+        const parts = a.trim().split(" ");
+        return { firstName: parts.slice(0, -1).join(" "), lastName: parts[parts.length - 1] || a, order: i + 1 };
+      }),
+      year: String(base.year),
+      doi: over.doi,
+    },
+    inTextCitation: "(Finch et al., 2023)",
+    authorKeys: base.authors.map((a) => a.trim().split(" ").pop()!.toLowerCase().replace(/[^a-z]/g, "")),
+  };
+};
+
 beforeEach(() => {
   __resetProjectStoreForTests();
 
@@ -35,31 +65,12 @@ beforeEach(() => {
         title: "Foundational Empirical Investigation in Quantum and Biomedical Science",
         authors: ["Finch, Alistair", "Thorne, Aris"],
         year: 2023,
-        sourceType: "vault",
+        sourceType: "scholarly",
         authorityTier: "A",
-        provenance: "Knowledge Vault",
+        provenance: "Project Evidence Ledger",
         summary: "Groundbreaking empirical benchmarks under strict experimental controls.",
       },
     ];
-
-    if (opts.vaultSources && opts.vaultSources.length > 0) {
-      opts.vaultSources.forEach((v, idx) => {
-        defaultEvidence.push({
-          id: v.id || `vault_src_${idx + 1}`,
-          citationToken: `[CITE:${v.id || `vault_src_${idx + 1}`}]`,
-          title: v.title,
-          authors: Array.isArray(v.authors) ? v.authors : [v.authors],
-          year: v.year,
-          doi: v.doi,
-          url: v.url,
-          venue: v.journal,
-          sourceType: "vault",
-          authorityTier: "A",
-          provenance: "Knowledge Vault",
-          summary: v.keyFindings,
-        });
-      });
-    }
 
     return defaultEvidence;
   });
@@ -172,7 +183,7 @@ describe("Architectural Unification Step 2: System-Wide scholarBrain Integration
       const body = {
         prompt: "What are the latest advances in non-Markovian quantum error mitigation?",
         mode: "chat",
-        vaultSources: [{ id: "src_vault_1", title: "Benchmarking Non-Markovian Quantum Error Suppressions", authors: ["Finch, A."], year: 2023 }],
+        canonicalSources: [canonical()],
       };
       const first = await request(app).post("/api/ai/agent").send(body);
       expect(first.status).toBe(426);
@@ -230,15 +241,8 @@ describe("Architectural Unification Step 2: System-Wide scholarBrain Integration
         .set(keyringHeader("openai", "mock-model", "test-key"))
         .send({
           prompt: "What are the latest advances in non-Markovian quantum error mitigation?",
-          vaultSources: [
-            {
-              id: "src_vault_1",
-              title: "Benchmarking Non-Markovian Quantum Error Suppressions",
-              authors: ["Finch, A.", "Thorne, A."],
-              year: 2023,
-              venue: "Physical Review Letters",
-            },
-          ],
+          mode: "chat",
+          canonicalSources: [canonical()],
         });
 
       expect(res.status).toBe(200);
@@ -279,14 +283,7 @@ describe("Architectural Unification Step 2: System-Wide scholarBrain Integration
         .send({
           prompt: "Draft an undergraduate research essay on corporate financial risk management under fluctuating interest rates.",
           mode: "chat",
-          vaultSources: [
-            {
-              id: "src_vault_1",
-              title: "Corporate Financial Risk Management",
-              authors: ["Sharpe, W."],
-              year: 2021,
-            },
-          ],
+          canonicalSources: [canonical({ id: "src_risk_1", title: "Corporate Financial Risk Management", authors: ["Sharpe, W."], year: 2021 })],
           incomingLlmResult: "This is a comprehensive undergraduate coursework essay on corporate financial risk management [CITE:src_vault_1].",
         });
 

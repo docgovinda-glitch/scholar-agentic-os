@@ -412,7 +412,7 @@ export function auditCameraReadyCompliance(
     warnings.push(`Manuscript is currently compact (${totalWords} words). Ensure empirical evidence and analysis meet full camera-ready requirements.`);
   }
   if (!hasReferences) {
-    recommendations.push("Link at least 5 peer-reviewed references from your Knowledge Vault to ensure academic rigor.");
+    recommendations.push("Link at least 5 peer-reviewed references to ensure academic rigor.");
   }
 
   return {

@@ -136,13 +136,7 @@ describe("Hotfix Containment (Part A & Part A2): Authz, IDOR, 10MB Limit, Concur
 
   describe("1. Unauthenticated requests -> 401", () => {
     const PROTECTED_ROUTES: ReadonlyArray<[string, string]> = [
-      ["post", "/api/vault/parse-file"],
-      ["post", "/api/vault/parse-url"],
-      ["post", "/api/vault/lookup-doi"],
-      ["post", "/api/lookup-doi"],
-      ["post", "/api/vault/search-semantic"],
-      ["get", "/api/vault/drive/files"],
-      ["get", "/api/vault/onedrive/files"],
+      ["post", "/api/parse-file"],
       ["get", "/api/search?q=test"],
       ["get", "/api/search/live?q=test"],
       ["post", "/api/search/live"],
@@ -230,7 +224,7 @@ describe("Hotfix Containment (Part A & Part A2): Authz, IDOR, 10MB Limit, Concur
       const oversizeBuffer = Buffer.alloc(10 * 1024 * 1024 + 1024, 0x41); // 10 MB + 1 KB
 
       const res = await request(app)
-        .post("/api/vault/parse-file")
+        .post("/api/parse-file")
         .set(asAlice())
         .attach("file", oversizeBuffer, {
           filename: "oversize.pdf",
@@ -249,7 +243,7 @@ describe("Hotfix Containment (Part A & Part A2): Authz, IDOR, 10MB Limit, Concur
       const oversize1Mb = Buffer.alloc(1024 * 1024 + 512, 0x42);
 
       const endpoints = [
-        `/api/vault/parse-file`,
+        `/api/parse-file`,
         `/api/projects/${aliceProjectId}/parse-file`,
         `/api/projects/${aliceProjectId}/assignment/parse-brief`,
         `/api/projects/${aliceProjectId}/files`,
@@ -294,7 +288,7 @@ describe("Hotfix Containment (Part A & Part A2): Authz, IDOR, 10MB Limit, Concur
 
       try {
         const secondRes = await request(app)
-          .post("/api/vault/parse-file")
+          .post("/api/parse-file")
           .set(asAlice())
           .attach("file", minimalPdf, {
             filename: "concurrent.pdf",
@@ -310,7 +304,7 @@ describe("Hotfix Containment (Part A & Part A2): Authz, IDOR, 10MB Limit, Concur
 
       // Once the first parse completes and releases the slot, the next heavy parse succeeds
       const afterReleaseRes = await request(app)
-        .post("/api/vault/parse-file")
+        .post("/api/parse-file")
         .set(asAlice())
         .attach("file", minimalPdf, {
           filename: "subsequent.pdf",
@@ -322,7 +316,7 @@ describe("Hotfix Containment (Part A & Part A2): Authz, IDOR, 10MB Limit, Concur
     });
   });
 
-  describe("5. SSRF guard on both parse-url endpoints (/api/vault/parse-url & /api/projects/:id/parse-file/url)", () => {
+  describe("5. SSRF guard on the project parse-url endpoint (/api/projects/:id/parse-file/url)", () => {
     const FORBIDDEN_URLS = [
       "http://127.0.0.1:8080/internal",
       "http://localhost:3000/api/health",
@@ -343,16 +337,6 @@ describe("Hotfix Containment (Part A & Part A2): Authz, IDOR, 10MB Limit, Concur
       "file:///etc/passwd",
       "gopher://127.0.0.1:6379/_INFO",
     ];
-
-    it.each(FORBIDDEN_URLS)("rejects unsafe URL %s on POST /api/vault/parse-url", async (unsafeUrl) => {
-      const res = await request(app)
-        .post("/api/vault/parse-url")
-        .set(asAlice())
-        .send({ url: unsafeUrl });
-
-      expect(res.status).toBe(400);
-      expect(res.body.error).toBeTruthy();
-    });
 
     it.each(FORBIDDEN_URLS)("rejects unsafe URL %s on POST /api/projects/:id/parse-file/url", async (unsafeUrl) => {
       const aliceProjectId = await createAliceProject();

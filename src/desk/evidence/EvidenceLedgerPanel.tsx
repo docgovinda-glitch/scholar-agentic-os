@@ -1,4 +1,3 @@
-import { Lightbulb } from "lucide-react";
 import { useEffect, useState } from "react";
 import {
   addManualSource,
@@ -11,7 +10,6 @@ import {
   rejectEvidenceItem,
   verifyEvidenceItem,
 } from "../api";
-import { isVaultUnlocked, listVaultItems, searchVaultItems, type VaultItem } from "../../services/vaultContents";
 import type { Claim, DiscoveredSource, EvidenceItem, EvidenceLedger, EvidenceState, RubricReport, SupportStrength } from "../types";
 
 /**
@@ -39,16 +37,13 @@ export default function EvidenceLedgerPanel({
   actor,
   userId,
   onApproved,
-  onOpenVault,
 }: {
   projectId: string;
   actor: string;
-  /** Needed to read the signed-in user's own Knowledge Vault (services/vaultContents.ts, keyed per-user) for the "Browse my Vault" picker below. Absent (e.g. no session yet) just hides that picker rather than erroring. */
+  /** The signed-in user, when known. Absent just hides the ledger rather than erroring. */
   userId?: string;
   /** Called after a successful approve() — a claim binding was just added and, if the project already has a document, the Rubric was recomputed against it. The parent decides what else needs refreshing (e.g. re-rendering ClaimsPanel, gate state). */
   onApproved?: (rubric?: RubricReport) => void;
-  /** Opens the Vault screen so the user can unlock it — offered when the picker below finds the Vault locked. */
-  onOpenVault?: () => void;
 }) {
   const [ledger, setLedger] = useState<EvidenceLedger | null>(null);
   // Fetched independently from ClaimsPanel's own copy of the graph, on
@@ -64,16 +59,7 @@ export default function EvidenceLedgerPanel({
   const [manualTitle, setManualTitle] = useState("");
   const [showManual, setShowManual] = useState(false);
 
-  // Vault picker: pulls from the same client-side-decrypted item list
-  // VaultScreen itself reads (services/vaultContents.ts) — the server never
-  // sees Vault contents, so this list is fetched fresh here rather than
   // coming from any project-scoped state.
-  const [showVaultPicker, setShowVaultPicker] = useState(false);
-  const [vaultItems, setVaultItems] = useState<VaultItem[] | null>(null);
-  const [vaultQuery, setVaultQuery] = useState("");
-  const [vaultLocked, setVaultLocked] = useState(false);
-  const [vaultError, setVaultError] = useState<string | null>(null);
-  const [addedVaultItemIds, setAddedVaultItemIds] = useState<Set<string>>(new Set());
 
   const [extractingSourceId, setExtractingSourceId] = useState<string | null>(null);
   const [quoteDraft, setQuoteDraft] = useState("");
@@ -129,59 +115,6 @@ export default function EvidenceLedgerPanel({
         setLedger(l);
         setManualTitle("");
         setShowManual(false);
-      }
-    );
-  }
-
-  function handleToggleVaultPicker() {
-    const opening = !showVaultPicker;
-    setShowVaultPicker(opening);
-    if (!opening || !userId || vaultItems !== null) return;
-    if (!isVaultUnlocked()) {
-      setVaultLocked(true);
-      return;
-    }
-    setVaultLocked(false);
-    setVaultError(null);
-    listVaultItems(userId)
-      .then((items) => {
-        setVaultLocked(false);
-        setVaultItems(items);
-      })
-      .catch((e) => {
-        if (/locked/i.test((e as Error).message)) {
-          setVaultLocked(true);
-        } else {
-          setVaultError((e as Error).message);
-        }
-      });
-  }
-
-  function handleAddFromVault(item: VaultItem) {
-    run(
-      async () => {
-        const l = await addManualSource(projectId, {
-          title: item.title,
-          authors: item.authors || [],
-          sourceType: "vault",
-          authorityTier: "D",
-          discoveredVia: "vault",
-          vaultItemId: item.id,
-        });
-        // Auto extract quote into evidence pipeline if key points or quote exist
-        const keyPoints = item.metadata?.keyPoints || item.metadata?.notes?.keyPoints || [];
-        const quote = item.metadata?.notes?.keyQuote || (keyPoints.length > 0 ? keyPoints[0] : null);
-        if (quote && l.sources) {
-          const created = l.sources.find((s) => s.vaultItemId === item.id);
-          if (created) {
-            return await extractEvidenceQuote(projectId, created.id, quote).catch(() => l);
-          }
-        }
-        return l;
-      },
-      (l) => {
-        setLedger(l);
-        setAddedVaultItemIds((prev) => new Set(prev).add(item.id));
       }
     );
   }
@@ -273,11 +206,6 @@ export default function EvidenceLedgerPanel({
           <button type="button" onClick={() => setShowManual((v) => !v)} className="text-xs text-[color:var(--accent)] hover:text-[color:var(--accent-hover)] cursor-pointer">
             {showManual ? "Cancel" : "Add a known source manually"}
           </button>
-          {userId && (
-            <button type="button" onClick={handleToggleVaultPicker} className="text-xs text-[color:var(--accent)] hover:text-[color:var(--accent-hover)] cursor-pointer">
-              {showVaultPicker ? "Cancel" : "Add from my Vault"}
-            </button>
-          )}
         </form>
 
         {showManual && (
@@ -294,91 +222,6 @@ export default function EvidenceLedgerPanel({
               Add
             </button>
           </form>
-        )}
-
-        {showVaultPicker && (
-          <div className="mt-2 rounded-[var(--radius-md)] border border-[color:var(--border-default)] p-3">
-            {vaultLocked ? (
-              <div>
-                <p className="text-xs text-[color:var(--text-secondary)]">Your Vault is locked. Unlock it, then come back here.</p>
-                {onOpenVault && (
-                  <button type="button" onClick={onOpenVault} className="mt-1.5 text-xs text-[color:var(--accent)] hover:text-[color:var(--accent-hover)] cursor-pointer">
-                    Open Vault
-                  </button>
-                )}
-              </div>
-            ) : vaultError ? (
-              <p role="alert" className="text-xs text-[color:var(--state-danger)]">{vaultError}</p>
-            ) : vaultItems === null ? (
-              <p className="text-xs text-[color:var(--text-muted)]">Loading your Vault…</p>
-            ) : vaultItems.length === 0 ? (
-              <p className="text-xs text-[color:var(--text-muted)]">Your Vault is empty.</p>
-            ) : (
-              <>
-                <input
-                  aria-label="Search your Vault"
-                  type="text"
-                  value={vaultQuery}
-                  onChange={(e) => setVaultQuery(e.target.value)}
-                  placeholder="Search your Vault…"
-                  className="w-full px-3 py-2 text-sm"
-                />
-                <ul className="mt-2 flex max-h-64 flex-col gap-1.5 overflow-y-auto">
-                  {searchVaultItems(vaultItems, vaultQuery).map((item) => {
-                    const isProjectItem = (
-                      item.projects ||
-                      item.metadata?.projects ||
-                      (item.collection ? [item.collection] : [])
-                    ).some((p: string) => p.toLowerCase().includes(projectId.toLowerCase()));
-                    const keyPoints = item.metadata?.keyPoints || item.metadata?.notes?.keyPoints || [];
-
-                    return (
-                      <li
-                        key={item.id}
-                        className={`flex items-center justify-between gap-2 rounded border px-2.5 py-2 transition-colors ${
-                          isProjectItem
-                            ? "bg-[color:var(--accent-subtle)]/15 border-[color:var(--accent-border)]"
-                            : "border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)]"
-                        }`}
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            <p className="truncate text-xs font-semibold text-[color:var(--text-primary)]">{item.title}</p>
-                            {isProjectItem && (
-                              <span className="shrink-0 px-1 py-0.5 text-xs font-bold uppercase tracking-wider bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] rounded">
-                                Project
-                              </span>
-                            )}
-                          </div>
-                          {item.citation && (
-                            <p className="truncate text-xs text-[color:var(--text-muted)] mt-0.5">{item.citation}</p>
-                          )}
-                          {keyPoints.length > 0 && (
-                            <p className="truncate text-xs text-[color:var(--text-secondary)] italic mt-0.5">
-                              <Lightbulb className="inline-block w-3.5 h-3.5 mr-1 align-[-2px]" aria-hidden="true" />"{keyPoints[0]}"
-                            </p>
-                          )}
-                        </div>
-                        {addedVaultItemIds.has(item.id) ? (
-                          <span className="shrink-0 text-xs font-semibold text-[color:var(--state-success)]">Added</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleAddFromVault(item)}
-                            disabled={busy}
-                            aria-label="Add"
-                            className="shrink-0 rounded bg-[color:var(--accent-subtle)] text-[color:var(--accent)] hover:bg-[color:var(--accent-hover)] hover:text-[color:var(--text-inverse)] border border-transparent px-2.5 py-1 text-xs font-bold cursor-pointer transition-colors"
-                          >
-                            Add
-                          </button>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </>
-            )}
-          </div>
         )}
 
         {error && <p role="alert" className="mt-2 text-xs text-[color:var(--state-danger)]">{error}</p>}

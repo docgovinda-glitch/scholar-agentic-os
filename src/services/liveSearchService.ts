@@ -140,8 +140,6 @@ export async function executeLiveSearchWithTelemetry(
   });
 
   if (!cleanQuery) return emptyTelemetry([]);
-  // "Knowledge Vault only": no outside search at all.
-  if (options.filters?.scopes.includes("vault_only")) return emptyTelemetry([]);
 
   const requestedLimit =
     options.limit && options.limit > 6 ? options.limit : budget.maxCited;

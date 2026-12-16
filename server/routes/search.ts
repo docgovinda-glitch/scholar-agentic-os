@@ -64,7 +64,6 @@ export function registerSearchRoutes(app: express.Application) {
         title: p.answers["working_title"] || p.answers["title"] || "Untitled",
         type: "project"
       })),
-      vaultSources: [],
       claims: matchingClaims
     });
   }));

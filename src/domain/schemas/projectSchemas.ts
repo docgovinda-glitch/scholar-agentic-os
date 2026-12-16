@@ -76,14 +76,13 @@ export const JournalRequirementsInputSchema = z.object({
 export const ManualSourceSchema = z.object({
   title: z.string().min(1),
   authors: z.array(z.string()),
-  sourceType: z.enum(["scholarly", "official", "web", "media", "user_provided", "vault"]),
+  sourceType: z.enum(["scholarly", "official", "web", "media", "user_provided"]),
   authorityTier: z.enum(["A", "B", "C", "D"]),
   url: z.string().optional(),
   doi: z.string().optional(),
   venue: z.string().optional(),
   year: z.number().optional(),
-  discoveredVia: z.enum(["manual", "vault"]).optional(),
-  vaultItemId: z.string().optional(),
+  discoveredVia: z.enum(["manual"]).optional(),
 });
 
 export const EvidenceLocatorSchema = z.object({

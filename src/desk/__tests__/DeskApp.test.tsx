@@ -32,18 +32,14 @@ vi.mock("../useDeskSession", () => ({
   useDeskSession: () => ({ status: "signed-in", userId: "user-1", email: "scholar@example.com" }),
 }));
 
-// AI setup and the Knowledge Vault offer sit between sign-in and the
+// AI setup sits between sign-in and the
 // workspace. These tests are about the project list and the shell, so both
 // stages are reported already done — their own gating behaviour is covered in
-// AiSetup.test.tsx and VaultSetup.test.tsx.
+// AiSetup.test.tsx.
 vi.mock("../setup/useAiSetupStatus", () => ({
   useAiSetupStatus: () => ({ status: "ready", skip: vi.fn(), complete: vi.fn(), refresh: vi.fn() }),
 }));
-vi.mock("../setup/useVaultSetupStatus", () => ({
-  useVaultSetupStatus: () => ({ status: "done", skip: vi.fn(), complete: vi.fn() }),
-}));
 
-// api.ts asks the Supabase client for an access token on every request.
 vi.mock("../../services/supabaseClient", () => ({
   isSupabaseConfigured: () => true,
   getSupabaseClient: () => ({
@@ -136,7 +132,7 @@ beforeAll(async () => {
     import("../thesis/ThesisWorkspace"),
     import("../presentation/PresentationWorkspace"),
     import("../ProjectListScreen"),
-    import("../setup/VaultSetupScreen"),
+    import("../sourcesFinder/SourcesFinderWorkspace"),
   ]);
 }, 60_000);
 
@@ -155,7 +151,7 @@ afterEach(() => {
 });
 
 describe("Desk — project list", () => {
-  it("shows the empty state when the user has no projects yet", async () => {
+  it("shows the workspace dashboard when the user has no projects yet", async () => {
     mockFetchSequence([
       { url: /\/api\/projects$/, body: { items: [] } },
       { url: /\/api\/atlas\/output-types$/, body: { items: [] } },
@@ -163,11 +159,8 @@ describe("Desk — project list", () => {
 
     renderDeskApp();
 
-    // The main canvas is purged of project lists; accessing Knowledge Vault from sidebar shows empty state
-    fireEvent.click(await screen.findByRole("button", { name: "Knowledge Vault" }));
-    // The Vault screen is code-split, so wait for it to load.
-    fireEvent.click(await screen.findByRole("button", { name: /Projects/i }));
-    expect(await screen.findByText("No projects yet")).toBeInTheDocument();
+    // The main canvas is purged of project lists; the workspace cards are what is left.
+    expect(await screen.findByRole("heading", { name: "Coursework & Essays" })).toBeInTheDocument();
   });
 
   it("lists the user's own projects and opens one", async () => {
@@ -181,13 +174,9 @@ describe("Desk — project list", () => {
 
     renderDeskApp();
 
-    // Access project management via Knowledge Vault in the left sidebar
-    fireEvent.click(await screen.findByRole("button", { name: "Knowledge Vault" }));
-    fireEvent.click(screen.getByRole("button", { name: /Projects/i }));
-
-    expect(await screen.findByText(/Workflow Completion/)).toBeInTheDocument();
-    expect((await screen.findAllByText("50%"))[0]).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open Workspace" }));
+    // Open the project from the left sidebar recents
+    fireEvent.click(await screen.findByRole("tab", { name: /Projects/i }));
+    fireEvent.click(await screen.findByText("Untitled Thesis / Dissertation"));
 
     // The shell opens on Intake while G0 is outstanding — that is the first
     // real task, and it gates every later gate.

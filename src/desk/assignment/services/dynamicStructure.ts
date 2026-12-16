@@ -202,7 +202,7 @@ export function generateDynamicAssignmentStructure(
       proposedSectionNumber: headingNumber,
     };
 
-    // Sources are attached later from live discovery or the vault, never pre-selected here.
+    // Sources are attached later from live discovery, never pre-selected here.
     const headingSources: ResearchSourceReference[] = [];
     const headingTheories = targetFrameworks && targetFrameworks.length > 0
       ? targetFrameworks

@@ -157,18 +157,6 @@ export default function AssignmentSourcesStage({
     [sources, setSources]
   );
 
-  // Knowledge Vault channel: chosen vault items join the project as approved sources.
-  const handleAddVaultSources = async (vaultSources: DiscoveredSource[]) => {
-    const have = new Set(sources.map((s) => s.id));
-    const fresh = vaultSources.filter((s) => !have.has(s.id));
-    if (fresh.length === 0) return;
-    await setSources([...fresh, ...sources]);
-    if (setApprovedSourceIds) {
-      await setApprovedSourceIds(Array.from(new Set([...approvedSourceIds, ...fresh.map((s) => s.id)])));
-    }
-    flash(`Added ${fresh.length} source${fresh.length === 1 ? "" : "s"} from your Knowledge Vault`, 3000);
-  };
-
   const handleAddCustomSource = async () => {
     if (!customForm.title.trim()) return;
 
@@ -325,7 +313,7 @@ export default function AssignmentSourcesStage({
     setIsFindingMore(true);
     try {
       const discovered = await discoverSourcesForAssignment(projectId);
-      // Approved, prescribed, Vault and hand-added sources stay; approvals are untouched.
+      // Approved, prescribed and hand-added sources stay; approvals are untouched.
       const { sources: next, added } = mergeSearchResults(sources, discovered, approvedSourceIds, "replace");
       await setSources(next);
       flash(
@@ -698,7 +686,7 @@ export default function AssignmentSourcesStage({
       {isDiscoveringInitial && allMasterSources.length === 0 ? (
         <SourcesDiscoveringState />
       ) : allMasterSources.length === 0 ? (
-        <SourcesEmptyState citationStyle={citationStyle} handleAddVaultSources={handleAddVaultSources} handleContinue={handleContinue} handleLectureRemove={handleLectureRemove} handleLectureUpload={handleLectureUpload} projectId={projectId} question={question} sources={sources} userUploadedSources={userUploadedSources} />
+        <SourcesEmptyState citationStyle={citationStyle} handleContinue={handleContinue} handleLectureRemove={handleLectureRemove} handleLectureUpload={handleLectureUpload} projectId={projectId} question={question} sources={sources} userUploadedSources={userUploadedSources} />
       ) : activeMainView === "analysis" ? (
         <SectionAnalysisWorkspace
           structure={structure}
@@ -717,7 +705,7 @@ export default function AssignmentSourcesStage({
         />
       ) : (
         <>
-          <SourcesCourseMaterials citationStyle={citationStyle} handleAddVaultSources={handleAddVaultSources} handleLectureRemove={handleLectureRemove} handleLectureUpload={handleLectureUpload} isUploadOpen={isUploadOpen} projectId={projectId} question={question} setIsUploadOpen={setIsUploadOpen} sources={sources} userUploadedSources={userUploadedSources} />
+          <SourcesCourseMaterials citationStyle={citationStyle} handleLectureRemove={handleLectureRemove} handleLectureUpload={handleLectureUpload} isUploadOpen={isUploadOpen} projectId={projectId} question={question} setIsUploadOpen={setIsUploadOpen} sources={sources} userUploadedSources={userUploadedSources} />
 
           {/* Section 2: Curated Academic Literature & Source Collection */}
           <section className="space-y-4 pt-4 border-t border-[color:var(--border-subtle)]">

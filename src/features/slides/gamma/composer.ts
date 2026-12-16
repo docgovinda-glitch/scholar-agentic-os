@@ -486,7 +486,7 @@ const TOPIC_ARC: Array<{ layout: GammaLayout; build: (t: string) => CardContent;
       headline: 'What the evidence shows',
       items: [],
       stats: [
-        { value: '—', label: 'Your strongest figure', detail: 'Add a number from a cited source in your Knowledge Vault.' },
+        { value: '—', label: 'Your strongest figure', detail: 'Add a number from one of your cited sources.' },
         { value: '—', label: 'A comparison figure', detail: 'Before vs after, or this group vs that group.' },
         { value: '—', label: 'Scale or reach', detail: 'How many people, places or cases.' },
       ],

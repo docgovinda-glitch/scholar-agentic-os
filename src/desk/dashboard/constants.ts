@@ -23,16 +23,16 @@ export const FORMAT_TILES = [
     budget: "Standard paper format · Peer-review ready · 4,000 – 10,000 words",
   },
   {
-    id: "VAULT",
-    kind: "vault",
-    label: "Knowledge Vault",
-    title: "Knowledge Vault",
-    guidance: "Chat with your sources. Add papers, PDFs, links and notes, then ask questions answered only from what you saved — with inline citations.",
-    specs: "Source-grounded chat · Inline citations · Notes",
-    footer: "Source-grounded chat · Inline citations · Notes",
-    usp: "Chat With Your Sources · Citations",
-    features: "Source-grounded chat · Inline citations · Notes",
-    budget: "Source-grounded chat · Inline citations · Notes",
+    id: "SOURCES-FINDER",
+    kind: "sources-finder",
+    label: "Sources Finder",
+    title: "Sources Finder",
+    guidance: "Enter a title or research topic and get a structured reading list of authentic sources — each with a properly formatted citation and a one-paragraph summary.",
+    specs: "Verified sources only · APA, MLA, Chicago · One-paragraph summaries",
+    footer: "Verified sources only · APA, MLA, Chicago · One-paragraph summaries",
+    usp: "Authentic Sources · Formatted Citations",
+    features: "Verified sources only · APA, MLA, Chicago · One-paragraph summaries",
+    budget: "Verified sources only · APA, MLA, Chicago · One-paragraph summaries",
   },
 ];
 
@@ -41,7 +41,7 @@ export const STAGE_BREAKDOWNS: Record<string, { phases: string[]; highlights: st
     highlights: "Rigorous coursework workflow with syllabus alignment and citation provenance audit.",
     phases: [
       "Phase I: Assignment Scope & Rubric Analysis",
-      "Phase II: Knowledge Vault Evidence Ingestion",
+      "Phase II: Source Discovery & Ingestion",
       "Phase III: Grounded Multi-Section Drafting",
       "Phase IV: Citation Auditor & Defense Script",
     ],
@@ -50,7 +50,7 @@ export const STAGE_BREAKDOWNS: Record<string, { phases: string[]; highlights: st
     highlights: "Full 25-stage peer-reviewed pipeline for high-impact journal submissions.",
     phases: [
       "Phase I (Stages 1–6): Domain Mapping & Gap Lock",
-      "Phase II (Stages 7–14): Evidentiary Matrix & Vault Audit",
+      "Phase II (Stages 7–14): Evidentiary Matrix & Source Audit",
       "Phase III (Stages 15–18): Peer-Reviewed Agentic Drafting",
       "Phase IV (Stages 19–21): Academic Voice & Guideline Fit",
       "Phase V (Stages 22–25): LaTeX/PDF Export & Sign-Off",
@@ -67,8 +67,8 @@ export const WEBSITE_ASSISTANT_FAQS = [
     shortLabel: "How do I set up AI?",
   },
   {
-    question: "What is Knowledge Vault?",
-    shortLabel: "What is Knowledge Vault?",
+    question: "What is Sources Finder?",
+    shortLabel: "What is Sources Finder?",
   },
   {
     question: "How do I create a research project?",
@@ -114,7 +114,7 @@ export function getFormatTileTheme(id: string) {
         accentText: "text-slate-700 dark:text-slate-300",
         hoverBorder: "hover:border-slate-300 dark:hover:border-white/25",
       };
-    case "VAULT":
+    case "SOURCES-FINDER":
       return {
         badgeBg: "bg-teal-50/90 text-teal-600 dark:bg-teal-500/10 dark:text-teal-300/90 border border-teal-100 dark:border-teal-500/20",
         accentText: "text-teal-600 dark:text-teal-300/90",

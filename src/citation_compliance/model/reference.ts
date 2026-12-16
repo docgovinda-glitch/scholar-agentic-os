@@ -118,7 +118,7 @@ export interface CanonicalReference {
 
   /** Adapter metadata (non-authoritative) */
   _meta?: {
-    /** original id from ingestion / vault */
+    /** original id from ingestion / import */
     sourceRecordId?: string;
   };
 

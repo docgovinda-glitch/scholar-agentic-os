@@ -12,7 +12,7 @@ import type { EgressClass, TaskClass } from "./types";
 
 /**
  * Task classes whose payload is, by construction, drawn from the user's own
- * manuscript, notes, or Vault rather than from public/bibliographic sources.
+ * manuscript, notes, or project sources rather than from public/bibliographic sources.
  */
 const CONTENT_BEARING_TASKS: ReadonlySet<TaskClass> = new Set([
   "drafting",

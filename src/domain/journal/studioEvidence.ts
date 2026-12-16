@@ -49,9 +49,9 @@ export function studioEvidence(answers: Record<string, unknown>): StudioEvidence
       });
     });
   }
-  const vault = safeParseAnswerField<Array<Record<string, unknown>>>(answers["approved_vault_sources"] ?? answers["vault_sources"], []);
-  if (Array.isArray(vault)) {
-    vault.forEach((v, i) => {
+  const approved = safeParseAnswerField<Array<Record<string, unknown>>>(answers["approved_vault_sources"] ?? answers["vault_sources"], []);
+  if (Array.isArray(approved)) {
+    approved.forEach((v, i) => {
       const id = str(v.id) || `src_${i + 1}`;
       const authors = Array.isArray(v.authors) ? (v.authors as unknown[]).map(str).filter(Boolean) : [str(v.author) || str(v.authors)].filter(Boolean);
       out.push({

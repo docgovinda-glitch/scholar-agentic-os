@@ -20,7 +20,7 @@ export interface CommandPaletteProps {
   projects: ProjectView[];
   onOpenProject: (projectId: string) => void;
   onCreateProject: (outputTypeId: string) => void;
-  onOpenVault: () => void;
+  onOpenSourcesFinder: () => void;
   onOpenAiAccess: () => void;
   onOpenAskScholar: () => void;
   theme: "light" | "dark";
@@ -33,7 +33,7 @@ export function CommandPalette({
   projects,
   onOpenProject,
   onCreateProject,
-  onOpenVault,
+  onOpenSourcesFinder,
   onOpenAiAccess,
   onOpenAskScholar,
   theme,
@@ -141,13 +141,13 @@ export function CommandPalette({
     // 4. Platform Actions
     const actions = [
       {
-        id: "act-vault",
-        title: "Knowledge Vault",
-        subtitle: "View scholarly references, citations, and evidence locker",
+        id: "act-sources-finder",
+        title: "Sources Finder",
+        subtitle: "Find authentic sources and build a cited reading list",
         icon: <Database className="w-4 h-4 text-amber-500" />,
         action: () => {
           onClose();
-          onOpenVault();
+          onOpenSourcesFinder();
         },
       },
       {
@@ -196,7 +196,7 @@ export function CommandPalette({
     }
 
     return list;
-  }, [query, projects, theme, onClose, onOpenProject, onCreateProject, onOpenVault, onOpenAiAccess, onOpenAskScholar, onToggleTheme]);
+  }, [query, projects, theme, onClose, onOpenProject, onCreateProject, onOpenSourcesFinder, onOpenAiAccess, onOpenAskScholar, onToggleTheme]);
 
   // Keep selected index in bounds
   useEffect(() => {

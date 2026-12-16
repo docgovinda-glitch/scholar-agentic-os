@@ -36,10 +36,10 @@ vi.mock("../../services/supabaseClient", () => ({
 const { default: ProjectListScreen } = await import("../ProjectListScreen");
 const api = await import("../api");
 
-function renderHome(onOpenAiAccess = vi.fn(), onOpenVault = vi.fn(), userEmail = "researcher@university.edu", onOpen = vi.fn()) {
+function renderHome(onOpenAiAccess = vi.fn(), userEmail = "researcher@university.edu", onOpen = vi.fn()) {
   render(
     <MemoryRouter>
-      <ProjectListScreen onOpen={onOpen} userEmail={userEmail} onOpenAiAccess={onOpenAiAccess} onOpenVault={onOpenVault} />
+      <ProjectListScreen onOpen={onOpen} userEmail={userEmail} onOpenAiAccess={onOpenAiAccess} />
     </MemoryRouter>
   );
 }
@@ -65,10 +65,9 @@ describe("phone home: Ask Scholar first", () => {
     delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
-  it("has no bottom bar and exposes Vault, AI Access, and Chats/Projects inside the mobile sidebar drawer", async () => {
+  it("has no bottom bar and exposes Sources Finder, AI Access, and Chats/Projects inside the mobile sidebar drawer", async () => {
     const onOpenAiAccess = vi.fn();
-    const onOpenVault = vi.fn();
-    renderHome(onOpenAiAccess, onOpenVault);
+    renderHome(onOpenAiAccess);
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
@@ -78,9 +77,7 @@ describe("phone home: Ask Scholar first", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Manage AI Access" }));
     expect(onOpenAiAccess).toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
-    fireEvent.click(within(drawer).getByRole("button", { name: "Knowledge Vault" }));
-    expect(onOpenVault).toHaveBeenCalled();
+    expect(within(drawer).getByRole("button", { name: "Sources Finder" })).toBeInTheDocument();
   });
 
   it("keeps the desktop layout on larger screens", () => {
@@ -120,7 +117,7 @@ describe("phone home: Ask Scholar first", () => {
     });
 
     it("offers Sign in in the header when signed out", () => {
-      renderHome(vi.fn(), vi.fn(), "");
+      renderHome(vi.fn(), "");
       expect(screen.getAllByRole("button", { name: /Sign in/ }).length).toBeGreaterThan(0);
     });
 
@@ -134,14 +131,14 @@ describe("phone home: Ask Scholar first", () => {
         items: [{ projectId: "p1", outputTypeId: "OT-01", title: "Climate essay", answers: {}, authors: [], intakeCompleteness: 0.4, hasDocument: false, hasJournalRequirements: false, gates: [] }],
       } as never);
       const onOpen = vi.fn();
-      renderHome(vi.fn(), vi.fn(), "researcher@university.edu", onOpen);
+      renderHome(vi.fn(), "researcher@university.edu", onOpen);
       expect(screen.getByTestId("main-prompt-bar-wrapper")).toBeInTheDocument();
     });
 
     it("exposes desktop navigation and theme switch inside the drawer now that the bottom bar is removed", () => {
       renderHome();
       const drawer = screen.getByLabelText("Workspace navigation", { selector: "aside" });
-      expect(within(drawer).getByRole("button", { name: "Knowledge Vault" })).toBeInTheDocument();
+      expect(within(drawer).getByRole("button", { name: "Sources Finder" })).toBeInTheDocument();
       expect(within(drawer).getByRole("button", { name: "Manage AI Access" })).toBeInTheDocument();
       expect(within(drawer).getByRole("tab", { name: "Ask" })).toBeInTheDocument();
       expect(within(drawer).getByRole("tab", { name: "Projects" })).toBeInTheDocument();

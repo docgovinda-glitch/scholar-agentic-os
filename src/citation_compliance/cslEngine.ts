@@ -132,7 +132,7 @@ const BANNED_AUTHOR_PATTERNS = [
   /^editorial\s+board$/i,
   /^scholar\s+reference$/i,
   /^source(\s+\d+)?$/i,
-  /^vault\s+author$/i,
+
   /^wikipedia$/i,
   /^wikimedia$/i,
   /^medium$/i,
@@ -1150,7 +1150,7 @@ export function exportCSLToRIS(items: CSLItem[]): string {
 }
 
 /**
- * Parses a BibTeX, RIS, or DOI list string into verified CSLItem records for Knowledge Vault import (Section 9).
+ * Parses a BibTeX, RIS, or DOI list string into verified CSLItem records for reference import (Section 9).
  */
 export function parseReferenceImportText(rawText: string): {
   imported: CSLItem[];

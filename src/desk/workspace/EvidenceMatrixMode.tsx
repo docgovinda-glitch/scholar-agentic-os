@@ -97,9 +97,9 @@ export default function EvidenceMatrixMode() {
   const [scholarlySources, setScholarlySources] = useState<SmartEvidenceRow[]>(() => {
     const list: SmartEvidenceRow[] = [];
     try {
-      const rawVault = answers["approved_vault_sources"] || answers["vault_sources"];
-      if (rawVault) {
-        const parsed = JSON.parse(rawVault);
+      const rawApproved = answers["approved_vault_sources"] || answers["vault_sources"];
+      if (rawApproved) {
+        const parsed = JSON.parse(rawApproved);
         if (Array.isArray(parsed)) {
           parsed.forEach((item: Record<string, unknown>, idx: number) => list.push(rowFromStored(item, idx)));
         }
@@ -139,9 +139,9 @@ export default function EvidenceMatrixMode() {
       const parsed = safeParseAnswerField<UserDatasetItem[]>(answers["user_datasets"], []);
       if (Array.isArray(parsed)) setUserDatasets(parsed);
     }
-    const rawVault = answers["approved_vault_sources"] || answers["vault_sources"];
-    if (rawVault && scholarlySources.length === 0) {
-      const parsed = safeParseAnswerField<Record<string, unknown>[]>(rawVault, []);
+    const rawApproved = answers["approved_vault_sources"] || answers["vault_sources"];
+    if (rawApproved && scholarlySources.length === 0) {
+      const parsed = safeParseAnswerField<Record<string, unknown>[]>(rawApproved, []);
       if (Array.isArray(parsed) && parsed.length > 0) {
           const list: SmartEvidenceRow[] = parsed.map(rowFromStored);
           setScholarlySources(list);

@@ -29,10 +29,10 @@ export function FormatIcon({ id, className = "w-4 h-4" }: { id: string; classNam
           <path strokeLinecap="round" strokeLinejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
         </svg>
       );
-    case "VAULT":
+    case "SOURCES-FINDER":
       return (
         <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4 7a8 3 0 0116 0v10a8 3 0 01-16 0V7zM4 7c0 1.66 3.58 3 8 3s8-1.34 8-3M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.25-5.25M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
         </svg>
       );
     default:
@@ -49,16 +49,16 @@ export function ChooseOutputType({
   creating,
   onPick,
   onCancel,
-  onOpenVault,
+  onOpenSourcesFinder,
 }: {
   types: OutputTypeSummary[] | null;
   creating: boolean;
   onPick: (id: string) => void;
   onCancel: () => void;
-  onOpenVault?: () => void;
+  onOpenSourcesFinder?: () => void;
 }) {
   const [selected, setSelected] = useState("");
-  const isVaultTile = (id: string) => id === "VAULT";
+  const isSourcesFinderTile = (id: string) => id === "SOURCES-FINDER";
   return (
     <div className="max-w-6xl mx-auto py-6 animate-fade-in font-sans">
       <button
@@ -96,7 +96,7 @@ export function ChooseOutputType({
             className="sr-only"
           >
             <option value="" disabled>Choose a format...</option>
-            {FORMAT_TILES.filter((tile) => !isVaultTile(tile.id)).map((tile) => (
+            {FORMAT_TILES.filter((tile) => !isSourcesFinderTile(tile.id)).map((tile) => (
               <option key={tile.id} value={tile.id}>
                 {tile.label}
               </option>
@@ -116,17 +116,17 @@ export function ChooseOutputType({
             {FORMAT_TILES.map((tile) => {
               const isSelected = selected === tile.id;
               const tileTheme = getFormatTileTheme(tile.id);
-              const vaultTile = isVaultTile(tile.id);
+              const sourcesFinderTile = isSourcesFinderTile(tile.id);
 
               return (
                 <button
                   key={tile.id}
                   type="button"
                   disabled={creating}
-                  aria-label={`${vaultTile ? "Open" : "Start"} ${tile.label}`}
+                  aria-label={`${sourcesFinderTile ? "Open" : "Start"} ${tile.label}`}
                   onClick={() => {
                     if (creating) return;
-                    if (vaultTile) onOpenVault?.();
+                    if (sourcesFinderTile) onOpenSourcesFinder?.();
                     else onPick(tile.id);
                   }}
                   className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isSelected
@@ -191,8 +191,8 @@ export function ChooseOutputType({
           </span>
           <span aria-hidden="true" className="hidden sm:inline text-gray-300 dark:text-neutral-700">·</span>
           <span className="flex items-center gap-1.5">
-            <strong className="font-semibold text-gray-900 dark:text-gray-100">Private Vault</strong>
-            <span>— client-side encrypted</span>
+            <strong className="font-semibold text-gray-900 dark:text-gray-100">Sources Finder</strong>
+            <span>— authentic, cited reading lists</span>
           </span>
         </div>
       </footer>

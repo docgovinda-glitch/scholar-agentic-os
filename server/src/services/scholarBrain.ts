@@ -3,8 +3,8 @@
  *
  * Core engine unifying all 5 Scholar OS workspaces:
  * 1. Unified Client-Owned AI Execution: Resolves the request's x-ai-keyring header with zero hardcoded models and zero server keys.
- * 2. Unified Live Scholarly & Vault Discovery: Queries OpenAlex, Crossref, EuropePMC/PubMed,
- *    arXiv, and project Knowledge Vault + uploaded primary user datasets ([CITE:src_id] / [CITE:user_data_id]).
+ * 2. Unified Live Scholarly Discovery: Queries OpenAlex, Crossref, EuropePMC/PubMed,
+ *    arXiv, and uploaded primary user datasets ([CITE:src_id] / [CITE:user_data_id]).
  * 3. Unified Citation Lock & Chronological Scrubber: Strips hallucinated (Author, Year) strings
  *    and formats verified [CITE:id] tokens in APA 7, IEEE, Harvard, Chicago, MLA 9, or Vancouver.
  * 4. Unified Voice & Style Engine: Enforces British/Oxford orthography (-ise, -our, -re),
@@ -129,8 +129,9 @@ export interface EvidenceDiscoveryOptions {
   query: string;
   maxResults?: number;
   projectId?: string;
-  vaultSources?: VerifiedSourceItem[];
   userDatasets?: PrimaryUserDataset[];
+  /** Pre-verified sources from the project's own evidence ledger, seeded into the citation ledger first. */
+  projectSources?: Array<{ id?: string; title: string; authors?: string[]; year?: number | string; doi?: string; url?: string; journal?: string; keyFindings?: string; summary?: string; venue?: string }>;
 }
 
 export interface UnifiedEvidenceItem {
@@ -142,7 +143,7 @@ export interface UnifiedEvidenceItem {
   doi?: string;
   url?: string;
   venue?: string;
-  sourceType: "scholarly" | "vault" | "primary_data";
+  sourceType: "scholarly" | "primary_data";
   authorityTier: "A" | "B" | "C";
   provenance: string;
   summary?: string;
@@ -484,19 +485,19 @@ export const scholarBrain = {
   },
 
   /**
-   * 2. Unified Live Scholarly & Vault Discovery
-   * Queries OpenAlex, Crossref, EuropePMC/PubMed, arXiv, and the project's Knowledge Vault
+   * 2. Unified Live Scholarly Discovery
+   * Queries OpenAlex, Crossref, EuropePMC/PubMed, arXiv,
    * + uploaded primary user datasets. Produces registered tokens [CITE:src_id] / [CITE:user_data_id].
    */
   async retrieveEvidence(options: EvidenceDiscoveryOptions): Promise<UnifiedEvidenceItem[]> {
-    const { query, maxResults = 25, vaultSources = [], userDatasets = [] } = options;
+    const { query, maxResults = 25, userDatasets = [], projectSources = [] } = options;
 
     const evidencePool: UnifiedEvidenceItem[] = [];
     const seenKeys = new Set<string>();
 
-    // 1. Ingest Knowledge Vault sources first (highest authority)
-    vaultSources.forEach((vSrc, idx) => {
-      const srcId = vSrc.id || `src_vault_${idx + 1}`;
+    // 1. Ingest the project's own pre-verified sources first (highest authority)
+    projectSources.forEach((vSrc, idx) => {
+      const srcId = vSrc.id || `src_project_${idx + 1}`;
       const token = `[CITE:${srcId}]`;
       const authors = Array.isArray(vSrc.authors)
         ? vSrc.authors
@@ -512,11 +513,11 @@ export const scholarBrain = {
         year: vSrc.year,
         doi: vSrc.doi,
         url: vSrc.url,
-        venue: vSrc.journal,
-        sourceType: "vault",
+        venue: vSrc.journal || vSrc.venue,
+        sourceType: "scholarly",
         authorityTier: "A",
-        provenance: "Knowledge Vault",
-        summary: vSrc.keyFindings,
+        provenance: "Project Evidence Ledger",
+        summary: vSrc.keyFindings || vSrc.summary,
       });
 
       if (vSrc.doi) seenKeys.add(vSrc.doi.toLowerCase());
@@ -576,12 +577,12 @@ export const scholarBrain = {
           provenance: draft.discoveredVia ? `Live ${draft.discoveredVia}` : "Scholarly Discovery",
         });
 
-        if (evidencePool.length >= maxResults + vaultSources.length + userDatasets.length) {
+        if (evidencePool.length >= maxResults + projectSources.length + userDatasets.length) {
           break;
         }
       }
       } catch {
-        // Return vault and user data sources if external portal query encounters network failure
+        // Return user data sources if external portal query encounters network failure
       }
     }
 

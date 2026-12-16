@@ -5,7 +5,6 @@ import {
   FileText,
   BookMarked,
   RotateCcw,
-  Database,
   ArrowRightCircle,
   ChevronDown,
   GraduationCap,
@@ -55,9 +54,7 @@ export interface PostResponseActionBarProps {
   message: WebsiteAssistantMessage;
   citationStyle: string;
   isRegenerating?: boolean;
-  isSavedToVault?: boolean;
   onRegenerate: (message: WebsiteAssistantMessage) => void;
-  onStoreToVault: (message: WebsiteAssistantMessage) => void;
   onContinueToWorkspace: (
     workspaceId: ContinueWorkspaceId,
     message: WebsiteAssistantMessage
@@ -69,9 +66,7 @@ export function PostResponseActionBar({
   message,
   citationStyle,
   isRegenerating = false,
-  isSavedToVault = false,
   onRegenerate,
-  onStoreToVault,
   onContinueToWorkspace,
   onToast,
 }: PostResponseActionBarProps) {
@@ -222,23 +217,6 @@ export function PostResponseActionBar({
         >
           <RotateCcw className={`w-3.5 h-3.5 ${isRegenerating ? "animate-spin" : ""}`} />
           <span className="hidden sm:inline">Regenerate</span>
-        </button>
-
-        {/* 5. Store to Knowledge Vault */}
-        <button
-          type="button"
-          data-testid="action-store-vault"
-          aria-label="Store to Knowledge Vault"
-          onClick={() => onStoreToVault(message)}
-          className={"inline-flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2 text-[12px] sm:px-2.5 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[color:var(--focus-ring)] disabled:opacity-50 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-8 sm:min-w-8"}
-          title="Save response, sources, CSL-JSON metadata, and citation style to Knowledge Vault"
-        >
-          {isSavedToVault ? (
-            <Check className="w-3.5 h-3.5" />
-          ) : (
-            <Database className="w-3.5 h-3.5" />
-          )}
-                    <span className="hidden sm:inline">{isSavedToVault ? "Stored in Vault" : "Store to Knowledge Vault"}</span>
         </button>
 
         {/* 6. Continue */}

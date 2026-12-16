@@ -220,12 +220,12 @@ function generateProjectDerivedFallbackDeck(
       slideNumber: 6,
       type: "references",
       title: "Sources",
-      subtitle: sourcesSummary.length ? "From your Knowledge Vault" : "Add sources to your Knowledge Vault",
+      subtitle: sourcesSummary.length ? "From your project sources" : "Add sources to your project",
       visualFocus: "Reference list",
       keyPoints: sourcesSummary.slice(0, 4),
       speakerNotes: sourcesSummary.length
         ? "These are the sources cited in this talk. Thank the audience and invite questions."
-        : "No sources are attached to this project yet. Add them to the Knowledge Vault before presenting.",
+        : "No sources are attached to this project yet. Add them before presenting.",
       targetDurationSeconds: Math.min(90, slideDuration),
       layoutType: "bullets",
       card: {
@@ -497,21 +497,20 @@ router.post(
     let generatedBy: "ai-gateway" | "heuristic-fallback" = "heuristic-fallback";
     let sourceCorpus = "";
 
-    // 1. Multi-Portal & Knowledge Vault Evidence Retrieval via scholarBrain
-    const rawVaultSources = Array.isArray(record.evidenceLedger?.sources) ? record.evidenceLedger.sources : [];
-    const vaultSources = rawVaultSources.map((s) => ({
+    // 1. Multi-Portal & project-evidence retrieval via scholarBrain
+    const projectSources = (Array.isArray(record.evidenceLedger?.sources) ? record.evidenceLedger.sources : []).map((s) => ({
       ...s,
       year: s.year ?? "",
     }));
-    // A live search only when the presenter gave no material of their own and the project has no Vault
+    // A live search only when the presenter gave no material of their own and the project has no
     // sources: otherwise the title alone can pull in off-topic papers that the model is told are "verified".
-    const needsLiveEvidence = !userText && outlineCards.length === 0 && vaultSources.length === 0 && researchQuestions.length > 0;
+    const needsLiveEvidence = !userText && outlineCards.length === 0 && projectSources.length === 0 && researchQuestions.length > 0;
     const evidence =
-      vaultSources.length > 0 || needsLiveEvidence
+      projectSources.length > 0 || needsLiveEvidence
         ? await scholarBrain.retrieveEvidence({
             query: `${projectTitle} ${researchQuestions.join(" ")}`,
             maxResults: 6,
-            vaultSources,
+            projectSources,
           }).catch(() => [])
         : [];
 
@@ -682,7 +681,7 @@ router.post(
     {
       try {
         const rawQaSources = Array.isArray(record.evidenceLedger?.sources) ? record.evidenceLedger.sources : [];
-        const qaVaultSources = rawQaSources.map((s) => ({
+        const qaProjectSources = rawQaSources.map((s) => ({
           ...s,
           year: s.year ?? "",
         }));
@@ -690,11 +689,11 @@ router.post(
         const digest = deckDigest(req.body?.deck);
         const qa = qaOptions(req.body, digest.slideCount);
         const evidence =
-          qaVaultSources.length > 0
+          qaProjectSources.length > 0
             ? await scholarBrain.retrieveEvidence({
                 query: `${projectTitle} ${researchQuestions.join(" ")}`,
                 maxResults: 4,
-                vaultSources: qaVaultSources,
+                projectSources: qaProjectSources,
               }).catch(() => [])
             : [];
 

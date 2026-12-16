@@ -18,8 +18,7 @@ import type { Claim, ClaimEvidenceGraph, EvidenceConflict, ProjectView, RubricRe
  * this — a claim could exist in the Rubric's rules but nothing in the UI
  * could add one, cite evidence for it, or see what was unsupported.
  *
- * There is no source registry yet (the Knowledge Vault only tracks that a
- * vault exists, not its contents — docs 25 §6, and AG-13's automatic claim
+ * There is no source registry yet (docs 25 §6, and AG-13's automatic claim
  * *extraction* from draft text needs app/mesh, which is not built — docs 13
  * §8.3). So this is manual end to end: the user names their own claims,
  * types their own source ids, and pastes their own quotes. Building a

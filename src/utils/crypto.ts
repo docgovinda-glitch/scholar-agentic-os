@@ -25,7 +25,7 @@ const TEXT_DECODER = new TextDecoder();
 // P4-1 TECHNICAL DEBT AUDIT (2026-08-21):
 //   Active production callers:  ZERO — confirmed by grep scan.
 //   Active test callers:        src/utils/__tests__/crypto.test.ts (tests of this code itself).
-//   Vault/AI settings callers:  use encryptDataAsync (AES-GCM-256 via PBKDF2) exclusively.
+//   AI settings callers: use encryptDataAsync (AES-GCM-256 via PBKDF2) exclusively.
 //
 //   Safe to remove when:
 //     1. All ciphertext stored with the old XOR scheme has been migrated or

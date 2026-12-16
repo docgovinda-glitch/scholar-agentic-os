@@ -44,24 +44,22 @@ export interface RebuttalMatrixItem {
 }
 
 export interface CitationReconciliationReport {
-  totalVaultSources?: number;
+  totalRegisteredSources?: number;
   totalInlineCitations?: number;
   reconciledCount?: number;
   unanchoredCount?: number;
-  orphanedVaultCount?: number;
+  orphanedSourceCount?: number;
   fidelityScore?: number;
   unanchoredTokens?: string[];
-  orphanedVaultSources?: Array<{ id: string; title: string }>;
+  orphanedSources?: Array<{ id: string; title: string }>;
   verifiedInlineTokens?: string[];
   reconciliationStatus?: "Reconciled" | "Unreconciled Discrepancies Detected";
 
   totalInTextCitations: number;
   inTextKeys: string[];
-  matchedVaultCitations: number;
-  vaultMatchCount: number;
+  matchedSourceCitations: number;
   orphanCitations: string[];
-  uncitedVaultSources: string[];
-  uncitedVaultItems: string[];
+  uncitedSources: string[];
   unverifiedClaimsCount: number;
   pass: boolean;
 }

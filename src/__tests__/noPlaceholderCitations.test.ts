@@ -11,8 +11,8 @@ const ROOT = path.resolve(__dirname, "../..");
 const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 describe("no placeholder citations", () => {
-  it("keeps placeholders out of the Vault import routes", () => {
-    const text = read("server/routes/vault.ts").replace(/\/\*\*[\s\S]*?\*\//g, "");
+  it("keeps placeholders out of the document parse route", () => {
+    const text = read("server/routes/parse.ts").replace(/\/\*\*[\s\S]*?\*\//g, "");
     expect(text).not.toMatch(/Unknown Author/);
     expect(text).not.toMatch(/"n\.d\."/);
   });

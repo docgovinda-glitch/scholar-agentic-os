@@ -36,7 +36,7 @@ const ROUTE_TITLES: Array<[RegExp, string]> = [
   [/^\/$/, "Projects"],
   [/^\/projects\/?$/, "Projects"],
   [/^\/presentation\/?$/, "Presentation Studio"],
-  [/^\/vault\/?$/, "Knowledge Vault"],
+  [/^\/sources-finder\/?$/, "Sources Finder"],
   [/^\/ai-access(\/|$)/, "AI Access"],
   [/^\/settings\/?$/, "Account Settings"],
   [/^\/onboarding\/?$/, "Complete your profile"],
