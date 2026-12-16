@@ -188,14 +188,14 @@ await check('TEST_A creates, edits and re-reads a presentation', async () => {
 });
 
 await check('TEST_A uploads a 1-page PDF → parsed', async () => {
-  const r = await upload('/api/vault/parse-file', tokA, minimalPdf(), 'smoke.pdf', 'application/pdf');
+  const r = await upload('/api/parse-file', tokA, minimalPdf(), 'smoke.pdf', 'application/pdf');
   expect(r.status === 200, `HTTP ${r.status}`);
   expect(/smoke test document/i.test(r.text), 'parsed text missing');
 });
 
 // ── Negative checks ─────────────────────────────────────────────────────────
 // Rate-limit waits happen on demand inside req() (only on a real 429).
-for (const path of ['/api/vault/parse-url', '/api/vault/search-semantic', '/api/search/live', '/api/ai/agent']) {
+for (const path of ['/api/parse-file', '/api/projects/p-1/parse-file/url', '/api/search/live', '/api/ai/agent']) {
   await check(`anonymous POST ${path} → 401`, async () => {
     const r = await req('POST', path, { body: {} });
     expect(r.status === 401, `HTTP ${r.status}`);
@@ -223,7 +223,7 @@ await check('TEST_B reads / writes TEST_A deck → 404, deck unchanged', async (
   expect(a.status === 200 && !a.text.includes('hijacked'), 'deck changed');
 });
 await check('11 MB upload → 413', async () => {
-  const r = await upload('/api/vault/parse-file', tokA, Buffer.alloc(11 * 1024 * 1024, 32), 'big.txt', 'text/plain');
+  const r = await upload('/api/parse-file', tokA, Buffer.alloc(11 * 1024 * 1024, 32), 'big.txt', 'text/plain');
   expect(r.status === 413, `HTTP ${r.status}`);
 });
 // AI router: checks that never reach a provider (nothing is spent).
@@ -245,7 +245,7 @@ await check('/api/ai/models refuses a cloud-metadata endpoint, key not echoed', 
 });
 for (const url of ['http://127.0.0.1/', 'http://169.254.169.254/latest/meta-data/', 'http://10.0.0.1/', 'http://[::1]/', 'http://2130706433/']) {
   await check(`SSRF ${url} rejected`, async () => {
-    const r = await req('POST', '/api/vault/parse-url', { token: tokA, body: { url } });
+    const r = await req('POST', '/api/projects/p-1/parse-file/url', { token: tokA, body: { url } });
     expect(r.status >= 400 && r.status < 500, `HTTP ${r.status}`);
   });
 }
