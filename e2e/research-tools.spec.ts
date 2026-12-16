@@ -215,7 +215,7 @@ test("Journal hand-off: the studio's Audit citations button carries the draft in
   const id = created.json!.projectId ?? created.json!.id;
   try {
     const manuscript = `# Study habits\n\nRetrieval practice improves retention (Kumar, 2021) in controlled settings.\n\nMore filler paragraphs to give the audit a realistic draft length follow here.`;
-    expect((await api(page, "PATCH", `/api/projects/${id}/intake`, { title: "E2E audit handoff", working_title: "E2E audit handoff", manuscript_markdown: manuscript })).status).toBe(200);
+    expect((await api(page, "PATCH", `/api/projects/${id}/intake`, { answers: { title: "E2E audit handoff", working_title: "E2E audit handoff", manuscript_markdown: manuscript } })).status).toBe(200);
     await page.goto(`/projects/${id}`);
     await page.getByRole("button", { name: /Audit citations/i }).click();
     await expect(page).toHaveURL(/\/citation-audit$/);
