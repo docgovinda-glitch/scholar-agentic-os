@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { OutputTypeSummary } from "../types";
 import { FORMAT_TILES, getFormatTileTheme, isWorkspaceTile, workspaceTileRoute } from "./constants";
 
@@ -76,6 +76,40 @@ export function ChooseOutputType({
   onOpenWorkspace: (route: string) => void;
 }) {
   const [selected, setSelected] = useState("");
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const scrollToIndex = useCallback((index: number) => {
+    const track = trackRef.current;
+    if (!track) return;
+    const clamped = Math.max(0, Math.min(index, FORMAT_TILES.length - 1));
+    const card = track.children[clamped] as HTMLElement | undefined;
+    if (!card) return;
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    track.scrollTo({ left: Math.min(card.offsetLeft, Math.max(0, maxScroll)), behavior: "smooth" });
+  }, []);
+
+  const handleTrackScroll = useCallback(() => {
+    const track = trackRef.current;
+    if (!track || track.clientWidth === 0) return;
+    const center = track.scrollLeft + track.clientWidth / 2;
+    let best = 0;
+    let bestDist = Infinity;
+    Array.from(track.children).forEach((child, i) => {
+      const card = child as HTMLElement;
+      const dist = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = i;
+      }
+    });
+    setActiveIndex(best);
+  }, []);
+
+  useEffect(() => {
+    handleTrackScroll();
+  }, [handleTrackScroll]);
+
   return (
     <div className="max-w-6xl mx-auto py-6 animate-fade-in font-sans">
       <button
@@ -129,7 +163,34 @@ export function ChooseOutputType({
           </select>
 
           {/* Interactive Format Tiles Carousel */}
-          <div className="flex w-full gap-5 max-w-5xl mx-auto overflow-x-auto snap-x snap-mandatory pb-2">
+          <div className="relative w-full max-w-5xl mx-auto">
+            <button
+              type="button"
+              aria-label="Previous formats"
+              disabled={creating || activeIndex === 0}
+              onClick={() => scrollToIndex(activeIndex - 1)}
+              className="hidden md:flex absolute -left-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-0 disabled:cursor-default cursor-pointer dark:border-white/10 dark:bg-ink-750 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              aria-label="Next formats"
+              disabled={creating || activeIndex >= FORMAT_TILES.length - 1}
+              onClick={() => scrollToIndex(activeIndex + 1)}
+              className="hidden md:flex absolute -right-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-0 disabled:cursor-default cursor-pointer dark:border-white/10 dark:bg-ink-750 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+            <div
+              ref={trackRef}
+              onScroll={handleTrackScroll}
+              className="flex w-full gap-5 overflow-x-auto snap-x snap-mandatory pb-2 scholar-scrollbar"
+            >
             {FORMAT_TILES.map((tile) => {
               const isSelected = selected === tile.id;
               const tileTheme = getFormatTileTheme(tile.id);
@@ -146,7 +207,7 @@ export function ChooseOutputType({
                     if (workspaceRoute) onOpenWorkspace(workspaceRoute);
                     else onPick(tile.id);
                   }}
-                  className={`group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isSelected
+                  className={`group shrink-0 w-[85%] sm:w-[46%] md:w-[31%] snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isSelected
                     ? "ring-2 ring-neutral-400 dark:ring-white/30 border-neutral-400 dark:border-white/30"
                     : ""
                     }`}
@@ -175,6 +236,25 @@ export function ChooseOutputType({
                 </button>
               );
             })}
+            </div>
+
+            {/* Pagination dots */}
+            <div className="mt-3 flex items-center justify-center gap-2" role="tablist" aria-label="Format pages">
+              {FORMAT_TILES.map((tile, i) => (
+                <button
+                  key={tile.id}
+                  type="button"
+                  aria-label={`Go to ${tile.label}`}
+                  aria-current={activeIndex === i ? "true" : undefined}
+                  disabled={creating}
+                  onClick={() => scrollToIndex(i)}
+                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer disabled:cursor-default ${activeIndex === i
+                    ? "w-6 bg-neutral-800 dark:bg-white"
+                    : "w-1.5 bg-neutral-300 hover:bg-neutral-400 dark:bg-white/20 dark:hover:bg-white/40"
+                    }`}
+                />
+              ))}
+            </div>
           </div>
 
           <div className="hidden" aria-hidden="true">
