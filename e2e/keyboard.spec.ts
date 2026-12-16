@@ -78,7 +78,7 @@ test.describe("signed in", () => {
   test.skip(!A.email || !A.password, "E2E_A_* test account not configured");
   test.use({ storageState: AUTH_FILES.A });
 
-  for (const route of ["/projects", "/vault", "/ai-access"]) {
+  for (const route of ["/projects", "/sources-finder", "/ai-access"]) {
     test(`${route}: Tab moves through controls with a visible focus ring`, async ({ page }) => {
       await page.goto(route);
       await page.waitForLoadState("networkidle");

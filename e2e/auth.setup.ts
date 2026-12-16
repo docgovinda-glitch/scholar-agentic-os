@@ -13,7 +13,7 @@ async function signIn(page: Page, who: { email?: string; password?: string }) {
   await page.locator("#username").fill(who.email!);
   await page.locator("#password").fill(who.password!);
   await page.getByRole("button", { name: /^Sign in$/ }).click();
-  // First sign-in offers optional AI Access and Knowledge Vault setup: skip both.
+  // First sign-in offers optional AI Access setup: skip it.
   for (let i = 0; i < 3; i++) {
     const skip = page.getByRole("button", { name: /^(Skip( for now)?|Not now)$/i }).first();
     try {
