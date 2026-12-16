@@ -197,7 +197,8 @@ jobs:
             --cpu=1 \
             --concurrency=100 \
             --min-instances=0 \
-            --max-instances=3
+            --max-instances=3 \
+            --update-env-vars="GIT_COMMIT=${GITHUB_SHA}"
 
       - name: Sync Render Backup (optional)
         continue-on-error: true
@@ -231,7 +232,7 @@ jobs:
             fi
             echo "live=${live:-unknown} want=$want (attempt $i)"; sleep 5
           done
-          echo "::error::Render did not report commit $want within 20 minutes"
+          echo "::error::Cloud Run did not report commit $want within 20 minutes"
           exit 1
 
       - name: Deep health check
