@@ -16,7 +16,8 @@ export type ResearchHandoffKind =
   | "sources-to-draft"
   | "gap-to-draft"
   | "draft-to-audit"
-  | "audited-draft-sync-back";
+  | "audited-draft-sync-back"
+  | "corpus-to-sources-finder";
 
 export interface ResearchHandoff {
   kind: ResearchHandoffKind;
@@ -34,6 +35,14 @@ export interface ResearchHandoff {
     originWorkspace?: string;
     originProjectId?: string;
   };
+  /**
+   * Smart stage landing (#6a): the step the receiving workspace opens at
+   * because the sending one already completed the earlier steps. Without it
+   * the receiver starts at its own first step.
+   */
+  targetStage?: number;
+  /** The research-tool project the payload belongs to, when one exists. */
+  sourceProjectId?: string;
   createdAt: string;
 }
 

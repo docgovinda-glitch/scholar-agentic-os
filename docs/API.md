@@ -151,7 +151,8 @@ The HTTP surface behind Sources Finder, Literature & Gap Mapper and Citation Aud
 | POST | `/api/research-tools/generate-questions` | `{ title, objectives? }` → 3-4 aligned research questions |
 | POST | `/api/research-tools/synthesize` | `{ title, sources[] }` → themes, methods matrix, consensus/contradiction findings, all citing corpus records by id |
 | POST | `/api/research-tools/map-gaps` | `{ title, sources[] }` → categorized, evidence-locked research gaps |
-| POST | `/api/research-tools/audit-citations` | `{ text, citationStyle?, verifyCitations?, detectClaims? }` → per-citation verification against scholarly indexes (retracted / not-found / claim-unsupported), unsupported claims with 2-3 verified supporting sources, and the audit health score |
+| POST | `/api/research-tools/audit-citations` | `{ text, citationStyle?, verifyCitations?, detectClaims? }` → per-citation verification against scholarly indexes (retracted / not-found / claim-unsupported), unsupported claims with 2-3 verified supporting sources, and the audit health score; provider lookups are timeout-bounded and a citation whose indexes are unreachable is flagged retryable instead of failing the audit |
+| POST | `/api/research-tools/literature-review` | `{ title, sources[], synthesis?, gaps? }` → SSE (`chunk` tokens streamed live, final `done` with the guardrail-checked text): a long-form, submission-ready literature review grounded in the screened corpus and the existing synthesis/gap map |
 
 ## 8. Presentations library (`/api/presentations`, all `requireAuth`)
 

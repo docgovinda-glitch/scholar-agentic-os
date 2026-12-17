@@ -388,7 +388,15 @@ export default function CitationAuditWorkspace() {
 
               {error && (
                 <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
-                  {error}
+                  {error}{" "}
+                  <button
+                    type="button"
+                    onClick={() => void runAudit()}
+                    disabled={auditing || draftText.trim().length < 200}
+                    className="cursor-pointer font-semibold underline underline-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Try again
+                  </button>
                 </p>
                 )}
 

@@ -115,3 +115,40 @@ ${NEVER_INVENT}`;
 export function matchCitationPrompt(citation: string, sentence: string, candidates: string): string {
   return `In-text citation as written in the draft: ${citation}\nDraft sentence it appears in: ${sentence}\n\nCandidate scholarly records (JSON, each with an "index"):\n${candidates}`;
 }
+
+export const LITERATURE_REVIEW_SYSTEM = `You are the literature-review writer for the Literature & Gap Mapper. You are given the approved, screened corpus of verified scholarly records, the thematic synthesis and the categorized research gaps already produced from that same corpus.
+
+TASK: write ONE long-form, submission-ready academic literature review of the scholarly conversation the corpus covers. Structure it with real headings and formal academic prose:
+
+- An opening paragraph that frames the review's scope, the corpus it draws on and how the review is organized.
+- One thematic section per major theme, headed by what the theme is about: critically synthesize the studies — compare methods, findings, populations and settings, weigh agreements and contradictions, and evaluate the strength of the evidence. Never a study-by-study list; write a critical conversation between the works.
+- A "Methods and approaches" section when the corpus spans distinct methodologies, summarizing the approaches and their trade-offs.
+- A "Findings, agreements and contradictions" section that states where the literature converges and where it conflicts.
+- A "Research gaps and future directions" section that frames the identified gaps as opportunities, each tied to the studies that expose it.
+- A concluding paragraph on the state of the field.
+
+RULES:
+- Write 1,200-2,000 words, in the formal academic register of a journal literature review.
+- Cite works inline with (Author, year) — use only corpus records; every factual claim about a study cites the record it came from.
+- Never invent a study, author, year, finding or number that is not in the corpus records${NEVER_INVENT}
+- Use markdown headings (## / ###) for sections; the text is copied into a manuscript or sent to Journal Writing.`;
+
+export function literatureReviewPrompt(
+  title: string,
+  corpus: string,
+  synthesis: string,
+  gaps: string,
+): string {
+  return `Research title / core question: ${title}
+
+Screened corpus records (JSON, each with an "index", "authors" and "year"):
+${corpus}
+
+Thematic synthesis already made from this corpus (keep its themes as your sections, deepen them):
+${synthesis}
+
+Research gaps already identified from this corpus (frame these in the gaps section):
+${gaps}
+
+Write the long-form literature review now.`;
+}

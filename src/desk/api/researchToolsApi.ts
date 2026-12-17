@@ -9,13 +9,24 @@ import type { CitationFinding } from "../../domain/research/citationAudit.ts";
 import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifiedSource.ts";
 
 async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
-  const res = await authedFetch(`/api/research-tools${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
+  let res: Response;
+  try {
+    res = await authedFetch(`/api/research-tools${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new Error(
+      "Could not reach the server. Check your connection (and that you are still signed in), then try again.",
+    );
+  }
   if (!res.ok) {
+    if (res.status === 429) {
+      throw new Error("Too many requests — this action is rate-limited. Wait about a minute and try again.");
+    }
     const errBody = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(errBody.error || `Request failed (${res.status})`);
   }
@@ -86,4 +97,117 @@ export function auditCitations(
   signal?: AbortSignal,
 ): Promise<AuditCitationsResponse> {
   return postJson<AuditCitationsResponse>("/audit-citations", req, signal);
+}
+
+export interface LiteratureReviewRequest {
+  title: string;
+  sources: VerifiedSource[];
+  synthesis?: SynthesisResponse | null;
+  gaps?: ResearchGap[];
+}
+
+export interface LiteratureReviewStreamHandlers {
+  /** One streamed token of the review, as it arrives. */
+  onToken?: (token: string) => void;
+  /** A status line from the server (model switch, retry). */
+  onStatus?: (message: string) => void;
+  /** The finished, guardrail-checked text (replaces the streamed draft). */
+  onDone?: (text: string) => void;
+}
+
+/**
+ * Streams the long-form literature review over SSE: tokens arrive as they are
+ * generated, the finished (guardrail-checked) text resolves from the promise.
+ * `signal` aborts the request and stops the model on the server.
+ */
+export async function streamLiteratureReview(
+  req: LiteratureReviewRequest,
+  handlers: LiteratureReviewStreamHandlers = {},
+  signal?: AbortSignal,
+): Promise<string> {
+  let res: Response;
+  try {
+    res = await authedFetch("/api/research-tools/literature-review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify(req),
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new Error("Could not reach the server. Check your connection, then try again.");
+  }
+  if (!res.ok) {
+    if (res.status === 429) {
+      throw new Error("Too many requests — the review is rate-limited. Wait about a minute and try again.");
+    }
+    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errBody.error || `Request failed (${res.status})`);
+  }
+  if (!res.body) throw new Error("The server did not open a review stream. Try again.");
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let fullText = "";
+
+  const handleEvent = (eventLine: string, dataLines: string[]): void => {
+    const data = dataLines.join("\n");
+    if (!data || data === "[DONE]") return;
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(data) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (eventLine === "chunk" || eventLine === "token") {
+      const token = typeof parsed.token === "string" ? parsed.token : typeof parsed.text === "string" ? parsed.text : "";
+      if (token) {
+        fullText += token;
+        handlers.onToken?.(token);
+      }
+      return;
+    }
+    if (eventLine === "status" || eventLine === "route") {
+      const message = typeof parsed.message === "string" ? parsed.message : "";
+      if (message) handlers.onStatus?.(message);
+      return;
+    }
+    if (eventLine === "done") {
+      const text = typeof parsed.text === "string" ? parsed.text : "";
+      if (text) {
+        fullText = text;
+        handlers.onDone?.(text);
+      }
+      return;
+    }
+    if (eventLine === "error") {
+      const message =
+        typeof parsed.error === "string"
+          ? parsed.error
+          : typeof parsed.message === "string"
+            ? parsed.message
+            : "The review stream failed. Try again.";
+      throw new Error(message);
+    }
+  };
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let sep: number;
+    while ((sep = buffer.indexOf("\n\n")) >= 0) {
+      const rawEvent = buffer.slice(0, sep);
+      buffer = buffer.slice(sep + 2);
+      let eventLine = "";
+      const dataLines: string[] = [];
+      for (const line of rawEvent.split("\n")) {
+        if (line.startsWith("event:")) eventLine = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trim());
+      }
+      handleEvent(eventLine, dataLines);
+    }
+  }
+  return fullText;
 }

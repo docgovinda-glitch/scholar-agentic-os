@@ -1,19 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Copy,
   Download,
+  FileText,
   Loader2,
   Pin,
   PinOff,
   Search,
+  Square,
   Trash2,
 } from "lucide-react";
 import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
-import { findSources, mapGaps, synthesizeLiterature, type ResearchGap, type SynthesisResponse } from "../api/researchToolsApi.ts";
+import {
+  findSources,
+  mapGaps,
+  streamLiteratureReview,
+  synthesizeLiterature,
+  type ResearchGap,
+  type SynthesisResponse,
+} from "../api/researchToolsApi.ts";
 import { peekResearchHandoff, saveResearchHandoff, takeResearchHandoff } from "../researchTools/handoff.ts";
+import {
+  createResearchProject,
+  loadResearchProjectState,
+  saveResearchProjectState,
+} from "../researchTools/researchProjectStore.ts";
 import { sendToWritingWorkspace } from "../researchTools/sendToWorkspace.ts";
 import { copyText, VerifiedSourceCard } from "../researchTools/VerifiedSourceCard.tsx";
 import { formatSourceList, sourcesToBibtex } from "../researchTools/sourceFormat.ts";
@@ -71,37 +85,145 @@ function referenceToCorpusSource(ref: CanonicalReference, i: number): CorpusSour
 
 export default function LiteratureGapMapperWorkspace() {
   const navigate = useNavigate();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [searchParams] = useSearchParams();
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [title, setTitle] = useState("");
   const [questions, setQuestions] = useState<string[]>([]);
   const [recency, setRecency] = useState<RecencyFilter>("any");
   const [corpus, setCorpus] = useState<CorpusSource[]>([]);
   const [handoffTitle, setHandoffTitle] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
+  const [gatherProgress, setGatherProgress] = useState<string | null>(null);
   const [synthesizing, setSynthesizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [synthesis, setSynthesis] = useState<SynthesisResponse | null>(null);
   const [gaps, setGaps] = useState<ResearchGap[]>([]);
   const [tab, setTab] = useState<"synthesis" | "gaps">("synthesis");
   const [style, setStyle] = useState<AskCitationStyleId>("apa");
+  const [literatureReview, setLiteratureReview] = useState("");
+  const [reviewStreaming, setReviewStreaming] = useState(false);
+  const [reviewStatus, setReviewStatus] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const reviewAbortRef = useRef<AbortController | null>(null);
+  /** The research-tool project this mapper saves into (created when gathering starts). */
+  const projectIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     document.title = "Literature & Gap Mapper — Ask Scholar";
   }, []);
 
+  /** Saves the whole workspace state (corpus, screening, synthesis, gaps, review) onto the project. */
+  const persistState = useCallback(
+    (overrides: {
+      corpus?: CorpusSource[];
+      synthesis?: SynthesisResponse | null;
+      gaps?: ResearchGap[];
+      literatureReview?: string;
+      stage?: 1 | 2 | 3 | 4;
+    } = {}) => {
+      const projectId = projectIdRef.current;
+      if (!projectId) return;
+      saveResearchProjectState(projectId, title.trim(), {
+        title: title.trim(),
+        questions: questions.filter(Boolean),
+        recency,
+        citationStyle: style,
+        corpus: overrides.corpus ?? corpus,
+        synthesis: overrides.synthesis ?? synthesis,
+        gaps: overrides.gaps ?? gaps,
+        literatureReview: overrides.literatureReview ?? literatureReview,
+        stage: overrides.stage ?? step,
+      });
+    },
+    [title, questions, recency, style, corpus, synthesis, gaps, literatureReview, step],
+  );
+
+  /** Restores a saved mapper project (sidebar re-entry), then any pending hand-off. */
   useEffect(() => {
+    const projectId = searchParams.get("project");
+    if (projectId) {
+      const saved = loadResearchProjectState(projectId);
+      if (saved) {
+        projectIdRef.current = projectId;
+        const state = (saved.state ?? {}) as Record<string, unknown>;
+        setTitle(typeof state.title === "string" && state.title ? state.title : saved.title);
+        setQuestions(Array.isArray(state.questions) ? (state.questions as string[]) : []);
+        if (typeof state.recency === "string") setRecency(state.recency as RecencyFilter);
+        if (typeof state.citationStyle === "string") setStyle(state.citationStyle as AskCitationStyleId);
+        const savedCorpus = Array.isArray(state.corpus) ? (state.corpus as CorpusSource[]) : [];
+        if (savedCorpus.length > 0) setCorpus(savedCorpus);
+        const savedSynthesis = (state.synthesis ?? null) as SynthesisResponse | null;
+        if (savedSynthesis && Array.isArray(savedSynthesis.themes)) setSynthesis(savedSynthesis);
+        const savedGaps = Array.isArray(state.gaps) ? (state.gaps as ResearchGap[]) : [];
+        if (savedGaps.length > 0) setGaps(savedGaps);
+        if (typeof state.literatureReview === "string" && state.literatureReview) setLiteratureReview(state.literatureReview);
+        // Land where the person left off, never back at step 1.
+        const savedStage = typeof state.stage === "number" ? state.stage : 0;
+        if (savedStage >= 4 && savedSynthesis && savedGaps.length > 0) setStep(4);
+        else if (savedStage >= 3 && savedSynthesis) setStep(3);
+        else if (savedStage >= 2 && savedCorpus.length > 0) setStep(2);
+        return;
+      }
+    }
+    // A hand-off from Sources Finder: its setup and search are already done,
+    // so the corpus is seeded and the screening stage is where the person lands.
+    // The mapper keeps its own project: gathering creates it, so the mapper's
+    // corpus, screening and synthesis never overwrite the Sources Finder project.
     const handoff = takeResearchHandoff();
     if (handoff?.kind === "sources-to-gap-mapper") {
       if (handoff.title) setTitle(handoff.title);
       setQuestions((handoff.questions ?? []).filter(Boolean));
       setCorpus(handoff.sources.map((s) => ({ ...s, pinned: true })));
       setHandoffTitle(handoff.title ?? null);
-      setStep(2);
+      setStep((handoff.targetStage as 1 | 2 | 3 | 4) ?? 2);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const visibleCorpus = corpus;
+
+  /**
+   * Step 1 → 2: creates the project, then actively gathers literature. A fresh
+   * topic (no dropped seeds) is searched right away so the screening gate
+   * lists real papers on the first click — never "Screening gate (0 papers)".
+   */
+  const handleGatherAndScreen = useCallback(async () => {
+    const trimmed = title.trim();
+    if (!trimmed && corpus.length === 0) return;
+    if (!projectIdRef.current) {
+      projectIdRef.current = createResearchProject("literature-gap-mapper", trimmed || "Screened corpus");
+    }
+    setStep(2);
+    persistState({ corpus, stage: 2 });
+    if (corpus.length > 0 || !trimmed) return;
+    setSearching(true);
+    setGatherProgress("Searching scholarly indexes for your topic…");
+    setError(null);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    try {
+      const response = await findSources(
+        { title: trimmed, questions: questions.filter(Boolean), recency, limit: 15 },
+        controller.signal,
+      );
+      const known = new Set(corpus.map((c) => c.id));
+      const fresh = response.sources.filter((s) => !known.has(s.id)).map((s) => ({ ...s }));
+      const next = [...corpus, ...fresh];
+      setCorpus(next);
+      persistState({ corpus: next, stage: 2 });
+      setGatherProgress(
+        fresh.length > 0
+          ? `Found ${fresh.length} verified papers — screen them below.`
+          : "No papers matched. Drop seed files above, or reword the title.",
+      );
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      setGatherProgress(null);
+      setError(err instanceof Error ? err.message : "Could not gather literature. Try again, or drop seed papers.");
+    } finally {
+      setSearching(false);
+    }
+  }, [title, questions, recency, corpus, persistState]);
 
   const handleDropped = useCallback(
     async (files: ParsedDropFile[]) => {
@@ -138,10 +260,12 @@ export default function LiteratureGapMapperWorkspace() {
         showAppToast("No new references found in those files.", "info", 2500);
         return;
       }
-      setCorpus((prev) => [...prev, ...added]);
+      const next = [...corpus, ...added];
+      setCorpus(next);
+      persistState({ corpus: next });
       showAppToast(`Added ${added.length} source${added.length > 1 ? "s" : ""} to the corpus.`, "success", 2500);
     },
-    [corpus],
+    [corpus, persistState],
   );
 
   const handleFindMoreSources = useCallback(async () => {
@@ -158,7 +282,9 @@ export default function LiteratureGapMapperWorkspace() {
       );
       const known = new Set(corpus.map((c) => c.id));
       const fresh = response.sources.filter((s) => !known.has(s.id));
-      setCorpus((prev) => [...prev, ...fresh.map((s) => ({ ...s }))]);
+      const next = [...corpus, ...fresh.map((s) => ({ ...s }))];
+      setCorpus(next);
+      persistState({ corpus: next });
       showAppToast(fresh.length > 0 ? `Added ${fresh.length} new verified sources.` : "No new sources beyond the current corpus.", "info", 2500);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -166,10 +292,14 @@ export default function LiteratureGapMapperWorkspace() {
     } finally {
       setSearching(false);
     }
-  }, [title, questions, recency, searching, corpus]);
+  }, [title, questions, recency, searching, corpus, persistState]);
 
   const handleSynthesize = useCallback(async () => {
     if (corpus.length < 3 || synthesizing) return;
+    // A hand-off that skipped step 1 (or a direct re-entry) still gets its project.
+    if (!projectIdRef.current) {
+      projectIdRef.current = createResearchProject("literature-gap-mapper", title.trim() || "Screened corpus");
+    }
     const controller = new AbortController();
     abortRef.current = controller;
     setSynthesizing(true);
@@ -182,13 +312,88 @@ export default function LiteratureGapMapperWorkspace() {
       setSynthesis(synthesisResult);
       setGaps(gapsResult.gaps);
       setStep(3);
+      persistState({ synthesis: synthesisResult, gaps: gapsResult.gaps, stage: 3 });
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : "Could not synthesize this corpus. Try again.");
     } finally {
       setSynthesizing(false);
     }
-  }, [corpus, synthesizing, title, questions]);
+  }, [corpus, synthesizing, title, questions, persistState]);
+
+  /**
+   * Step 4: the long-form literature review, streamed token by token so the
+   * sections appear live while the model writes. Stop aborts the request and
+   * the server stops the model; what arrived is kept.
+   */
+  const handleGenerateReview = useCallback(async () => {
+    if (corpus.length < 3 || reviewStreaming) return;
+    const controller = new AbortController();
+    reviewAbortRef.current = controller;
+    setReviewStreaming(true);
+    setError(null);
+    setReviewStatus("Starting the review…");
+    let streamed = "";
+    setLiteratureReview("");
+    try {
+      const finalText = await streamLiteratureReview(
+        {
+          title: title.trim() || questions[0] || "The screened corpus",
+          sources: corpus,
+          synthesis,
+          gaps,
+        },
+        {
+          onToken: (token) => {
+            streamed += token;
+            setLiteratureReview(streamed);
+          },
+          onStatus: (message) => setReviewStatus(message),
+          onDone: (text) => {
+            streamed = text;
+            setLiteratureReview(text);
+          },
+        },
+        controller.signal,
+      );
+      setLiteratureReview(finalText || streamed);
+      persistState({ literatureReview: finalText || streamed, stage: 4 });
+      setReviewStatus(null);
+    } catch (err) {
+      if (controller.signal.aborted) {
+        setLiteratureReview(streamed);
+        persistState({ literatureReview: streamed, stage: 4 });
+      } else {
+        setError(err instanceof Error ? err.message : "The review could not be generated. Try again.");
+      }
+      setReviewStatus(null);
+    } finally {
+      setReviewStreaming(false);
+    }
+  }, [corpus, reviewStreaming, title, questions, synthesis, gaps, persistState]);
+
+  const handleStopReview = useCallback(() => {
+    reviewAbortRef.current?.abort();
+  }, []);
+
+  const handleSendReviewToJournal = useCallback(async () => {
+    const evidence = corpus.filter((c) => !c.imported || c.doi);
+    showAppToast("Creating a Journal Writing project with your literature review…", "info", 2500);
+    try {
+      await sendToWritingWorkspace({
+        target: "draft",
+        title: title.trim() || "Literature review",
+        question: questions[0]?.trim() || title.trim(),
+        sources: evidence,
+        citationStyle: style.toUpperCase(),
+        initialStage: "literature",
+        notes: literatureReview ? `Literature review (from the Literature & Gap Mapper):\n\n${literatureReview}` : undefined,
+        navigate,
+      });
+    } catch (err) {
+      showAppToast(err instanceof Error ? err.message : "Could not open a draft workspace.", "error");
+    }
+  }, [corpus, title, questions, style, literatureReview, navigate]);
 
   const sourceById = useCallback((id: string) => corpus.find((c) => c.id === id), [corpus]);
 
@@ -269,17 +474,20 @@ export default function LiteratureGapMapperWorkspace() {
         <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
           <button
             type="button"
-            onClick={() => (step === 3 ? setStep(2) : step === 2 ? setStep(1) : navigate("/projects"))}
+            onClick={() => (step === 4 ? setStep(3) : step === 3 ? setStep(2) : step === 2 ? setStep(1) : navigate("/projects"))}
             aria-label="Back"
             className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-9 sm:min-w-9"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{step === 3 ? "Back to screening" : step === 2 ? "Back to setup" : "Back to projects"}</span>
+            <span className="hidden sm:inline">
+              {step === 4 ? "Back to gaps" : step === 3 ? "Back to screening" : step === 2 ? "Back to setup" : "Back to projects"}
+            </span>
           </button>
           <div className="min-w-0 flex-1 text-center">
             <h1 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">Literature & Gap Mapper</h1>
             <p className="hidden text-[11px] text-neutral-500 dark:text-neutral-400 sm:block">
-              Step {step} of 3 · {step === 1 ? "Topic & scope" : step === 2 ? "Screen the corpus" : "Synthesis & gap map"}
+              Step {step} of 4 ·{" "}
+              {step === 1 ? "Topic & scope" : step === 2 ? "Gather & screen the corpus" : step === 3 ? "Synthesis & gap map" : "Literature review"}
             </p>
           </div>
           <span className="w-11" aria-hidden="true" />
@@ -335,14 +543,29 @@ export default function LiteratureGapMapperWorkspace() {
               </p>
             )}
 
+            {gatherProgress && (
+              <p role="status" className="rounded-xl border border-neutral-200 bg-white px-4 py-3 text-sm text-neutral-700 dark:border-white/10 dark:bg-ink-750 dark:text-neutral-200">
+                {gatherProgress}
+              </p>
+            )}
+
             <button
               type="button"
-              onClick={() => setStep(2)}
-              disabled={!title.trim() && corpus.length === 0}
+              onClick={() => void handleGatherAndScreen()}
+              disabled={searching || (!title.trim() && corpus.length === 0)}
               className="mx-auto inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
             >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              Gather & screen literature
+              {searching ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  <span>Gathering literature…</span>
+                </>
+              ) : (
+                <>
+                  <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Gather &amp; screen literature</span>
+                </>
+              )}
             </button>
           </section>
         )}
@@ -357,6 +580,12 @@ export default function LiteratureGapMapperWorkspace() {
               <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
                 Pin must-include papers, remove irrelevant ones, drop more files, or find more sources. Only the approved corpus is synthesized.
               </p>
+              {(gatherProgress || searching) && (
+                <p role="status" className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-neutral-100 px-3 py-1 text-[11px] font-medium text-neutral-700 dark:bg-white/10 dark:text-neutral-200">
+                  {searching && <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />}
+                  {gatherProgress ?? "Searching scholarly indexes…"}
+                </p>
+              )}
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -404,9 +633,11 @@ export default function LiteratureGapMapperWorkspace() {
                     <>
                       <button
                         type="button"
-                        onClick={() =>
-                          setCorpus((prev) => prev.map((c) => (c.id === source.id ? { ...c, pinned: !c.pinned } : c)))
-                        }
+                        onClick={() => {
+                          const next = corpus.map((c) => (c.id === source.id ? { ...c, pinned: !c.pinned } : c));
+                          setCorpus(next);
+                          persistState({ corpus: next });
+                        }}
                         className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-neutral-200 px-2.5 py-1 text-[11px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
                       >
                         {source.pinned ? <PinOff className="h-3 w-3" aria-hidden="true" /> : <Pin className="h-3 w-3" aria-hidden="true" />}
@@ -414,7 +645,11 @@ export default function LiteratureGapMapperWorkspace() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setCorpus((prev) => prev.filter((c) => c.id !== source.id))}
+                        onClick={() => {
+                          const next = corpus.filter((c) => c.id !== source.id);
+                          setCorpus(next);
+                          persistState({ corpus: next });
+                        }}
                         className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-600 transition-colors hover:bg-red-50 dark:border-red-500/20 dark:text-red-400 dark:hover:bg-red-500/10"
                       >
                         <Trash2 className="h-3 w-3" aria-hidden="true" />
@@ -607,16 +842,137 @@ export default function LiteratureGapMapperWorkspace() {
                 type="button"
                 onClick={() => {
                   saveResearchHandoff({
-                    kind: "sources-to-draft",
+                    kind: "corpus-to-sources-finder",
                     title: title.trim(),
                     questions,
                     sources: corpus,
                   });
                   navigate("/sources-finder");
                 }}
-                className="ml-auto cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
               >
                 Back to Sources Finder with corpus →
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep(4);
+                  persistState({ stage: 4 });
+                }}
+                disabled={synthesis.themes.length === 0}
+                className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                Proceed to Literature Review →
+              </button>
+            </div>
+          </section>
+        )}
+
+        {step === 4 && synthesis && (
+          <section aria-label="Literature review" className="flex flex-col gap-4">
+            <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 dark:border-white/10 dark:bg-ink-750">
+              <h2 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
+                Submission-ready literature review
+              </h2>
+              <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
+                A long-form review of your screened corpus — structured thematic sections, critical synthesis and
+                research-gap framing, with inline citations. It streams live while it is written.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleGenerateReview()}
+                  disabled={corpus.length < 3 || reviewStreaming}
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[color:var(--research)] px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {reviewStreaming ? (
+                    <>
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                      <span>Writing your literature review…</span>
+                    </>
+                  ) : (
+                    <>
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{literatureReview ? "Regenerate literature review" : "Generate literature review"}</span>
+                    </>
+                  )}
+                </button>
+                {reviewStreaming && (
+                  <button
+                    type="button"
+                    onClick={handleStopReview}
+                    className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full border border-neutral-300 px-5 py-2.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10"
+                  >
+                    <Square className="h-3.5 w-3.5" aria-hidden="true" />
+                    Stop
+                  </button>
+                )}
+              </div>
+              {reviewStatus && (
+                <p role="status" className="mt-3 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  {reviewStatus}
+                </p>
+              )}
+            </div>
+
+            {error && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+                {error}
+              </p>
+            )}
+
+            {literatureReview && (
+              <article
+                aria-live={reviewStreaming ? "polite" : undefined}
+                aria-busy={reviewStreaming || undefined}
+                className="rounded-2xl border border-neutral-200/90 bg-white p-6 dark:border-white/10 dark:bg-ink-750"
+              >
+                <p className="whitespace-pre-wrap text-sm leading-7 text-neutral-800 dark:text-neutral-200">{literatureReview}</p>
+                {reviewStreaming && <span className="ml-0.5 inline-block h-4 w-1.5 animate-pulse bg-[color:var(--research)] align-middle" aria-hidden="true" />}
+              </article>
+            )}
+
+            {!literatureReview && !reviewStreaming && (
+              <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500 dark:border-white/10 dark:bg-ink-750 dark:text-neutral-400">
+                Generate the review to turn your synthesis and gap map into a long-form, submission-ready literature review.
+              </div>
+            )}
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => void copyText(literatureReview, "Literature review")}
+                disabled={!literatureReview}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-40 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+              >
+                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                Copy review
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const blob = new Blob([literatureReview], { type: "text/markdown" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "literature-review.md";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                disabled={!literatureReview}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-40 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                Download (.md)
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSendReviewToJournal()}
+                disabled={!literatureReview}
+                className="ml-auto cursor-pointer rounded-full bg-neutral-900 px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+              >
+                Send to Journal Writing →
               </button>
             </div>
           </section>
