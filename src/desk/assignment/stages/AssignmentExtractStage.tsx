@@ -114,7 +114,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
   const courseName = project?.answers?.["course_name"] || project?.answers?.["courseCode"] || "";
   const institutionName = project?.answers?.["institution"] || "";
   const deadlineDate = project?.answers?.["deadline"] || "";
-  const markingRubricText = project?.answers?.["marking_rubric"] || project?.answers?.["rubric"] || "";
+  const markingRubricText = project?.answers?.["assignment_rubric"] || project?.answers?.["marking_rubric"] || project?.answers?.["rubric"] || "";
 
   // Dual-tab card state
   const [intakeTab, setIntakeTab] = useState<"paste" | "upload">("paste");

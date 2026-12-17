@@ -220,8 +220,16 @@ export async function writeOutlineForProject(
   const current = safeParseObject<AssignmentStructure>(a["assignment_structure"]);
   const previous = (safeParseObject(a["assignment_internal_sections"]) as AssignmentDraftingSection[] | undefined) ?? [];
   const ledger = safeParseObject(a["brief_ledger"]) as Array<{ category?: string; verbatimText?: string }> | undefined;
+  // A rubric the student pasted into Course Details & Rubric is the most
+  // recent statement of how the piece is marked: it guides the outline ahead
+  // of what the AI extracted from the brief or the brief's own ledger.
+  const savedRubric = ((safeParseObject(a["rubric_criteria"]) as Array<{ criterion?: string; weightPercent?: number; weightPercentage?: number }> | null) ?? [])
+    .filter((c) => typeof c.criterion === "string" && c.criterion.trim())
+    .map((c) => `${c.criterion!.trim()}${c.weightPercent || c.weightPercentage ? ` ${c.weightPercent || c.weightPercentage}%` : ""}`);
   const extraction = safeParseObject(a["assignment_extraction"]) as { criteria?: Array<{ criterion: string; weight?: number }> } | null;
-  const criteria = extraction?.criteria?.length
+  const criteria = savedRubric.length
+    ? savedRubric
+    : extraction?.criteria?.length
     ? extraction.criteria.map((c) => `${c.criterion}${c.weight ? ` ${c.weight}%` : ""}`)
     : (Array.isArray(ledger) ? ledger : []).filter((l) => l.category === "rubric_band" && (l.verbatimText ?? "").length >= 15).map((l) => String(l.verbatimText));
   const discipline =
