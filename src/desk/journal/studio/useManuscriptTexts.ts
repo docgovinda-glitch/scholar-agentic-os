@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { saveIntakeAnswers } from "../../api";
 import type { ProjectView } from "../../types";
 import {
+  BACK_MATTER_ID,
   assembleManuscript,
   reconcileTexts,
   resolveTexts,
@@ -110,11 +111,16 @@ export function useManuscriptTexts({
   const flushRef = useRef(flush);
   flushRef.current = flush;
 
-  /** Set one unit's text (or the unsorted text with id null) and schedule a save. */
+  /** Set one unit's text (the back matter with BACK_MATTER_ID, or the unsorted text with id null) and schedule a save. */
   const setUnitText = useCallback(
     (id: string | null, text: string) => {
       const t = textsRef.current;
-      const next = id === null ? { ...t, unsorted: text } : { ...t, texts: { ...t.texts, [id]: text } };
+      const next =
+        id === null
+          ? { ...t, unsorted: text }
+          : id === BACK_MATTER_ID
+            ? { ...t, backMatter: text }
+            : { ...t, texts: { ...t.texts, [id]: text } };
       replaceTexts(next);
       dirty.current = true;
       setSaveStatus("saving");

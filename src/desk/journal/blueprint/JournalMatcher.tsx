@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ExternalLink, Loader2, Search } from "lucide-react";
 import { findJournals, type JournalMatch } from "../blueprintApi";
 
@@ -32,6 +32,11 @@ export default function JournalMatcher({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A stale error from an earlier search does not follow the new words.
+  useEffect(() => {
+    setError(null);
+  }, [query]);
 
   const run = async () => {
     if (query.trim().length < 3 || busy) return;

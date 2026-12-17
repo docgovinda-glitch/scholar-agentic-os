@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import { useResearchWorkspace } from "./ResearchContext";
-import { saveAuthors, saveIntakeAnswers } from "../api";
+import { saveAuthors } from "../api";
 import type { Author } from "../types";
 import {
   exportJournalToDocx,
@@ -54,7 +54,7 @@ interface PrimaryDataEntry {
 
 
 export default function AuditExportMode() {
-  const { project, projectId, setProject } = useResearchWorkspace();
+  const { project, projectId, setProject, saveProjectAnswers } = useResearchWorkspace();
   const effectiveProjectId = project?.projectId || projectId;
 
   const answers = useMemo(() => project?.answers || {}, [project?.answers]);
@@ -239,7 +239,14 @@ export default function AuditExportMode() {
   }, [project, answers]);
 
   const [isExporting, setIsExporting] = useState<string | null>(null);
-  const [exportNotice, setExportNotice] = useState<string | null>(null);
+  // An error stays until the author dismisses it; a success note fades on its own.
+  const [exportNotice, setExportNoticeState] = useState<{ kind: "info" | "error"; text: string } | null>(null);
+  const setExportNotice = (text: string) => setExportNoticeState({ kind: "info", text });
+  const setExportError = (text: string) => setExportNoticeState({ kind: "error", text });
+  const clearExportNotice = () => setExportNoticeState(null);
+  const clearExportNoticeSoon = () => {
+    setTimeout(() => setExportNoticeState(null), 5000);
+  };
 
   // Pre-submission check status
   // The share of the five checks that pass; nothing is granted up front.
@@ -249,7 +256,8 @@ export default function AuditExportMode() {
     [creditEnabled, creditStatement],
     [aiDisclosureEnabled, aiDisclosureStatement],
   ].every(([on, text]) => on && String(text).trim().length > 0);
-  const titlePageComplete = !isPlaceholderTitle(title) && checkAuthors(authorList).length === 0;
+  // A failed author save must never read as a complete title page.
+  const titlePageComplete = !isPlaceholderTitle(title) && authorSave !== "error" && checkAuthors(authorList).length === 0;
   // Text checks pass only when there is text to check.
   const hasText = actualWords > 0;
   const citationsOk = hasText && referenceAudit.blocking === 0;
@@ -318,7 +326,7 @@ export default function AuditExportMode() {
     };
 
     try {
-      const updated = await saveIntakeAnswers(effectiveProjectId, nextAnswers);
+      const updated = await saveProjectAnswers(effectiveProjectId, nextAnswers);
       setProject(updated);
       setSaveStatus("Declarations successfully appended to manuscript end-matter!");
       setTimeout(() => setSaveStatus(null), 4000);
@@ -376,7 +384,7 @@ export default function AuditExportMode() {
         const { results } = await checkDois(effectiveProjectId, toCheck.map((x) => x.doi));
         for (const { id, doi } of toCheck) if (results[doi]) next[id] = { ...next[id], integrity: results[doi] };
       }
-      const saved = await saveIntakeAnswers(effectiveProjectId, {
+      const saved = await saveProjectAnswers(effectiveProjectId, {
         reference_records: JSON.stringify(next),
         references_checked_at: new Date().toISOString(),
       });
@@ -393,7 +401,7 @@ export default function AuditExportMode() {
     async (id: string, on: boolean) => {
       if (!effectiveProjectId) return;
       const next = on ? Array.from(new Set([...acknowledgedRetractions, id])) : acknowledgedRetractions.filter((x) => x !== id);
-      const saved = await saveIntakeAnswers(effectiveProjectId, { acknowledged_retractions: JSON.stringify(next) });
+      const saved = await saveProjectAnswers(effectiveProjectId, { acknowledged_retractions: JSON.stringify(next) });
       setProject(saved);
     },
     [effectiveProjectId, acknowledgedRetractions, answers, setProject]
@@ -446,9 +454,10 @@ export default function AuditExportMode() {
   const handleDownloadDocx = useCallback(async () => {
     if (!effectiveProjectId) return;
     if (exportBlocked) {
-      setExportNotice(exportBlockedNotice);
+      setExportError(exportBlockedNotice);
       return;
     }
+    let failed = false;
     setIsExporting("docx");
     setExportNotice("Compiling journal submission Word (.docx) document...");
 
@@ -485,11 +494,12 @@ export default function AuditExportMode() {
         setExportNotice("Downloaded Journal Submission (.docx) successfully via AST compiler.");
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Error";
-        setExportNotice(`Failed to export DOCX: ${msg}`);
+        failed = true;
+        setExportError(`Failed to export DOCX: ${msg}`);
       }
     } finally {
       setIsExporting(null);
-      setTimeout(() => setExportNotice(null), 5000);
+      if (!failed) clearExportNoticeSoon();
     }
   }, [
     lineNumbers,
@@ -516,9 +526,10 @@ export default function AuditExportMode() {
   const handleDownloadPdf = useCallback(async () => {
     if (!effectiveProjectId) return;
     if (exportBlocked) {
-      setExportNotice(exportBlockedNotice);
+      setExportError(exportBlockedNotice);
       return;
     }
+    let failed = false;
     setIsExporting("pdf");
     setExportNotice("Compiling camera-ready PDF document...");
 
@@ -530,15 +541,17 @@ export default function AuditExportMode() {
       downloadBlob(blob, `${title.replace(/[^a-zA-Z0-9_-]/g, "_")}_CameraReady.pdf`);
       setExportNotice("Downloaded Camera-Ready (.pdf) successfully.");
     } catch {
-      setExportNotice("PDF compiler requires backend service. Please check connection.");
+      failed = true;
+      setExportError("The .pdf could not be compiled. The PDF compiler needs the backend service; check your connection and try again.");
     } finally {
       setIsExporting(null);
-      setTimeout(() => setExportNotice(null), 5000);
+      if (!failed) clearExportNoticeSoon();
     }
   }, [project, effectiveProjectId, layoutMode, title, exportBlocked, exportBlockedNotice, numberedText]);
 
   const handleDownloadRefereeLetter = useCallback(async () => {
     if (!effectiveProjectId) return;
+    let failed = false;
     setIsExporting("letter");
     setExportNotice("Compiling Point-by-Point Referee Response Letter (.docx)...");
 
@@ -560,18 +573,19 @@ export default function AuditExportMode() {
         setExportNotice("Downloaded Referee_Response_Letter.docx successfully via AST compiler.");
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : "Error";
-        setExportNotice(`Failed to export Referee Response Letter: ${msg}`);
+        failed = true;
+        setExportError(`Failed to export Referee Response Letter: ${msg}`);
       }
     } finally {
       setIsExporting(null);
-      setTimeout(() => setExportNotice(null), 5000);
+      if (!failed) clearExportNoticeSoon();
     }
   }, [project, title, authorName, layoutMode, rebuttalMatrix]);
 
   const handleQuickExport = useCallback(
     (format: "latex" | "jats" | "typst" | "markdown") => {
       if (exportBlocked) {
-        setExportNotice(exportBlockedNotice);
+        setExportError(exportBlockedNotice);
         return;
       }
       if (format === "markdown") {
@@ -649,9 +663,9 @@ export default function AuditExportMode() {
       </div>
 
       {/* ── Feedback Notice ── */}
-      {(exportNotice || saveStatus) && (
+      {saveStatus && (
         <div className="bg-[color:var(--state-info-subtle)] text-[color:var(--state-info)] border-b border-[color:var(--border-control)] px-6 py-2.5 text-xs font-medium flex items-center justify-between">
-          <span>{exportNotice || saveStatus}</span>
+          <span>{saveStatus}</span>
         </div>
       )}
 
@@ -766,7 +780,7 @@ export default function AuditExportMode() {
               saved={parseSavedSupport(answers["citation_support"])}
               titleOf={(id) => sources.find((s) => s.id === id)?.title ?? id}
               onSave={async (support: SavedSupport) => {
-                const saved = await saveIntakeAnswers(effectiveProjectId, { citation_support: JSON.stringify(support) });
+                const saved = await saveProjectAnswers(effectiveProjectId, { citation_support: JSON.stringify(support) });
                 setProject(saved);
               }}
             />
@@ -795,7 +809,7 @@ export default function AuditExportMode() {
                 sections={Object.keys(sectionsOf(manuscriptMarkdown))}
                 title={title}
                 onSave={async (state: ChecklistState | null) => {
-                  const saved = await saveIntakeAnswers(effectiveProjectId, { reporting_checklist: state ? JSON.stringify(state) : "" });
+                  const saved = await saveProjectAnswers(effectiveProjectId, { reporting_checklist: state ? JSON.stringify(state) : "" });
                   setProject(saved);
                 }}
               />
@@ -1172,6 +1186,27 @@ export default function AuditExportMode() {
             <h4 className="text-xs font-bold uppercase tracking-wider text-[color:var(--text-secondary)]">
               1-Click Submission Package Downloads
             </h4>
+
+            {exportNotice && (
+              <div
+                role={exportNotice.kind === "error" ? "alert" : "status"}
+                className={`flex items-start justify-between gap-2 p-2.5 rounded-lg text-xs font-medium ${
+                  exportNotice.kind === "error"
+                    ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+                    : "bg-[color:var(--state-info-subtle)] text-[color:var(--state-info)] border border-[color:var(--border-control)]"
+                }`}
+              >
+                <span>{exportNotice.text}</span>
+                <button
+                  type="button"
+                  onClick={clearExportNotice}
+                  aria-label="Dismiss notice"
+                  className="shrink-0 font-bold cursor-pointer hover:opacity-70"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
 
             {/* Download Journal Manuscript (.docx) */}
             <button

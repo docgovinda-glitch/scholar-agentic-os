@@ -9,6 +9,7 @@ import { requestAppConfirm } from "../../components/ui/FeedbackSystem";
 import type { AutosaveState } from "../../components/ui/WorkspaceAutosaveBadge";
 import {
   assembleManuscript,
+  BACK_MATTER_ID,
   countWords,
   groupUnits,
   isDefaultOutline,
@@ -20,7 +21,7 @@ import {
   writtenContext,
 } from "../../domain/journal/manuscriptModel";
 import { journalTargetWords } from "../../domain/journal/manuscriptText";
-import { draftingSources, evidenceFor, studioEvidence } from "../../domain/journal/studioEvidence";
+import { citationChipSurname, draftingSources, evidenceFor, studioEvidence } from "../../domain/journal/studioEvidence";
 import { parseReferenceRecords } from "../../domain/journal/references";
 import { numberFigures, parseFigures } from "../../domain/journal/figures";
 import StudioOutline, { UNSORTED_ID } from "../journal/studio/StudioOutline";
@@ -82,13 +83,13 @@ export default function ManuscriptStudioMode({
 
   const [activeId, setActiveId] = useState<string>(() => nextToWrite(units, texts)?.id || units[0]?.id || UNSORTED_ID);
   useEffect(() => {
-    if (activeId !== UNSORTED_ID && !units.some((u) => u.id === activeId)) {
+    if (activeId !== UNSORTED_ID && activeId !== BACK_MATTER_ID && !units.some((u) => u.id === activeId)) {
       setActiveId(nextToWrite(units, latestTexts.current)?.id || units[0]?.id || UNSORTED_ID);
     }
   }, [units, activeId]);
-  const unit = activeId === UNSORTED_ID ? null : units.find((u) => u.id === activeId) ?? null;
-  const value = unit ? texts.texts[unit.id] ?? "" : texts.unsorted;
-  const heading = unit ? unit.title : "Text from your earlier draft";
+  const unit = activeId === UNSORTED_ID || activeId === BACK_MATTER_ID ? null : units.find((u) => u.id === activeId) ?? null;
+  const value = activeId === BACK_MATTER_ID ? texts.backMatter ?? "" : unit ? texts.texts[unit.id] ?? "" : texts.unsorted;
+  const heading = activeId === BACK_MATTER_ID ? "Declarations & End-Matter" : unit ? unit.title : "Text from your earlier draft";
 
   const [order, setOrder] = useState<"manuscript" | "writing">("writing");
   const [localFocus, setLocalFocus] = useState(false);
@@ -139,7 +140,8 @@ export default function ManuscriptStudioMode({
   const next = nextToWrite(units, texts);
 
   const setActiveText = useCallback(
-    (nextText: string, id: string = activeId) => setUnitText(id === UNSORTED_ID ? null : id, normalizeUnicodeNFC(nextText)),
+    (nextText: string, id: string = activeId) =>
+      setUnitText(id === UNSORTED_ID ? null : id, normalizeUnicodeNFC(nextText)),
     [activeId, setUnitText]
   );
 
@@ -156,9 +158,9 @@ export default function ManuscriptStudioMode({
     (id: string) => {
       const e = evidence.find((x) => x.id === id);
       if (!e) return `Unknown source (${id})`;
-      const surname = e.author.split(/[ ,]/).filter(Boolean)[0] || e.author;
+      const surname = citationChipSurname(e.author);
       const retracted = referenceRecords[id]?.integrity?.status === "retracted" ? " · retracted" : "";
-      return `${surname}${/et al\.$/.test(e.author) ? " et al." : ""}, ${e.year ?? "n.d."}${retracted}`;
+      return `${surname}, ${e.year ?? "n.d."}${retracted}`;
     },
     [evidence, referenceRecords]
   );
@@ -363,6 +365,7 @@ export default function ManuscriptStudioMode({
               className="w-full px-3 py-2 text-sm rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] text-[color:var(--text-primary)]"
             >
               {texts.unsorted.trim() && <option value={UNSORTED_ID}>Text from your earlier draft</option>}
+              {texts.backMatter?.trim() && <option value={BACK_MATTER_ID}>Declarations &amp; End-Matter</option>}
               {groupUnits(units, order).map((g) => (
                 <optgroup key={g.sectionId} label={g.sectionTitle}>
                   {g.units.map((u) => (
@@ -456,6 +459,7 @@ export default function ManuscriptStudioMode({
           revised={polish.revised}
           notes={polish.notes}
           scopeLabel={polish.range ? "the selected passage" : "the whole section"}
+          citationLabel={citationLabel}
           onApply={applyPolish}
           onClose={closePolish}
         />

@@ -247,6 +247,12 @@ export function resolveCitations(
 export async function getJournalRequirements(projectId: string): Promise<JournalRequirements | null> {
   const res = await authedFetch(`/api/projects/${encodeURIComponent(projectId)}/journal-requirements`);
   if (res.status === 404 || res.status === 204) return null;
+  if (res.ok) {
+    const body = (await res.json().catch(() => null)) as JournalRequirements | { requirements: null } | null;
+    // No profile yet answers 200 with `{ requirements: null }` (never a 404).
+    if (body && (body as { requirements?: unknown }).requirements === null && !("journalName" in body)) return null;
+    return (body as JournalRequirements) ?? null;
+  }
   return json<JournalRequirements>(res);
 }
 

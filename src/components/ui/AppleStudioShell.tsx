@@ -191,16 +191,23 @@ export function AppleStudioHeader({
             </button>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={() => {
-              if (onProjectTitleChange) setIsEditingTitle(true);
-            }}
+          // Read-only when the host workspace does not support renaming: a span, not a button.
+          <span
             data-testid="studio-project-title"
-            title={onProjectTitleChange ? `${projectTitle} (Click to rename)` : projectTitle}
-            className={`group flex items-center gap-1.5 min-w-0 text-left px-1.5 py-1 rounded-md transition-colors ${
+            title={projectTitle}
+            className={`group flex items-center gap-1.5 min-w-0 text-left px-1.5 py-1 rounded-md ${
               onProjectTitleChange ? "hover:bg-surface-hover cursor-pointer" : "cursor-default"
             }`}
+            {...(onProjectTitleChange
+              ? { onClick: () => setIsEditingTitle(true), role: "button" as const, tabIndex: 0 }
+              : {})}
+            onKeyDown={
+              onProjectTitleChange
+                ? (e) => {
+                    if (e.key === "Enter" || e.key === " ") setIsEditingTitle(true);
+                  }
+                : undefined
+            }
           >
             <span className="text-xs sm:text-sm font-semibold tracking-tight text-primary truncate">
               {projectTitle || "Untitled Research Project"}
@@ -208,7 +215,7 @@ export function AppleStudioHeader({
             {onProjectTitleChange && (
               <Pencil className="w-3 h-3 text-tertiary opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
             )}
-          </button>
+          </span>
         )}
       </div>
 

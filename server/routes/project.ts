@@ -414,7 +414,9 @@ export function registerProjectRoutes(app: express.Express, projectLimit: expres
     const record = await loadOwnedProject(store, req, res);
     if (!record) return;
     if (!record.journalRequirements) {
-      return res.status(404).json({ error: `Project "${req.params.id}" has no journal requirements captured yet.` });
+      // 200 with null: a project with no profile yet is normal state, and a 404
+      // here makes the browser log errors on every new project.
+      return res.json({ requirements: null });
     }
     res.json(record.journalRequirements);
   }));
