@@ -4,13 +4,20 @@ How the application is built, shipped and verified. Day-to-day operations (rollb
 
 ## 1. Shape
 
-Production is https://askscholar.net: Google Cloud Run (`my-new-501916`, `us-central1`, Docker, Node 22) backed by a Supabase project (with optional Render webhook sync and Oracle Cloud VM target in `deploy/oracle/`). The container runs `node dist/server.cjs`, which serves the API, the Supabase proxy and the static SPA.
+Ask Scholar runs a **dual-server / dual-domain** topology sharing a single Supabase backend (Auth, Postgres with RLS, Storage, Edge Functions):
+
+1. **Primary (`https://askscholar.net`)**: Google Cloud Run (`my-new-501916`, `us-central1`, Docker, Node 22).
+2. **Backup (`https://www.gkshah.com.np`)**: Render (`srv-d9lgbn710e5c73dl8sk0`, Docker free plan, behind Cloudflare; root `https://gkshah.com.np` 301-redirects to `www.gkshah.com.np`), synced on every `main` deploy via `RENDER_DEPLOY_KEY`.
+3. **Optional OCI target**: Oracle Cloud VM configuration in `deploy/oracle/`.
+
+Both containers run `node dist/server.cjs`, which serves the API, the Supabase proxy and the static SPA.
 
 ```text
-Browser -> Edge / Cloud Run -> Express 4 container (Docker, Node 22)
-                               |-- /api/*          Express routes
-                               |-- /api/supabase/* streaming proxy -> Supabase
-                               `-- everything else  static dist/ (SPA)
+Primary: Browser -> Edge / Cloud Run (askscholar.net) ──┐
+                                                       ├──> Express 4 container (Docker, Node 22)
+Backup:  Browser -> Cloudflare -> Render (gkshah.com.np)┘      |-- /api/*          Express routes
+                                                               |-- /api/supabase/* streaming proxy -> Supabase
+                                                               `-- everything else  static dist/ (SPA)
 Supabase: Auth, Postgres (RLS), Storage, Edge Functions
 ```
 
@@ -42,7 +49,7 @@ Local image: `docker build --build-arg VITE_SUPABASE_URL=... --build-arg VITE_SU
 | `ai-routing.yml` "AI routing" | Pull requests and pushes to `main` that touch AI code, manual | Typecheck and the fast AI suites: router, live models, failover, keyring and account keys, URL screening, the single-brain guardian, and the Journal Writer routes |
 | `db-migrate.yml` "Database migrations" | Changes under `supabase/migrations`, manual | Validates file names (timestamp, unique) and that applied migrations are never edited (pull requests); on `main`, if `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD` and `SUPABASE_PROJECT_REF` secrets exist, shows `supabase db push --dry-run` and then applies the pending migrations; without the secrets it validates and skips with a notice |
 | `slide-parity.yml` | Pull requests (path-filtered), manual | `node scripts/slide-parity/run.mjs` compares web and `.pptx` rendering |
-| `deploy.yml` "Production Deployment & Verification" | Push to `main`, manual | Job `precheck` skips `verify` when the pushed commit came from a PR head with an identical Git tree and passing `CI`; otherwise `verify` runs lint, audit, tests, build. Job `deploy` (environment `Production`, `cancel-in-progress: true`): POSTs the Render deploy hook when `RENDER_DEPLOY_KEY` exists; polls `/api/health` every 5 s (up to 20 min) until the pushed commit (or a newer one containing it) is live; `GET /api/health?deep=1`; runs `scripts/smoke-prod.mjs` if smoke secrets exist |
+| `deploy.yml` "Production Deployment & Verification" | Push to `main`, manual | Job `precheck` skips `verify` when the pushed commit came from a PR head with an identical Git tree and passing `CI`; otherwise `verify` runs lint, audit, tests, build. Job `deploy` (environment `Production`, `cancel-in-progress: true`): builds and deploys to Google Cloud Run (`askscholar.net`), triggers the Render backup deploy hook (`www.gkshah.com.np`) when `RENDER_DEPLOY_KEY` exists; polls `https://askscholar.net/api/health` every 5 s (up to 20 min) until the pushed commit (or a newer one containing it) is live; `GET /api/health?deep=1`; runs `scripts/smoke-prod.mjs` if smoke secrets exist |
 | `uptime.yml` | Every 15 minutes (cron), manual | Up to three attempts at `GET /api/health?deep=1`; a failing run notifies the repository owner |
 
 `main` is production; never push to it directly. Render builds the newest `main`, so when several merges land together an earlier run may report a newer commit; that is normal.
@@ -58,8 +65,13 @@ Local image: `docker build --build-arg VITE_SUPABASE_URL=... --build-arg VITE_SU
 ## 6. Verifying a deploy
 
 ```bash
+# Primary (Cloud Run)
 curl -s https://askscholar.net/api/health
 curl -s "https://askscholar.net/api/health?deep=1"
+
+# Backup (Render behind Cloudflare)
+curl -sL https://www.gkshah.com.np/api/health
+curl -sL "https://www.gkshah.com.np/api/health?deep=1"
 ```
 
 Expect `status: "healthy"`, `persistenceMode: "supabase-rest"`, `commit` equal to the short SHA of `main`, and (deep) `checks.database: "ok"`. A database that cannot be reached returns 503 with `status: "degraded"`. For a full functional pass run `scripts/smoke-prod.sh` as described in the runbook.

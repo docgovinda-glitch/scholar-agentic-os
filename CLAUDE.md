@@ -39,7 +39,7 @@ Viewing a stage writes nothing: `saveAnswers` skips unchanged values, `assignmen
 
 A full-stack academic research/writing platform ("Ask Scholar"): thesis, journal manuscript, proposal, assignment/coursework, presentation and peer-review workflows driven by AI agents, with a citation engine and a "Universal Vault" of sources. One Node process serves both the API and the React SPA.
 
-Production: https://askscholar.net (Google Cloud Run, Docker; Render `render.yaml` and Oracle Cloud `deploy/oracle/` targets also maintained).
+Production (dual-server): Primary `https://askscholar.net` (Google Cloud Run, Docker) + Backup `https://www.gkshah.com.np` (`gkshah.com.np` redirects to `www`; Render `render.yaml` behind Cloudflare, synced via `RENDER_DEPLOY_KEY`). Optional Oracle Cloud `deploy/oracle/` kit also maintained.
 
 ## Commands
 
@@ -122,8 +122,8 @@ supabase/                 schema*.sql, migrations/ (timestamped), functions/ (De
 
 ## Deployment
 
-- `main` is production. `.github/workflows/ci.yml` and `e2e.yml` run on every PR. `.github/workflows/deploy.yml` on push to `main`: `precheck` reuses a passing PR `CI` check when the merged commit has an identical Git tree (otherwise `verify` runs `npm ci` → `npm run lint` → `npm audit --omit=dev --audit-level=high` → `npm test` → `npm run build`), then triggers the Render deploy hook (`RENDER_DEPLOY_KEY`), polls `/api/health` every 5 s until the commit is live, runs `/api/health?deep=1` and the production smoke suite (if its secrets exist). `uptime.yml` checks `/api/health?deep=1` every 15 minutes.
-- `render.yaml`: single Docker web service (`Dockerfile`, two-stage node:22-alpine), `plan: free` (cold starts, 512 MB RAM — keep `MAX_UPLOAD_MB` small), `autoDeploy: false` (deploys are triggered by `deploy.yml`), `healthCheckPath: /api/health`. Secrets are `sync: false` (set in the Render dashboard).
+- `main` is production. `.github/workflows/ci.yml` and `e2e.yml` run on every PR. `.github/workflows/deploy.yml` on push to `main`: `precheck` reuses a passing PR `CI` check when the merged commit has an identical Git tree (otherwise `verify` runs `npm ci` → `npm run lint` → `npm audit --omit=dev --audit-level=high` → `npm test` → `npm run build`), then deploys to **Google Cloud Run** (`https://askscholar.net`), triggers the **Render** backup deploy hook (`RENDER_DEPLOY_KEY`, serving `https://www.gkshah.com.np`), polls `https://askscholar.net/api/health` every 5 s until the commit is live, runs `/api/health?deep=1` and the production smoke suite (if its secrets exist). `uptime.yml` checks `https://askscholar.net/api/health?deep=1` every 15 minutes.
+- `render.yaml`: backup Docker web service (`Dockerfile`, two-stage node:22-alpine, serving `https://www.gkshah.com.np`), `plan: free` (cold starts, 512 MB RAM — keep `MAX_UPLOAD_MB` small), `autoDeploy: false` (deploys are triggered by `deploy.yml`), `healthCheckPath: /api/health`. Secrets are `sync: false` (set in the Render dashboard).
 - `VITE_*` vars are baked in at build time (Docker build args). Anything secret must never be prefixed `VITE_`.
 - Supabase migrations / Edge Functions are deployed separately (Supabase CLI), not by Render.
 

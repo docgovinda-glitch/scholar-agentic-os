@@ -2,7 +2,10 @@
 
 How to deploy, check, roll back and change Ask Scholar in production. Secrets are always referred to by **name**; values live in the Render dashboard, GitHub secrets, Supabase, or the operator's own `chmod 600` env file. Never in the repo.
 
-Production: https://askscholar.net (Google Cloud Run, Docker; optional Render sync & Oracle Cloud `deploy/oracle/` targets) · Database/Auth: Supabase project (Pro plan; daily backups).
+Production (dual-server):
+- **Primary**: `https://askscholar.net` (Google Cloud Run `my-new-501916` / `us-central1`, Docker, Node 22)
+- **Backup**: `https://www.gkshah.com.np` (`gkshah.com.np` 301-redirects to `www`; Render service `srv-d9lgbn710e5c73dl8sk0`, Docker free plan, behind Cloudflare, synced on every `main` deploy)
+- **Database / Auth**: Supabase project (Pro plan; daily backups)
 
 ---
 
@@ -14,8 +17,9 @@ Production: https://askscholar.net (Google Cloud Run, Docker; optional Render sy
    - `e2e.yml` "Playwright end-to-end", which runs against a local Supabase started by the CLI.
 3. Merge. On push to `main`, `.github/workflows/deploy.yml` does the following:
    - runs the same gates;
-   - calls the Render deploy hook (`RENDER_DEPLOY_KEY` secret);
-   - waits until `/api/health` reports the pushed commit, or a newer `main` commit that already contains it;
+   - builds and deploys to Google Cloud Run (`scholar-agentic-os` in `us-central1`, serving `https://askscholar.net`);
+   - calls the Render backup deploy hook (`RENDER_DEPLOY_KEY` secret, serving `https://www.gkshah.com.np`);
+   - waits until `https://askscholar.net/api/health` reports the pushed commit, or a newer `main` commit that already contains it;
    - runs `GET /api/health?deep=1`;
    - runs the production smoke suite, but only if the `SMOKE_*` secrets and `SMOKE_SUPABASE_SERVICE_ROLE_KEY` exist (they are not set today).
 4. Render runs one deploy at a time and builds the newest `main`. When several PRs merge close together, earlier workflow runs are cancelled or report the newer commit. Both are normal.
@@ -23,11 +27,13 @@ Production: https://askscholar.net (Google Cloud Run, Docker; optional Render sy
 ## 2. Check production
 
 ```bash
+# Primary (Google Cloud Run)
 curl -s https://askscholar.net/api/health
-```
-
-```bash
 curl -s "https://askscholar.net/api/health?deep=1"
+
+# Backup (Render behind Cloudflare)
+curl -sL https://www.gkshah.com.np/api/health
+curl -sL "https://www.gkshah.com.np/api/health?deep=1"
 ```
 
 Expected:

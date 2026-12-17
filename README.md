@@ -2,7 +2,7 @@
 
 Ask Scholar is a full-stack academic research and writing platform. It provides purpose-built workspaces for coursework, journal manuscripts, theses, research proposals and presentations, backed by AI agents, a citation engine and a cross-project source library (the "Universal Vault"). One Node process serves both the API and the React single-page app.
 
-- Production: https://askscholar.net (Google Cloud Run, Docker; Render `render.yaml` and Oracle Cloud `deploy/oracle/` targets also maintained)
+- Production (dual-server): Primary `https://askscholar.net` (Google Cloud Run, Docker) + Backup `https://www.gkshah.com.np` (`gkshah.com.np` redirects to `www`; Render `render.yaml` behind Cloudflare, synced on every `main` deploy); optional Oracle Cloud `deploy/oracle/` target also maintained
 - Stack: React 19 + Vite 6 + Tailwind CSS v4 (client), Express 4 + TypeScript (server), Supabase (Auth, Postgres, Storage, Edge Functions)
 - Every statement in this documentation is meant to match the code on `main`. If you find a mismatch, the code wins; please fix the doc.
 
