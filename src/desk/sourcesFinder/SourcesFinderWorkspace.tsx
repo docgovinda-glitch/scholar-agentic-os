@@ -6,10 +6,12 @@ import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
 import {
   extractSetup,
   findSources,
+  findSourcesPreview,
   generateObjectives,
   generateQuestions,
   type FindSourcesResponse,
 } from "../api/researchToolsApi.ts";
+import { useDeskSession } from "../useDeskSession.ts";
 import { takeResearchHandoff, saveResearchHandoff } from "../researchTools/handoff.ts";
 import {
   createResearchProject,
@@ -163,6 +165,8 @@ function EditableList({
 export default function SourcesFinderWorkspace() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const session = useDeskSession();
+  const isGuestPreview = session.status === "signed-out";
   const [step, setStep] = useState<1 | 2>(1);
   const [title, setTitle] = useState("");
   const [objectives, setObjectives] = useState<string[]>([]);
@@ -324,18 +328,19 @@ export default function SourcesFinderWorkspace() {
     setSearching(true);
     setError(null);
     try {
-      // A fresh search owns a project: create it once so the reading list is
+      // A fresh search owns a project only when signed in: create it once so the reading list is
       // listed in the sidebar and restored on re-entry.
-      if (!projectIdRef.current) {
+      if (!isGuestPreview && !projectIdRef.current) {
         projectIdRef.current = createResearchProject("sources-finder", trimmed);
       }
-      const response = await findSources(
+      const searchFn = isGuestPreview ? findSourcesPreview : findSources;
+      const response = await searchFn(
         {
           title: trimmed,
           objectives: objectives.map((o) => o.trim()).filter(Boolean),
           questions: questions.map((q) => q.trim()).filter(Boolean),
           recency,
-          limit: 24,
+          limit: isGuestPreview ? 5 : 24,
         },
         controller.signal,
       );
@@ -344,8 +349,8 @@ export default function SourcesFinderWorkspace() {
       setResult(response);
       setFilterTag("all");
       setStep(2);
-      setExhausted(response.sources.length === 0);
-      persistState(response.sources, new Set());
+      setExhausted(isGuestPreview || response.sources.length === 0);
+      if (!isGuestPreview) persistState(response.sources, new Set());
       if (response.sources.length === 0 && response.message) setError(response.message);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -356,7 +361,7 @@ export default function SourcesFinderWorkspace() {
         abortRef.current = null;
       }
     }
-  }, [title, objectives, questions, recency, searching, persistState]);
+  }, [title, objectives, questions, recency, searching, persistState, isGuestPreview]);
 
   const handleLoadMore = useCallback(async () => {
     if (searching) return;
@@ -457,27 +462,41 @@ export default function SourcesFinderWorkspace() {
       <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
         <button
           type="button"
-          onClick={() => (step === 2 ? setStep(1) : navigate("/projects"))}
-          aria-label={step === 2 ? "Edit setup" : "Back to projects"}
+          onClick={() => (step === 2 ? setStep(1) : navigate(isGuestPreview ? "/" : "/projects"))}
+          aria-label={step === 2 ? "Edit setup" : isGuestPreview ? "Back to home" : "Back to projects"}
           className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-9 sm:min-w-9"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          <span className="hidden sm:inline">{step === 2 ? "Edit setup" : "Back to projects"}</span>
+          <span className="hidden sm:inline">{step === 2 ? "Edit setup" : isGuestPreview ? "Home" : "Back to projects"}</span>
         </button>
         <div className="min-w-0 flex-1 text-center">
           <h1 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">Sources Finder</h1>
           <p className="hidden text-[11px] text-neutral-500 dark:text-neutral-400 sm:block">
-            {step === 1 ? "Objective-aligned verified reading list" : title.trim()}
+            {isGuestPreview
+              ? "Free preview · Top 5 verified scholarly sources"
+              : step === 1
+                ? "Objective-aligned verified reading list"
+                : title.trim()}
           </p>
         </div>
-        <button
-          type="button"
-          data-compact="true"
-          onClick={() => navigate(aiAccessLink({ from: "/sources-finder" }))}
-          className="inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
-        >
-          AI Access
-        </button>
+        {isGuestPreview ? (
+          <button
+            type="button"
+            onClick={() => navigate("/signup?redirect=%2Fsources-finder")}
+            className="inline-flex cursor-pointer items-center rounded-full bg-[color:var(--accent-solid)] px-3 py-1.5 text-[11px] font-semibold text-[color:var(--text-inverse)] transition-opacity hover:opacity-90"
+          >
+            Sign up free
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-compact="true"
+            onClick={() => navigate(aiAccessLink({ from: "/sources-finder" }))}
+            className="inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
+          >
+            AI Access
+          </button>
+        )}
       </div>
     </header>
   );
@@ -488,23 +507,41 @@ export default function SourcesFinderWorkspace() {
       <main className="mx-auto max-w-4xl px-4 pb-16 pt-6">
         {step === 1 ? (
           <section aria-label="Research setup" className="flex flex-col gap-4">
-            <SharedFileDropzone
-              label="Drop a proposal, outline, or draft to auto-fill"
-              hint="PDF, DOCX, TXT or MD — or skip this and type below"
-              accept={["pdf", "docx", "txt", "md"]}
-              onFiles={async (files) => {
-                reportParsedFiles(files);
-                try {
-                  const setup = await extractSetup(files[0].text);
-                  if (setup.title) setTitle(setup.title);
-                  if (setup.objectives.length > 0) setObjectives(setup.objectives);
-                  if (setup.questions.length > 0) setQuestions(setup.questions);
-                  showAppToast("Setup filled from your file. Review and edit before finding sources.", "success", 3500);
-                } catch (err) {
-                  showAppToast(err instanceof Error ? err.message : "Could not read the file.", "warning");
-                }
-              }}
-            />
+            {isGuestPreview ? (
+              <div
+                data-testid="sources-finder-preview-banner"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-0 bg-[color:var(--surface-raised)] px-4 py-3.5 shadow-[var(--shadow-sm)]"
+              >
+                <p className="text-xs text-[color:var(--text-secondary)]">
+                  <span className="font-semibold text-[color:var(--text-primary)]">Free preview:</span> Search live academic indexes for your top 5 verified sources without an account. Sign up free to upload proposals, generate objectives with AI, and export BibTeX/RIS.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/signin?redirect=%2Fsources-finder")}
+                  className="shrink-0 cursor-pointer rounded-full bg-[color:var(--surface-inset)] px-3 py-1.5 text-[11px] font-semibold text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)]"
+                >
+                  Sign in
+                </button>
+              </div>
+            ) : (
+              <SharedFileDropzone
+                label="Drop a proposal, outline, or draft to auto-fill"
+                hint="PDF, DOCX, TXT or MD — or skip this and type below"
+                accept={["pdf", "docx", "txt", "md"]}
+                onFiles={async (files) => {
+                  reportParsedFiles(files);
+                  try {
+                    const setup = await extractSetup(files[0].text);
+                    if (setup.title) setTitle(setup.title);
+                    if (setup.objectives.length > 0) setObjectives(setup.objectives);
+                    if (setup.questions.length > 0) setQuestions(setup.questions);
+                    showAppToast("Setup filled from your file. Review and edit before finding sources.", "success", 3500);
+                  } catch (err) {
+                    showAppToast(err instanceof Error ? err.message : "Could not read the file.", "warning");
+                  }
+                }}
+              />
+            )}
 
             <div className="rounded-2xl border-0 bg-[color:var(--surface-raised)] p-5 shadow-[var(--shadow-sm)]">
               <label htmlFor="sources-finder-title" className="text-xs font-semibold text-[color:var(--text-primary)]">
@@ -533,7 +570,7 @@ export default function SourcesFinderWorkspace() {
                   placeholder="e.g. Measure translation quality for languages with under 1M speakers"
                   addLabel="Add objective"
                   aiLabel="Auto-generate with AI"
-                  onGenerateAi={() => void handleAiObjectives()}
+                  onGenerateAi={isGuestPreview ? undefined : () => void handleAiObjectives()}
                   aiBusy={objectivesBusy}
                   aiDisabled={!title.trim()}
                   aiDisabledTitle="Enter a research title or topic first"
@@ -548,7 +585,7 @@ export default function SourcesFinderWorkspace() {
                   placeholder="e.g. How do subword tokenization choices affect low-resource translation?"
                   addLabel="Add question"
                   aiLabel="Auto-generate with AI"
-                  onGenerateAi={() => void handleAiQuestions()}
+                  onGenerateAi={isGuestPreview ? undefined : () => void handleAiQuestions()}
                   aiBusy={questionsBusy}
                   aiDisabled={!title.trim()}
                   aiDisabledTitle="Enter a research title or topic first"
@@ -741,8 +778,30 @@ export default function SourcesFinderWorkspace() {
               </div>
             )}
 
-            <div className="sticky bottom-4 flex flex-wrap items-center gap-2 rounded-2xl border border-neutral-200/90 bg-white/95 p-3 shadow-[0_4px_16px_rgba(0,0,0,0.08)] backdrop-blur dark:border-white/10 dark:bg-ink-750/95">
-              <span className="text-xs text-neutral-500 dark:text-neutral-400">
+            {isGuestPreview && sources.length > 0 && (
+              <div
+                data-testid="sources-finder-preview-upsell"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-0 bg-[color:var(--surface-raised)] p-4 shadow-[var(--shadow-sm)]"
+              >
+                <p className="text-xs text-[color:var(--text-secondary)]">
+                  Showing <span className="font-semibold text-[color:var(--text-primary)]">top {sources.length}</span>
+                  {result?.totalMatched && result.totalMatched > sources.length
+                    ? ` of ${result.totalMatched} matched scholarly sources`
+                    : " verified sources"}
+                  . Sign up free to unlock up to 60 sources, BibTeX/RIS exports, Knowledge Vault saving, and Literature &amp; Gap Mapping.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigate("/signup?redirect=%2Fsources-finder")}
+                  className="shrink-0 cursor-pointer rounded-full bg-[color:var(--accent-solid)] px-4 py-1.5 text-xs font-semibold text-[color:var(--text-inverse)] transition-opacity hover:opacity-90"
+                >
+                  Sign up free to unlock all →
+                </button>
+              </div>
+            )}
+
+            <div className="sticky bottom-4 flex flex-wrap items-center gap-2 rounded-2xl border-0 bg-[color:var(--surface-raised)]/95 p-3 shadow-[var(--shadow-md)] backdrop-blur">
+              <span className="text-xs text-[color:var(--text-secondary)]">
                 {selected.size > 0 ? `${selected.size} selected` : `Acting on all ${visibleSources.length}`}
               </span>
               <div className="ml-auto flex flex-wrap gap-2">
@@ -750,45 +809,57 @@ export default function SourcesFinderWorkspace() {
                   type="button"
                   disabled={exportTargets.length === 0}
                   onClick={() => void copyText(formatSourceList(exportTargets, style).map((c, i) => `${i + 1}. ${c}`).join("\n\n"), "Reading list")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border-0 bg-[color:var(--surface-inset)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-secondary)] transition-colors hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)]"
                 >
                   <Copy className="h-3.5 w-3.5" aria-hidden="true" />
                   Copy list
                 </button>
-                <button
-                  type="button"
-                  disabled={exportTargets.length === 0}
-                  onClick={() => downloadFile("sources.bib", sourcesToBibtex(exportTargets), "application/x-bibtex")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  BibTeX
-                </button>
-                <button
-                  type="button"
-                  disabled={exportTargets.length === 0}
-                  onClick={() => downloadFile("sources.ris", sourcesToRis(exportTargets), "application/x-research-info-systems")}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
-                >
-                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  RIS
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleUseInDraft()}
-                  disabled={exportTargets.length === 0}
-                  className="cursor-pointer rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10"
-                >
-                  Use in Draft →
-                </button>
-                <button
-                  type="button"
-                  onClick={handleMapGaps}
-                  disabled={exportTargets.length === 0}
-                  className="cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Map Literature & Gaps →
-                </button>
+                {isGuestPreview ? (
+                  <button
+                    type="button"
+                    onClick={() => navigate("/signup?redirect=%2Fsources-finder")}
+                    className="cursor-pointer rounded-full bg-[color:var(--accent-solid)] px-4 py-1.5 text-xs font-semibold text-[color:var(--text-inverse)] transition-opacity hover:opacity-90"
+                  >
+                    Sign up free for BibTeX, RIS &amp; full list →
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      disabled={exportTargets.length === 0}
+                      onClick={() => downloadFile("sources.bib", sourcesToBibtex(exportTargets), "application/x-bibtex")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      BibTeX
+                    </button>
+                    <button
+                      type="button"
+                      disabled={exportTargets.length === 0}
+                      onClick={() => downloadFile("sources.ris", sourcesToRis(exportTargets), "application/x-research-info-systems")}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                    >
+                      <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                      RIS
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleUseInDraft()}
+                      disabled={exportTargets.length === 0}
+                      className="cursor-pointer rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10"
+                    >
+                      Use in Draft →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleMapGaps}
+                      disabled={exportTargets.length === 0}
+                      className="cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Map Literature &amp; Gaps →
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           </section>

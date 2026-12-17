@@ -103,6 +103,8 @@ const PUBLIC_API_ALLOWLIST = new Set<string>([
   "GET /api/atlas/output-types/:id",
   "POST /api/auth/login",
   "POST /api/auth/check-availability",
+  "POST /api/research-tools/preview/find-sources",
+  "POST /api/research-tools/preview/audit-citations",
 ]);
 
 function materializeRoutePath(

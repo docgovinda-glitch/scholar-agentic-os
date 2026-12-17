@@ -139,9 +139,15 @@ GET `/status` (returns `503` if upstream database is unavailable); POST `/connec
 
 `/api/vault/*` (`requireAuth`): POST `/parse-file` (multipart), `/parse-url` (SSRF-guarded), `/lookup-doi`, `/search-semantic`; GET `/drive/files`, `/onedrive/files`; GET, POST `/cloud/connections`; DELETE `/cloud/connections/:provider`. `POST /api/lookup-doi` is an alias of `/api/vault/lookup-doi`.
 
-## 7a. Research tools (`server/routes/researchTools.ts`, all `requireAuth`, rate-limited)
+## 7a. Research tools (`server/routes/researchTools.ts`, rate-limited)
 
 The HTTP surface behind Sources Finder, Literature & Gap Mapper and Citation Audit & Auto-Cite. Every scholarly record comes from the one retrieval path; the AI steps run through `scholarBrain` with prompt text in `server/src/services/prompts/researchToolsPrompts.ts`.
+
+Public unauthenticated preview routes (`previewLimiter`, 10/min/IP, zero LLM calls):
+- `POST /api/research-tools/preview/find-sources` — returns up to 5 verified sources (`totalMatched`, `preview: true`).
+- `POST /api/research-tools/preview/audit-citations` — deterministically verifies up to 5 citations (`preview: true`, `truncated`, `claims: []`).
+
+Authenticated workspace routes (`requireAuth`, `researchLimiter`):
 
 | Method | Path | Notes |
 | :--- | :--- | :--- |

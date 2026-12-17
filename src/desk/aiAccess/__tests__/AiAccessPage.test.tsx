@@ -456,6 +456,19 @@ describe("Onboarding mode — AI Access as the first destination after login", (
     renderPage();
     expect(await screen.findByText("Quick-Start Free Cloud")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Guided setup" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("free-ai-walkthrough")).not.toBeInTheDocument();
+  });
+
+  it("in onboarding mode, renders the 3-step Free AI in 60 Seconds walkthrough with Gemini & Groq actions", async () => {
+    render(<AiAccessPage mode="onboarding" onContinue={() => {}} onSkip={() => {}} />);
+    const walkthrough = await screen.findByTestId("free-ai-walkthrough");
+    expect(walkthrough).toBeInTheDocument();
+    expect(screen.getByText("Free AI in 60 Seconds")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Gemini AI Studio/i })).toHaveAttribute("href", expect.stringContaining("aistudio.google.com"));
+    expect(screen.getByRole("link", { name: /Groq Console/i })).toHaveAttribute("href", expect.stringContaining("console.groq.com"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Connect Gemini" }));
+    expect(await screen.findByTestId("expanded-provider-gemini")).toBeInTheDocument();
   });
 });
 

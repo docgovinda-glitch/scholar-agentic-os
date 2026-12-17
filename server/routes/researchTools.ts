@@ -46,9 +46,13 @@ import {
 
 const researchLimiter = rateLimit({ prefix: "research-tools", windowMs: 60_000, max: 20, limitBy: "ip+user" });
 const auditLimiter = rateLimit({ prefix: "research-tools-audit", windowMs: 60_000, max: 6, limitBy: "ip+user" });
+const previewLimiter = rateLimit({ prefix: "research-tools-preview", windowMs: 60_000, max: 10, limitBy: "ip" });
 
 const MAX_AUDIT_CHARS = 60_000;
 const MAX_AUDIT_CITATIONS = 12;
+const PREVIEW_AUDIT_CHARS = 15_000;
+const PREVIEW_AUDIT_CITATIONS = 5;
+const PREVIEW_SOURCE_LIMIT = 5;
 const MAX_CLAIM_SUGGESTIONS = 3;
 /** A single provider lookup that hangs must not hold the whole audit until the proxy times out. */
 const PROVIDER_LOOKUP_TIMEOUT_MS = 15_000;
@@ -288,7 +292,226 @@ function mergeVerified(a: VerifiedSource, b: VerifiedSource): VerifiedSource {
   };
 }
 
+async function executeFindSources(params: {
+  title: string;
+  objectives: string[];
+  questions: string[];
+  recency: RecencyFilter;
+  limit: number;
+}) {
+  const { title, objectives, questions, recency, limit } = params;
+  const plan = buildAcademicQueryPlan(title, objectives, questions, 4);
+  const settled = await Promise.allSettled(
+    plan.map((p) =>
+      retrieveSources({ query: p.query, mode: "scholarly", limit: Math.max(12, Math.ceil(limit / 2)), candidateBudget: 40 })
+        .then((r) => ({ plan: p, response: r })),
+    ),
+  );
+  const collected: VerifiedSource[] = [];
+  const providers: Array<{ provider: string; count: number; error?: string }> = [];
+  for (const item of settled) {
+    if (item.status !== "fulfilled") continue;
+    for (const report of item.value.response.providers) {
+      const existing = providers.find((p) => p.provider === report.provider);
+      if (existing) existing.count += report.count;
+      else providers.push({ provider: String(report.provider), count: report.count, error: report.error });
+    }
+    for (const record of item.value.response.results) {
+      const verified = toVerifiedSource(
+        record as VerifiedSourceRecordInput,
+        String(record.provider),
+        record.relevance,
+        item.value.plan.origin.label,
+      );
+      if (verified) collected.push(verified);
+    }
+  }
+  const filtered = filterVerifiedSources(dedupeVerified(collected), { recency });
+  const ranked = rankVerifiedSources(filtered).slice(0, limit);
+  const sources = ranked.map((s) => ({ ...s, summary: summarizeFromAbstract(s, title) }));
+  return {
+    sources,
+    totalMatched: filtered.length,
+    queries: plan.map((p) => ({ query: p.query, origin: p.origin })),
+    providers,
+  };
+}
+
+async function lookupCandidatesForSpan(
+  span: ReturnType<typeof findCitationSpans>[number],
+): Promise<{ candidates?: VerifiedSource[]; earlyFinding?: CitationFinding }> {
+  const surname = span.authors[0] ?? "";
+  if (!surname) {
+    if (span.numbers) {
+      return {
+        earlyFinding: {
+          span,
+          status: "flagged",
+          issue: "metadata_incomplete",
+          note: `A numeric in-text citation (${span.raw}) — check it points at the right entry in your numbered reference list; the scholarly indexes cannot verify it by number alone.`,
+        },
+      };
+    }
+    return { earlyFinding: { span, status: "flagged", issue: "not_found", note: "The citation's author could not be read." } };
+  }
+  const lookup = `${surname} ${span.year ?? ""}`.trim();
+  const [crossref, semantic] = await Promise.allSettled([
+    withTimeout(searchCrossref(lookup, 10, 1, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Crossref lookup"),
+    withTimeout(searchSemanticScholar(lookup, 10, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Semantic Scholar lookup"),
+  ]);
+  if (crossref.status === "rejected" && semantic.status === "rejected") {
+    return {
+      earlyFinding: {
+        span,
+        status: "flagged",
+        issue: "metadata_incomplete",
+        note: "The scholarly indexes could not be reached for this citation just now. Run the audit again to verify it.",
+      },
+    };
+  }
+  const records: Array<{ record: VerifiedSourceRecordInput; provider: string }> = [];
+  for (const settled of [crossref, semantic]) {
+    if (settled.status === "fulfilled") {
+      for (const item of settled.value.items) records.push({ record: item, provider: settled.value.provider });
+    }
+  }
+  const candidates = dedupeVerified(
+    records
+      .map((r) => toVerifiedSource(r.record, r.provider, 50))
+      .filter((v): v is VerifiedSource => v !== null),
+  )
+    .sort((a, b) => surnameSimilarity(a, surname) - surnameSimilarity(b, surname) || b.citationCount - a.citationCount)
+    .slice(0, 6);
+
+  if (candidates.length === 0) {
+    return {
+      earlyFinding: {
+        span,
+        status: "flagged",
+        issue: "not_found",
+        note: "No record in the scholarly indexes matches this author and year; it may be hallucinated or mistyped.",
+      },
+    };
+  }
+  return { candidates };
+}
+
+function verifySpanDeterministic(
+  span: ReturnType<typeof findCitationSpans>[number],
+  candidates: VerifiedSource[],
+): CitationFinding {
+  const surname = span.authors[0] ?? "";
+  const exactMatches = candidates.filter(
+    (c) => surnameSimilarity(c, surname) === 0 && (!span.year || c.year === span.year),
+  );
+  const retracted = exactMatches.find((c) => c.isRetracted);
+  if (retracted && !exactMatches.some((c) => !c.isRetracted)) {
+    return {
+      span,
+      status: "flagged",
+      issue: "retracted",
+      note: "This paper has been retracted; do not cite it.",
+      replacement: candidates.find((c) => !c.isRetracted),
+    };
+  }
+  const matched = exactMatches.find((c) => !c.isRetracted);
+  if (matched) {
+    return { span, status: "verified", replacement: matched };
+  }
+  return {
+    span,
+    status: "flagged",
+    issue: "not_found",
+    note: "No exact author/year match found in Crossref or Semantic Scholar.",
+    replacement: candidates.find((c) => !c.isRetracted),
+  };
+}
+
 export function registerResearchToolsRoutes(app: express.Application) {
+  const previewRouter = express.Router();
+  previewRouter.use(previewLimiter);
+
+  /** Signed-out preview: returns top 5 verified sources with zero LLM calls. */
+  previewRouter.post("/find-sources", async (req, res) => {
+    const parsed = findSourcesSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const { title, objectives = [], questions = [], recency } = parsed.data;
+    const result = await executeFindSources({
+      title,
+      objectives,
+      questions,
+      recency: recency as RecencyFilter,
+      limit: PREVIEW_SOURCE_LIMIT,
+    });
+    if (result.sources.length === 0) {
+      return res.json({
+        sources: [],
+        queries: result.queries,
+        providers: result.providers,
+        totalMatched: 0,
+        preview: true,
+        message: "No verified scholarly sources matched. Try a narrower title or add objectives.",
+      });
+    }
+    return res.json({ ...result, preview: true });
+  });
+
+  /** Signed-out preview: verifies up to 5 citations against Crossref/Semantic Scholar with zero LLM calls. */
+  previewRouter.post("/audit-citations", async (req, res) => {
+    const parsed = auditSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const text = parsed.data.text.slice(0, PREVIEW_AUDIT_CHARS);
+    const { citationStyle } = parsed.data;
+    const allCitations = findCitationSpans(text, citationStyle);
+    const citations = allCitations.slice(0, PREVIEW_AUDIT_CITATIONS);
+
+    const citationFindings: CitationFinding[] = new Array(citations.length);
+    let nextIndex = 0;
+    const workers = Array.from({ length: Math.min(4, citations.length) }, async () => {
+      for (;;) {
+        const i = nextIndex++;
+        if (i >= citations.length) break;
+        const span = citations[i];
+        try {
+          const { candidates, earlyFinding } = await lookupCandidatesForSpan(span);
+          citationFindings[i] = earlyFinding ?? verifySpanDeterministic(span, candidates ?? []);
+        } catch {
+          citationFindings[i] = {
+            span,
+            status: "flagged",
+            issue: "metadata_incomplete",
+            note: "The scholarly indexes could not be reached for this citation just now. Run the audit again to verify it.",
+          };
+        }
+      }
+    });
+    await Promise.all(workers);
+
+    const verified = citationFindings.filter((f) => f.status === "verified").length;
+    return res.json({
+      citations: citationFindings.map((f) => ({
+        ...f,
+        span: { start: f.span.start, end: f.span.end, raw: f.span.raw, authors: f.span.authors, year: f.span.year, numbers: f.span.numbers },
+      })),
+      claims: [],
+      healthScore: auditHealthScore(citationFindings.length, citationFindings.length - verified, 0),
+      auditedCitations: citationFindings.length,
+      totalCitationsFound: allCitations.length,
+      truncated: allCitations.length > citationFindings.length,
+      preview: true,
+      aiNotice: {
+        code: "ai_provider_required",
+        message: "Free preview verifies up to 5 citations against Crossref & Semantic Scholar. Sign in free to audit full drafts, detect unsupported claims with AI, and auto-insert citations.",
+      },
+    });
+  });
+
+  app.use("/api/research-tools/preview", previewRouter);
+
   const router = express.Router();
   router.use(requireAuth, researchLimiter);
 
@@ -304,44 +527,22 @@ export function registerResearchToolsRoutes(app: express.Application) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
     }
     const { title, objectives = [], questions = [], recency, limit } = parsed.data;
-    const plan = buildAcademicQueryPlan(title, objectives, questions, 4);
-    const settled = await Promise.allSettled(
-      plan.map((p) =>
-        retrieveSources({ query: p.query, mode: "scholarly", limit: Math.max(12, Math.ceil(limit / 2)), candidateBudget: 40 })
-          .then((r) => ({ plan: p, response: r })),
-      ),
-    );
-    const collected: VerifiedSource[] = [];
-    const providers: Array<{ provider: string; count: number; error?: string }> = [];
-    for (const item of settled) {
-      if (item.status !== "fulfilled") continue;
-      for (const report of item.value.response.providers) {
-        const existing = providers.find((p) => p.provider === report.provider);
-        if (existing) existing.count += report.count;
-        else providers.push({ provider: String(report.provider), count: report.count, error: report.error });
-      }
-      for (const record of item.value.response.results) {
-        const verified = toVerifiedSource(
-          record as VerifiedSourceRecordInput,
-          String(record.provider),
-          record.relevance,
-          item.value.plan.origin.label,
-        );
-        if (verified) collected.push(verified);
-      }
-    }
-    const filtered = filterVerifiedSources(dedupeVerified(collected), { recency: recency as RecencyFilter });
-    const ranked = rankVerifiedSources(filtered).slice(0, limit);
-    const sources = ranked.map((s) => ({ ...s, summary: summarizeFromAbstract(s, title) }));
-    if (sources.length === 0) {
+    const result = await executeFindSources({
+      title,
+      objectives,
+      questions,
+      recency: recency as RecencyFilter,
+      limit,
+    });
+    if (result.sources.length === 0) {
       return res.json({
         sources: [],
-        queries: plan.map((p) => ({ query: p.query, origin: p.origin })),
-        providers,
+        queries: result.queries,
+        providers: result.providers,
         message: "No verified scholarly sources matched. Try a narrower title or add objectives.",
       });
     }
-    return res.json({ sources, queries: plan.map((p) => ({ query: p.query, origin: p.origin })), providers });
+    return res.json({ sources: result.sources, queries: result.queries, providers: result.providers });
   });
 
   /** Sources Finder quick-fill: extract title/objectives/questions from a dropped file's text. */
@@ -582,56 +783,10 @@ export function registerResearchToolsRoutes(app: express.Application) {
     const aiNotice: AuditAiNotice = {};
 
     const verifyOne = async (span: (typeof allCitations)[number]): Promise<CitationFinding> => {
-      const surname = span.authors[0] ?? "";
-      if (!surname) {
-        if (span.numbers) {
-          return {
-            span,
-            status: "flagged",
-            issue: "metadata_incomplete",
-            note: `A numeric in-text citation (${span.raw}) — check it points at the right entry in your numbered reference list; the scholarly indexes cannot verify it by number alone.`,
-          };
-        }
-        return { span, status: "flagged", issue: "not_found", note: "The citation's author could not be read." };
-      }
       try {
-        const lookup = `${surname} ${span.year ?? ""}`.trim();
-        const [crossref, semantic] = await Promise.allSettled([
-          withTimeout(searchCrossref(lookup, 10, 1, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Crossref lookup"),
-          withTimeout(searchSemanticScholar(lookup, 10, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Semantic Scholar lookup"),
-        ]);
-        // Every index unreachable is a reachability problem, not "citation not
-        // found": the finding stays retryable instead of misleading.
-        if (crossref.status === "rejected" && semantic.status === "rejected") {
-          return {
-            span,
-            status: "flagged",
-            issue: "metadata_incomplete",
-            note: "The scholarly indexes could not be reached for this citation just now. Run the audit again to verify it.",
-          };
-        }
-        const records: Array<{ record: VerifiedSourceRecordInput; provider: string }> = [];
-        for (const settled of [crossref, semantic]) {
-          if (settled.status === "fulfilled") {
-            for (const item of settled.value.items) records.push({ record: item, provider: settled.value.provider });
-          }
-        }
-        const candidates = dedupeVerified(
-          records
-            .map((r) => toVerifiedSource(r.record, r.provider, 50))
-            .filter((v): v is VerifiedSource => v !== null),
-        )
-          .sort((a, b) => surnameSimilarity(a, surname) - surnameSimilarity(b, surname) || b.citationCount - a.citationCount)
-          .slice(0, 6);
+        const { candidates, earlyFinding } = await lookupCandidatesForSpan(span);
+        if (earlyFinding || !candidates) return earlyFinding!;
         const sentence = sentences.find((s) => span.start >= s.start && span.end <= s.end)?.text ?? "";
-        if (candidates.length === 0) {
-          return {
-            span,
-            status: "flagged",
-            issue: "not_found",
-            note: "No record in the scholarly indexes matches this author and year; it may be hallucinated or mistyped.",
-          };
-        }
         const match = await brainJsonWithNotice(
           req,
           "classification",

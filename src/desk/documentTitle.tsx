@@ -6,6 +6,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
 
 const APP = "Ask Scholar";
+export const CANONICAL_ORIGIN = "https://askscholar.net";
 let projectName = "";
 const listeners = new Set<() => void>();
 
@@ -53,11 +54,39 @@ export function titleFor(pathname: string, name: string): string {
   return `${route ? route[1] : "Page not found"} | ${APP}`;
 }
 
+export function canonicalUrlFor(pathname: string): string {
+  const clean = pathname === "/" ? "/" : pathname.replace(/\/+$/, "") || "/";
+  return `${CANONICAL_ORIGIN}${clean}`;
+}
+
+function upsertHeadLink(rel: string, href: string): void {
+  let el = document.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`);
+  if (!el) {
+    el = document.createElement("link");
+    el.rel = rel;
+    document.head.appendChild(el);
+  }
+  if (el.href !== href) el.href = href;
+}
+
+function upsertMetaProperty(property: string, content: string): void {
+  let el = document.querySelector<HTMLMetaElement>(`meta[property="${property}"]`);
+  if (!el) {
+    el = document.createElement("meta");
+    el.setAttribute("property", property);
+    document.head.appendChild(el);
+  }
+  if (el.content !== content) el.content = content;
+}
+
 export function DocumentTitle(): null {
   const { pathname } = useLocation();
   const name = useSyncExternalStore(subscribe, () => projectName, () => "");
   useEffect(() => {
     document.title = titleFor(pathname, name);
+    const canonical = canonicalUrlFor(pathname);
+    upsertHeadLink("canonical", canonical);
+    upsertMetaProperty("og:url", canonical);
   }, [pathname, name]);
   return null;
 }

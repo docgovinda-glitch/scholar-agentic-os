@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Allow: /presentation
+Allow: /sources-finder
+Allow: /citation-audit
+Disallow: /api/
+Disallow: /admin/
+Disallow: /settings
+
+Sitemap: https://askscholar.net/sitemap.xml

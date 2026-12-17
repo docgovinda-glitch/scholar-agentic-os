@@ -352,3 +352,55 @@ describe("citation audit resilience", () => {
     expect(flagged?.note).toContain("Run the audit again");
   });
 });
+
+describe("public unauthenticated preview routes", () => {
+  it("POST /api/research-tools/preview/find-sources caps results to top 5 with zero AI calls", async () => {
+    completeMock.mockClear();
+    const records = Array.from({ length: 8 }, (_, i) =>
+      scholarlyRecord({
+        doi: `10.1/preview-${i + 1}`,
+        title: `Spaced repetition trial ${i + 1}`,
+        url: `https://doi.org/10.1/preview-${i + 1}`,
+        citedByCount: 50 - i,
+      }),
+    );
+    retrieveSourcesMock.mockResolvedValue({
+      results: records,
+      providers: [{ provider: "openalex", count: 8 }],
+    });
+    const res = await request(app)
+      .post("/api/research-tools/preview/find-sources")
+      .send({ title: "Spaced repetition in medical education", limit: 24 });
+    expect(res.status).toBe(200);
+    expect(res.body.preview).toBe(true);
+    expect(res.body.sources).toHaveLength(5);
+    expect(res.body.totalMatched).toBe(8);
+    expect(completeMock).not.toHaveBeenCalled();
+  });
+
+  it("POST /api/research-tools/preview/audit-citations verifies up to 5 citations deterministically with zero AI calls", async () => {
+    completeMock.mockClear();
+    searchCrossrefMock.mockResolvedValue({
+      provider: "crossref",
+      items: [scholarlyRecord({ year: 2021, authors: ["Kumar, Anita"] })],
+    });
+    searchSemanticScholarMock.mockResolvedValue({ provider: "semantic_scholar", items: [] });
+
+    const draft = [
+      "First finding (Kumar, 2021). Second finding (Smith, 2020). Third finding (Patel, 2019).",
+      "Fourth finding (Lee, 2018). Fifth finding (Chen, 2017). Sixth finding (Garcia, 2016).",
+      "Additional background context to exceed the 200-character minimum length check cleanly.",
+    ].join(" ");
+
+    const res = await request(app)
+      .post("/api/research-tools/preview/audit-citations")
+      .send({ text: draft, citationStyle: "APA" });
+    expect(res.status).toBe(200);
+    expect(res.body.preview).toBe(true);
+    expect(res.body.auditedCitations).toBe(5);
+    expect(res.body.totalCitationsFound).toBe(6);
+    expect(res.body.truncated).toBe(true);
+    expect(res.body.citations[0].status).toBe("verified");
+    expect(completeMock).not.toHaveBeenCalled();
+  });
+});

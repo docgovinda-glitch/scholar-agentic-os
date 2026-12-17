@@ -3,7 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, ChevronDown, Copy, Download, FileWarning, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
-import { auditCitations, type AuditCitationStyle, type AuditCitationsResponse } from "../api/researchToolsApi.ts";
+import { auditCitations, auditCitationsPreview, type AuditCitationStyle, type AuditCitationsResponse } from "../api/researchToolsApi.ts";
+import { useDeskSession } from "../useDeskSession.ts";
 import { getProject, listProjects, saveIntakeAnswers } from "../api/projectsApi.ts";
 import { manuscriptAnswerPatch, readManuscriptMarkdown } from "../../domain/journal/manuscriptText.ts";
 import { takeResearchHandoff } from "../researchTools/handoff.ts";
@@ -72,8 +73,13 @@ function downloadFile(filename: string, content: string, mime: string): void {
   URL.revokeObjectURL(url);
 }
 
+const SAMPLE_PREVIEW_DRAFT =
+  "Spaced repetition improves long-term knowledge retention across undergraduate medical curricula (Kumar, 2021). Retrieval practice outperforms repeated reading on delayed clinical reasoning assessments (Roediger & Karpicke, 2006). However, several popular mnemonics in online flashcards rely on fabricated statistics (Doe, 2099). Integrating scheduled review sessions into weekly anatomy labs increased exam scores across three cohorts (Dunlosky et al., 2013).";
+
 export default function CitationAuditWorkspace() {
   const navigate = useNavigate();
+  const session = useDeskSession();
+  const isGuestPreview = session.status === "signed-out";
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [draftText, setDraftText] = useState("");
   const [style, setStyle] = useState<AuditStyle>("APA");
@@ -145,7 +151,9 @@ export default function CitationAuditWorkspace() {
     setAuditing(true);
     setError(null);
     try {
-      const response = await auditCitations({ text, citationStyle: style, verifyCitations, detectClaims }, controller.signal);
+      const response = isGuestPreview
+        ? await auditCitationsPreview({ text, citationStyle: style }, controller.signal)
+        : await auditCitations({ text, citationStyle: style, verifyCitations, detectClaims }, controller.signal);
       setAiNotice(response.aiNotice ?? null);
       setAudit(response);
       setCitations(
@@ -187,7 +195,7 @@ export default function CitationAuditWorkspace() {
     } finally {
       setAuditing(false);
     }
-  }, [draftText, style, verifyCitations, detectClaims, auditing]);
+  }, [draftText, style, verifyCitations, detectClaims, auditing, isGuestPreview]);
 
   /** Applies a text edit, updates the edited finding's own range and shifts every later finding's offsets. */
   const applyEdit = useCallback((start: number, end: number, replacement: string) => {
@@ -314,42 +322,72 @@ export default function CitationAuditWorkspace() {
         <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
           <button
             type="button"
-            onClick={() => (step === 3 ? setStep(2) : step === 2 ? setStep(1) : navigate("/projects"))}
+            onClick={() => (step === 3 ? setStep(2) : step === 2 ? setStep(1) : navigate(isGuestPreview ? "/" : "/projects"))}
             aria-label="Back"
             className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-9 sm:min-w-9"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{step === 2 ? "Back to intake" : step === 3 ? "Back to audit studio" : "Back to projects"}</span>
+            <span className="hidden sm:inline">{step === 2 ? "Back to intake" : step === 3 ? "Back to audit studio" : isGuestPreview ? "Home" : "Back to projects"}</span>
           </button>
           <div className="min-w-0 flex-1 text-center">
             <h1 className="text-sm font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">Citation Audit & Auto-Cite</h1>
             <p className="hidden text-[11px] text-neutral-500 dark:text-neutral-400 sm:block">
-              Step {step} of 3 · {step === 1 ? "Draft intake" : step === 2 ? "Audit studio" : "Clean draft & report"}
+              {isGuestPreview
+                ? "Free preview · Verify up to 5 citations against Crossref & Semantic Scholar"
+                : `Step ${step} of 3 · ${step === 1 ? "Draft intake" : step === 2 ? "Audit studio" : "Clean draft & report"}`}
             </p>
           </div>
-          <button
-            type="button"
-            data-compact="true"
-            onClick={() => navigate(aiAccessLink({ from: "/citation-audit" }))}
-            className="inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            AI Access
-          </button>
+          {isGuestPreview ? (
+            <button
+              type="button"
+              onClick={() => navigate("/signup?redirect=%2Fcitation-audit")}
+              className="inline-flex cursor-pointer items-center rounded-full bg-[color:var(--accent-solid)] px-3 py-1.5 text-[11px] font-semibold text-[color:var(--text-inverse)] transition-opacity hover:opacity-90"
+            >
+              Sign up free
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-compact="true"
+              onClick={() => navigate(aiAccessLink({ from: "/citation-audit" }))}
+              className="inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
+            >
+              AI Access
+            </button>
+          )}
         </div>
       </header>
 
       <main className="mx-auto max-w-4xl px-4 pb-16 pt-6">
         {step === 1 && (
           <section aria-label="Draft intake" className="flex flex-col gap-4">
-            <SharedFileDropzone
-              label="Drop your manuscript here (.docx, .pdf, .txt or .md)"
-              hint="The draft loads below — review or edit it before auditing"
-              accept={["docx", "pdf", "txt", "md"]}
-              onFiles={(files) => {
-                reportParsedFiles(files);
-                setDraftText(files[0].text);
-              }}
-            />
+            {isGuestPreview ? (
+              <div
+                data-testid="citation-audit-preview-banner"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-0 bg-[color:var(--surface-raised)] px-4 py-3.5 shadow-[var(--shadow-sm)]"
+              >
+                <p className="text-xs text-[color:var(--text-secondary)]">
+                  <span className="font-semibold text-[color:var(--text-primary)]">Free preview:</span> Paste text below to verify up to 5 citations live against Crossref &amp; Semantic Scholar. Sign up free to upload PDF/DOCX drafts, detect unsupported claims, and auto-insert citations.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setDraftText(SAMPLE_PREVIEW_DRAFT)}
+                  className="shrink-0 cursor-pointer rounded-full bg-[color:var(--surface-inset)] px-3 py-1.5 text-[11px] font-semibold text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)]"
+                >
+                  Try sample draft
+                </button>
+              </div>
+            ) : (
+              <SharedFileDropzone
+                label="Drop your manuscript here (.docx, .pdf, .txt or .md)"
+                hint="The draft loads below — review or edit it before auditing"
+                accept={["docx", "pdf", "txt", "md"]}
+                onFiles={(files) => {
+                  reportParsedFiles(files);
+                  setDraftText(files[0].text);
+                }}
+              />
+            )}
 
             <div className="rounded-2xl border-0 bg-[color:var(--surface-raised)] p-5 shadow-[var(--shadow-sm)]">
               <label htmlFor="citation-audit-text" className="text-xs font-semibold text-[color:var(--text-primary)]">
@@ -393,13 +431,20 @@ export default function CitationAuditWorkspace() {
                   <input type="checkbox" checked={verifyCitations} onChange={(e) => setVerifyCitations(e.target.checked)} className="h-3.5 w-3.5 cursor-pointer accent-[color:var(--research)]" />
                   Verify existing citations
                 </label>
-                <label className="flex cursor-pointer items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
-                  <input type="checkbox" checked={detectClaims} onChange={(e) => setDetectClaims(e.target.checked)} className="h-3.5 w-3.5 cursor-pointer accent-[color:var(--research)]" />
-                  Detect unsupported claims
+                <label className={`flex items-center gap-1.5 text-xs ${isGuestPreview ? "cursor-not-allowed text-[color:var(--text-muted)]" : "cursor-pointer text-neutral-600 dark:text-neutral-300"}`}>
+                  <input
+                    type="checkbox"
+                    checked={isGuestPreview ? false : detectClaims}
+                    disabled={isGuestPreview}
+                    onChange={(e) => setDetectClaims(e.target.checked)}
+                    className="h-3.5 w-3.5 cursor-pointer accent-[color:var(--research)] disabled:cursor-not-allowed"
+                  />
+                  {isGuestPreview ? "Detect unsupported claims (sign in free)" : "Detect unsupported claims"}
                 </label>
               </div>
 
-              <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-white/5">
+              {!isGuestPreview && (
+                <div className="mt-4 border-t border-neutral-100 pt-3 dark:border-white/5">
                 <button
                   type="button"
                   onClick={() => void openImportPicker()}
@@ -427,7 +472,8 @@ export default function CitationAuditWorkspace() {
                     Imported from project {origin.projectId} — the clean draft can be synced back at the end.
                   </p>
                 )}
-              </div>
+                </div>
+              )}
 
               {error && (
                 <p role="alert" className="mt-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
@@ -485,22 +531,24 @@ export default function CitationAuditWorkspace() {
               </button>
               <button
                 type="button"
-                onClick={() => setStep(3)}
+                onClick={() => (isGuestPreview ? navigate("/signup?redirect=%2Fcitation-audit") : setStep(3))}
                 className="ml-auto cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95"
               >
-                Finalize & review clean draft →
+                {isGuestPreview ? "Sign up free to auto-fix & export →" : "Finalize & review clean draft →"}
               </button>
             </div>
 
             {aiNotice && (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border-0 bg-[color:var(--state-warning-subtle)] px-4 py-3 text-xs text-[color:var(--text-primary)]">
                 <span>{aiNotice.message || "No AI could run the matcher, so citations are verified structurally only."}</span>
                 <button
                   type="button"
-                  onClick={() => navigate(aiAccessLink({ from: "/citation-audit" }))}
-                  className="cursor-pointer font-semibold underline underline-offset-2"
+                  onClick={() =>
+                    navigate(isGuestPreview ? "/signup?redirect=%2Fcitation-audit" : aiAccessLink({ from: "/citation-audit" }))
+                  }
+                  className="cursor-pointer font-semibold text-[color:var(--accent)] underline underline-offset-2"
                 >
-                  Open AI Access
+                  {isGuestPreview ? "Sign up free" : "Open AI Access"}
                 </button>
               </div>
             )}
@@ -584,14 +632,26 @@ export default function CitationAuditWorkspace() {
                             </div>
                           )}
                           <div className="mt-3 flex flex-wrap gap-2">
-                            {citation.replacement && (
-                              <button type="button" onClick={() => handleReplaceCitation(citation)} className="cursor-pointer rounded-full bg-neutral-900 px-3 py-1.5 text-[11px] font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 dark:bg-white dark:text-neutral-900">
-                                Replace with verified citation
+                            {isGuestPreview ? (
+                              <button
+                                type="button"
+                                onClick={() => navigate("/signup?redirect=%2Fcitation-audit")}
+                                className="cursor-pointer rounded-full bg-[color:var(--accent-solid)] px-3 py-1.5 text-[11px] font-semibold text-[color:var(--text-inverse)] transition-opacity hover:opacity-90"
+                              >
+                                Sign up free to auto-fix &amp; insert
                               </button>
+                            ) : (
+                              <>
+                                {citation.replacement && (
+                                  <button type="button" onClick={() => handleReplaceCitation(citation)} className="cursor-pointer rounded-full bg-neutral-900 px-3 py-1.5 text-[11px] font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 dark:bg-white dark:text-neutral-900">
+                                    Replace with verified citation
+                                  </button>
+                                )}
+                                <button type="button" onClick={() => handleFixFormatting(citation)} className="cursor-pointer rounded-full border border-neutral-300 px-3 py-1.5 text-[11px] font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10">
+                                  Fix formatting
+                                </button>
+                              </>
                             )}
-                            <button type="button" onClick={() => handleFixFormatting(citation)} className="cursor-pointer rounded-full border border-neutral-300 px-3 py-1.5 text-[11px] font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10">
-                              Fix formatting
-                            </button>
                             <button type="button" onClick={() => handleDismissCitation(citation)} className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-400 dark:hover:bg-white/10">
                               Dismiss
                             </button>

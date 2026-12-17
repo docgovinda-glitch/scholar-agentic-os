@@ -110,9 +110,10 @@ The server imports from `src/` (citation formatters, `document_intelligence`, me
 | `/signup/check-email`, `/signup/resend`, `/reset-password` | Public only |
 | `/reset-password/confirm`, `/verify-email` | Public |
 | `/presentation` | Public: a new deck. Signed in it is a local draft that becomes a project on first save; signed out nothing is sent to the server |
+| `/sources-finder`, `/citation-audit` | Public preview when signed out (top 5 sources / up to 5 deterministic citations); full workspaces when signed in |
 | `/onboarding` | Signed in |
 | `/projects`, `/projects/:projectId`, `/projects/:projectId/:view` | Signed in and onboarded |
-| `/sources-finder`, `/literature-gap`, `/citation-audit` | Signed in and onboarded |
+| `/literature-gap-mapper` | Signed in and onboarded |
 | `/vault`, `/ai-access`, `/ai-access/:section`, `/settings` | Signed in and onboarded |
 | `/agents` | Redirect to `/projects` |
 | anything else | "Page not found" |

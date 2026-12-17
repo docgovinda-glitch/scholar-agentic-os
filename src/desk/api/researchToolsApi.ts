@@ -22,6 +22,29 @@ function announceAiFailureBody(body: { error?: string; code?: string }): void {
   }
 }
 
+async function postPublicJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/research-tools/preview${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new Error("Could not reach the server. Check your connection, then try again.");
+  }
+  if (!res.ok) {
+    if (res.status === 429) {
+      throw new Error("Too many preview requests — wait about a minute or sign in free for higher limits.");
+    }
+    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(errBody.error || `Request failed (${res.status})`);
+  }
+  return (await res.json()) as T;
+}
+
 async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
@@ -59,11 +82,17 @@ export interface FindSourcesResponse {
   sources: Array<VerifiedSource & { summary: string }>;
   queries: Array<{ query: string; origin: { kind: string; index: number; label: string } }>;
   providers?: Array<{ provider: string; count: number; error?: string }>;
+  totalMatched?: number;
+  preview?: boolean;
   message?: string;
 }
 
 export function findSources(req: FindSourcesRequest, signal?: AbortSignal): Promise<FindSourcesResponse> {
   return postJson<FindSourcesResponse>("/find-sources", req, signal);
+}
+
+export function findSourcesPreview(req: FindSourcesRequest, signal?: AbortSignal): Promise<FindSourcesResponse> {
+  return postPublicJson<FindSourcesResponse>("/find-sources", { ...req, limit: 5 }, signal);
 }
 
 export function extractSetup(text: string, signal?: AbortSignal): Promise<{ title: string; objectives: string[]; questions: string[] }> {
@@ -110,6 +139,8 @@ export interface AuditCitationsResponse {
   totalCitationsFound?: number;
   /** True when only the first `auditedCitations` of `totalCitationsFound` were audited. */
   truncated?: boolean;
+  /** True when run on the signed-out preview route. */
+  preview?: boolean;
   /**
    * The audit still runs structurally without an AI, but reports why the
    * matcher/classifier could not run, so the client can offer AI Access.
@@ -122,6 +153,17 @@ export function auditCitations(
   signal?: AbortSignal,
 ): Promise<AuditCitationsResponse> {
   return postJson<AuditCitationsResponse>("/audit-citations", req, signal);
+}
+
+export function auditCitationsPreview(
+  req: { text: string; citationStyle?: AuditCitationStyle },
+  signal?: AbortSignal,
+): Promise<AuditCitationsResponse> {
+  return postPublicJson<AuditCitationsResponse>(
+    "/audit-citations",
+    { text: req.text, citationStyle: req.citationStyle, verifyCitations: true, detectClaims: false },
+    signal,
+  );
 }
 
 export interface LiteratureReviewRequest {

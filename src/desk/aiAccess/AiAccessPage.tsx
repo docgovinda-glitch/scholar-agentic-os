@@ -249,6 +249,7 @@ export default function AiAccessPage({
 
           <SectionPane
             access={access}
+            mode={mode}
             section={activeSection}
             expandedProviderId={openProvider}
             onOpen={handleOpenProvider}
@@ -324,6 +325,7 @@ function DetailPane({
 
 function SectionPane({
   access,
+  mode,
   section,
   expandedProviderId,
   onOpen,
@@ -331,6 +333,7 @@ function SectionPane({
   onCloseProvider,
 }: {
   access: ReturnType<typeof useAiAccess>;
+  mode: "onboarding" | "manage";
   section: SectionId;
   expandedProviderId: string | null;
   onOpen: (id: string) => void;
@@ -342,6 +345,7 @@ function SectionPane({
       return (
         <ProvidersSection
           access={access}
+          mode={mode}
           expandedProviderId={expandedProviderId}
           onOpen={onOpen}
           onToggleProvider={onToggleProvider}
@@ -592,14 +596,139 @@ function ProviderCardGrid({
   );
 }
 
+function FreeAiQuickStartWalkthrough({
+  onOpen,
+  connectedCount,
+}: {
+  onOpen: (id: string) => void;
+  connectedCount: number;
+}) {
+  const gemini = getCloudProvider("gemini");
+  const groq = getCloudProvider("groq");
+
+  return (
+    <section
+      aria-label="Free AI in 60 seconds walkthrough"
+      data-testid="free-ai-walkthrough"
+      className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] p-5 shadow-[var(--shadow-sm)] space-y-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">
+            Free AI in 60 Seconds
+          </h3>
+          <p className="mt-0.5 text-xs text-[color:var(--text-secondary)]">
+            Start with generous free cloud tiers — zero subscription markup, no credit card required.
+          </p>
+        </div>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+            connectedCount > 0
+              ? "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
+              : "bg-[color:var(--accent-subtle)] text-[color:var(--accent)]"
+          }`}
+        >
+          {connectedCount > 0 ? "AI connected — ready to continue" : "3-step quick start"}
+        </span>
+      </div>
+
+      <ol className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <li className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-inset)] p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color:var(--accent-solid)] text-[11px] font-semibold text-[color:var(--text-inverse)]">
+              1
+            </span>
+            <span className="text-xs font-semibold text-[color:var(--text-primary)]">
+              Get a free API key
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-[color:var(--text-secondary)]">
+            Google Gemini (~1,500 req/day) or Groq (200K tokens/day) both issue instant free keys.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            {gemini && (
+              <a
+                href={gemini.getKeyUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex items-center gap-1 rounded-full bg-[color:var(--surface-raised)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] hover:bg-[color:var(--surface-hover)]"
+              >
+                <span>Gemini AI Studio</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+            {groq && (
+              <a
+                href={groq.getKeyUrl}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex items-center gap-1 rounded-full bg-[color:var(--surface-raised)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] hover:bg-[color:var(--surface-hover)]"
+              >
+                <span>Groq Console</span>
+                <ExternalLink className="h-3 w-3" aria-hidden="true" />
+              </a>
+            )}
+          </div>
+        </li>
+
+        <li className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-inset)] p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color:var(--accent-solid)] text-[11px] font-semibold text-[color:var(--text-inverse)]">
+              2
+            </span>
+            <span className="text-xs font-semibold text-[color:var(--text-primary)]">
+              Paste &amp; verify below
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-[color:var(--text-secondary)]">
+            Open a provider card below, paste your key, and test it live in one click.
+          </p>
+          <div className="flex flex-wrap gap-2 pt-0.5">
+            <button
+              type="button"
+              onClick={() => onOpen("gemini")}
+              className="inline-flex items-center gap-1 rounded-full bg-[color:var(--accent-solid)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--text-inverse)] hover:bg-[color:var(--accent-hover)] cursor-pointer"
+            >
+              Connect Gemini
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpen("groq")}
+              className="inline-flex items-center gap-1 rounded-full bg-[color:var(--surface-raised)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] hover:bg-[color:var(--surface-hover)] cursor-pointer"
+            >
+              Connect Groq
+            </button>
+          </div>
+        </li>
+
+        <li className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-inset)] p-3.5 space-y-2.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color:var(--accent-solid)] text-[11px] font-semibold text-[color:var(--text-inverse)]">
+              3
+            </span>
+            <span className="text-xs font-semibold text-[color:var(--text-primary)]">
+              Unlock your workspaces
+            </span>
+          </div>
+          <p className="text-xs leading-relaxed text-[color:var(--text-secondary)]">
+            Ask Scholar, Deep Research, Coursework, Journal Studio &amp; Gap Mapper unlock right away.
+          </p>
+        </li>
+      </ol>
+    </section>
+  );
+}
+
 function ProvidersSection({
   access,
+  mode,
   expandedProviderId,
   onOpen,
   onToggleProvider,
   onCloseProvider,
 }: {
   access: ReturnType<typeof useAiAccess>;
+  mode: "onboarding" | "manage";
   expandedProviderId: string | null;
   onOpen: (id: string) => void;
   onToggleProvider: (id: string) => void;
@@ -734,6 +863,10 @@ function ProvidersSection({
         title="Providers"
         blurb="Connect an AI that runs on your computer or a cloud provider you have a key for."
       />
+
+      {mode === "onboarding" && (
+        <FreeAiQuickStartWalkthrough onOpen={onOpen} connectedCount={connectedCount} />
+      )}
 
       {/* Auto-detected Local Runner Banner */}
       {localDetected && (

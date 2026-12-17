@@ -537,6 +537,8 @@ export default function DeskApp() {
             />
             <Route path="/verify-email" element={<VerifyEmailRoute />} />
             <Route path="/presentation" element={<NewPresentationRoute />} />
+            <Route path="/sources-finder" element={<SourcesFinderRoute />} />
+            <Route path="/citation-audit" element={<CitationAuditRoute />} />
             <Route path="/*" element={<RequireAuth />}>
               <Route path="onboarding" element={<OnboardingRoute />} />
               <Route element={<RequireOnboarding />}>
@@ -548,9 +550,7 @@ export default function DeskApp() {
                   <Route path="settings" element={<><ProjectsIndexRoute /><SettingsRoute /></>} />
                   <Route path="ai-access" element={<AiAccessRoute />} />
                   <Route path="ai-access/:section" element={<AiAccessRoute />} />
-                  <Route path="sources-finder" element={<SourcesFinderRoute />} />
                   <Route path="literature-gap-mapper" element={<LiteratureGapMapperRoute />} />
-                  <Route path="citation-audit" element={<CitationAuditRoute />} />
                   <Route path="agents" element={<Navigate to="/projects" replace />} />
                   <Route path="*" element={<NotFoundScreen />} />
                 </Route>
