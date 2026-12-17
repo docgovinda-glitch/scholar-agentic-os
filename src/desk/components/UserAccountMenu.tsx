@@ -155,7 +155,7 @@ export default function UserAccountMenu({
           type="button"
           data-testid="account-menu-trigger"
           onClick={() => setOpen(!open)}
-          className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-neutral-50/70 dark:bg-white/[0.03] border border-neutral-200/70 dark:border-white/10 hover:bg-neutral-100/80 dark:hover:bg-white/5 text-[var(--theme-fg)] transition-colors cursor-pointer text-left group"
+          className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-xl bg-[color:var(--surface-raised)] border-0 shadow-[var(--shadow-sm)] hover:bg-[color:var(--surface-hover)] text-[var(--theme-fg)] transition-colors cursor-pointer text-left group"
         >
           <span className="w-7 h-7 rounded-full bg-[color:var(--accent-subtle)] ring-1 ring-neutral-200/80 dark:ring-white/10 text-[color:var(--text-primary)] flex items-center justify-center font-semibold text-xs flex-shrink-0">
             {initial}
@@ -202,8 +202,8 @@ export default function UserAccountMenu({
       {open && (
         <div
           className={`absolute ${
-            dropUp ? "bottom-full left-0 mb-2 w-full" : "right-0 mt-2 w-72"
-          } rounded-2xl bg-[var(--theme-bg)] border border-[var(--theme-fg)]/15 shadow-xl p-2 z-50 text-xs animate-in fade-in duration-150`}
+            dropUp ? "bottom-full left-0 mb-2 min-w-[220px] w-full" : "right-0 mt-2 w-72"
+          } rounded-2xl bg-[color:var(--surface-raised)] border-0 shadow-[var(--shadow-lg)] p-2 z-50 text-xs animate-in fade-in duration-150`}
         >
           {error && (
             <div className="mb-2 p-2 bg-red-50/80 border border-red-200 text-red-700 text-xs rounded-xl break-words [overflow-wrap:anywhere]">

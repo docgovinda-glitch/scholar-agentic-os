@@ -130,10 +130,10 @@ export function AskPromptBox({
         setDragging(false);
         if (e.dataTransfer.files?.length) onAttachFiles(Array.from(e.dataTransfer.files));
       }}
-      className={`relative flex w-full flex-col rounded-2xl border bg-white px-4 pt-3.5 pb-2.5 shadow-sm transition-all duration-200 dark:bg-ink-750 focus-within:shadow-md ${
+      className={`relative flex w-full flex-col rounded-2xl border-0 bg-[color:var(--surface-raised)] px-4 pt-3.5 pb-2.5 shadow-[var(--shadow-md)] transition-all duration-200 focus-within:shadow-[var(--shadow-lg)] ${
         dragging
-          ? "border-[color:var(--research)] bg-[color:var(--research-subtle)]/30 ring-2 ring-[color:var(--research-border)]"
-          : "border-neutral-200/90 focus-within:border-neutral-300 dark:border-white/10 dark:focus-within:border-white/20"
+          ? "bg-[color:var(--research-subtle)]/35 ring-2 ring-[color:var(--focus-ring)]"
+          : ""
       } ${className}`}
     >
       {(attachments.length > 0 || isUploading) && (
@@ -141,7 +141,7 @@ export function AskPromptBox({
           {attachments.map((att) => (
             <div
               key={att.id}
-              className="flex max-w-full items-center gap-1.5 rounded-full border border-neutral-200 bg-neutral-100 py-1 pl-2.5 pr-1.5 text-xs text-neutral-800 dark:border-white/10 dark:bg-neutral-800 dark:text-neutral-200"
+              className="flex max-w-full items-center gap-1.5 rounded-full border-0 bg-[color:var(--surface-inset)] py-1 pl-2.5 pr-1.5 text-xs text-[color:var(--text-primary)]"
             >
               <FileText className="h-3.5 w-3.5 text-neutral-500" aria-hidden="true" />
               <span className="max-w-[160px] truncate text-xs font-medium">{att.name}</span>

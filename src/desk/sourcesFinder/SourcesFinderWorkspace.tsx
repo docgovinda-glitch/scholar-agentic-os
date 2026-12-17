@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Copy, Download, Loader2, Search, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronDown, Copy, Download, Loader2, Search, Sparkles, Trash2 } from "lucide-react";
 import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
 import {
@@ -187,7 +187,7 @@ export default function SourcesFinderWorkspace() {
   const projectIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    document.title = "Sources Finder — Ask Scholar";
+    document.title = "Sources Finder | Ask Scholar";
   }, []);
 
   /** Saves the whole workspace state onto the project, so the sidebar entry restores it. */
@@ -453,8 +453,8 @@ export default function SourcesFinderWorkspace() {
   }, [exportTargets, title, questions, style, navigate]);
 
   const header = (
-    <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-ink-750/95">
-      <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+    <header className="sticky top-0 z-10 border-0 bg-[color:var(--surface-canvas)]/90 backdrop-blur">
+      <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
         <button
           type="button"
           onClick={() => (step === 2 ? setStep(1) : navigate("/projects"))}
@@ -483,13 +483,13 @@ export default function SourcesFinderWorkspace() {
   );
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-ink-850">
+    <div className="min-h-screen bg-[color:var(--surface-canvas)]">
       {header}
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6">
+      <main className="mx-auto max-w-4xl px-4 pb-16 pt-6">
         {step === 1 ? (
           <section aria-label="Research setup" className="flex flex-col gap-4">
             <SharedFileDropzone
-              label="Drop a proposal, outline, or draft to auto-fill title, objectives & questions"
+              label="Drop a proposal, outline, or draft to auto-fill"
               hint="PDF, DOCX, TXT or MD — or skip this and type below"
               accept={["pdf", "docx", "txt", "md"]}
               onFiles={async (files) => {
@@ -506,8 +506,8 @@ export default function SourcesFinderWorkspace() {
               }}
             />
 
-            <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-ink-750">
-              <label htmlFor="sources-finder-title" className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+            <div className="rounded-2xl border-0 bg-[color:var(--surface-raised)] p-5 shadow-[var(--shadow-sm)]">
+              <label htmlFor="sources-finder-title" className="text-xs font-semibold text-[color:var(--text-primary)]">
                 Research title or topic <span className="text-red-500">*</span>
               </label>
               <input
@@ -522,7 +522,7 @@ export default function SourcesFinderWorkspace() {
                   }
                 }}
                 placeholder="e.g. Transformer architectures for low-resource machine translation"
-                className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-1 focus:outline-[color:var(--research)] dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="mt-2 w-full rounded-xl border-0 bg-[color:var(--surface-inset)] px-3.5 py-2.5 text-sm text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
               />
 
               <div className="mt-4">
@@ -556,39 +556,45 @@ export default function SourcesFinderWorkspace() {
               </div>
 
               <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-wrap items-center gap-3 text-xs text-neutral-500 dark:text-neutral-400">
-                  <label>
-                    Citation style
-                    <select
-                      value={style}
-                      onChange={(e) => setStyle(e.target.value as AskCitationStyleId)}
-                      className="ml-2 cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
-                    >
-                      {STYLE_OPTIONS.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
+                <div className="flex flex-wrap items-center gap-3 text-xs text-[color:var(--text-secondary)]">
+                  <label className="inline-flex items-center gap-2">
+                    <span>Citation style</span>
+                    <span className="relative inline-flex items-center">
+                      <select
+                        value={style}
+                        onChange={(e) => setStyle(e.target.value as AskCitationStyleId)}
+                        className="appearance-none cursor-pointer rounded-lg border-0 bg-[color:var(--surface-inset)] pl-2.5 pr-7 py-1.5 text-xs text-[color:var(--text-primary)]"
+                      >
+                        {STYLE_OPTIONS.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.label}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[color:var(--text-muted)]" aria-hidden="true" />
+                    </span>
                   </label>
-                  <label>
-                    Published
-                    <select
-                      value={recency}
-                      onChange={(e) => setRecency(e.target.value as RecencyFilter)}
-                      className="ml-2 cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
-                    >
-                      <option value="any">Any time</option>
-                      <option value="last-5-years">Last 5 years</option>
-                      <option value="last-10-years">Last 10 years</option>
-                    </select>
+                  <label className="inline-flex items-center gap-2">
+                    <span>Published</span>
+                    <span className="relative inline-flex items-center">
+                      <select
+                        value={recency}
+                        onChange={(e) => setRecency(e.target.value as RecencyFilter)}
+                        className="appearance-none cursor-pointer rounded-lg border-0 bg-[color:var(--surface-inset)] pl-2.5 pr-7 py-1.5 text-xs text-[color:var(--text-primary)]"
+                      >
+                        <option value="any">Any time</option>
+                        <option value="last-5-years">Last 5 years</option>
+                        <option value="last-10-years">Last 10 years</option>
+                      </select>
+                      <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[color:var(--text-muted)]" aria-hidden="true" />
+                    </span>
                   </label>
                 </div>
                 <button
                   type="button"
                   onClick={() => void handleFindSources()}
                   disabled={searching || !title.trim()}
-                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+                  className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[color:var(--accent-solid)] px-6 py-2.5 text-xs font-semibold text-[color:var(--text-inverse)] transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   {searching ? (
                     <>

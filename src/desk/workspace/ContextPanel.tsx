@@ -207,6 +207,7 @@ export interface ContextPanelProps {
   agent?: AgentInfo;
   projectId?: string;
   stageName?: string;
+  hideCloseOnMobile?: boolean;
   onSendMessage?: (
     text: string,
     history: Array<{ role: "user" | "assistant"; content: string }>
@@ -219,6 +220,7 @@ export default function ContextPanel({
   onToggle,
   agent: propAgent,
   projectId: propProjectId,
+  hideCloseOnMobile = false,
   onSendMessage,
 }: ContextPanelProps) {
   const researchWorkspace = useOptionalResearchWorkspace();
@@ -349,7 +351,7 @@ export default function ContextPanel({
           isOpen ? "" : "hidden"
         }`}
       >
-        <div className="p-6 pb-4 border-b border-[color:var(--border-subtle)]">
+        <div className="p-6 pb-4">
           <div className="flex items-center justify-between gap-3 mb-4">
             <div className="flex items-center gap-3">
               {agent.name === "Advisor" ? (
@@ -374,7 +376,7 @@ export default function ContextPanel({
               <button
                 type="button"
                 onClick={onToggle}
-                className="p-1 rounded-lg text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-[color:var(--surface-raised)] transition-colors cursor-pointer"
+                className={`${hideCloseOnMobile ? "hidden sm:inline-flex" : "inline-flex"} p-1 rounded-lg text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-[color:var(--surface-raised)] transition-colors cursor-pointer`}
                 title="Close panel"
                 aria-label="Close copilot panel"
               >

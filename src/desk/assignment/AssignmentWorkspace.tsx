@@ -319,10 +319,10 @@ function AssignmentWorkspaceInner({
             {/* Slide-over Drawer (Mobile: fixed overlay; Desktop: docked side panel) */}
             <div
               data-testid="assignment-tutor-drawer"
-              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-[color:var(--surface-canvas)] shadow-2xl flex flex-col sm:static sm:z-auto sm:inset-auto sm:w-80 sm:lg:w-96 sm:shrink-0 sm:h-full sm:shadow-none sm:border-l sm:border-neutral-200/80 sm:dark:border-white/10"
+              className="fixed inset-y-0 right-0 z-50 w-full max-w-sm bg-[color:var(--surface-raised)] shadow-2xl flex flex-col sm:static sm:z-auto sm:inset-auto sm:w-80 sm:lg:w-96 sm:shrink-0 sm:h-full sm:shadow-none sm:bg-[color:var(--surface-canvas)]"
             >
               {/* Mobile Close Bar */}
-              <div className="flex sm:hidden items-center justify-between px-4 py-2.5 border-b border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)]">
+              <div className="flex sm:hidden items-center justify-between px-4 py-2.5 bg-[color:var(--surface-raised)]">
                 <span className="text-xs font-semibold text-[color:var(--text-secondary)]">AI Socratic Tutor</span>
                 <button
                   type="button"
@@ -343,6 +343,7 @@ function AssignmentWorkspaceInner({
                   stageName={currentPhaseDef?.label || currentPhase}
                   isOpen={tutorPanelOpen}
                   onToggle={() => setTutorPanelOpen(false)}
+                  hideCloseOnMobile
                   agent={ASSIGNMENT_AGENT_CONFIGS[currentPhase]}
                   projectId={projectId}
                   onSendMessage={(text, history) =>

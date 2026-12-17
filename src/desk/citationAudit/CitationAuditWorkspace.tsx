@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Copy, Download, FileWarning, Loader2, ShieldCheck, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, ChevronDown, Copy, Download, FileWarning, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
 import { auditCitations, type AuditCitationStyle, type AuditCitationsResponse } from "../api/researchToolsApi.ts";
@@ -97,7 +97,7 @@ export default function CitationAuditWorkspace() {
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    document.title = "Citation Audit & Auto-Cite — Ask Scholar";
+    document.title = "Citation Audit & Auto-Cite | Ask Scholar";
   }, []);
 
   useEffect(() => {
@@ -310,8 +310,8 @@ export default function CitationAuditWorkspace() {
 
   return (
     <div className="min-h-screen bg-neutral-50 dark:bg-ink-850">
-      <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-ink-750/95">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
+      <header className="sticky top-0 z-10 border-0 bg-[color:var(--surface-canvas)]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
           <button
             type="button"
             onClick={() => (step === 3 ? setStep(2) : step === 2 ? setStep(1) : navigate("/projects"))}
@@ -338,7 +338,7 @@ export default function CitationAuditWorkspace() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-16 pt-6">
+      <main className="mx-auto max-w-4xl px-4 pb-16 pt-6">
         {step === 1 && (
           <section aria-label="Draft intake" className="flex flex-col gap-4">
             <SharedFileDropzone
@@ -351,8 +351,8 @@ export default function CitationAuditWorkspace() {
               }}
             />
 
-            <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 dark:border-white/10 dark:bg-ink-750">
-              <label htmlFor="citation-audit-text" className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+            <div className="rounded-2xl border-0 bg-[color:var(--surface-raised)] p-5 shadow-[var(--shadow-sm)]">
+              <label htmlFor="citation-audit-text" className="text-xs font-semibold text-[color:var(--text-primary)]">
                 Or paste your draft
               </label>
               <textarea
@@ -361,9 +361,9 @@ export default function CitationAuditWorkspace() {
                 onChange={(e) => setDraftText(e.target.value)}
                 rows={10}
                 placeholder="Paste the text you want audited — with its citations and reference list…"
-                className="mt-2 w-full resize-y rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-neutral-900 placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-1 focus:outline-[color:var(--research)] dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                className="mt-2 w-full resize-none rounded-xl border-0 bg-[color:var(--surface-inset)] px-3.5 py-2.5 text-sm leading-relaxed text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
               />
-              <p className="mt-1 text-[11px] text-neutral-400 dark:text-neutral-500">{draftText.trim().length} characters</p>
+              <p className="mt-1 text-[11px] text-[color:var(--text-muted)]">{draftText.trim().length} characters</p>
               {draftText.trim().length < 200 && (
                 <p className="text-[11px] text-amber-600 dark:text-amber-400">Minimum 200 characters ({draftText.trim().length}/200)</p>
               )}
@@ -372,19 +372,22 @@ export default function CitationAuditWorkspace() {
               )}
 
               <div className="mt-4 flex flex-wrap items-center gap-4">
-                <label className="text-xs text-neutral-500 dark:text-neutral-400">
-                  Citation style
-                  <select
-                    value={style}
-                    onChange={(e) => setStyle(e.target.value as AuditStyle)}
-                    className="ml-2 cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
-                  >
-                    {STYLE_OPTIONS.map((s) => (
-                      <option key={s.value} value={s.value}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
+                <label className="inline-flex items-center gap-2 text-xs text-[color:var(--text-secondary)]">
+                  <span>Citation style</span>
+                  <span className="relative inline-flex items-center">
+                    <select
+                      value={style}
+                      onChange={(e) => setStyle(e.target.value as AuditStyle)}
+                      className="appearance-none cursor-pointer rounded-lg border-0 bg-[color:var(--surface-inset)] pl-2.5 pr-7 py-1.5 text-xs text-[color:var(--text-primary)]"
+                    >
+                      {STYLE_OPTIONS.map((s) => (
+                        <option key={s.value} value={s.value}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[color:var(--text-muted)]" aria-hidden="true" />
+                  </span>
                 </label>
                 <label className="flex cursor-pointer items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
                   <input type="checkbox" checked={verifyCitations} onChange={(e) => setVerifyCitations(e.target.checked)} className="h-3.5 w-3.5 cursor-pointer accent-[color:var(--research)]" />
@@ -444,7 +447,7 @@ export default function CitationAuditWorkspace() {
                 type="button"
                 onClick={() => void runAudit()}
                 disabled={auditing || draftText.trim().length < 200 || (!verifyCitations && !detectClaims)}
-                className="mt-4 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+                className="mt-4 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[color:var(--accent-solid)] px-6 py-2.5 text-xs font-semibold text-[color:var(--text-inverse)] transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {auditing ? (
                   <>

@@ -2323,12 +2323,12 @@ export default function ProjectListScreen({
         projectsNotice={
           <>
             {userEmail && projectsLoadError && (
-              <div role="alert" className="mt-6 mx-1 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 px-3 py-2.5 text-xs text-[color:var(--text-primary)] flex flex-col gap-2">
+              <div role="alert" className="mt-6 mx-1 rounded-xl border-0 bg-[color:var(--state-warning-subtle)] px-3 py-2.5 text-xs text-[color:var(--text-primary)] flex flex-col gap-2">
                 <span>{projectsLoadError}</span>
                 <button
                   type="button"
                   onClick={projectsLoadNeedsSignIn ? () => openAuth("signin", "Sign in again to see your projects.") : load}
-                  className="self-start px-3 py-1 rounded-lg border border-[color:var(--border-control)] font-semibold hover:bg-[color:var(--surface-hover)] cursor-pointer"
+                  className="self-start px-3 py-1 rounded-lg border-0 bg-[color:var(--surface-raised)] font-semibold hover:bg-[color:var(--surface-hover)] cursor-pointer"
                 >
                   {/* "Sign in again", not "Sign in": this banner can sit beside the real sign-in form,
                       and two buttons with the same name are ambiguous (and broke the E2E sign-in step). */}
@@ -2391,7 +2391,7 @@ export default function ProjectListScreen({
               <button
                 type="button"
                 onClick={() => setIsSidebarOpen(true)}
-                className="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-xl border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 text-xs font-medium cursor-pointer transition-all animate-in fade-in"
+                className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-full border-0 bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] text-xs font-medium cursor-pointer transition-all animate-in fade-in"
                 title="Expand sidebar"
                 aria-label="Expand sidebar"
               >
@@ -2401,7 +2401,8 @@ export default function ProjectListScreen({
             )}
           </div>
 
-          {/* Top Bar Right: AI Assistant Toggle & Guest Mode */}
+          {/* Top Bar Right: AI Assistant Toggle & Guest Mode (hidden inside AI Access which has its own header) */}
+          {activeView !== "ai-access" && (
           <div className="flex items-center gap-2.5">
             {userEmail ? (
               activeView !== "projects" && (
@@ -2412,9 +2413,9 @@ export default function ProjectListScreen({
                     else setActiveView("ai-access");
                   }}
                   className={`${isAiSidebarOpen ? "hidden 2xl:inline-flex" : "hidden sm:inline-flex"
-                    } items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-colors border cursor-pointer shadow-2xs ${aiStatus?.connected
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-500/20"
-                      : "border-neutral-200 dark:border-white/10 bg-neutral-100/80 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-200/70 dark:hover:bg-white/10"
+                    } items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors border-0 cursor-pointer shadow-[var(--shadow-sm)] ${aiStatus?.connected
+                      ? "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)] hover:opacity-90"
+                      : "bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)]"
                     }`}
                   title="AI Access • Click to configure"
                   aria-label={`${aiPillLabel}, AI status`}
@@ -2428,7 +2429,7 @@ export default function ProjectListScreen({
               <button
                 type="button"
                 onClick={() => openAuth("signin", "Sign in to configure your personal AI provider.")}
-                className="inline-flex items-center gap-1.5 min-h-9 sm:min-h-0 px-3.5 sm:px-3 py-1 rounded-full text-xs sm:text-xs font-medium transition-colors border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 cursor-pointer shadow-2xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
+                className="inline-flex items-center gap-1.5 min-h-9 sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors border-0 bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer shadow-[var(--shadow-sm)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
                 title="Sign in to access AI"
               >
                 <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-slate-400" />
@@ -2456,10 +2457,10 @@ export default function ProjectListScreen({
                 type="button"
                 onClick={openAskScholar}
                 title="Ask Scholar"
-                className="h-10 w-10 md:w-auto md:px-3.5 md:gap-2 rounded-full transition-all duration-200 flex items-center justify-center cursor-pointer shadow-xs border bg-white dark:bg-white/5 hover:bg-neutral-100 dark:hover:bg-white/10 border-neutral-200/90 dark:border-white/10 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white animate-in fade-in zoom-in-95 duration-150"
+                className="h-9 w-9 md:w-auto md:px-3.5 md:gap-2 rounded-full transition-all duration-200 flex items-center justify-center cursor-pointer shadow-[var(--shadow-sm)] border-0 bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] animate-in fade-in zoom-in-95 duration-150"
                 aria-label="Ask Scholar panel"
               >
-                <Lightbulb className="w-5 h-5 stroke-[1.9]" />
+                <Lightbulb className="w-4 h-4 stroke-[1.9]" />
                 <span aria-hidden="true" className="hidden md:inline text-xs font-semibold">Ask Scholar</span>
               </button>
             )}
@@ -2468,15 +2469,16 @@ export default function ProjectListScreen({
             <button
               type="button"
               onClick={() => setIsCommandPaletteOpen(true)}
-              className="flex items-center gap-2 min-h-9 px-2.5 sm:px-3 rounded-full border border-neutral-200 dark:border-white/10 bg-neutral-900/5 dark:bg-white/5 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-900/10 dark:hover:bg-white/10 text-xs font-medium cursor-pointer transition-colors"
+              className="flex items-center gap-2 min-h-9 px-3 rounded-full border-0 bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] text-xs font-medium cursor-pointer transition-colors"
               aria-label="Search (Command K)"
               data-testid="topbar-search"
             >
               <Search className="w-4 h-4" aria-hidden="true" />
               <span className="hidden md:inline">Search</span>
-              <kbd className="hidden md:inline px-1.5 py-0.5 rounded bg-neutral-900/5 dark:bg-white/10 text-[10px] font-semibold text-neutral-500 dark:text-neutral-400">⌘K</kbd>
+              <kbd className="hidden md:inline px-1.5 py-0.5 rounded bg-[color:var(--surface-inset)] text-[10px] font-semibold text-[color:var(--text-muted)]">⌘K</kbd>
             </button>
           </div>
+          )}
         </div>
 
         {/* Dynamic Central Content (AI Access, or Projects reading column) */}
@@ -2517,7 +2519,7 @@ export default function ProjectListScreen({
                 {welcomeVisible && (
                   <div
                     role="status"
-                    className="w-full rounded-2xl border border-neutral-200 dark:border-white/10 bg-white dark:bg-ink-750 p-5 flex items-start justify-between gap-4 shadow-sm"
+                    className="w-full rounded-2xl border-0 bg-[color:var(--surface-raised)] p-5 flex items-start justify-between gap-4 shadow-[var(--shadow-sm)]"
                   >
                     <div className="flex items-start gap-4">
                       <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-gray-100 text-neutral-900 dark:text-gray-900 flex items-center justify-center flex-shrink-0 shadow-xs">
@@ -2548,7 +2550,7 @@ export default function ProjectListScreen({
                 )}
 
                 {formatNotice && (
-                  <div role="status" data-testid="format-retired-notice" className="w-full rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] px-4 py-3 text-xs text-[color:var(--text-primary)] flex items-center justify-between gap-3">
+                  <div role="status" data-testid="format-retired-notice" className="w-full rounded-xl border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] px-4 py-3 text-xs text-[color:var(--text-primary)] flex items-center justify-between gap-3">
                     <span>{formatNotice}</span>
                     <button type="button" onClick={() => setFormatNotice(null)} className="shrink-0 font-semibold underline cursor-pointer">
                       Dismiss
@@ -2558,17 +2560,60 @@ export default function ProjectListScreen({
 
                 {/* Error Alert */}
                 {error && (
-                  <div className="w-full rounded-xl border border-red-500/20 bg-red-500/10 px-5 py-3.5 text-red-400 text-xs font-medium flex items-center gap-3">
-                    <svg className="w-4 h-4 flex-shrink-0 text-red-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+                  <div className="w-full rounded-xl border-0 bg-[color:var(--state-danger-subtle)] px-5 py-3.5 text-[color:var(--state-danger)] text-xs font-medium flex items-center gap-3">
+                    <svg className="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                     </svg>
                     <span className="font-semibold font-sans">{error}</span>
                   </div>
                 )}
 
-                {/* Mobile New Chat View: Clean open canvas with only the chatbox fixed at the bottom */}
+                {/* Mobile New Chat View: Centered Ask Scholar greeting + compact borderless quick-launch pills above the composer */}
                 {isPhone && !isAiSidebarOpen ? (
-                  <div className="w-full pb-28" aria-hidden="true" />
+                  <div className="w-full flex flex-col items-center justify-center text-center gap-5 pt-10 pb-28">
+                    <div className="w-11 h-11 rounded-2xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] flex items-center justify-center text-[color:var(--text-primary)]">
+                      <ScholarCoreLogo size="sm" />
+                    </div>
+                    <div className="space-y-1.5 max-w-xs">
+                      <h1 className="text-lg font-semibold tracking-tight text-[color:var(--text-primary)]">
+                        Ask Scholar
+                      </h1>
+                      <p className="text-xs text-[color:var(--text-secondary)] leading-relaxed">
+                        Verify scholarly claims or launch an academic workspace below.
+                      </p>
+                    </div>
+                    <div className="w-full flex gap-2.5 overflow-x-auto no-scrollbar py-1 px-1">
+                      {FORMAT_TILES.map((tile) => {
+                        const tileTheme = getFormatTileTheme(tile.id);
+                        return (
+                          <button
+                            key={tile.id}
+                            type="button"
+                            aria-label={`${tile.label} — ${tile.guidance}`}
+                            onClick={() => {
+                              if (creating) return;
+                              if (!userEmail) {
+                                openAuth("signin", `Sign in to boot your ${tile.label} workspace.`, tile.id);
+                                return;
+                              }
+                              const workspaceRoute = workspaceTileRoute(tile.id);
+                              if (workspaceRoute) {
+                                navigate(workspaceRoute);
+                                return;
+                              }
+                              handleCreate(tile.id);
+                            }}
+                            className="shrink-0 flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl border-0 bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] shadow-[var(--shadow-sm)] text-left transition-all cursor-pointer"
+                          >
+                            <span className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${tileTheme.badgeBg}`}>
+                              <FormatIcon id={tile.id} className="w-3.5 h-3.5" />
+                            </span>
+                            <span className="text-xs font-semibold text-[color:var(--text-primary)] whitespace-nowrap">{tile.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 ) : !isAiSidebarOpen ? (
                   <>
                     <div className="sr-only">
@@ -2578,7 +2623,7 @@ export default function ProjectListScreen({
                     </div>
 
                     <div className="w-full max-w-5xl mx-auto">
-                      <div className="flex w-full gap-5 overflow-x-auto snap-x snap-mandatory pb-2 transition-all duration-300">
+                      <div className="grid w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 pb-2 transition-all duration-300">
                         {FORMAT_TILES.map((tile) => {
                           const isBootingThis = creatingFormatId === tile.id;
                           const isOtherBooting = creating && !isBootingThis;
@@ -2587,6 +2632,7 @@ export default function ProjectListScreen({
                             <button
                               key={tile.id}
                               type="button"
+                              aria-label={`${tile.label} — ${tile.guidance}`}
                               onClick={() => {
                                 if (creating) return;
                                 if (!userEmail) {
@@ -2601,33 +2647,33 @@ export default function ProjectListScreen({
                                 handleCreate(tile.id);
                               }}
                               disabled={isOtherBooting}
-                              className={`apple-card group shrink-0 w-[82%] sm:w-[300px] md:flex-1 md:min-w-0 snap-center bg-white dark:bg-ink-750 border border-neutral-200/90 dark:border-white/10 hover:border-neutral-300/90 dark:hover:border-white/25 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_12px_28px_-8px_rgba(0,0,0,0.35)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isOtherBooting
+                              className={`apple-card group w-full bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] border-0 rounded-2xl p-5 sm:p-6 transition-all duration-200 hover:-translate-y-1 shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] cursor-pointer flex flex-col justify-between min-h-[13.5rem] text-left relative ${isOtherBooting
                                 ? "opacity-50 cursor-not-allowed"
                                 : isBootingThis
-                                  ? "ring-2 ring-neutral-400 dark:ring-white/20 cursor-wait"
+                                  ? "ring-2 ring-[color:var(--focus-ring)] cursor-wait"
                                   : ""
                                 }`}
                             >
                               <div>
                                 <div className="flex items-center justify-between w-full">
-                                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 shadow-2xs ${tileTheme.badgeBg}`}>
+                                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 transition-transform duration-200 group-hover:scale-105 ${tileTheme.badgeBg}`}>
                                     {isBootingThis ? (
                                       <span className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
                                     ) : (
                                       <FormatIcon id={tile.id} className="w-4 h-4" />
                                     )}
                                   </div>
-                                  <ArrowRight className="w-4 h-4 text-neutral-400 dark:text-neutral-500 opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200" aria-hidden="true" />
+                                  <ArrowRight className="w-4 h-4 text-[color:var(--text-muted)] opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200" aria-hidden="true" />
                                 </div>
-                                <h2 className="text-[15px] font-semibold tracking-tight text-neutral-900 dark:text-white leading-snug mt-4">
+                                <h2 className="text-[15px] font-semibold tracking-tight text-[color:var(--text-primary)] leading-snug mt-4">
                                   {tile.label}
                                 </h2>
-                                <p className="text-[12.5px] leading-relaxed font-normal text-neutral-600 dark:text-neutral-400 mt-2">
+                                <p className="text-[12.5px] leading-relaxed font-normal text-[color:var(--text-secondary)] mt-2">
                                   {tile.guidance}
                                 </p>
                               </div>
 
-                              <ul className="pt-3.5 mt-4 border-t border-neutral-100 dark:border-white/5 flex flex-col gap-1 text-xs sm:text-[11.5px] text-neutral-600 dark:text-neutral-400 font-sans leading-tight">
+                              <ul className="pt-3 mt-4 flex flex-col gap-1 text-xs sm:text-[11.5px] text-[color:var(--text-muted)] font-sans leading-tight">
                                 {((tile.specs || tile.footer).split(" · ")).map((part, idx) => (
                                   <li key={idx} className="font-medium">{part}</li>
                                 ))}
@@ -2635,11 +2681,6 @@ export default function ProjectListScreen({
                             </button>
                           );
                         })}
-                      </div>
-                      <div className="flex items-center justify-center gap-1.5 mt-2" aria-hidden="true">
-                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-800 dark:bg-white" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 dark:bg-white/25" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-neutral-300 dark:bg-white/25" />
                       </div>
                     </div>
                   </>
@@ -2718,10 +2759,10 @@ export default function ProjectListScreen({
             ? { width: `min(${aiSidebarWidth}px, 100vw)` }
             : undefined
         }
-        className={`h-full max-h-[100dvh] bg-white dark:bg-ink-800 text-neutral-800 dark:text-neutral-200 flex flex-col relative transition-all duration-300 ease-in-out ${isAiSidebarOpen
+        className={`h-full max-h-[100dvh] bg-[color:var(--surface-canvas)] text-[color:var(--text-primary)] flex flex-col relative transition-all duration-300 ease-in-out ${isAiSidebarOpen
           ? isLandingPage
             ? "flex-1 w-full min-w-0 border-none shadow-none z-20 translate-x-0"
-            : "shrink-0 shadow-2xl border-l border-neutral-200/80 dark:border-white/10 z-30 w-full max-w-[calc(100vw-1rem)] translate-x-0"
+            : "shrink-0 shadow-2xl border-0 z-30 w-full max-w-[calc(100vw-1rem)] translate-x-0"
           : "hidden w-0 max-w-0 translate-x-full overflow-hidden border-none pointer-events-none"
           } ${isResizingAiSidebar ? "transition-none select-none" : ""
           }`}
@@ -2745,7 +2786,7 @@ export default function ProjectListScreen({
           <>
             <section aria-label="Ask Scholar conversation" className="h-full flex flex-col w-full">
               {/* Minimal floating header: no History popover clutter, clean ChatGPT alignment */}
-              <header className="px-4 sm:px-6 py-3 border-b border-neutral-200/70 dark:border-white/10 flex items-center justify-between shrink-0 bg-white/85 dark:bg-ink-800/90 backdrop-blur-md sticky top-0 z-20">
+              <header className="px-4 sm:px-6 py-3 border-0 flex items-center justify-between shrink-0 bg-[color:var(--surface-canvas)]/90 backdrop-blur-md sticky top-0 z-20">
                 <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
                   {isPhone && (
                     <button
@@ -2844,6 +2885,19 @@ export default function ProjectListScreen({
               <div ref={chatCanvasRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-sm scholar-scrollbar">
                 {/* Chat Canvas: workspace cards belong on Home/Projects, never in Chat */}
                 <div className={isLandingPage ? "w-full max-w-3xl mx-auto space-y-5 py-2" : "space-y-4"}>
+                    {guideMessages.length === 0 && !isGuideThinking && (
+                      <div className="flex flex-col items-center justify-center text-center py-16 px-4 gap-3">
+                        <div className="w-11 h-11 rounded-2xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] flex items-center justify-center text-[color:var(--text-primary)]">
+                          <ScholarCoreLogo size="sm" />
+                        </div>
+                        <h3 className="text-base font-semibold text-[color:var(--text-primary)]">
+                          What are you researching?
+                        </h3>
+                        <p className="text-xs text-[color:var(--text-secondary)] max-w-sm leading-relaxed">
+                          Ask a scholarly question, attach a brief or paper, or enable Deep Research below.
+                        </p>
+                      </div>
+                    )}
                     {guideMessages.map((msg) => {
                       if (isResearchPlanMessage(msg) && msg.deepResearchState?.phase !== "plan_proposed") {
                         return null;

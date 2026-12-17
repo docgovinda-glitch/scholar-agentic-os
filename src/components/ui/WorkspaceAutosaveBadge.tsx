@@ -83,7 +83,7 @@ export function WorkspaceAutosaveBadge({
           : "text-[color:var(--text-muted)]"
       } ${className}`}
     >
-      <span>{statusLabel}</span>
+      <span className="capitalize">{statusLabel}</span>
       {lastSavedTime && !isSaving && !isError && (
         <span className={`font-normal ${compactOnSmall === "2xl" ? "hidden 2xl:inline" : compactOnSmall ? "hidden xl:inline" : ""}`}>({lastSavedTime})</span>
       )}

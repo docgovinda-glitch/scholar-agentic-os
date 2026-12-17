@@ -124,7 +124,6 @@ export function CommandPalette({
     const workspaces = [
       { id: "OT-01", label: "Coursework & Essays", desc: "Thesis formulation, rubric alignment, & argument synthesis" },
       { id: "OT-10", label: "Journal Article", desc: "Formal IMRaD manuscripts & peer-review readiness" },
-      { id: "OT-22", label: "Slides & Keynotes", desc: "Academic presentation decks & speaker notes" },
     ];
 
     for (const ws of workspaces) {
@@ -197,7 +196,7 @@ export function CommandPalette({
       {
         id: "act-copilot",
         title: "Open Ask Scholar",
-        subtitle: "Open the slide-in AI research assistant drawer",
+        subtitle: "Open the Ask Scholar research assistant",
         icon: <MessageSquare className="w-4 h-4 text-neutral-600 dark:text-neutral-300" />,
         action: () => {
           onClose();
@@ -266,12 +265,12 @@ export function CommandPalette({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl rounded-2xl bg-white dark:bg-ink-700 border border-neutral-200 dark:border-white/10 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[80vh]"
+        className="w-full max-w-xl rounded-2xl bg-[color:var(--surface-raised)] border-0 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150 flex flex-col max-h-[80vh]"
         onClick={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
         {/* Search Input Bar */}
-        <div className="flex items-center gap-3 px-4 py-3.5 border-b border-neutral-200 dark:border-white/10 focus-within:border-[color:var(--focus-ring)] bg-neutral-50/50 dark:bg-white/[0.02]">
+        <div className="flex items-center gap-3 px-4 py-3.5 border-0 bg-[color:var(--surface-inset)]">
           <Search className="w-5 h-5 text-neutral-400 shrink-0" />
           <input
             ref={inputRef}
@@ -296,7 +295,7 @@ export function CommandPalette({
               <X className="w-3.5 h-3.5" />
             </button>
           )}
-          <kbd className="hidden sm:inline-block px-2 py-0.5 text-xs font-mono text-neutral-400 bg-neutral-100 dark:bg-white/10 rounded border border-neutral-200 dark:border-white/10">
+          <kbd className="hidden sm:inline-block px-2 py-0.5 text-xs font-mono text-[color:var(--text-muted)] bg-[color:var(--surface-raised)] rounded border-0">
             ESC
           </kbd>
         </div>

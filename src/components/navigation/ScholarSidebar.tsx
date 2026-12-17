@@ -238,10 +238,10 @@ export default function ScholarSidebar({
       inert={closed}
       data-testid="scholar-sidebar"
       aria-label="Workspace navigation"
-      className={`fixed inset-y-0 left-0 z-50 ${isPhone ? "" : "md:relative md:z-30"} h-full flex flex-col justify-between border-r border-neutral-200 dark:border-white/10 bg-white dark:bg-ink-750 text-neutral-700 dark:text-neutral-300 flex-shrink-0 select-none transition-all duration-300 ease-in-out ${
+      className={`fixed inset-y-0 left-0 z-50 ${isPhone ? "" : "md:relative md:z-30"} h-full flex flex-col justify-between border-0 bg-[color:var(--bg-sidebar)] text-neutral-700 dark:text-neutral-300 flex-shrink-0 select-none transition-all duration-300 ease-in-out ${
         mobileOpen
           ? "translate-x-0 w-[260px] shadow-2xl"
-          : `-translate-x-full ${isPhone ? "" : "md:translate-x-0"} ${isCollapsed ? "w-0 border-r-0 overflow-hidden" : "w-[260px]"}`
+          : `-translate-x-full ${isPhone ? "" : "md:translate-x-0"} ${isCollapsed ? "w-0 overflow-hidden" : "w-[260px]"}`
       }`}
     >
       <div className="flex flex-col flex-shrink-0 w-[260px]">
@@ -252,7 +252,7 @@ export default function ScholarSidebar({
             className="flex items-center gap-2.5 min-w-0 cursor-pointer transition-opacity duration-200 hover:opacity-75 text-left"
             title="Ask Scholar Workspace"
           >
-            <span className="w-8 h-8 rounded-xl bg-[color:var(--accent-subtle)] border border-[color:var(--border-default)] text-[color:var(--text-primary)] flex items-center justify-center flex-shrink-0">
+            <span className="w-8 h-8 rounded-xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] text-[color:var(--text-primary)] flex items-center justify-center flex-shrink-0">
               <ScholarCoreLogo size="md" className="text-[color:var(--text-primary)]" />
             </span>
             <span className="flex flex-col min-w-0 justify-center">
@@ -279,7 +279,7 @@ export default function ScholarSidebar({
               role="tablist"
               aria-label="Sidebar mode"
               data-testid="sidebar-mode-tabs"
-              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-neutral-100 dark:bg-white/5 border border-neutral-200/70 dark:border-white/10"
+              className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[color:var(--surface-inset)] border-0"
             >
               <button
                 type="button"
@@ -288,8 +288,8 @@ export default function ScholarSidebar({
                 onClick={() => switchTab("chats")}
                 className={`py-1.5 px-2.5 rounded-lg text-xs transition-all cursor-pointer ${
                   activeTab === "chats"
-                    ? "bg-white dark:bg-white/15 text-neutral-900 dark:text-white font-semibold shadow-2xs"
-                    : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white font-medium"
+                    ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] font-semibold shadow-[var(--shadow-sm)]"
+                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] font-medium"
                 }`}
               >
                 Ask
@@ -301,8 +301,8 @@ export default function ScholarSidebar({
                 onClick={() => switchTab("projects")}
                 className={`py-1.5 px-2.5 rounded-lg text-xs transition-all cursor-pointer ${
                   activeTab === "projects"
-                    ? "bg-white dark:bg-white/15 text-neutral-900 dark:text-white font-semibold shadow-2xs"
-                    : "text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white font-medium"
+                    ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] font-semibold shadow-[var(--shadow-sm)]"
+                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] font-medium"
                 }`}
               >
                 Projects
@@ -383,25 +383,12 @@ export default function ScholarSidebar({
                 placeholder="Search Asks..."
                 value={chatSearchQuery}
                 onChange={(e) => setChatSearchQuery(e.target.value)}
-                className="w-full h-full bg-neutral-900/5 dark:bg-white/5 border border-neutral-200 dark:border-white/10 rounded-lg pl-9 pr-10 text-xs focus:outline-none focus:ring-2 focus:ring-neutral-400 dark:focus:ring-neutral-500 transition-all text-neutral-900 dark:text-neutral-200 placeholder-neutral-600 dark:placeholder-neutral-400"
+                className="w-full h-full bg-[color:var(--surface-inset)] border-0 rounded-lg pl-9 pr-8 text-xs focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all text-[color:var(--text-primary)] placeholder-[color:var(--text-muted)]"
               />
-              {chatSearchQuery ? (
+              {chatSearchQuery && (
                 <button type="button" onClick={() => setChatSearchQuery("")} aria-label="Clear Ask search" className={`${iconButton} absolute right-1.5 top-1/2 -translate-y-1/2`}>
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
-              ) : (
-                onOpenCommandPalette &&
-                !isPhone && (
-                  <button
-                    type="button"
-                    onClick={onOpenCommandPalette}
-                    data-compact="true"
-                    className="absolute right-1.5 top-1/2 -translate-y-1/2 h-6 min-w-7 px-1.5 rounded bg-neutral-200/80 dark:bg-white/10 hover:bg-neutral-300 dark:hover:bg-white/20 text-xs font-mono font-semibold text-neutral-700 dark:text-neutral-200 cursor-pointer"
-                    title="Open Command Palette (⌘K)"
-                  >
-                    ⌘K
-                  </button>
-                )
               )}
             </div>
 
@@ -553,7 +540,7 @@ export default function ScholarSidebar({
                     {isMenuOpen && (
                       <div
                         ref={menuRef}
-                        className={`absolute ${nearBottom ? "bottom-full mb-1" : "top-full mt-1"} right-0 z-50 shadow-xl rounded-xl bg-white dark:bg-ink-750 border border-neutral-200 dark:border-white/10 p-1 min-w-[180px] animate-in fade-in duration-150`}
+                        className={`absolute ${nearBottom ? "bottom-full mb-1" : "top-full mt-1"} right-0 z-50 shadow-[var(--shadow-lg)] rounded-xl bg-[color:var(--surface-raised)] border-0 p-1 min-w-[180px] animate-in fade-in duration-150`}
                       >
                         <button type="button" onClick={() => act("share", project)} className={menuItem}>
                           <Share2 className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
@@ -587,7 +574,7 @@ export default function ScholarSidebar({
         )}
       </div>
 
-      <div className="flex-shrink-0 px-3 py-2.5 border-t border-neutral-200 dark:border-white/10 flex items-center justify-between gap-1.5 w-[260px] bg-white dark:bg-ink-750">
+      <div className="flex-shrink-0 px-3 py-2.5 flex items-center justify-between gap-1.5 w-[260px] bg-[color:var(--bg-sidebar)]">
         <div className="min-w-0 flex-1">{footer}</div>
         <div className="flex items-center gap-0.5 flex-shrink-0">
           <button

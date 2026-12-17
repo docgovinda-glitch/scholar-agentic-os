@@ -89,7 +89,7 @@ export default function AssignmentStageNavigation({
     // Container queries: the stepper and the word meter share a row only when both fit whole, so
     // neither end of the stepper is ever cut off.
     <nav
-      className={`@container w-full bg-[color:var(--surface-raised)] border-b border-[color:var(--border-subtle)] shrink-0 transition-colors z-10 ${className}`}
+      className={`@container w-full bg-[color:var(--surface-raised)] shrink-0 transition-colors z-10 ${className}`}
       aria-label="Assignment Workflow Phases"
     >
      <div className="flex flex-wrap @min-[72rem]:flex-nowrap items-center justify-between gap-x-4 gap-y-2 px-3 sm:px-6 pt-1 pb-2.5">
@@ -122,6 +122,7 @@ export default function AssignmentStageNavigation({
                   onSelectStage?.();
                 }}
                 title={fact ? `${phase.shortLabel}: ${fact}` : phase.shortLabel}
+                aria-label={`Phase ${phase.number}: ${phase.shortLabel}`}
                 ref={isActive ? activeStepRef : undefined}
                 aria-current={isActive ? "step" : undefined}
                 className={`group flex items-center ${isActive ? "gap-2 px-3" : "gap-1 px-1.5 @min-[48rem]:gap-1.5 @min-[48rem]:px-2 @min-[56rem]:px-3"} py-1.5 rounded-full text-xs font-medium transition-all shrink-0 cursor-pointer ${

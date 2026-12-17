@@ -220,7 +220,7 @@ export function AppleStudioHeader({
       </div>
 
       {/* Center Zone: Unified 5-Phase Segmented Control */}
-      {hidePhaseTabs ? <div className="flex-1" /> : (
+      {hidePhaseTabs ? <div className="hidden sm:block sm:flex-1" /> : (
       <div
         role="tablist"
         aria-label="Workspace stages"
@@ -248,7 +248,7 @@ export function AppleStudioHeader({
               title={`${stage.number}. ${stage.label} — ${subtitle}${isLocked ? " (Complete prior stage first)" : ""}`}
               className={`relative flex flex-1 xl:flex-none justify-center items-center gap-1.5 px-2.5 sm:px-3 py-2 sm:py-1 rounded-lg text-xs font-semibold tracking-tight transition-all duration-200 ease-out cursor-pointer ${
                 isActive
-                  ? "bg-surface text-primary shadow-xs border border-border/80"
+                  ? "bg-surface text-primary shadow-[var(--shadow-sm)] border-0"
                   : isLocked
                   ? "text-tertiary opacity-50 cursor-not-allowed"
                   : "text-secondary hover:text-primary hover:bg-surface/50"

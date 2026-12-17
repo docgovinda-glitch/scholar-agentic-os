@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
+  ChevronDown,
   Copy,
   Download,
   FileText,
@@ -120,7 +121,7 @@ export default function LiteratureGapMapperWorkspace() {
   const projectIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    document.title = "Literature & Gap Mapper — Ask Scholar";
+    document.title = "Literature & Gap Mapper | Ask Scholar";
   }, []);
 
   /** Saves the whole workspace state (corpus, screening, synthesis, gaps, review) onto the project. */
@@ -480,9 +481,9 @@ export default function LiteratureGapMapperWorkspace() {
   const pendingHandoff = step === 1 ? peekResearchHandoff() : null;
 
   return (
-    <div className="min-h-screen bg-neutral-50 dark:bg-ink-850">
-      <header className="sticky top-0 z-10 border-b border-neutral-200 bg-white/95 backdrop-blur dark:border-white/10 dark:bg-ink-750/95">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+    <div className="min-h-screen bg-[color:var(--surface-canvas)]">
+      <header className="sticky top-0 z-10 border-0 bg-[color:var(--surface-canvas)]/90 backdrop-blur">
+        <div className="mx-auto flex max-w-4xl items-center gap-3 px-4 py-3">
           <button
             type="button"
             onClick={() => (step === 4 ? setStep(3) : step === 3 ? setStep(2) : step === 2 ? setStep(1) : navigate("/projects"))}
@@ -512,16 +513,16 @@ export default function LiteratureGapMapperWorkspace() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-16 pt-6">
+      <main className="mx-auto max-w-4xl px-4 pb-16 pt-6">
         {step === 1 && (
           <section aria-label="Topic and scope setup" className="flex flex-col gap-4">
             {pendingHandoff?.kind === "sources-to-gap-mapper" && (
-              <div className="rounded-2xl border border-[color:var(--research)]/30 bg-[color:var(--research)]/5 px-4 py-3 text-xs text-neutral-700 dark:text-neutral-200">
+              <div className="rounded-2xl border-0 bg-[color:var(--research-subtle)] px-4 py-3 text-xs text-[color:var(--text-primary)]">
                 A hand-off from Sources Finder is waiting — continue below to screen its sources.
               </div>
             )}
-            <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-ink-750">
-              <label htmlFor="gap-mapper-title" className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
+            <div className="rounded-2xl border-0 bg-[color:var(--surface-raised)] p-5 shadow-[var(--shadow-sm)]">
+              <label htmlFor="gap-mapper-title" className="text-xs font-semibold text-[color:var(--text-primary)]">
                 Research title or core question <span className="text-red-500">*</span>
               </label>
               <input
@@ -529,22 +530,25 @@ export default function LiteratureGapMapperWorkspace() {
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g. How does spaced-repetition practice affect long-term retention?"
-                className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-1 focus:outline-[color:var(--research)] dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
+                placeholder="e.g. Spaced repetition & exam retention"
+                className="mt-2 w-full rounded-xl border-0 bg-[color:var(--surface-inset)] px-3.5 py-2.5 text-sm text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
               />
-              <label className="mt-4 flex items-center gap-2 text-xs font-semibold text-neutral-900 dark:text-neutral-100" htmlFor="gap-mapper-recency">
+              <label className="mt-4 flex items-center gap-2 text-xs font-semibold text-[color:var(--text-primary)]" htmlFor="gap-mapper-recency">
                 Scope: publication window
               </label>
-              <select
-                id="gap-mapper-recency"
-                value={recency}
-                onChange={(e) => setRecency(e.target.value as RecencyFilter)}
-                className="mt-1 w-full cursor-pointer rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
-              >
-                <option value="any">Any time</option>
-                <option value="last-5-years">Last 5 years</option>
-                <option value="last-10-years">Last 10 years</option>
-              </select>
+              <div className="relative mt-1">
+                <select
+                  id="gap-mapper-recency"
+                  value={recency}
+                  onChange={(e) => setRecency(e.target.value as RecencyFilter)}
+                  className="w-full appearance-none cursor-pointer rounded-xl border-0 bg-[color:var(--surface-inset)] pl-3 pr-9 py-2 text-sm text-[color:var(--text-primary)]"
+                >
+                  <option value="any">Any time</option>
+                  <option value="last-5-years">Last 5 years</option>
+                  <option value="last-10-years">Last 10 years</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[color:var(--text-muted)]" aria-hidden="true" />
+              </div>
             </div>
 
             <SharedFileDropzone
@@ -571,7 +575,7 @@ export default function LiteratureGapMapperWorkspace() {
               type="button"
               onClick={() => void handleGatherAndScreen()}
               disabled={searching || (!title.trim() && corpus.length === 0)}
-              className="mx-auto inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
+              className="self-start inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-[color:var(--accent-solid)] px-6 py-2.5 text-xs font-semibold text-[color:var(--text-inverse)] transition-all hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-45"
             >
               {searching ? (
                 <>
@@ -614,18 +618,21 @@ export default function LiteratureGapMapperWorkspace() {
                   {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Search className="h-3.5 w-3.5" aria-hidden="true" />}
                   Find more sources
                 </button>
-                <select
-                  value={style}
-                  onChange={(e) => setStyle(e.target.value as AskCitationStyleId)}
-                  aria-label="Citation style"
-                  className="cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
-                >
-                  {STYLE_OPTIONS.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
+                <span className="relative inline-flex items-center">
+                  <select
+                    value={style}
+                    onChange={(e) => setStyle(e.target.value as AskCitationStyleId)}
+                    aria-label="Citation style"
+                    className="appearance-none cursor-pointer rounded-lg border-0 bg-[color:var(--surface-inset)] pl-2.5 pr-7 py-1.5 text-xs text-[color:var(--text-primary)]"
+                  >
+                    {STYLE_OPTIONS.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-2 h-3.5 w-3.5 text-[color:var(--text-muted)]" aria-hidden="true" />
+                </span>
               </div>
             </div>
 

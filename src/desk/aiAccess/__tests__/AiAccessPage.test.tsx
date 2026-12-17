@@ -115,7 +115,7 @@ describe("AI Access navigation", () => {
     expect(screen.getByText("OpenAI")).toBeInTheDocument();
     expect(screen.getByText("GPT models • Strong reasoning & writing")).toBeInTheDocument();
     expect(screen.getByText("OpenRouter")).toBeInTheDocument();
-    expect(screen.getByText("25+ :free models • 1 key for all")).toBeInTheDocument();
+    expect(screen.getByText("25+ free models • 1 key for all")).toBeInTheDocument();
 
     // Collapsed More Providers rows
     const moreFreeBtn = screen.getByRole("button", { name: /More Free Prototyping Tiers/i });

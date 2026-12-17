@@ -33,10 +33,10 @@ export function SharedFileDropzone({
     <div className={className}>
       <div
         {...drop.dragHandlers}
-        className={`group rounded-2xl border-2 border-dashed transition-colors ${
+        className={`group rounded-2xl border-0 transition-colors ${
           drop.isDragOver
-            ? "border-[color:var(--research)] bg-[color:var(--research)]/5"
-            : "border-neutral-300 bg-neutral-50 hover:border-neutral-400 dark:border-white/15 dark:bg-white/5 dark:hover:border-white/25"
+            ? "bg-[color:var(--research-subtle)]/40 ring-2 ring-[color:var(--focus-ring)]"
+            : "bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] hover:bg-[color:var(--surface-hover)]"
         } ${compact ? "px-3 py-2.5" : "px-4 py-6"}`}
       >
         <button
@@ -44,7 +44,7 @@ export function SharedFileDropzone({
           onClick={drop.openBrowse}
           disabled={drop.isParsing}
           className="flex w-full cursor-pointer flex-col items-center justify-center gap-1.5 text-center disabled:cursor-wait"
-          aria-label={`${label}. Drag and drop a file here, or click to browse.`}
+          aria-label={label}
         >
           {drop.isParsing ? (
             <Loader2 className="h-5 w-5 animate-spin text-neutral-500 dark:text-neutral-400" aria-hidden="true" />

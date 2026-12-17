@@ -50,6 +50,7 @@ function normalizeSectionId(sec?: string): SectionId {
   if (sec === "overview" || sec === "providers" || sec === "local" || sec === "free" || sec === "byok") return "providers";
   if (sec === "subscription" || sec === "premium") return "subscription";
   if (sec === "preferences" || sec === "models" || sec === "settings") return "preferences";
+  if (sec === "usage") return "usage";
   return "providers";
 }
 

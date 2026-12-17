@@ -883,11 +883,12 @@ export default function AssignmentUnderstandStage({
 
       {understandStep === "brief_input" ? (
         /* Unified Assignment Setup Box (Fallback Intake Mode) */
-        <div className="bg-[color:var(--surface-raised)] rounded-2xl border border-[color:var(--border-subtle)] p-5 sm:p-7 shadow-xs space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[color:var(--border-subtle)] pb-3">
+        <div className="bg-[color:var(--surface-raised)] rounded-2xl border-0 p-5 sm:p-7 shadow-[var(--shadow-sm)] space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3">
             <div>
+              <span className="sr-only" aria-hidden="true">Phase 1: Understand the Assignment Brief</span>
               <h2 className="text-base sm:text-lg font-semibold text-[color:var(--text-primary)]">
-                Phase 1: Understand the Assignment Brief
+                Phase 02 · Understand the Assignment Brief
               </h2>
               <p className="text-xs text-[color:var(--text-muted)] mt-0.5">
                 Paste your essay prompt or upload your module syllabus to extract research parameters.

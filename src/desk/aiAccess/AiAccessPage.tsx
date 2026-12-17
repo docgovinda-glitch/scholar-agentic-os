@@ -141,7 +141,7 @@ export default function AiAccessPage({
   return (
     <OpenedWorkspaceProvider workspace={workspace}>
     <div className="min-h-screen bg-[color:var(--surface-canvas)]">
-      <header className="border-b border-[color:var(--border-subtle)]">
+      <header className="bg-[color:var(--surface-canvas)]">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
           <h1 className="text-base font-semibold tracking-tight text-[color:var(--text-primary)]">AI Access</h1>
           {mode === "onboarding" ? (
@@ -192,7 +192,7 @@ export default function AiAccessPage({
       </header>
 
       {undersizedDefault && (
-        <div role="alert" data-testid="undersized-default-warning" className="mx-auto mt-4 max-w-5xl rounded-[var(--radius-md)] border border-[color:var(--state-warning)] bg-[color:var(--state-warning-subtle)] px-4 py-3 text-xs text-[color:var(--text-primary)]">
+        <div role="alert" data-testid="undersized-default-warning" className="mx-auto mt-4 max-w-5xl rounded-[var(--radius-md)] border-0 bg-[color:var(--state-warning-subtle)] px-4 py-3 text-xs text-[color:var(--text-primary)]">
           Your default model <strong>{undersizedDefault}</strong> is small or code-only. It can time out or stop mid-sentence on Deep Research, slide outlines and manuscript drafting. Connect a cloud key or a 7B+ model for those tasks.
         </div>
       )}
@@ -212,7 +212,7 @@ export default function AiAccessPage({
                     aria-label={s.label}
                     className={`w-full whitespace-nowrap rounded-[var(--radius-sm)] px-3.5 py-2 text-left text-sm transition-colors md:whitespace-normal font-sans ${
                       active
-                        ? "bg-[color:var(--accent-subtle)] font-semibold tracking-tight text-[color:var(--text-primary)]"
+                        ? "bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] font-semibold tracking-tight text-[color:var(--text-primary)]"
                         : "text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)]"
                     }`}
                   >
@@ -229,16 +229,18 @@ export default function AiAccessPage({
           {access.error && (
             <div
               role="alert"
-              className="mb-4 flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[color:var(--state-warning)] bg-[color:var(--state-warning-subtle)] px-3 py-2 text-sm text-[color:var(--state-warning)]"
+              className="mb-4 flex items-center justify-between gap-3 rounded-[var(--radius-md)] border-0 bg-[color:var(--state-warning-subtle)] px-3.5 py-2.5 text-sm text-[color:var(--state-warning)]"
             >
               <span>
-                Live status is unavailable ({access.error}). You can still browse providers; connecting needs the server.
+                {access.error.toLowerCase().includes("fetch failed")
+                  ? "Live status is currently unavailable. You can still browse providers; connecting requires the server."
+                  : `Live status is unavailable (${access.error}). You can still browse providers; connecting needs the server.`}
               </span>
               <button
                 type="button"
                 onClick={() => void access.refresh()}
                 disabled={access.loading}
-                className="shrink-0 rounded-[var(--radius-sm)] border border-[color:var(--state-warning)] px-2.5 py-1 text-xs font-medium hover:bg-[color:var(--state-warning)] hover:text-white transition-colors cursor-pointer disabled:opacity-50"
+                className="shrink-0 rounded-[var(--radius-sm)] border-0 bg-[color:var(--surface-raised)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] transition-colors cursor-pointer disabled:opacity-50"
               >
                 {access.loading ? "Checking..." : "Retry"}
               </button>
@@ -386,7 +388,7 @@ const QUICK_START_PROVIDERS: readonly CuratedProviderDef[] = [
   { id: "gemini", kind: "cloud", subtitle: "Highest free quota • ~1,500 req/day & 1M context" },
   { id: "groq", kind: "cloud", subtitle: "200K free tokens/day • Ultra-fast LPU inference" },
   { id: "openai", kind: "cloud", subtitle: "GPT models • Strong reasoning & writing" },
-  { id: "openrouter", kind: "cloud", subtitle: "25+ :free models • 1 key for all" },
+  { id: "openrouter", kind: "cloud", subtitle: "25+ free models • 1 key for all" },
 ];
 
 const MORE_PROVIDER_CATEGORIES: ReadonlyArray<{
@@ -548,7 +550,7 @@ function ProviderCardGrid({
             <div
               key={provider.id}
               data-testid={`expanded-provider-${provider.id}`}
-              className="col-span-full rounded-[var(--radius-md)] border border-[color:var(--border-strong)] bg-[color:var(--surface-raised)] p-5 shadow-xs motion-safe:transition-all"
+              className="col-span-full rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] p-5 shadow-[var(--shadow-md)] motion-safe:transition-all"
             >
               <DetailPane access={access} providerId={provider.id} onDone={onCloseProvider} />
             </div>
@@ -561,13 +563,13 @@ function ProviderCardGrid({
             type="button"
             aria-expanded={false}
             onClick={() => onToggleProvider(provider.id)}
-            className="group flex flex-col gap-2.5 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-4 text-left motion-safe:transition-all hover:border-[color:var(--border-strong)] hover:shadow-2xs focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-solid)] cursor-pointer"
+            className="group flex flex-col gap-2.5 rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-4 text-left motion-safe:transition-all hover:bg-[color:var(--surface-hover)] hover:shadow-[var(--shadow-md)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent-solid)] cursor-pointer"
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span
                   aria-hidden
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-base leading-none"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-0 bg-[color:var(--surface-inset)] text-base leading-none"
                   style={provider.color ? { color: provider.color } : undefined}
                 >
                   {provider.icon}
@@ -1058,7 +1060,7 @@ function SubscriptionSection() {
   return (
     <div className="space-y-4 text-left">
       <SectionHeading title="Premium" blurb="A platform-managed AI service is on the roadmap." />
-      <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5">
+      <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5">
         <span className="inline-flex items-center rounded-full border border-[color:var(--border-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-secondary)]">
           Coming soon
         </span>
@@ -1103,7 +1105,7 @@ function PreferencesSection({
       />
 
       {/* 1. Routing Section */}
-      <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-4">
+      <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-4">
         <div>
           <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Routing</h3>
           <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
@@ -1151,28 +1153,32 @@ function PreferencesSection({
           </div>
         </div>
 
-        <label className="flex items-start gap-2 text-sm text-[color:var(--text-secondary)] cursor-pointer">
+        <div className="flex items-start gap-2.5 text-sm text-[color:var(--text-secondary)]">
           <input
+            id="pref-use-my-order"
             type="checkbox"
             checked={access.settings.preferences[ROUTING_PREF] === "manual"}
+            aria-describedby="pref-use-my-order-desc"
             onChange={(e) => void access.setPreference(ROUTING_PREF, e.target.checked ? "manual" : "auto")}
-            className="mt-0.5 rounded border-[color:var(--border-control)]"
+            className="mt-1 rounded cursor-pointer"
           />
-          <span>
-            <span className="font-medium text-[color:var(--text-primary)]">Use my order exactly</span>
-            <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
+          <div>
+            <label htmlFor="pref-use-my-order" className="font-medium text-[color:var(--text-primary)] cursor-pointer">
+              Use my order exactly
+            </label>
+            <p id="pref-use-my-order-desc" className="mt-0.5 text-xs text-[color:var(--text-muted)]">
               By default, quick tasks (chat, extraction, summaries) try your free high-allowance providers first, such as Groq, Z.ai, Cloudflare and OVHcloud, so your scarcer reasoning quota is kept for drafting and review.
               Turn this on to use your connections in the order you set for every task.
-            </span>
-          </span>
-        </label>
+            </p>
+          </div>
+        </div>
       </section>
 
       <TierCascadeCard access={access} />
       <RecoveryPrefsCard access={access} />
 
       {/* 2. Connections Section (status only — model and tier are set on each provider's card) */}
-      <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
+      <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-3">
         <div>
           <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Connections</h3>
           <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
@@ -1218,7 +1224,7 @@ function PreferencesSection({
       </section>
 
       {/* 3. Privacy & Security Section with Tooltip */}
-      <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
+      <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-3">
         <div className="flex items-center gap-2">
           <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Privacy & Security</h3>
           <div className="relative inline-block">
@@ -1248,36 +1254,43 @@ function PreferencesSection({
           </div>
         </div>
 
-        <label className="flex items-start gap-2 text-sm text-[color:var(--text-secondary)] cursor-pointer">
+        <div className="flex items-start gap-2.5 text-sm text-[color:var(--text-secondary)]">
           <input
+            id="pref-local-ai-only"
             type="checkbox"
             checked={privacy === "no-cloud"}
+            aria-describedby="pref-local-ai-only-desc"
             onChange={(e) => void access.setPreference("privacyPreference", e.target.checked ? "no-cloud" : "any")}
-            className="mt-0.5 rounded border-[color:var(--border-control)]"
+            className="mt-1 rounded cursor-pointer"
           />
-          <span>
-            <span className="font-medium text-[color:var(--text-primary)]">Local AI only</span> — Never send my writing to a cloud provider.
-            <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
-              With this on, tasks that cannot run locally are refused rather than forwarded to cloud providers.
-            </span>
-          </span>
-        </label>
+          <div>
+            <label htmlFor="pref-local-ai-only" className="font-medium text-[color:var(--text-primary)] cursor-pointer">
+              Local AI only
+            </label>
+            <p id="pref-local-ai-only-desc" className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+              Never send my writing to a cloud provider. With this on, tasks that cannot run locally are refused rather than forwarded to cloud providers.
+            </p>
+          </div>
+        </div>
 
-        <label className="flex items-start gap-2 text-sm text-[color:var(--text-secondary)] cursor-pointer">
+        <div className="flex items-start gap-2.5 text-sm text-[color:var(--text-secondary)]">
           <input
+            id="pref-confidential-mode"
             type="checkbox"
             checked={access.settings.preferences[CONFIDENTIAL_PREF] === "true"}
+            aria-describedby="pref-confidential-mode-desc"
             onChange={(e) => void access.setPreference(CONFIDENTIAL_PREF, e.target.checked ? "true" : "false")}
-            className="mt-0.5 rounded border-[color:var(--border-control)]"
+            className="mt-1 rounded cursor-pointer"
           />
-          <span>
-            <span className="font-medium text-[color:var(--text-primary)]">Confidential mode</span> — For unpublished thesis and manuscript text.
-            <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
-              Only sends your writing to providers that do not train on prompts (or to keys you mark as paid / zero-retention), and to your own local or tunnelled runners.
-              Free tiers that may train on prompts, such as Google AI Studio&apos;s free tier, Mistral Free and OpenAI&apos;s complimentary tokens, are skipped.
-            </span>
-          </span>
-        </label>
+          <div>
+            <label htmlFor="pref-confidential-mode" className="font-medium text-[color:var(--text-primary)] cursor-pointer">
+              Confidential mode
+            </label>
+            <p id="pref-confidential-mode-desc" className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+              For unpublished thesis and manuscript text. Only sends your writing to providers that do not train on prompts (or to keys you mark as paid / zero-retention), and to your own local or tunnelled runners. Free tiers that may train on prompts, such as Google AI Studio&apos;s free tier, Mistral Free and OpenAI&apos;s complimentary tokens, are skipped.
+            </p>
+          </div>
+        </div>
         {access.settings.preferences[CONFIDENTIAL_PREF] === "true" && (
           <ConfidentialExclusions connectedIds={connected.map((p) => p.id)} preferences={access.settings.preferences} />
         )}
@@ -1292,7 +1305,7 @@ function RecoveryPrefsCard({ access }: { access: ReturnType<typeof useAiAccess> 
   const prefs = access.settings.preferences;
   const toggle = (key: string) => (e: ChangeEvent<HTMLInputElement>) => void access.setPreference(key, e.target.checked ? "true" : "false");
   return (
-    <section className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-3">
+    <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-3">
       <div>
         <h3 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)]">Recovery</h3>
         <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
@@ -1300,36 +1313,43 @@ function RecoveryPrefsCard({ access }: { access: ReturnType<typeof useAiAccess> 
         </p>
       </div>
 
-      <label className="flex items-start gap-2 text-sm text-[color:var(--text-secondary)] cursor-pointer">
+      <div className="flex items-start gap-2.5 text-sm text-[color:var(--text-secondary)]">
         <input
+          id="pref-offline-scaffold"
           type="checkbox"
           checked={prefs[OFFLINE_SCAFFOLD_PREF] === "true"}
+          aria-describedby="pref-offline-scaffold-desc"
           onChange={toggle(OFFLINE_SCAFFOLD_PREF)}
-          className="mt-0.5 rounded border-[color:var(--border-control)]"
+          className="mt-1 rounded cursor-pointer"
         />
-        <span>
-          <span className="font-medium text-[color:var(--text-primary)]">Offline scaffold on total failure</span> — When no AI can answer a first
-          section draft, offer a clearly labelled outline built only from your own notes and sources.
-          <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
-            Off by default: a scaffold is never a surprise stand-in for AI-written prose, and it is never saved as your section.
-          </span>
-        </span>
-      </label>
+        <div>
+          <label htmlFor="pref-offline-scaffold" className="font-medium text-[color:var(--text-primary)] cursor-pointer">
+            Offline scaffold on total failure
+          </label>
+          <p id="pref-offline-scaffold-desc" className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+            When no AI can answer a first section draft, offer a clearly labelled outline built only from your own notes and sources. Off by default: a scaffold is never a surprise stand-in for AI-written prose, and it is never saved as your section.
+          </p>
+        </div>
+      </div>
 
-      <label className="flex items-start gap-2 text-sm text-[color:var(--text-secondary)] cursor-pointer">
+      <div className="flex items-start gap-2.5 text-sm text-[color:var(--text-secondary)]">
         <input
+          id="pref-never-spend"
           type="checkbox"
           checked={prefs[NEVER_SPEND_PREF] === "true"}
+          aria-describedby="pref-never-spend-desc"
           onChange={toggle(NEVER_SPEND_PREF)}
-          className="mt-0.5 rounded border-[color:var(--border-control)]"
+          className="mt-1 rounded cursor-pointer"
         />
-        <span>
-          <span className="font-medium text-[color:var(--text-primary)]">Never spend without asking</span> — Stop instead of failing over to a paid key.
-          <span className="mt-0.5 block text-xs text-[color:var(--text-muted)]">
-            With this on, a paid-tier key is never used automatically; you get the recovery panel instead of a charge.
-          </span>
-        </span>
-      </label>
+        <div>
+          <label htmlFor="pref-never-spend" className="font-medium text-[color:var(--text-primary)] cursor-pointer">
+            Never spend without asking
+          </label>
+          <p id="pref-never-spend-desc" className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+            Stop instead of failing over to a paid key. With this on, a paid-tier key is never used automatically; you get the recovery panel instead of a charge.
+          </p>
+        </div>
+      </div>
     </section>
   );
 }

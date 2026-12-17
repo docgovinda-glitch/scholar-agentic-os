@@ -510,17 +510,17 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
       />
 
       {/* Unified Assignment Setup Box (Step 1: Brief Input) */}
-      <div className="bg-[color:var(--surface-raised)] rounded-2xl border border-[color:var(--border-subtle)] p-5 sm:p-7 shadow-xs space-y-5">
+      <div className="bg-[color:var(--surface-raised)] rounded-2xl border-0 p-5 sm:p-7 shadow-[var(--shadow-sm)] space-y-5">
         {/* Assignment Question Section */}
         <div className="space-y-2.5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="inline-flex p-1 rounded-xl bg-[color:var(--surface-inset)] border border-[color:var(--border-subtle)] w-fit">
+            <div className="inline-flex p-1 rounded-xl bg-[color:var(--surface-inset)] border-0 w-fit max-w-full">
               <button
                 type="button"
                 onClick={() => setIntakeTab("paste")}
-                className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer ${
+                className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                   intakeTab === "paste"
-                    ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-2xs font-semibold"
+                    ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] font-semibold"
                     : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)]"
                 }`}
               >
@@ -529,14 +529,14 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
               <button
                 type="button"
                 onClick={() => setIntakeTab("upload")}
-                className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 ${
+                className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                   intakeTab === "upload"
-                    ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-2xs font-semibold"
+                    ? "bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] font-semibold"
                     : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)]"
                 }`}
               >
-                <Upload className="w-3 h-3" />
-                <span>Upload Brief Document (PDF, DOCX, DOC, TXT)</span>
+                <Upload className="w-3 h-3 shrink-0" />
+                <span>Upload Brief<span className="hidden sm:inline"> Document (PDF, DOCX, DOC, TXT)</span></span>
               </button>
             </div>
 
@@ -579,7 +579,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
               }}
               rows={4}
               placeholder="Paste your assignment prompt, essay title, or question here..."
-              className="w-full bg-[color:var(--surface-inset)]/70 border border-[color:var(--border-subtle)] rounded-xl p-3.5 text-xs sm:text-sm text-[color:var(--text-primary)] placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-solid)] transition-all leading-relaxed resize-y"
+              className="w-full bg-[color:var(--surface-inset)] border-0 rounded-xl p-3.5 text-xs sm:text-sm text-[color:var(--text-primary)] placeholder-neutral-400 dark:placeholder-neutral-500 focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all leading-relaxed resize-none"
             />
           ) : (
             <DropzoneErrorBoundary onError={() => setParseNotice("Could not parse this document. Please verify the file format or paste the brief text manually.")}>
@@ -704,7 +704,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
         <details
           open={settingsOpen}
           onToggle={(e) => setSettingsOpen((e.currentTarget as HTMLDetailsElement).open)}
-          className="rounded-xl border border-[color:var(--border-subtle)]"
+          className="rounded-xl border-0 bg-[color:var(--surface-inset)]"
           data-testid="assignment-settings"
         >
           <summary className="cursor-pointer select-none px-3.5 py-2.5 text-xs text-[color:var(--text-secondary)] flex items-center justify-between gap-2">
@@ -740,7 +740,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                   setLocalLevel(val);
                   saveAnswers({ academic_level: val, academicLevel: val });
                 }}
-                className="w-full h-8 bg-[color:var(--surface-raised)] border border-[color:var(--border-subtle)] rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-solid)] transition-all appearance-none cursor-pointer pr-8 font-medium shadow-2xs capitalize"
+                className="w-full h-8 bg-[color:var(--surface-raised)] border-0 rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all appearance-none bg-none cursor-pointer pr-8 font-medium shadow-[var(--shadow-sm)] capitalize"
               >
                 {ACADEMIC_LEVEL_OPTIONS.map((lvl) => (
                   <option key={lvl.id} value={lvl.id}>
@@ -802,7 +802,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                     academic_tone: matchedTone,
                   });
                 }}
-                className="w-full h-8 bg-[color:var(--surface-raised)] border border-[color:var(--border-subtle)] rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-solid)] transition-all appearance-none cursor-pointer pr-8 font-medium shadow-2xs capitalize"
+                className="w-full h-8 bg-[color:var(--surface-raised)] border-0 rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all appearance-none bg-none cursor-pointer pr-8 font-medium shadow-[var(--shadow-sm)] capitalize"
               >
                 {ASSIGNMENT_TYPE_OPTIONS.map((t) => (
                   <option key={t.id} value={t.id}>
@@ -833,7 +833,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                   setLocalCitation(val);
                   saveAnswers({ citation_style: val, citationStyle: val });
                 }}
-                className="w-full h-8 bg-[color:var(--surface-raised)] border border-[color:var(--border-subtle)] rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-solid)] transition-all appearance-none cursor-pointer pr-8 font-medium shadow-2xs"
+                className="w-full h-8 bg-[color:var(--surface-raised)] border-0 rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all appearance-none bg-none cursor-pointer pr-8 font-medium shadow-[var(--shadow-sm)]"
               >
                 {CITATION_STYLES.map((st) => (
                   <option key={st.id} value={st.id}>
@@ -864,7 +864,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                   setLocalTone(val);
                   saveAnswers({ writing_tone: val, writingTone: val });
                 }}
-                className="w-full h-8 bg-[color:var(--surface-raised)] border border-[color:var(--border-subtle)] rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-solid)] transition-all appearance-none cursor-pointer pr-8 font-medium shadow-2xs capitalize"
+                className="w-full h-8 bg-[color:var(--surface-raised)] border-0 rounded-lg px-3 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)] transition-all appearance-none bg-none cursor-pointer pr-8 font-medium shadow-[var(--shadow-sm)] capitalize"
               >
                 {WRITING_TONE_OPTIONS.map((tn) => (
                   <option key={tn.id} value={tn.id}>
@@ -949,14 +949,14 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
         </details>
 
         {/* Optional Course & Rubric Accordion */}
-        <div className="pt-2 border-t border-[color:var(--border-subtle)]">
+        <div className="pt-2">
           <button
             type="button"
             onClick={() => setShowCourseDetails(!showCourseDetails)}
             className="text-xs text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showCourseDetails ? "rotate-180" : ""}`} />
-            <span>{showCourseDetails ? "−" : "+"} Course Details &amp; Rubric (Optional)</span>
+            <span>Course Details &amp; Rubric (Optional)</span>
           </button>
 
           {showCourseDetails && (
@@ -967,7 +967,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                 defaultValue={courseName}
                 onBlur={(e) => saveAnswers({ course_name: e.target.value, courseCode: e.target.value })}
                 placeholder="Course code (e.g. ECON201)"
-                className="bg-[color:var(--surface-inset)]/70 border border-[color:var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                className="bg-[color:var(--surface-inset)] border-0 rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
               />
               <input
                 type="text"
@@ -975,14 +975,14 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                 defaultValue={institutionName}
                 onBlur={(e) => saveAnswers({ institution: e.target.value })}
                 placeholder="Institution (e.g. Oxford)"
-                className="bg-[color:var(--surface-inset)]/70 border border-[color:var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                className="bg-[color:var(--surface-inset)] border-0 rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
               />
               <input
                 type="date"
-                aria-label="Due Date (Optional)"
+                aria-label="Submission deadline"
                 defaultValue={deadlineDate}
                 onBlur={(e) => saveAnswers({ deadline: e.target.value })}
-                className="bg-[color:var(--surface-inset)]/70 border border-[color:var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900"
+                className="bg-[color:var(--surface-inset)] border-0 rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-[color:var(--focus-ring)]"
               />
               <div className="sm:col-span-3">
                 <label htmlFor="assignment_rubric" className="block text-xs font-semibold text-[color:var(--text-primary)] mb-1">
@@ -1008,12 +1008,12 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
         </div>
 
         {/* Primary CTA Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[color:var(--border-subtle)]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3">
           <div className="text-xs">
             {!canGenerate ? (
               <p className="text-[color:var(--text-muted)] flex items-start gap-1.5">
                 <AlertCircle className="w-3.5 h-3.5 mt-0.5 shrink-0" aria-hidden="true" />
-                <span>Still needed: {missingFields.join(", ")}.</span>
+                <span>Still needed: {missingFields.map((f) => f.trim()).join(", ")}.</span>
               </p>
             ) : (
               <p className="text-[color:var(--text-muted)]">

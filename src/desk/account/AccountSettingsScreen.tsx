@@ -200,15 +200,15 @@ export default function AccountSettingsScreen({
         role="dialog"
         aria-modal="true"
         aria-labelledby="settings-dialog-title"
-        className="relative w-full max-w-3xl md:h-[640px] max-h-[90dvh] rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] shadow-2xl flex flex-col overflow-hidden text-[color:var(--text-primary)] animate-in zoom-in-95 duration-150"
+        className="relative w-full max-w-3xl md:h-[640px] max-h-[90dvh] rounded-2xl border-0 bg-[color:var(--surface-canvas)] shadow-2xl flex flex-col overflow-hidden text-[color:var(--text-primary)] animate-in zoom-in-95 duration-150"
       >
         {/* Modal Header */}
-        <header className="flex items-center justify-between px-6 py-4 border-b border-[color:var(--border-subtle)] flex-shrink-0 bg-[color:var(--surface-canvas)]">
+        <header className="flex items-center justify-between px-6 py-4 flex-shrink-0 bg-[color:var(--surface-canvas)]">
           <div className="flex items-center gap-2">
             <h1 id="settings-dialog-title" className="text-base font-semibold tracking-tight text-[color:var(--text-primary)]">
               Account Settings
             </h1>
-            <span className="text-xs font-medium text-[color:var(--text-muted)] bg-[color:var(--surface-raised)] border border-[color:var(--border-subtle)] px-2 py-0.5 rounded-full">
+            <span className="text-xs font-medium text-[color:var(--text-muted)] bg-[color:var(--surface-inset)] border-0 px-2.5 py-0.5 rounded-full">
               Free Plan
             </span>
           </div>
@@ -234,7 +234,7 @@ export default function AccountSettingsScreen({
           <nav
             role="tablist"
             aria-label="Settings categories"
-            className="w-full md:w-56 border-b md:border-b-0 md:border-r border-[color:var(--border-subtle)] p-2 md:p-3 flex md:flex-col gap-1 flex-shrink-0 bg-[color:var(--surface-raised)]/30 overflow-x-auto"
+            className="w-full md:w-56 border-0 p-2 md:p-3 flex md:flex-col gap-1 flex-shrink-0 bg-[color:var(--surface-inset)]/60 overflow-x-auto"
           >
             {/* Tab 1: Personal Info */}
             <button
@@ -300,7 +300,7 @@ export default function AccountSettingsScreen({
             </button>
 
             <div className="hidden md:block md:mt-auto pt-4">
-              <div className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] p-3 space-y-1.5">
+              <div className="rounded-xl border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-3 space-y-1.5">
                 <div className="flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-[color:var(--text-primary)] flex-shrink-0" aria-hidden="true" />
                   <span className="text-[11px] font-semibold text-[color:var(--text-primary)]">Authentication & Sessions</span>
@@ -316,7 +316,7 @@ export default function AccountSettingsScreen({
           <div className="flex-1 flex flex-col min-h-0 bg-[color:var(--surface-canvas)]">
             <div className="flex-1 p-5 md:p-6 overflow-y-auto scholar-scrollbar">
               {loadError && (
-                <p role="alert" className="mb-4 rounded-[var(--radius-md)] border border-[color:var(--state-danger)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
+                <p role="alert" className="mb-4 rounded-[var(--radius-md)] border-0 bg-[color:var(--state-danger-subtle)] px-3.5 py-2.5 text-sm text-[color:var(--state-danger)]">
                   {loadError}
                 </p>
               )}
@@ -435,20 +435,38 @@ export default function AccountSettingsScreen({
                 )}
 
                 {!profile && loadError && (
-                  <div className="mt-4 space-y-2 text-sm text-[color:var(--text-secondary)]">
-                    {sessionFallback && (
+                  <div className="mt-4 rounded-xl border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-4 space-y-3 text-sm text-[color:var(--text-secondary)]">
+                    {sessionFallback ? (
                       <p>
                         Signed in as <strong>{sessionFallback.name || sessionFallback.email}</strong>
                         {sessionFallback.name && sessionFallback.email ? ` (${sessionFallback.email})` : ""}
                       </p>
+                    ) : (
+                      <p className="text-xs text-[color:var(--text-muted)]">
+                        Sign in to view and edit your academic profile.
+                      </p>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setReloadKey((k) => k + 1)}
-                      className="px-3 py-1.5 rounded-[var(--radius-md)] border border-[color:var(--border-default)] text-xs font-semibold cursor-pointer"
-                    >
-                      Retry
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {!sessionFallback && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            window.location.assign("/signin");
+                          }}
+                          className="px-3.5 py-1.5 rounded-[var(--radius-md)] border-0 bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] text-xs font-semibold cursor-pointer hover:opacity-90 transition-opacity"
+                        >
+                          Sign in
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setReloadKey((k) => k + 1)}
+                        className="px-3 py-1.5 rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-inset)] hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] text-xs font-semibold cursor-pointer transition-colors"
+                      >
+                        Retry
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -474,13 +492,18 @@ export default function AccountSettingsScreen({
                 </p>
               </div>
 
-              <section className="rounded-xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] overflow-hidden">
-                <div className="px-4 py-3.5 sm:px-5 border-b border-[color:var(--border-subtle)] flex items-center gap-2.5">
+              <section className="rounded-xl border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] overflow-hidden">
+                <div className="px-4 py-3.5 sm:px-5 flex items-center gap-2.5">
                   <KeyRound className="w-4 h-4 text-[color:var(--text-muted)]" aria-hidden="true" />
                   <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">Password</h3>
                 </div>
-                <div className="p-4 sm:p-5 space-y-4">
-                  <div className="space-y-4">
+                <div className="px-4 pb-4 sm:px-5 sm:pb-5 space-y-4">
+                  {!profile && !sessionFallback && (
+                    <p className="rounded-lg bg-[color:var(--surface-inset)] px-3 py-2 text-xs text-[color:var(--text-muted)]">
+                      Sign in to manage or update your password.
+                    </p>
+                  )}
+                  <fieldset disabled={!profile && !sessionFallback} className={`space-y-4 ${!profile && !sessionFallback ? "opacity-50 pointer-events-none" : ""}`}>
                     <Field
                       id="account-new-password"
                       label="New password"
@@ -501,14 +524,14 @@ export default function AccountSettingsScreen({
                       required={false}
                       showPasswordToggle
                     />
-                  </div>
+                  </fieldset>
                   {passwordError && (
-                    <p role="alert" className="text-xs font-medium text-[color:var(--state-danger)] rounded-lg bg-red-500/5 border border-red-500/20 px-3 py-2">
+                    <p role="alert" className="text-xs font-medium text-[color:var(--state-danger)] rounded-lg bg-[color:var(--state-danger-subtle)] px-3 py-2">
                       {passwordError}
                     </p>
                   )}
                   {passwordSaved && (
-                    <p role="status" className="text-xs font-medium text-[color:var(--state-success)] rounded-lg bg-emerald-500/5 border border-emerald-500/20 px-3 py-2">
+                    <p role="status" className="text-xs font-medium text-[color:var(--state-success)] rounded-lg bg-[color:var(--state-success-subtle)] px-3 py-2">
                       Password changed.
                     </p>
                   )}
@@ -516,9 +539,9 @@ export default function AccountSettingsScreen({
                     <button
                       type="button"
                       onClick={() => void handleChangePassword()}
-                      disabled={passwordBusy || !newPassword || !confirmPassword}
+                      disabled={(!profile && !sessionFallback) || passwordBusy || !newPassword || !confirmPassword}
                       aria-busy={passwordBusy}
-                      className="w-full sm:w-auto rounded-full border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-4 py-2 text-xs font-semibold text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2 transition-colors"
+                      className="w-full sm:w-auto rounded-full border-0 bg-[color:var(--surface-inset)] px-4 py-2 text-xs font-semibold text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2 transition-colors"
                     >
                       {passwordBusy ? (
                         <>
@@ -548,17 +571,28 @@ export default function AccountSettingsScreen({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] p-5 space-y-2">
-                <h3 className="text-lg font-bold text-[color:var(--text-primary)]">Ask Scholar Premium</h3>
-                <span className="inline-flex text-xs font-bold px-3 py-1 rounded-full bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)] border border-[color:var(--border-subtle)]">Coming soon</span>
-                <p className="text-xs text-[color:var(--text-muted)]">A platform-managed AI service is planned. For now, connect a local model or your own API key in AI Access.</p>
+              <div className="rounded-2xl border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-lg font-bold text-[color:var(--text-primary)]">Ask Scholar Premium</h3>
+                  <span className="inline-flex text-xs font-semibold px-3 py-1 rounded-full bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]">Coming soon</span>
+                </div>
+                <p className="text-xs text-[color:var(--text-muted)] leading-relaxed">
+                  A platform-managed AI service is planned. For now, connect a local model or your own API key in AI Access.
+                </p>
+                <a
+                  href="/ai-access"
+                  onClick={() => onClose()}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--accent-solid)] px-4 py-2 text-xs font-semibold text-[color:var(--text-inverse)] hover:opacity-90 transition-opacity"
+                >
+                  Open AI Access
+                </a>
               </div>
             </div>
           </div>
 
           {/* Pinned Sticky Modal Footer for Personal Info */}
           {activeTab === "personal" && profile && (
-              <footer className="flex items-center justify-between px-6 py-3.5 border-t border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] flex-shrink-0">
+              <footer className="flex items-center justify-between px-6 py-3.5 bg-[color:var(--surface-canvas)] flex-shrink-0">
                 <div className="flex items-center gap-2 min-h-[22px]">
                   {saveError && (
                     <p role="alert" className="text-xs text-[color:var(--state-danger)] flex items-center gap-1.5">
