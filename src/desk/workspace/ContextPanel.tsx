@@ -166,7 +166,7 @@ const AI_ICON = "M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.51
   peer_review: {
     name: "Reviewer Panel",
     role: "AI Peer Review",
-    description: "I will provide a 7-lens academic critique of your manuscript.",
+    description: "I will run a 5-referee pre-submission review of your manuscript.",
     iconPath: AI_ICON,
     quickActions: ["Run full review", "Critique methodology", "Check argument strength"],
   },

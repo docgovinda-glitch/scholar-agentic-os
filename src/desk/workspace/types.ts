@@ -349,12 +349,14 @@ export interface WordBudgetBlueprint {
 
 export type RefereeRole = "Methodologist" | "Domain Specialist" | "Biostatistician" | "Synthesizer" | "Formal Editor";
 
+export type CritiqueSeverity = "Critical" | "Major" | "Moderate" | "Minor";
+
 export interface RefereeCritique {
   id: string;
   referee: RefereeRole;
   lens: string;
   section: string;
-  severity: "Major" | "Moderate" | "Minor";
+  severity: CritiqueSeverity;
   feedback: string;
   revisionDirective: string;
   verdict?: "Accept" | "Minor Revision" | "Major Revision" | "Reject";
@@ -367,7 +369,7 @@ export interface RebuttalMatrixItem {
   lens: string;
   section: string;
   critique: string;
-  severity: "Major" | "Moderate" | "Minor";
+  severity: CritiqueSeverity;
   authorResponse: string;
   revisionAction: string;
   diff?: {

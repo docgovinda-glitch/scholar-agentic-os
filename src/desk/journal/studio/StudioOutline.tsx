@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { Check } from "lucide-react";
-import { countWords, groupUnits, isUnitWritten, writingRank, type ManuscriptTexts, type ManuscriptUnit } from "../../../domain/journal/manuscriptModel";
+import { BACK_MATTER_ID, countWords, groupUnits, isUnitWritten, writingRank, type ManuscriptTexts, type ManuscriptUnit } from "../../../domain/journal/manuscriptModel";
 
 export const UNSORTED_ID = "__unsorted__";
 
@@ -117,6 +117,19 @@ function StudioOutline({
             </li>
           );
         })}
+        {texts.backMatter?.trim() && (
+          <li>
+            <button
+              type="button"
+              onClick={() => onSelect(BACK_MATTER_ID)}
+              aria-current={activeId === BACK_MATTER_ID ? "true" : undefined}
+              className={`w-full text-left px-2.5 py-2 rounded-lg text-xs cursor-pointer border ${activeId === BACK_MATTER_ID ? "border-[color:var(--accent-border)] bg-[color:var(--surface-sunken)]" : "border-transparent hover:bg-[color:var(--surface-hover)]"}`}
+            >
+              <span className="font-semibold text-[color:var(--text-primary)]">Declarations &amp; End-Matter</span>
+              <span className="block text-xs text-[color:var(--text-muted)]">{countWords(texts.backMatter)} words of closing matter</span>
+            </button>
+          </li>
+        )}
       </ol>
     </nav>
   );

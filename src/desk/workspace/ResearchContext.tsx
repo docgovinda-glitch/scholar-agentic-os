@@ -4,6 +4,7 @@ import type { ResearchStage, StageStatus, JournalStudioMode } from "./types";
 import { isResearchStage, getStudioModeForStage, isStudioMode, JOURNAL_STUDIO_MODES } from "./types";
 import { getDocument, getOutputTypeSpec, getProject, getRubric, saveIntakeAnswers, UnauthenticatedError } from "../api";
 import { computeStageStatuses } from "./utils";
+import type { AutosaveState } from "../../components/ui/WorkspaceAutosaveBadge";
 import { getSupabaseClient, isSupabaseConfigured } from "../../services/supabaseClient";
 
 interface ResearchContextValue {
@@ -23,6 +24,11 @@ interface ResearchContextValue {
   isLoading: boolean;
   chapterId: string | null;
   setChapterId: (id: string | null) => void;
+  /** The real save state of the last save any stage made (the header badge shows it). */
+  saveStatus: AutosaveState;
+  setSaveStatus: (status: AutosaveState) => void;
+  /** saveIntakeAnswers with the save state tracked, so the header never claims "saved" through a failure. */
+  saveProjectAnswers: (projectId: string, patch: Record<string, unknown>) => Promise<ProjectView>;
 }
 
 const ResearchContext = createContext<ResearchContextValue | null>(null);
@@ -193,7 +199,7 @@ export function ResearchProvider({
     onStageChangeCallback(stage, options);
 
     try {
-      const updated = await saveIntakeAnswers(projectId, { current_stage: stage, current_mode: targetMode });
+      const updated = await saveProjectAnswers(projectId, { current_stage: stage, current_mode: targetMode });
       setProject(updated);
     } catch (err: unknown) {
       console.error("[ResearchNavigation] Failed to persist stage change, reconciling state:", err);
@@ -222,7 +228,7 @@ export function ResearchProvider({
     onStageChangeCallback(targetStage);
 
     try {
-      const updated = await saveIntakeAnswers(projectId, { current_mode: mode, current_stage: targetStage });
+      const updated = await saveProjectAnswers(projectId, { current_mode: mode, current_stage: targetStage });
       setProject(updated);
     } catch (err: unknown) {
       console.warn("[ResearchNavigation] Failed to persist mode change:", err);
@@ -255,7 +261,7 @@ export function ResearchProvider({
     onStageChangeCallback(nextStage);
 
     try {
-      const updated = await saveIntakeAnswers(projectId, { current_stage: nextStage, current_mode: targetMode });
+      const updated = await saveProjectAnswers(projectId, { current_stage: nextStage, current_mode: targetMode });
       setProject(updated);
     } catch (err: unknown) {
       console.error("[ResearchNavigation] Failed to persist stage progression, reconciling state:", err);
@@ -268,6 +274,20 @@ export function ResearchProvider({
   }, [currentStage, onStageChangeCallback, project?.answers, projectId]);
 
   const [chapterId, setChapterId] = useState<string | null>(null);
+
+  // The header's autosave badge shows the real state of the last save any stage made.
+  const [saveStatus, setSaveStatus] = useState<AutosaveState>("saved");
+  const saveProjectAnswers = useCallback(async (id: string, patch: Record<string, unknown>) => {
+    setSaveStatus("saving");
+    try {
+      const updated = await saveIntakeAnswers(id, patch);
+      setSaveStatus("saved");
+      return updated;
+    } catch (err) {
+      setSaveStatus("error");
+      throw err;
+    }
+  }, []);
 
   const value: ResearchContextValue = {
     projectId,
@@ -286,6 +306,9 @@ export function ResearchProvider({
     isLoading,
     chapterId,
     setChapterId,
+    saveStatus,
+    setSaveStatus,
+    saveProjectAnswers,
   };
 
   return (

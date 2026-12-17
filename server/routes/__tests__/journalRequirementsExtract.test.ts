@@ -76,10 +76,11 @@ const VALID_PROPOSAL_JSON = {
 };
 
 describe("GET /api/projects/:id/journal-requirements", () => {
-  it("404s before anything has been captured", async () => {
+  it("answers 200 with null requirements before anything has been captured (no console 404s)", async () => {
     const projectId = await createProject();
     const res = await request(app).get(`/api/projects/${projectId}/journal-requirements`);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ requirements: null });
   });
 
   it("returns what was captured after a PUT", async () => {
@@ -166,7 +167,8 @@ describe("POST /api/projects/:id/journal-requirements/extract — BYOK path", ()
       .set(AI_HEADERS).send({ guidelinesText: GUIDELINES_TEXT });
 
     const res = await request(app).get(`/api/projects/${projectId}/journal-requirements`);
-    expect(res.status).toBe(404);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ requirements: null });
   });
 
   it("reports unresolvedFields rather than guessing when the text is silent on a field", async () => {

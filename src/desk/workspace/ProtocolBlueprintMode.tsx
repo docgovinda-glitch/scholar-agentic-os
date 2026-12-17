@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CheckCircle2, Circle, Compass, Lock, PenLine } from "lucide-react";
 import type { WordBudgetBlueprint, SectionBudget, SubSectionBudget, ManuscriptTemplate } from "./types";
 import { useResearchWorkspace } from "./ResearchContext";
-import { saveIntakeAnswers } from "../api";
 import { normalizeUnicodeNFC } from "../../document_intelligence/index";
 import { safeParseAnswerField } from "../../shared/projectStateSchema";
 import JournalProfileCard, { SPELLING_OPTIONS, type SuggestedJournal } from "../journal/JournalProfileCard";
@@ -56,7 +55,7 @@ function StepHeading({ n, title, done, hint }: { n: number; title: string; done:
  * the blueprint opens Mode 2.
  */
 export default function ProtocolBlueprintMode() {
-  const { project, setProject, setMode } = useResearchWorkspace();
+  const { project, setProject, setMode, saveProjectAnswers } = useResearchWorkspace();
   const answers = useMemo(() => project?.answers || {}, [project?.answers]);
   const pid = project?.projectId;
 
@@ -162,7 +161,7 @@ export default function ProtocolBlueprintMode() {
     async (patch: Record<string, string>) => {
       if (!pid) return;
       try {
-        setProject(await saveIntakeAnswers(pid, patch));
+        setProject(await saveProjectAnswers(pid, patch));
       } catch (err) {
         console.warn("Blueprint could not be saved:", err);
       }
@@ -238,6 +237,52 @@ export default function ProtocolBlueprintMode() {
     setTargetTotalWords(previousOutline.targetTotalWords);
     await save({ word_budget_blueprint: JSON.stringify(previousOutline), target_word_count: String(previousOutline.targetTotalWords) });
     setPreviousOutline(null);
+  };
+
+  /**
+   * A standard IMRaD outline without AI: one section per part of an empirical
+   * article, the word target shared out the way the Writing Studio's own
+   * default outline shares it. The author edits it like any other outline.
+   */
+  const startStandardOutline = async () => {
+    if (!pid || outlineBusy) return;
+    setOutlineError(null);
+    const total = targetTotalWords > 0 ? targetTotalWords : 6000;
+    const shares: Array<{ key: string; name: string; share: number }> = [
+      { key: "abstract", name: "Abstract", share: 0.04 },
+      { key: "introduction", name: "Introduction", share: 0.16 },
+      { key: "methods", name: "Methods", share: 0.22 },
+      { key: "results", name: "Results", share: 0.24 },
+      { key: "discussion", name: "Discussion", share: 0.26 },
+      { key: "conclusion", name: "Conclusion", share: 0.08 },
+    ];
+    const now = new Date().toISOString();
+    const sections: SectionBudget[] = shares.map((s, i) => ({
+      id: `standard-${s.key}`,
+      sectionKey: s.key,
+      sectionName: s.name,
+      targetWords:
+        s.key === "abstract" ? Math.min(250, Math.round(total * s.share)) : Math.round((total * s.share) / 50) * 50,
+      order: i + 1,
+      subSections: [],
+    }));
+    const next: WordBudgetBlueprint = {
+      projectId: pid,
+      template: "IMRaD",
+      targetTotalWords: total,
+      allocatedTotalWords: sections.reduce((n, s) => n + s.targetWords, 0),
+      sections,
+      totalSubSections: 0,
+      createdAt: now,
+      updatedAt: now,
+    };
+    setPreviousOutline(blueprint);
+    setBlueprint(next);
+    try {
+      await save({ word_budget_blueprint: JSON.stringify(next), target_word_count: String(total) });
+    } catch (e) {
+      setOutlineError(e instanceof Error ? e.message : "The outline could not be saved.");
+    }
   };
 
   const renameSubSection = async (sectionId: string, subSectionId: string, newTitle: string) => {
@@ -354,12 +399,20 @@ export default function ProtocolBlueprintMode() {
     setMode("evidence");
   };
 
+  // Switching path leaves the other path's errors behind.
+  const choosePath = (p: Path) => {
+    setPath(p);
+    setOutlineError(null);
+    setLockError(null);
+    setSuggestError(null);
+  };
+
   const pathButton = (p: Path, label: string, hint: string, Icon: typeof Compass) => (
     <button
       type="button"
       role="radio"
       aria-checked={path === p}
-      onClick={() => setPath(p)}
+      onClick={() => choosePath(p)}
       className={`flex-1 text-left p-4 rounded-xl border cursor-pointer transition-colors ${
         path === p ? "border-[color:var(--accent)] ring-1 ring-[color:var(--accent)] bg-[color:var(--surface-raised)]" : "border-[color:var(--border-default)] bg-[color:var(--surface-raised)] hover:border-[color:var(--border-control)]"
       }`}
@@ -731,6 +784,9 @@ export default function ProtocolBlueprintMode() {
               </p>
               <button type="button" onClick={() => void runOutline()} disabled={outlineBusy || (!title.trim() && !problem.trim())} className="studio-btn studio-btn-primary">
                 {outlineBusy ? "Writing the table of contents…" : "Write my table of contents with AI"}
+              </button>
+              <button type="button" onClick={() => void startStandardOutline()} disabled={outlineBusy} className="studio-btn">
+                Start with standard IMRaD outline
               </button>
               {!title.trim() && !problem.trim() && <p className="text-xs text-[color:var(--text-muted)]">Add a working title or a research problem in step 1 first.</p>}
             </div>

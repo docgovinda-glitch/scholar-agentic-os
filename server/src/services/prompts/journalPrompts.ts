@@ -38,7 +38,10 @@ CRITICAL CITATION RULES:
 2. Cite only ids in the ledger. DO NOT write (Author, Year) strings from memory. If the ledger is empty, write no citations and make no claims that would need one.
 3. Eliminate all AI lexical clichés ("delve", "tapestry", "pivotal", etc.).
 4. Maintain high syntactic burstiness with complex multi-clause analytical sentences.
-5. Write 2-4 paragraphs separated by blank lines. Do not repeat the section title as a heading.`;
+5. Write 2-4 paragraphs separated by blank lines. Do not repeat the section title as a heading.
+
+NO INVENTED DETAILS:
+6. Never invent quantitative or methodological details the sources and the author guidance do not state: dataset splits or ratios (e.g. "70/15/15"), sample sizes, accuracy numbers, hyperparameter search methods (e.g. "Bayesian optimisation"), tool versions, or external repository DOIs/URLs. If a detail is needed but unstated, write an explicit placeholder such as "[TODO: specify the train/validation split]" instead of a plausible number.`;
 }
 
 export interface SectionDraftUserInput {

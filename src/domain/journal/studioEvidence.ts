@@ -25,6 +25,32 @@ export interface StudioEvidence {
 }
 
 const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+
+/**
+ * The surname an in-text citation chip shows: "Govinda Shah" → "Shah",
+ * "Last, First" → "Last", "D. Siri et al." → "Siri et al.", "Smith & Lee"
+ * stays "Smith & Lee". Never the first name or an initial.
+ */
+export function citationChipSurname(author: string): string {
+  const trimmed = author.trim();
+  if (!trimmed) return trimmed;
+  const etAl = /(^|\s)et al\.?$/i.test(trimmed);
+  let base = trimmed.replace(/(^|\s)et al\.?$/i, "").trim();
+  if (!base) return trimmed;
+  if (base.includes(",")) base = base.split(",")[0].trim();
+  if (base.includes("&")) {
+    return (
+      base
+        .split("&")
+        .map((part) => citationChipSurname(part))
+        .filter(Boolean)
+        .join(" & ") + (etAl ? " et al." : "")
+    );
+  }
+  const parts = base.split(/\s+/).filter(Boolean);
+  const surname = parts[parts.length - 1] || base;
+  return surname + (etAl ? " et al." : "");
+}
 const yearOf = (v: unknown): number | undefined => {
   const n = typeof v === "number" ? v : parseInt(String(v ?? ""), 10);
   return Number.isFinite(n) && n > 0 ? n : undefined;
@@ -63,7 +89,7 @@ export function studioEvidence(answers: Record<string, unknown>): StudioEvidence
         year: yearOf(v.year),
         doi: str(v.doi) || undefined,
         isUserData: false,
-        findings: str(v.keyFindings) || str(v.abstract) || str(v.summary),
+        findings: str(v.extractedFindings) || str(v.keyFindings) || str(v.abstract) || str(v.summary),
         assignedSectionId: str(v.assignedSectionId),
       });
     });

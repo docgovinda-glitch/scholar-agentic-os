@@ -1,4 +1,4 @@
-import { authedFetch, authedJsonFetch } from "./client";
+import { authedFetch, authedJsonFetch, authedStreamFetch } from "./client";
 import { readSse } from "../../shared/sseReader";
 import type { AgenticQueryRequest, AgenticQueryResponse } from "./types";
 import type {
@@ -317,21 +317,29 @@ export async function simulateFiveRefereeReview(
     referee: "Methodologist" | "Domain Specialist" | "Biostatistician" | "Synthesizer" | "Formal Editor";
     lens: string;
     section: string;
-    severity: "Major" | "Moderate" | "Minor";
+    severity: "Critical" | "Major" | "Moderate" | "Minor";
     feedback: string;
     revisionDirective: string;
   }>;
 }> {
-  const res = await authedFetch(`/api/projects/${encodeURIComponent(projectId)}/agentic/peer-review`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({}),
+  // The review streams (log/done/error events, with a browser hand-off for a
+  // local model), so it cannot be read as a plain JSON response.
+  type PeerReviewData = Awaited<ReturnType<typeof simulateFiveRefereeReview>>["data"];
+  const got: { data: PeerReviewData | null } = { data: null };
+  let failure = "";
+  await authedStreamFetch(`/api/projects/${encodeURIComponent(projectId)}/agentic/peer-review`, "POST", {}, (event, data) => {
+    if (event === "done" && data && typeof data === "object" && Array.isArray((data as { data?: unknown }).data)) {
+      got.data = (data as { data: PeerReviewData }).data;
+    } else if (event === "error" && data && typeof data === "object") {
+      const message = (data as { message?: unknown }).message;
+      failure = typeof message === "string" && message ? message : "The 5-referee review did not finish. Try again.";
+    }
   });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error((err as { error?: string }).error || "Failed to simulate peer review");
+  if (failure) throw new Error(failure);
+  if (!got.data || got.data.length === 0) {
+    throw new Error("The 5-referee review returned no critiques. Nothing was saved.");
   }
-  return res.json();
+  return { ok: true, data: got.data };
 }
 
 export async function generateProjectRebuttalMatrix(
@@ -353,7 +361,7 @@ export async function generateProjectRebuttalMatrix(
     lens: string;
     section: string;
     critique: string;
-    severity: "Major" | "Moderate" | "Minor";
+    severity: "Critical" | "Major" | "Moderate" | "Minor";
     authorResponse: string;
     revisionAction: string;
     diff?: { find: string; replace: string };

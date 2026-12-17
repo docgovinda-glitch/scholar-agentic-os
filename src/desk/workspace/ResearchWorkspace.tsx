@@ -7,7 +7,7 @@ import { useUnsavedChangesGuard } from "../../hooks/useUnsavedChangesGuard";
 import AppleStudioHeader, { type AppleStudioPhaseId } from "../../components/ui/AppleStudioShell";
 import { studioEvidence } from "../../domain/journal/studioEvidence";
 import { countManuscriptWords, journalTargetWords, readManuscriptMarkdown } from "../../domain/journal/manuscriptText";
-import WorkspaceAutosaveBadge, { type AutosaveState } from "../../components/ui/WorkspaceAutosaveBadge";
+import WorkspaceAutosaveBadge from "../../components/ui/WorkspaceAutosaveBadge";
 import { getProjectDisplayName } from "../projectNaming";
 import { Minimize2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -123,6 +123,10 @@ function ResearchWorkspaceInner({
     currentStage,
     currentMode,
     setMode,
+    setProject,
+    saveStatus,
+    setSaveStatus,
+    saveProjectAnswers,
     error,
     isLoading,
   } = useResearchWorkspace();
@@ -134,8 +138,6 @@ function ResearchWorkspaceInner({
     typeof window !== "undefined" ? window.innerWidth >= 1680 : false
   );
   const [isZenMode, setIsZenMode] = useState(false);
-  // The Writing Studio saves as the author types; the header shows that state while it is open.
-  const [studioSaveStatus, setStudioSaveStatus] = useState<AutosaveState>("saved");
 
   useUnsavedChangesGuard(Boolean(isLoading));
 
@@ -162,6 +164,24 @@ function ResearchWorkspaceInner({
 
   // The sources the Writing Studio can cite: the same list, counted once.
   const totalVerifiedSourcesAndData = React.useMemo(() => studioEvidence(project?.answers ?? {}).length, [project?.answers]);
+
+  // The browser tab shows the article's own title, not the generic app title.
+  const displayTitle = project ? String(project.answers?.["working_title"] || getProjectDisplayName(project)) : "";
+  React.useEffect(() => {
+    if (displayTitle) document.title = `${displayTitle} | Ask Scholar`;
+  }, [displayTitle]);
+
+  // Renaming in the header persists the working title (and the project's own title field).
+  const handleProjectTitleChange = React.useCallback(
+    (nextTitle: string) => {
+      const id = project?.projectId || projectId;
+      if (!id || !nextTitle.trim()) return;
+      saveProjectAnswers(id, { working_title: nextTitle.trim(), title: nextTitle.trim() })
+        .then((updated) => setProject(updated))
+        .catch((err) => console.warn("The project title could not be renamed:", err));
+    },
+    [project?.projectId, projectId, saveProjectAnswers, setProject]
+  );
 
   // Navigation works inside the app's Router; when rendered outside one
   // (tests), the hand-off falls back to a full page load.
@@ -225,7 +245,6 @@ function ResearchWorkspaceInner({
     );
   }
 
-  const displayTitle = String(project.answers?.["working_title"] || getProjectDisplayName(project));
 
   return (
     <div className="h-screen flex flex-col bg-[color:var(--surface-canvas)] text-[color:var(--text-primary)]">
@@ -237,7 +256,7 @@ function ResearchWorkspaceInner({
           <div className="flex items-center gap-2 shrink-0">
             <WorkspaceAutosaveBadge
               compactOnSmall
-              status={currentMode === "studio" ? studioSaveStatus : "saved"}
+              status={saveStatus}
               version={autosaveVersion}
             />
             <button
@@ -258,6 +277,7 @@ function ResearchWorkspaceInner({
         /* One header: back, title, the five views, save state, and the journal's own controls */
         <AppleStudioHeader
           projectTitle={displayTitle}
+          onProjectTitleChange={handleProjectTitleChange}
           activePhase={
             currentMode === "protocol"
               ? "blueprint"
@@ -292,7 +312,7 @@ function ResearchWorkspaceInner({
           onOpenAiAccess={onOpenAiAccess}
         onChangeModel={onChangeModel}
           aiWorkspace="journal"
-          autosaveStatus={currentMode === "studio" ? studioSaveStatus : "saved"}
+          autosaveStatus={saveStatus}
           projectVersion={autosaveVersion}
           inspectorOpen={contextPanelOpen}
           onToggleInspector={() => setContextPanelOpen((o) => !o)}
@@ -318,7 +338,7 @@ function ResearchWorkspaceInner({
                 <ManuscriptStudioMode
                   focus={isZenMode}
                   onToggleFocus={() => setIsZenMode((z) => !z)}
-                  onSaveStatusChange={setStudioSaveStatus}
+                  onSaveStatusChange={setSaveStatus}
                 />
               ) : currentMode === "referee" ? (
                 <RefereeRebuttalMode />

@@ -14,6 +14,7 @@ export default function PolishDialog({
   revised,
   notes,
   scopeLabel,
+  citationLabel,
   onApply,
   onClose,
 }: {
@@ -22,11 +23,16 @@ export default function PolishDialog({
   notes: string[];
   /** "the selected passage" or "the whole section". */
   scopeLabel: string;
+  /** Reads a [CITE:id] token as its human label ("Shah, 2026"), when the host has one. */
+  citationLabel?: (id: string) => string;
   onApply: () => void;
   onClose: () => void;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const unchanged = original === revised;
+  // The diff shows citations as the author reads them, not as [CITE:id] tokens.
+  const withCitationLabels = (text: string) =>
+    citationLabel ? text.replace(/\[CITE:([^\]]+)\]/g, (_t, id: string) => `[${citationLabel(id)}]`) : text;
   const changes = useMemo(
     () => (unchanged || original.length + revised.length > DIFF_MAX_CHARS ? null : buildDiff(original, revised, () => "")),
     [original, revised, unchanged]
@@ -64,24 +70,24 @@ export default function PolishDialog({
 
   // The two texts with each changed run marked: removed words in "Yours", added words in "Polished".
   const marked = (side: "original" | "revised") => {
-    if (!changes) return side === "original" ? original : revised;
+    if (!changes) return withCitationLabels(side === "original" ? original : revised);
     const out: ReactNode[] = [];
     let cursor = 0;
     changes.forEach((c, i) => {
-      out.push(original.slice(cursor, c.originalStart));
+      out.push(withCitationLabels(original.slice(cursor, c.originalStart)));
       const text = side === "original" ? c.originalText : c.replacementText;
       if (text) {
         out.push(
           side === "original" ? (
-            <del key={i} className="bg-[color:var(--state-danger-subtle)] text-[color:var(--text-primary)] decoration-[color:var(--state-danger)]">{text}</del>
+            <del key={i} className="bg-[color:var(--state-danger-subtle)] text-[color:var(--text-primary)] decoration-[color:var(--state-danger)]">{withCitationLabels(text)}</del>
           ) : (
-            <ins key={i} className="no-underline bg-[color:var(--state-success-subtle)] text-[color:var(--text-primary)]">{text}</ins>
+            <ins key={i} className="no-underline bg-[color:var(--state-success-subtle)] text-[color:var(--text-primary)]">{withCitationLabels(text)}</ins>
           )
         );
       }
       cursor = c.originalEnd;
     });
-    out.push(original.slice(cursor));
+    out.push(withCitationLabels(original.slice(cursor)));
     return out;
   };
 

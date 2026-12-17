@@ -49,6 +49,9 @@ export interface ManuscriptTexts {
 
 export const BACK_MATTER = /^(declarations?|references|bibliography|acknowledg(e)?ments?|appendi(x|ces)|funding|conflicts? of interest|competing interests|data availability|author contributions?)\b/i;
 
+/** The editor id of the closing matter (Declarations, References, …) when there is any. */
+export const BACK_MATTER_ID = "__back_matter__";
+
 /** Words as the rest of the journal workspace counts them (markup and citation tokens excluded). */
 export const countWords = countManuscriptWords;
 

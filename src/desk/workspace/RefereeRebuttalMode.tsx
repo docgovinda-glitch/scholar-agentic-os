@@ -8,7 +8,6 @@ import type {
 } from "./types";
 import { useResearchWorkspace } from "./ResearchContext";
 import {
-  saveIntakeAnswers,
   simulateFiveRefereeReview,
   generateProjectRebuttalMatrix,
 } from "../api";
@@ -71,8 +70,40 @@ export function personaDescription(p: (typeof REFEREE_PERSONAS)[number], orthogr
   return `Checks ${spelling}, terminology precision, and 2026 ICMJE/COPE declarations.`;
 }
 
+/**
+ * A saved critique may use the older server spelling (`refereeRole`,
+ * `critiqueLens`, `critique`, `recommendation`); both are read so projects
+ * saved before the shapes aligned still show their referee cards.
+ */
+export function normalizeRefereeCritique(raw: unknown): RefereeCritique | null {
+  if (!raw || typeof raw !== "object") return null;
+  const c = raw as Record<string, unknown>;
+  const referee = c.referee ?? c.refereeRole;
+  const feedback = c.feedback ?? c.critique;
+  const revisionDirective = c.revisionDirective ?? c.recommendation;
+  if (typeof referee !== "string" || typeof feedback !== "string" || typeof revisionDirective !== "string") return null;
+  const severity = c.severity;
+  return {
+    id: typeof c.id === "string" && c.id ? c.id : `crit-${referee}`,
+    referee: referee as RefereeRole,
+    lens: typeof c.lens === "string" ? c.lens : typeof c.critiqueLens === "string" ? c.critiqueLens : "",
+    section: typeof c.section === "string" ? c.section : "",
+    severity:
+      severity === "Critical" || severity === "Major" || severity === "Moderate" || severity === "Minor"
+        ? severity
+        : "Moderate",
+    feedback,
+    revisionDirective,
+  };
+}
+
+const severityBadgeClass = (severity: string) =>
+  severity === "Critical" || severity === "Major"
+    ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30"
+    : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30";
+
 export default function RefereeRebuttalMode() {
-  const { project, projectId, setProject, setMode } = useResearchWorkspace();
+  const { project, projectId, setProject, setMode, saveProjectAnswers } = useResearchWorkspace();
   const effectiveProjectId = project?.projectId || projectId;
   const answers = useMemo(() => project?.answers || {}, [project?.answers]);
 
@@ -85,7 +116,9 @@ export default function RefereeRebuttalMode() {
       const raw = answers["peer_review_critiques"];
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) {
+          return parsed.map(normalizeRefereeCritique).filter((c): c is RefereeCritique => c !== null);
+        }
       }
     } catch {}
     return [];
@@ -127,8 +160,11 @@ export default function RefereeRebuttalMode() {
   // Sync state if project changes remotely
   useEffect(() => {
     if (answers["peer_review_critiques"] && critiques.length === 0) {
-      const parsed = safeParseAnswerField<RefereeCritique[]>(answers["peer_review_critiques"], []);
-      if (Array.isArray(parsed) && parsed.length > 0) setCritiques(parsed);
+      const parsed = safeParseAnswerField<unknown[]>(answers["peer_review_critiques"], []);
+      const normalized = Array.isArray(parsed)
+        ? parsed.map(normalizeRefereeCritique).filter((c): c is RefereeCritique => c !== null)
+        : [];
+      if (normalized.length > 0) setCritiques(normalized);
     }
     if (answers["rebuttal_matrix"] && rebuttalMatrix.length === 0) {
       const parsed = safeParseAnswerField<RebuttalMatrixItem[]>(answers["rebuttal_matrix"], []);
@@ -161,7 +197,7 @@ export default function RefereeRebuttalMode() {
             peer_review_critiques: JSON.stringify(res.data),
             rebuttal_matrix: JSON.stringify(matrixRes.matrix),
           };
-          const saved = await saveIntakeAnswers(effectiveProjectId, nextAnswers);
+          const saved = await saveProjectAnswers(effectiveProjectId, nextAnswers);
           setProject(saved);
         }
       }
@@ -207,7 +243,7 @@ export default function RefereeRebuttalMode() {
         rebuttal_matrix: JSON.stringify(updatedMatrix),
         applied_patch_ids: JSON.stringify(Array.from(nextApplied)),
       };
-      const saved = await saveIntakeAnswers(effectiveProjectId, nextAnswers);
+      const saved = await saveProjectAnswers(effectiveProjectId, nextAnswers);
       setProject(saved);
     } catch (err) {
       console.warn("Failed to apply patch:", err);
@@ -230,7 +266,7 @@ export default function RefereeRebuttalMode() {
         ...answers,
         rebuttal_matrix: JSON.stringify(rebuttalMatrix),
       };
-      const saved = await saveIntakeAnswers(effectiveProjectId, nextAnswers);
+      const saved = await saveProjectAnswers(effectiveProjectId, nextAnswers);
       setProject(saved);
     } catch (err) {}
   };
@@ -302,6 +338,11 @@ export default function RefereeRebuttalMode() {
             <button
               type="button"
               disabled={rebuttalMatrix.length === 0}
+              title={
+                rebuttalMatrix.length === 0
+                  ? "Run the 5-referee review first: the rebuttal letter answers its critiques point by point."
+                  : undefined
+              }
               onClick={() => setExportModalOpen(true)}
               className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[color:var(--surface-sunken)] hover:bg-[color:var(--surface-hover)] border border-[color:var(--border-control)] text-[color:var(--text-primary)] transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
             >
@@ -402,11 +443,7 @@ export default function RefereeRebuttalMode() {
                       <span className="text-lg">{p.avatarIcon}</span>
                       {matchedCritique ? (
                         <span
-                          className={`text-xs font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${
-                            matchedCritique.severity === "Major"
-                              ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30"
-                              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-                          }`}
+                          className={`text-xs font-bold px-1.5 py-0.5 rounded uppercase tracking-wider ${severityBadgeClass(matchedCritique.severity)}`}
                         >
                           {matchedCritique.severity}
                         </span>
@@ -537,11 +574,7 @@ export default function RefereeRebuttalMode() {
 
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider ${
-                            item.severity === "Major"
-                              ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30"
-                              : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30"
-                          }`}
+                          className={`text-xs font-bold px-2 py-0.5 rounded uppercase tracking-wider ${severityBadgeClass(item.severity)}`}
                         >
                           {item.severity}
                         </span>
@@ -649,7 +682,7 @@ export default function RefereeRebuttalMode() {
           journal={String(answers["target_journal"] || "").trim() || undefined}
           onSave={async (round: RevisionRound | null) => {
             if (!effectiveProjectId) return;
-            const saved = await saveIntakeAnswers(effectiveProjectId, { ...(project?.answers || answers), revision_round: round ? JSON.stringify(round) : "" });
+            const saved = await saveProjectAnswers(effectiveProjectId, { ...(project?.answers || answers), revision_round: round ? JSON.stringify(round) : "" });
             setProject(saved);
           }}
         />

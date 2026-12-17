@@ -31,6 +31,7 @@ import type { RefereeRole, AcademicCritiqueItem, RebuttalMatrixItem } from "./ty
 import { countManuscriptWords, manuscriptAnswerPatch, readManuscriptMarkdown } from "../../../../src/domain/journal/manuscriptText.ts";
 import { finalEditorBodySchema } from "./journalStudioSchemas.ts";
 import { spellingVariant } from "../../../../src/domain/journal/blueprintFunnel.ts";
+import { studioEvidence } from "../../../../src/domain/journal/studioEvidence.ts";
 import { citationLockTokens, withCitationTokensMasked } from "../../../src/utils/citationLock.ts";
 
 export const reviewRoutes = express.Router({ mergeParams: true });
@@ -52,10 +53,28 @@ const peerReviewResponseSchema = z.object({
 reviewRoutes.post("/peer-review", async (req: express.Request<{ id: string }>, res) => {
   const project = await getProjectSafe(req, res);
   if (!project) return;
-  const context = JSON.stringify(project.answers);
+  // Only the fields the referees need: dumping the whole answers record
+  // (gap searches, raw reference records) bloats the prompt past every budget.
+  const answers = project.answers ?? {};
+  const context = JSON.stringify({
+    working_title: answers["working_title"] || (project as { title?: string }).title,
+    core_problem: answers["core_problem"],
+    research_questions: answers["research_questions"],
+    target_journal: answers["target_journal"] || answers["selected_journal_name"],
+    citation_style: answers["citation_style"],
+    orthography: answers["orthography"],
+    manuscript_markdown: readManuscriptMarkdown(answers),
+    sources: studioEvidence(answers).map((s) => ({
+      id: s.id,
+      title: s.title,
+      author: s.author,
+      year: s.year,
+      findings: s.findings.slice(0, 600),
+    })),
+  });
 
   try {
-    const systemPrompt = scholarBrain.journalPrompts.peerReviewSystemPrompt(spellingVariant(project.answers?.["orthography"]));
+    const systemPrompt = scholarBrain.journalPrompts.peerReviewSystemPrompt(spellingVariant(answers["orthography"]));
     const userPrompt = `Context: ${context}`;
     // No server-side model, or the user's local model first: hand off while a status can still be sent.
     if (await handOffBeforeStream(req, res, systemPrompt, userPrompt, "long-context")) return;
@@ -81,14 +100,16 @@ reviewRoutes.post("/peer-review", async (req: express.Request<{ id: string }>, r
       return;
     }
 
+    // The UI's `RefereeCritique` shape (`referee`, `lens`, `feedback`,
+    // `revisionDirective`); `AcademicCritiqueItem` accepts both spellings.
     const critiquesData: AcademicCritiqueItem[] = validated.data.data.map((crit) => ({
       id: crit.id,
-      refereeRole: crit.referee as RefereeRole,
-      critiqueLens: crit.lens,
+      referee: crit.referee as RefereeRole,
+      lens: crit.lens,
       section: crit.section,
       severity: crit.severity,
-      critique: crit.feedback,
-      recommendation: crit.revisionDirective,
+      feedback: crit.feedback,
+      revisionDirective: crit.revisionDirective,
       waived: false,
     }));
 
@@ -103,8 +124,8 @@ reviewRoutes.post("/peer-review", async (req: express.Request<{ id: string }>, r
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               project_id: project.projectId,
-              lens: crit.critiqueLens,
-              feedback: crit.critique,
+              lens: crit.lens,
+              feedback: crit.feedback,
               severity: crit.severity,
               waived: false,
             }),

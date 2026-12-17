@@ -75,7 +75,7 @@ export default function AuthorsEditor({
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label htmlFor={`au-${a.id}-first`} className={label}>Author {n} first name</label>
                   <input id={`au-${a.id}-first`} className={input} value={a.firstName} onChange={(e) => set(i, { firstName: e.target.value })} {...saveOnLeave} />
@@ -89,7 +89,7 @@ export default function AuthorsEditor({
                 <label htmlFor={`au-${a.id}-aff`} className={label}>Author {n} affiliation</label>
                 <input id={`au-${a.id}-aff`} className={input} placeholder="Department, institution, city, country" value={a.affiliation ?? ""} onChange={(e) => set(i, { affiliation: e.target.value })} {...saveOnLeave} />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
                   <label htmlFor={`au-${a.id}-email`} className={label}>Author {n} email</label>
                   <input id={`au-${a.id}-email`} type="email" className={input} value={a.email} onChange={(e) => set(i, { email: e.target.value })} {...saveOnLeave} />
