@@ -116,6 +116,11 @@ const MARKS_WORD = "(?:marks?|pts|points?)";
       return m && m[2].split(/\s+/).length >= 3 ? `${m[1]}\n${m[2]}` : line;
     })
     .join("\n");
+  // "Grading Rubric: 1. Framing (25%), 2. Evidence (30%)" inline: heading on its own line.
+  t = t.replace(
+    /^([ \t]*(?:grading\s+rubric|marking\s+criteria|assessment\s+criteria|grading\s+criteria|marking\s+(?:scheme|rubric)|grading\s+scheme)\b[^\n:]*:)[ \t]+(?=\d{1,2}[.)]\s*\S)/gim,
+    "$1\n"
+  );
   // A flattened extraction runs "Heading 1. Question 2. Question" together on one line.
   t = t.split("\n").map(splitFlattenedNumberedItems).join("\n");
   return t;
@@ -186,6 +191,17 @@ export function parseBriefParts(briefText: string): BriefPart[] {
   return parts;
 }
 
+/** A rubric/marking/assessment-criteria heading, e.g. "Grading Rubric:" or "Criteria & Weight". */
+const RUBRIC_HEADING_RE =
+  /^[ \t]*(?:grading\s+rubric|grading\s+criteria|grading\s+scheme|marking\s+criteria|marking\s+scheme|marking\s+rubric|assessment\s+criteria|criteria\s*&\s*weights?)\b/i;
+
+/** True for a standalone rubric heading line (ends with ":" or is a short heading), not a sentence mentioning one. */
+function isRubricHeadingLine(line: string): boolean {
+  if (!RUBRIC_HEADING_RE.test(line)) return false;
+  const t = line.trim();
+  return t.endsWith(":") || (t.split(/\s+/).length <= 8 && !/[.?!]$/.test(t));
+}
+
 /**
  * Parse the real questions of a brief (Q1a, Q1b, Q2 ...) with the marks the
  * brief states. Word-count lines and part headings never become questions.
@@ -224,6 +240,10 @@ export function parseBriefQuestions(briefText: string): BriefQuestionRow[] {
       currentPart = pullMarks(part[2]).text.replace(/[:\-–\s]+$/, "");
       currentMain = undefined;
       inNonQuestionPart = NON_QUESTION_PART.test(currentPart);
+      continue;
+    }
+    if (isRubricHeadingLine(line)) {
+      inNonQuestionPart = true;
       continue;
     }
     if (inNonQuestionPart || /^(?:references|bibliography|reference\s+list)\s*:?$/i.test(line)) {
@@ -296,7 +316,8 @@ export function parseMarkingCriteria(briefText: string, questions: BriefQuestion
       const m = src.match(/^[-*•\d.\)\s]*([A-Za-z][^%]*?)\s*[:–\-]?\s*\(?(\d{1,3})\s*(%|marks?)\)?\s*[:–\-]?\s*(.*)$/i);
       if (m && m[1].trim().length >= 3 && m[1].trim().split(/\s+/).length <= 10) {
         const value = parseInt(m[2], 10);
-        const tail = m[4]?.trim() ?? "";
+        // A tail that is only punctuation ("," or "." after "(25%)") is not an expectation.
+        const tail = (m[4] ?? "").replace(/^[\s,.;:\-–—]+/, "").replace(/[\s,.;:\-–—]+$/, "").trim();
         rows.push({
           criterion: m[1].replace(/[:–\-\s]+$/, ""),
           marks: m[3] === "%" ? undefined : value,

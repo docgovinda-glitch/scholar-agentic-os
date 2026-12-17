@@ -211,3 +211,23 @@ describe("evaluateRubricCompliance: question-by-question briefs", () => {
     expect(report.missingRequirements.join(" ")).not.toMatch(/^Prompt /);
   });
 });
+
+describe("truthful reconciliation status", () => {
+  const sources: DiscoveredSource[] = [
+    { id: "src-1", title: "Foundations", authors: ["Adam Smith"], year: "2020", type: "journal", status: "kept" } as unknown as DiscoveredSource,
+    { id: "src-2", title: "Ethics", authors: ["Catherine Johnson"], year: "2021", type: "journal", status: "kept" } as unknown as DiscoveredSource,
+  ];
+  it("never reports 100% Reconciled when the draft has no citations and sources are orphaned", () => {
+    const result = auditCitations("A draft with plain prose and no citations at all.", sources, [], ["src-1", "src-2"]);
+    expect(result.totalInTextCitations).toBe(0);
+    expect(result.unresolvedCitations).toHaveLength(0);
+    expect(result.isReconciled).toBe(false);
+    expect(result.orphanedSources).toBe(2);
+  });
+
+  it("counts orphaned approved sources that no citation matches", () => {
+    const result = auditCitations("Citing only one source (Smith, 2020) in an otherwise uncited draft.", sources, [], ["src-1", "src-2"]);
+    expect(result.isReconciled).toBe(true);
+    expect(result.orphanedSources).toBe(1);
+  });
+});

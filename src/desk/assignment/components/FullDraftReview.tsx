@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SectionTextEditor from "../../editor/SectionTextEditor";
 import { renderAcademicProseWithCitations } from "./academicProse";
 import { buildFormattedBibliography } from "../services/assignmentExportService";
+import { getCitedSourceIds } from "../services/citationAnchoringService";
 import { formatReferenceHtml } from "../services/referenceListGenerator";
 import { previewDraftText } from "../services/draftPreview";
 import { countProseWords } from "../../../shared/proseBlocks";
@@ -51,10 +52,12 @@ export function FullDraftReview({
     () => sections.filter((s) => (s.draftContent ?? "").trim().length > 0),
     [sections]
   );
-  const references = useMemo(
-    () => buildFormattedBibliography(approvedSources, citationStyle),
-    [approvedSources, citationStyle]
-  );
+  // Only sources actually cited in the drafted sections belong in References;
+  // uncited approved sources stay out (they are flagged on the Submission stage).
+  const references = useMemo(() => {
+    const citedIds = getCitedSourceIds(written, approvedSources);
+    return buildFormattedBibliography(approvedSources.filter((s) => citedIds.has(s.id)), citationStyle);
+  }, [written, approvedSources, citationStyle]);
 
   // A pending save must not be lost when the view closes.
   useEffect(() => {

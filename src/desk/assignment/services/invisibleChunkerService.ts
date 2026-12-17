@@ -37,7 +37,7 @@ export interface StreamSectionOptions {
   evidencePackPrompt?: string;
   onChunk: (chunk: string, aggregatedText: string) => void;
   /** `scaffold` is true when no AI could answer and the text is the labelled offline scaffold. */
-  onComplete: (fullText: string, meta?: { scaffold?: boolean }) => void;
+  onComplete: (fullText: string, meta?: { scaffold?: boolean; warning?: string }) => void;
   onError?: (err: Error) => void;
   /** Called when the server could not use an AI and sent an offline scaffold instead. */
   onFallback?: (info: { reason: string }) => void;
@@ -119,7 +119,7 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
 
   // Text shown so far, kept for a stop or a dropped connection.
   let shownSoFar = "";
-  const attempt = async (browser?: { llmResult: string; challengeToken: string }): Promise<{ finalText: string; scaffold: boolean; handOff?: HandOff }> => {
+  const attempt = async (browser?: { llmResult: string; challengeToken: string }): Promise<{ finalText: string; scaffold: boolean; warning?: string; handOff?: HandOff }> => {
     let handOff: HandOff | undefined;
     const stallController = new AbortController();
     let stalled = false;
@@ -141,6 +141,7 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
     let streamError = "";
     let finalFromServer = false;
     let scaffold = false;
+    let warning: string | undefined;
 
     try {
       const { authedJsonFetch } = await import("../../api/client");
@@ -188,11 +189,12 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
       await readSse(response.body, (m) => {
         armStall();
         if (!m.json || !m.data || typeof m.data !== "object") return;
-        const parsed = m.data as { chunk?: string; replace?: string; fullText?: string; error?: string; recoverable?: boolean; fallback?: { reason?: string }; requireFrontendLLM?: boolean; challengeToken?: string; systemPrompt?: string; userPrompt?: string };
+        const parsed = m.data as { chunk?: string; replace?: string; fullText?: string; error?: string; recoverable?: boolean; fallback?: { reason?: string }; warning?: { message?: string }; requireFrontendLLM?: boolean; challengeToken?: string; systemPrompt?: string; userPrompt?: string };
         if (parsed.requireFrontendLLM && parsed.challengeToken) {
           handOff = { challengeToken: parsed.challengeToken, systemPrompt: parsed.systemPrompt ?? "", userPrompt: parsed.userPrompt ?? "" };
         }
         if (parsed.error) streamError = parsed.error;
+        if (parsed.warning?.message) warning = parsed.warning.message;
         if (parsed.fallback) {
           scaffold = true;
           onFallback?.({ reason: parsed.fallback.reason || "No AI provider could answer right now." });
@@ -237,11 +239,11 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
     if (!finalText) {
       throw new Error(streamError || "The AI returned no text for this section. Nothing was written. Try again.");
     }
-    return { finalText, scaffold };
+    return { finalText, scaffold, warning };
   };
 
   try {
-    let result: { finalText: string; scaffold: boolean; handOff?: HandOff };
+    let result: { finalText: string; scaffold: boolean; warning?: string; handOff?: HandOff };
     try {
       result = await attempt();
     } catch (first) {
@@ -280,7 +282,7 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
       result = await attempt({ llmResult, challengeToken: handOff.challengeToken });
       if (result.handOff) throw new Error("The section could not be drafted on your own AI model. Check AI Access and try again.");
     }
-    onComplete(result.finalText, { scaffold: result.scaffold });
+    onComplete(result.finalText, { scaffold: result.scaffold, warning: result.warning });
     return result.finalText;
   } catch (err) {
     // A dropped connection surfaces as TypeError: Failed to fetch; say what it means.

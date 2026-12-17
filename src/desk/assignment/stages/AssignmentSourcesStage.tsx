@@ -68,6 +68,7 @@ export default function AssignmentSourcesStage({
     saveAnswers,
     question,
     citationStyle,
+    targetWordCount,
     structure,
     sources,
     setSources,
@@ -855,7 +856,7 @@ export default function AssignmentSourcesStage({
 
       {/* The analysis view ends with its own action row. */}
       {(activeMainView !== "analysis" || allMasterSources.length === 0) && (
-        <SourcesExitGate approvedCount={approvedCount} handleContinue={handleContinue} handleReturn={handleReturn} />
+        <SourcesExitGate approvedCount={approvedCount} targetWordCount={targetWordCount} handleContinue={handleContinue} handleReturn={handleReturn} />
       )}
       {/* Floating Bottom Reference Shelf Dock */}
       <ApprovedReferencesShelf

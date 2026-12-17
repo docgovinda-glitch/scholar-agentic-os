@@ -279,6 +279,7 @@ export function AssignmentDraftingStage({
               finish();
               return;
             }
+            if (meta?.warning) showError(`“${clipHeadingWords(sec.title)}”: ${meta.warning}`);
             await updateSectionContent(sec.id, fullText);
             if (partialsRef.current[sec.id]) savePartial(sec.id, null);
             // Update context continuity state after section completion
@@ -374,7 +375,7 @@ export function AssignmentDraftingStage({
   // 1. All internalSections have status completed or non-empty draftContent
   // 2. Aggregate word count is within ±10% of targetWordCount
   const minRequiredWords = Math.floor(targetWordCount * 0.9);
-  const maxAllowedWords = Math.ceil(targetWordCount * 1.1);
+  const maxAllowedWords = Math.round(targetWordCount * 1.1);
   const isWordCountCompliant =
     targetWordCount > 0 &&
     currentWordCount >= minRequiredWords &&
@@ -509,7 +510,9 @@ export function AssignmentDraftingStage({
               }
             }}
             aria-label="Present Presentation"
-            className="rounded-xl px-3 py-2 text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] transition-colors flex items-center gap-1.5 cursor-pointer"
+            disabled={currentWordCount === 0}
+            title={currentWordCount === 0 ? "Draft at least one section before presenting" : undefined}
+            className="rounded-xl px-3 py-2 text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] text-[color:var(--text-primary)] transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-[color:var(--surface-raised)]"
           >
             <span aria-hidden="true">📽️</span>
             <span>Present</span>

@@ -27,7 +27,7 @@ export function SourcesFindMore({ handleFindMoreLiterature, isFindingMore }: Sou
                 ) : (
                   <>
                     <Sparkles className="w-3.5 h-3.5 text-[color:var(--text-muted)]" />
-                    <span>Find More Literature (+10 Sources)</span>
+                    <span>Search Academic Databases for More Literature (+10 Sources)</span>
                   </>
                 )}
               </button>

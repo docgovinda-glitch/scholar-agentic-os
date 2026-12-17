@@ -96,7 +96,7 @@ export function StructureHeadingCard({ expandedBlueprintHeadings, expandedBluepr
                           <input
                             type="number"
                             min={0}
-                            step={25}
+                            step={1}
                             value={heading.targetWordCount || ""}
                             onChange={(e) =>
                               handleExactHeadingWords(heading.id, parseInt(e.target.value, 10) || 0)

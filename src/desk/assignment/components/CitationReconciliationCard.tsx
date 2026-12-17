@@ -67,7 +67,12 @@ export function CitationReconciliationCard({
     (c) => !dismissedList.includes(c)
   );
 
-  const isFullyReconciled = activeUnresolved.length === 0;
+  // Truthful status: "100% Reconciled" needs citations that all resolve and no
+  // orphaned approved source; an empty draft has no citations to reconcile.
+  const hasNoCitations = audit.totalInTextCitations === 0;
+  const orphanedSources = audit.orphanedSources ?? 0;
+  const isFullyReconciled =
+    audit.totalInTextCitations > 0 && activeUnresolved.length === 0 && orphanedSources === 0;
 
   const handleDismiss = (citation: string) => {
     setDismissedList((prev) => [...prev, citation]);
@@ -94,6 +99,8 @@ export function CitationReconciliationCard({
             className={`px-3 py-1 rounded-full text-xs font-semibold border flex items-center gap-1.5 ${
               isFullyReconciled
                 ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-400 border-emerald-500/20"
+                : hasNoCitations
+                ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
                 : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
             }`}
             data-testid="citation-reconciled-pill"
@@ -104,6 +111,13 @@ export function CitationReconciliationCard({
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                 </svg>
                 <span>100% Reconciled</span>
+              </>
+            ) : hasNoCitations ? (
+              <>
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />
+                </svg>
+                <span>No Citations Yet</span>
               </>
             ) : (
               <>

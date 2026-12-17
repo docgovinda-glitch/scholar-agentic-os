@@ -518,6 +518,27 @@ describe("Assignment Phase 3: Drafting Engine Components & Flow", () => {
 
     it("renders Present Presentation action pill in drafting header and launches presentation overlay", async () => {
       const onPresentPresentation = vi.fn();
+      const drafted = [{ ...mockSections[0], draftContent: "A drafted introduction presents the thesis.", currentWordCount: 6, status: "complete" }];
+      getProject.mockResolvedValue({
+        projectId: "proj-draft-keynote",
+        outputTypeId: "OT-01",
+        title: "Keynote Test Project",
+        hasDocument: false,
+        answers: {
+          assignment_question: "Critically assess algorithmic governance.",
+          word_count: 2000,
+          target_word_count: 2000,
+          citation_style: "apa7",
+          academic_level: "undergraduate",
+          assignment_type: "critical_essay",
+          assignment_current_phase: "drafting",
+          assignment_internal_sections: JSON.stringify(drafted),
+        },
+        gates: [],
+      });
+      getDocument.mockResolvedValue(null);
+      getRubric.mockResolvedValue(null);
+      getOutputTypeSpec.mockResolvedValue({ id: "OT-01", label: "Assignment" });
       render(
         <AssignmentProvider
           projectId="proj-draft-keynote"
@@ -529,9 +550,10 @@ describe("Assignment Phase 3: Drafting Engine Components & Flow", () => {
       );
 
       // The pill's old styling classes were asserted here; the compact header
-      // restyles it, so only its behaviour is checked.
-      const presBtn = screen.getByRole("button", { name: /Present Presentation/i });
-      expect(presBtn).toBeInTheDocument();
+      // restyles it, so only its behaviour is checked. With nothing drafted it
+      // stays locked; once a section has text it presents.
+      const presBtn = await screen.findByRole("button", { name: /Present Presentation/i });
+      expect(presBtn).toBeEnabled();
 
       fireEvent.click(presBtn);
       expect(onPresentPresentation).toHaveBeenCalled();

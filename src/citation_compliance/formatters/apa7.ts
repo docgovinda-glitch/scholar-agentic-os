@@ -82,6 +82,11 @@ export class APA7Formatter implements CitationStyle {
   // Private Helpers
   // ============================================================================
 
+  /** A surname is never printed with leading/trailing punctuation or hyphens ("–Smith," -> "Smith"). */
+  private cleanLastName(lastName: string): string {
+    return (lastName || "").replace(/^[\s\p{P}]+|[\s,;:]+$/gu, "").trim();
+  }
+
   /** "Last, F. M." (initials for every given name; none when no given name is known). */
   private formatSingleAuthor(author: ReferenceAuthor): string {
     const initials = (author.firstName || "")
@@ -89,12 +94,13 @@ export class APA7Formatter implements CitationStyle {
       .filter(Boolean)
       .map((n) => n.split("-").map((p) => `${p.charAt(0).toUpperCase()}.`).join("-"))
       .join(" ");
-    return initials ? `${author.lastName}, ${initials}` : author.lastName;
+    const lastName = this.cleanLastName(author.lastName);
+    return initials ? `${lastName}, ${initials}` : lastName;
   }
 
   private formatAuthors(authors: ReferenceAuthor[], etAl?: boolean): string {
     if (!authors || authors.length === 0) return "";
-    if (etAl && authors.length > 2) return `${authors[0].lastName}, et al.`;
+    if (etAl && authors.length > 2) return `${this.cleanLastName(authors[0].lastName)}, et al.`;
     const names = authors.map((a) => this.formatSingleAuthor(a));
     if (names.length === 1) return names[0];
     if (names.length > 20) return `${names.slice(0, 19).join(", ")}, . . . ${names[names.length - 1]}`;

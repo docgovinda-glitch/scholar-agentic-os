@@ -13,7 +13,7 @@ downloadAssignmentPdf,
 exportAssignmentToPdf,
 copyAssignmentMarkdown,
 } from "../services/assignmentExportService";
-import { getCitationCoverage } from "../services/citationAnchoringService";
+import { getCitationCoverage, getCitedSourceIds } from "../services/citationAnchoringService";
 import {
 FileText,
 Printer,
@@ -128,7 +128,7 @@ export function AssignmentSubmissionStage({
         institution: institutionName || undefined,
         brief: projectState.brief,
         sections: activeSections,
-        sources: approvedSources,
+        sources: citedApprovedSources,
         actualWordCount: currentWordCount,
       });
     } catch (err: unknown) {
@@ -158,7 +158,7 @@ export function AssignmentSubmissionStage({
       institution: institutionName || undefined,
       brief: projectState.brief,
       sections: activeSections,
-      sources: approvedSources,
+      sources: citedApprovedSources,
       actualWordCount: currentWordCount,
     };
     try {
@@ -197,6 +197,20 @@ export function AssignmentSubmissionStage({
   const citationCoverage = useMemo(
     () => getCitationCoverage(activeSections, approvedSources),
     [activeSections, approvedSources]
+  );
+  // The exported References list carries only sources actually cited in the
+  // draft; uncited approved sources are warned about, never printed.
+  const citedSourceIds = useMemo(
+    () => getCitedSourceIds(activeSections, approvedSources),
+    [activeSections, approvedSources]
+  );
+  const citedApprovedSources = useMemo(
+    () => approvedSources.filter((s) => citedSourceIds.has(s.id)),
+    [approvedSources, citedSourceIds]
+  );
+  const uncitedApprovedSources = useMemo(
+    () => approvedSources.filter((s) => !citedSourceIds.has(s.id)),
+    [approvedSources, citedSourceIds]
   );
 
   // Word Budget Deviation
@@ -281,12 +295,20 @@ export function AssignmentSubmissionStage({
           </div>
         </div>
 
-        {citationCoverage.orphanedSources > 0 && (
-          <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/5 border border-amber-200/50 dark:border-amber-500/10">
+        {uncitedApprovedSources.length > 0 && (
+          <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/5 border border-amber-200/50 dark:border-amber-500/10" data-testid="uncited-approved-sources">
             <AlertTriangle className="w-3.5 h-3.5 text-amber-500 mt-0.5 shrink-0" />
-            <p className="text-xs text-amber-700 dark:text-amber-300">
-              <span className="font-semibold">{citationCoverage.orphanedSources} approved source{citationCoverage.orphanedSources > 1 ? "s are" : " is"} not cited</span> in any section. Consider integrating them or removing them from approved sources.
-            </p>
+            <div className="text-xs text-amber-700 dark:text-amber-300 space-y-1">
+              <p>
+                <span className="font-semibold">Uncited Approved Sources ({uncitedApprovedSources.length}):</span> these are <span className="font-semibold">not</span> in your References list because no section cites them.
+              </p>
+              <ul className="list-disc pl-4">
+                {uncitedApprovedSources.slice(0, 8).map((s) => (
+                  <li key={s.id} className="truncate">{s.title}</li>
+                ))}
+              </ul>
+              <p>Consider citing them in a section or removing them from approved sources.</p>
+            </div>
           </div>
         )}
       </div>

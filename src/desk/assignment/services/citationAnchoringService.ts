@@ -225,9 +225,33 @@ function extractSurroundingClaim(content: string, startOffset: number, endOffset
 }
 
 /**
- * Get citation coverage statistics.
+ * The ids of the given sources that are actually cited in the drafted sections.
+ * Uncited approved sources never belong in the exported References list.
  */
-export function getCitationCoverage(
+export function getCitedSourceIds(sections: CitedSection[], sources: DiscoveredSource[]): Set<string> {
+  const ids = new Set<string>();
+  const bodies = sections.map((s) => s.draftContent || "");
+  const fullText = bodies.join("\n\n");
+  for (const source of sources) {
+    // An unexpanded bracket token ("[src-1]") cites the source just as an
+    // author-year citation does.
+    if (source.id && fullText.includes(`[${source.id}]`)) {
+      ids.add(source.id);
+      continue;
+    }
+    for (let i = 0; i < sections.length; i++) {
+      if (extractCitationAnchors(sections[i], [source]).length > 0) {
+        ids.add(source.id);
+        break;
+      }
+    }
+  }
+  return ids;
+}
+
+/**
+ * Get citation coverage statistics.
+ */export function getCitationCoverage(
   sections: CitedSection[],
   approvedSources: DiscoveredSource[]
 ): {

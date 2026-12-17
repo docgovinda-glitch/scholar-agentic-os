@@ -97,7 +97,7 @@ export function streamSectionRevisionInstruction({ revisionPrompt }: { revisionP
       : revisionPrompt === "condense"
       ? "REVISION FOCUS: Condense prose. Tighten argumentation and eliminate redundancies to fit the exact target word count."
       : revisionPrompt === "citations"
-      ? "REVISION FOCUS: Reinforce citation grounding. Seamlessly integrate in-text citations from the bound sources to substantiate claims and strengthen academic credibility."
+      ? "REVISION FOCUS: Reinforce citation grounding. PRESERVE the existing draft: keep every paragraph, every sentence and the approximate word count — do NOT shorten, summarise, condense, restructure or remove content. Your ONLY edit is to insert bracket citation tokens ([1], [2], ... matching the BOUND EVIDENCE list, or token IDs like [source-id]) immediately after the claims those sources support. Never invent a source; if no bound source supports a claim, leave that claim uncited."
       : revisionPrompt === "tone"
       ? "REVISION FOCUS: Refine the academic tone and register. Keep every claim, citation and the word count; improve precision, formality and flow."
       : revisionPrompt === "smooth"
@@ -107,18 +107,32 @@ export function streamSectionRevisionInstruction({ revisionPrompt }: { revisionP
       : "";
 }
 
-export function streamSectionFrameworkGuidelines({ isShortQA, mappedSources, citationStyle }: { isShortQA: unknown; mappedSources: ReadonlyArray<{ id?: unknown }>; citationStyle: unknown }): string {
+/** A title page / cover / abstract section drafts the document's front matter, not argued prose. */
+export function isTitlePageSection(sectionTitle: unknown): boolean {
+  return /\b(?:title\s*page|cover\s*(?:page|sheet|letter)|front\s*matter|abstract)\b/i.test(String(sectionTitle ?? ""));
+}
+
+export function streamSectionFrameworkGuidelines({ isShortQA, mappedSources, citationStyle, sectionTitle }: { isShortQA: unknown; mappedSources: ReadonlyArray<{ id?: unknown }>; citationStyle: unknown; sectionTitle?: unknown }): string {
+  if (isTitlePageSection(sectionTitle)) {
+    return `TITLE PAGE & ABSTRACT GUIDELINES:
+- Draft the ACTUAL front matter: the assignment title, the student's details as placeholders only if the brief requires them, and a single concise abstract paragraph (150-250 words) stating the question, approach and conclusion.
+- Do NOT output meta-instructions about margins, logos, fonts, spacing, page setup or cover design. Write the finished text itself.`;
+  }
+  const citationRequirement =
+    mappedSources.length > 0
+      ? `\n- MANDATORY CITATION GROUNDING: Support the section with at least ${Math.min(2, mappedSources.length)} bracket citation tokens ([1], [2], or token IDs like [${mappedSources[0]?.id || "ev-uuid"}]) drawn ONLY from the BOUND EVIDENCE list. Never fabricate a source or cite (Author, Year) directly.`
+      : "";
   return isShortQA
       ? `TUTORIAL & CASE STUDY Q&A GUIDELINES:
 - Directly answer the question in concise, conversational, and analytically grounded prose (~100-150 words).
 - Do NOT generate generic dissertation introductions, conclusion filler, artificial section summaries, or meta-commentary.
-- STRICT CITATION CONVENTION: You are strictly PROHIBITED from formatting in-text citations as (Author, Year) or outputting a "References" section. Use ONLY bracket tokens like [1], [2], or token IDs like [${mappedSources[0]?.id || "ev-uuid"}].`
+- STRICT CITATION CONVENTION: You are strictly PROHIBITED from formatting in-text citations as (Author, Year) or outputting a "References" section. Use ONLY bracket tokens like [1], [2], or token IDs like [${mappedSources[0]?.id || "ev-uuid"}].${citationRequirement}`
       : `MANDATORY PEEL PARAGRAPH FRAMEWORK:
 - Point: Distinct topic sentence advancing the central thesis.
 - Evidence: Grounded empirical citations referenced SOLELY via bracket tokens like [1], [2], or token IDs like [${mappedSources[0]?.id || "ev-uuid"}].
 - STRICT CITATION CONVENTION: Do NOT format author-year in-text citations or include a "References" section. All citations will be compiled deterministically by the Citation Interceptor according to ${citationStyle}.
 - Explanation: critical analysis and evaluation of the evidence, more than description.
-- Link: Clear concluding transition linking back to the primary assessment prompt.`;
+- Link: Clear concluding transition linking back to the primary assessment prompt.${citationRequirement}`;
 }
 
 /**
