@@ -30,9 +30,11 @@ vi.mock("../../../src/shared/retrieval/providers.ts", () => ({
 }));
 
 const completeMock = vi.fn();
+const streamMock = vi.fn();
 vi.mock("../../src/services/scholarBrain.ts", () => ({
   scholarBrain: {
     complete: (...args: unknown[]) => completeMock(...args),
+    stream: (...args: unknown[]) => streamMock(...args),
   },
 }));
 
@@ -194,5 +196,81 @@ describe("POST /api/research-tools/audit-citations", () => {
       .post("/api/research-tools/audit-citations")
       .send({ text: "Too short.", citationStyle: "APA" });
     expect(res.status).toBe(400);
+  });
+});
+
+describe("POST /api/research-tools/literature-review", () => {
+  function corpusSources(count: number) {
+    return Array.from({ length: count }, (_, i) => ({
+      id: `src-${i + 1}`,
+      title: `Corpus paper ${i + 1}`,
+      authors: [`Author ${i + 1}`],
+      year: String(2018 + i),
+      venue: "Journal of Testing",
+      doi: `10.1/paper-${i + 1}`,
+      abstract: `Abstract of corpus paper ${i + 1}.`,
+      isPeerReviewed: true,
+      isOpenAccess: false,
+      isRetracted: false,
+      isPreprint: false,
+      citationCount: 10,
+      providerSource: "openalex",
+      relevance: 50,
+      authorityScore: 50,
+    }));
+  }
+
+  it("streams the review over SSE through scholarBrain.stream with the corpus as context", async () => {
+    streamMock.mockClear();
+    streamMock.mockImplementation(async (_req: unknown, _config: unknown, res: any) => {
+      res.status(200);
+      res.setHeader("Content-Type", "text/event-stream");
+      res.write('event: chunk\ndata: {"token":"Hello "}\n\n');
+      res.write('event: chunk\ndata: {"token":"review"}\n\n');
+      res.write('event: done\ndata: {"text":"Hello review"}\n\n');
+      res.end();
+    });
+    const res = await request(app)
+      .post("/api/research-tools/literature-review")
+      .send({ title: "Spaced repetition and long-term retention", sources: corpusSources(3) });
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("text/event-stream");
+    expect(res.text).toContain("Hello review");
+    expect(streamMock).toHaveBeenCalledTimes(1);
+    const userPrompt = String((streamMock.mock.calls[0] as unknown[])[1]?.userPrompt ?? "");
+    expect(userPrompt).toContain("Spaced repetition and long-term retention");
+    expect(userPrompt).toContain("Corpus paper 1");
+  });
+
+  it("rejects a corpus smaller than 3 sources", async () => {
+    streamMock.mockClear();
+    const res = await request(app)
+      .post("/api/research-tools/literature-review")
+      .send({ title: "Spaced repetition and long-term retention", sources: corpusSources(2) });
+    expect(res.status).toBe(400);
+    expect(streamMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("citation audit resilience", () => {
+  it("keeps the audit running when a provider lookup hangs, flagging the citation as retryable", async () => {
+    searchCrossrefMock.mockRejectedValue(new Error("network down"));
+    searchSemanticScholarMock.mockRejectedValue(new Error("network down"));
+    completeMock.mockResolvedValue({
+      parsedJson: { claims: [] },
+      text: "{}",
+    });
+    const draft = [
+      "This draft makes a clear factual claim about learning. ",
+      "Prior work showed spaced repetition helps retention (Kumar, 2021). ".repeat(4),
+      "It is long enough to pass the minimum length check. ".repeat(6),
+    ].join("\n");
+    const res = await request(app)
+      .post("/api/research-tools/audit-citations")
+      .send({ text: draft, citationStyle: "APA", detectClaims: false });
+    expect(res.status).toBe(200);
+    const flagged = res.body.citations.find((c: { status: string }) => c.status === "flagged");
+    expect(flagged?.issue).toBe("metadata_incomplete");
+    expect(flagged?.note).toContain("Run the audit again");
   });
 });

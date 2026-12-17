@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Copy, Download, Loader2, Search, Sparkles, Trash2 } from "lucide-react";
 import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
@@ -10,7 +10,12 @@ import {
   generateQuestions,
   type FindSourcesResponse,
 } from "../api/researchToolsApi.ts";
-import { saveResearchHandoff } from "../researchTools/handoff.ts";
+import { takeResearchHandoff, saveResearchHandoff } from "../researchTools/handoff.ts";
+import {
+  createResearchProject,
+  loadResearchProjectState,
+  saveResearchProjectState,
+} from "../researchTools/researchProjectStore.ts";
 import { sendToWritingWorkspace } from "../researchTools/sendToWorkspace.ts";
 import { copyText, VerifiedSourceCard } from "../researchTools/VerifiedSourceCard.tsx";
 import { formatSourceList, sourcesToBibtex, sourcesToRis } from "../researchTools/sourceFormat.ts";
@@ -112,6 +117,7 @@ function EditableList({
 
 export default function SourcesFinderWorkspace() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const [step, setStep] = useState<1 | 2>(1);
   const [title, setTitle] = useState("");
   const [objectives, setObjectives] = useState<string[]>([]);
@@ -130,9 +136,69 @@ export default function SourcesFinderWorkspace() {
   const [openAccessOnly, setOpenAccessOnly] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  /** The research-tool project this session saves into (created on the first search). */
+  const projectIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     document.title = "Sources Finder — Ask Scholar";
+  }, []);
+
+  /** Saves the whole workspace state onto the project, so the sidebar entry restores it. */
+  const persistState = useCallback(
+    (nextSources: SourceWithSummary[], nextSelected: Set<string>) => {
+      const projectId = projectIdRef.current;
+      if (!projectId) return;
+      saveResearchProjectState(projectId, title.trim(), {
+        title: title.trim(),
+        objectives: objectives.map((o) => o.trim()).filter(Boolean),
+        questions: questions.map((q) => q.trim()).filter(Boolean),
+        recency,
+        citationStyle: style,
+        sources: nextSources,
+        selectedIds: [...nextSelected],
+        filterTag,
+        peerReviewedOnly,
+        openAccessOnly,
+      });
+    },
+    [title, objectives, questions, recency, style, filterTag, peerReviewedOnly, openAccessOnly],
+  );
+
+  /** Restores a saved Sources Finder project (sidebar re-entry), then any pending hand-off. */
+  useEffect(() => {
+    const projectId = searchParams.get("project");
+    if (projectId) {
+      const saved = loadResearchProjectState(projectId);
+      if (saved) {
+        projectIdRef.current = projectId;
+        const state = (saved.state ?? {}) as Record<string, unknown>;
+        setTitle(typeof state.title === "string" && state.title ? state.title : saved.title);
+        setObjectives(Array.isArray(state.objectives) ? (state.objectives as string[]) : []);
+        setQuestions(Array.isArray(state.questions) ? (state.questions as string[]) : []);
+        if (typeof state.recency === "string") setRecency(state.recency as RecencyFilter);
+        if (typeof state.citationStyle === "string") setStyle(state.citationStyle as AskCitationStyleId);
+        const savedSources = Array.isArray(state.sources) ? (state.sources as SourceWithSummary[]) : [];
+        if (savedSources.length > 0) {
+          setSources(savedSources);
+          setSelected(new Set(Array.isArray(state.selectedIds) ? (state.selectedIds as string[]) : []));
+          if (typeof state.filterTag === "string") setFilterTag(state.filterTag);
+          setPeerReviewedOnly(state.peerReviewedOnly === true);
+          setOpenAccessOnly(state.openAccessOnly === true);
+          setStep(2);
+        }
+        return;
+      }
+    }
+    // A corpus sent back from the Literature & Gap Mapper lands straight on the reading list.
+    const handoff = takeResearchHandoff();
+    if (handoff?.kind === "corpus-to-sources-finder") {
+      if (handoff.title) setTitle(handoff.title);
+      setQuestions((handoff.questions ?? []).filter(Boolean));
+      setSources(handoff.sources as SourceWithSummary[]);
+      setSelected(new Set());
+      setStep(2);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const visibleSources = sources.filter(
@@ -149,9 +215,10 @@ export default function SourcesFinderWorkspace() {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
+      persistState(sources, next);
       return next;
     });
-  }, []);
+  }, [sources, persistState]);
 
   const selectedSources = sources.filter((s) => selected.has(s.id));
 
@@ -164,6 +231,11 @@ export default function SourcesFinderWorkspace() {
     setSearching(true);
     setError(null);
     try {
+      // A fresh search owns a project: create it once so the reading list is
+      // listed in the sidebar and restored on re-entry.
+      if (!projectIdRef.current) {
+        projectIdRef.current = createResearchProject("sources-finder", trimmed);
+      }
       const response = await findSources(
         {
           title: trimmed,
@@ -179,6 +251,7 @@ export default function SourcesFinderWorkspace() {
       setResult(response);
       setFilterTag("all");
       setStep(2);
+      persistState(response.sources, new Set());
       if (response.sources.length === 0 && response.message) setError(response.message);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -189,7 +262,7 @@ export default function SourcesFinderWorkspace() {
         abortRef.current = null;
       }
     }
-  }, [title, objectives, questions, recency, searching]);
+  }, [title, objectives, questions, recency, searching, persistState]);
 
   const handleLoadMore = useCallback(async () => {
     if (searching) return;
@@ -208,15 +281,17 @@ export default function SourcesFinderWorkspace() {
         controller.signal,
       );
       const known = new Set(sources.map((s) => s.id));
-      setSources((prev) => [...prev, ...response.sources.filter((s) => !known.has(s.id))]);
+      const merged = [...sources, ...response.sources.filter((s) => !known.has(s.id))];
+      setSources(merged);
       setResult(response);
+      persistState(merged, selected);
     } catch (err) {
       if (controller.signal.aborted) return;
       setError(err instanceof Error ? err.message : "Could not load more sources.");
     } finally {
       setSearching(false);
     }
-  }, [searching, title, objectives, questions, recency, sources.length]);
+  }, [searching, title, objectives, questions, recency, sources.length, selected, persistState]);
 
   const handleAiObjectives = useCallback(async () => {
     if (!title.trim() || objectivesBusy) return;
@@ -257,6 +332,10 @@ export default function SourcesFinderWorkspace() {
       objectives: objectives.map((o) => o.trim()).filter(Boolean),
       questions: questions.map((q) => q.trim()).filter(Boolean),
       sources: exportTargets,
+      // The setup and the search are done: the mapper opens at its screening
+      // stage with these sources already in the corpus, never at step 1.
+      targetStage: 2,
+      sourceProjectId: projectIdRef.current ?? undefined,
     });
     navigate("/literature-gap-mapper");
   }, [exportTargets, title, objectives, questions, navigate]);

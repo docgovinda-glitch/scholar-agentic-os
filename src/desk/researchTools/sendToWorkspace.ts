@@ -17,12 +17,24 @@ export interface SendToWritingWorkspaceOptions {
   sources: VerifiedSource[];
   citationStyle: string;
   navigate: (path: string) => void;
+  /**
+   * Smart stage landing (#6a): the writing workspace's stage that matches what
+   * the sending workspace already completed (e.g. "literature" when a finished
+   * literature review arrives), so the person is not sent back to step 1.
+   */
+  initialStage?: string;
+  /** Extra material carried along (e.g. a generated literature review). */
+  notes?: string;
 }
 
 export async function sendToWritingWorkspace(options: SendToWritingWorkspaceOptions): Promise<void> {
   const formatId = options.target === "proposal" ? "OT-07" : "OT-10";
   const question = (options.question ?? options.title).trim();
   const project = await createProject(formatId);
+  const evidence = options.sources
+    .slice(0, 15)
+    .map((s, i) => `[${i + 1}] ${s.title}${s.venue ? ` (${s.venue}${s.year ? `, ${s.year}` : ""})` : ""}\nDOI: ${s.doi || "N/A"}`)
+    .join("\n\n");
   await saveIntakeAnswers(project.projectId, {
     title: options.title,
     working_title: options.title,
@@ -30,10 +42,7 @@ export async function sendToWritingWorkspace(options: SendToWritingWorkspaceOpti
     research_question: question,
     researchQuestion: question,
     research_topic: question,
-    preliminaryEvidence: options.sources
-      .slice(0, 15)
-      .map((s, i) => `[${i + 1}] ${s.title}${s.venue ? ` (${s.venue}${s.year ? `, ${s.year}` : ""})` : ""}\nDOI: ${s.doi || "N/A"}`)
-      .join("\n\n"),
+    preliminaryEvidence: options.notes ? `${options.notes}\n\n${evidence}` : evidence,
   }).catch(() => undefined);
   for (const source of options.sources.slice(0, 15)) {
     await addManualSource(project.projectId, {
@@ -47,5 +56,9 @@ export async function sendToWritingWorkspace(options: SendToWritingWorkspaceOpti
       authorityTier: source.isPeerReviewed ? "A" : "B",
     }).catch(() => undefined);
   }
-  options.navigate(`/projects/${project.projectId}`);
+  options.navigate(
+    options.initialStage
+      ? `/projects/${project.projectId}/${options.initialStage}`
+      : `/projects/${project.projectId}`,
+  );
 }
