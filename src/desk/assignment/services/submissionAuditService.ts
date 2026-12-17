@@ -184,12 +184,14 @@ export function auditCitations(
   const unresolvedCitations: string[] = [];
   const reconciledCitations: string[] = [];
   const flaggedIssues: CitationAuditIssue[] = [];
+  const citedPoolIndexes = new Set<number>();
 
   for (const citation of inTextCitations) {
     let matched = false;
     for (let i = 0; i < fullPool.length; i++) {
       if (doesCitationMatchSource(citation, fullPool[i], i)) {
         matched = true;
+        citedPoolIndexes.add(i);
         break;
       }
     }
@@ -213,12 +215,16 @@ export function auditCitations(
 
   const totalInTextCitations = inTextCitations.length;
   const totalBibliographyEntries = fullPool.length;
-  const isReconciled = unresolvedCitations.length === 0;
+  // "100% Reconciled" needs citations to reconcile: a draft with none (and
+  // approved sources left orphaned) is not reconciled.
+  const orphanedSources = fullPool.length - citedPoolIndexes.size;
+  const isReconciled = totalInTextCitations > 0 && unresolvedCitations.length === 0;
 
   return {
     totalInTextCitations,
     totalBibliographyEntries,
     isReconciled,
+    orphanedSources,
     unresolvedCitations,
     reconciledCitations,
     verifiedCount: reconciledCitations.length,
@@ -334,7 +340,7 @@ export function evaluateRubricCompliance(
 
   // Readiness is the share of checks that can be shown to pass. Scholar does
   // not predict marks: no grade, band or per-criterion score is invented.
-  const reconciled = !citationAudit || citationAudit.isReconciled || citationAudit.unresolvedCitations.length === 0;
+  const reconciled = !citationAudit || citationAudit.isReconciled;
   const checks: Array<{ name: string; passed: boolean }> = [
     { name: `Length within ±10% of ${targetWords} words`, passed: wordRatio >= 0.9 && wordRatio <= 1.1 },
     ...(questionByQuestion

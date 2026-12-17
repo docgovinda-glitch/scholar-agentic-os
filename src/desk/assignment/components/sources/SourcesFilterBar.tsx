@@ -177,8 +177,8 @@ export function SourcesFilterBar({ activeFilterCount, activeTab, aiResearchCount
                     onChange={(e) => setSearchQuery(e.target.value)}
                     id="source-search"
                     name="sourceSearch"
-                    placeholder="Search authors, title, keyword..."
-                    aria-label="Search curated literature"
+                    placeholder="Filter sources already in your lists (author, title, keyword)..."
+                    aria-label="Filter sources already in your lists"
                     className="w-full pl-8 pr-3 py-1.5 rounded-xl text-xs bg-[color:var(--surface-inset)] border border-transparent focus:border-neutral-300 dark:focus:border-white/20 text-[color:var(--text-primary)] placeholder-neutral-400 outline-none transition-colors"
                   />
                   {searchQuery && (
@@ -216,11 +216,11 @@ export function SourcesFilterBar({ activeFilterCount, activeTab, aiResearchCount
                   type="button"
                   onClick={handleReCurateForPrompt}
                   disabled={isFindingMore}
-                  title="Re-curate literature specifically for your active assignment prompt"
+                  title="Search scholarly databases (OpenAlex, Crossref, DOAJ and more) for new literature on your assignment prompt"
                   className="px-2.5 py-1.5 rounded-xl text-xs font-medium border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] hover:border-neutral-300 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isFindingMore ? "animate-spin" : ""}`} />
-                  <span className="hidden sm:inline">Re-curate</span>
+                  <span className="hidden sm:inline">Search Databases</span>
                 </button>
               </div>
             </div>

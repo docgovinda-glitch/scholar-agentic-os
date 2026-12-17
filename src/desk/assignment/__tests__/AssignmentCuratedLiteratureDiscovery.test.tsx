@@ -161,7 +161,7 @@ describe("Phase 2 — Curated Literature & Course Sources Discovery", () => {
 
       const findMoreBtn = screen.getByTestId("find-more-literature-btn");
       expect(findMoreBtn).toBeInTheDocument();
-      expect(findMoreBtn).toHaveTextContent(/Find More Literature/i);
+      expect(findMoreBtn).toHaveTextContent(/Search Academic Databases for More Literature/i);
 
       // Click to discover more
       fireEvent.click(findMoreBtn);
@@ -224,7 +224,7 @@ describe("Phase 2 — Curated Literature & Course Sources Discovery", () => {
       expect(typePills.length).toBeGreaterThan(0);
 
       // Approve action buttons rendered
-      const approveBtns = within(grid).getAllByText(/^Add Source$/i);
+      const approveBtns = within(grid).getAllByText(/^Approve$/i);
       expect(approveBtns.length).toBeGreaterThan(0);
 
       // A catalog work's title is visible on its card
@@ -243,11 +243,11 @@ describe("Phase 2 — Curated Literature & Course Sources Discovery", () => {
       expect(await screen.findByText(/Sources & Course Materials/i, undefined, { timeout: 5000 })).toBeInTheDocument();
 
       const approveBtn = screen.getByRole("button", {
-        name: new RegExp(`Approve ${escapeRe(firstSource.title)}`, "i"),
+        name: new RegExp(`Approve source: ${escapeRe(firstSource.title)}`, "i"),
       });
       fireEvent.click(approveBtn);
 
-      // Button label should update to ✓ Added
+      // Button label should update to ✓ Approved
       await waitFor(() => {
         expect(saveIntakeAnswers).toHaveBeenCalledWith(
           "proj-lit-1",
@@ -299,7 +299,7 @@ describe("Phase 2 — Curated Literature & Course Sources Discovery", () => {
       const other = fixtureSources.find(
         (s) => !s.authors.join(" ").includes(surname) && !s.title.includes(surname)
       )!;
-      const searchInput = screen.getByLabelText(/Search curated literature/i);
+      const searchInput = screen.getByLabelText(/Filter sources already in your lists/i);
       fireEvent.change(searchInput, { target: { value: surname } });
 
       expect(screen.getByText(titleRe(firstSource.title))).toBeInTheDocument();
@@ -488,7 +488,7 @@ describe("Assignment Phase 1 Wiring & Phase 2 Sources Workspace", () => {
       await screen.findByText(/Sources & Course Materials/i);
 
       // Approve card 1
-      const approveBtn1 = screen.getByRole("button", { name: new RegExp(`Approve ${escapeRe(firstSource.title)}`, "i") });
+      const approveBtn1 = screen.getByRole("button", { name: new RegExp(`Approve source: ${escapeRe(firstSource.title)}`, "i") });
       fireEvent.click(approveBtn1);
 
       await waitFor(() => {

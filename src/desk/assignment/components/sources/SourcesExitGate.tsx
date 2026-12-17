@@ -7,11 +7,14 @@ Sparkles
 
 export interface SourcesExitGateProps {
   approvedCount: number;
+  /** The recommended count scales with the piece's length (about 1 source per 600 words, at least 3). */
+  targetWordCount?: number;
   handleContinue: () => void;
   handleReturn: () => void;
 }
 
-export function SourcesExitGate({ approvedCount, handleContinue, handleReturn }: SourcesExitGateProps) {
+export function SourcesExitGate({ approvedCount, targetWordCount = 2000, handleContinue, handleReturn }: SourcesExitGateProps) {
+  const recommendedCount = Math.max(3, Math.min(20, Math.round(targetWordCount / 600)));
   return (
     <>
       {/* Phase 03 exit gate */}
@@ -34,11 +37,11 @@ export function SourcesExitGate({ approvedCount, handleContinue, handleReturn }:
             )}
           </div>
           <p className="text-xs text-[color:var(--text-muted)]">
-            {approvedCount >= 4
+            {approvedCount >= recommendedCount
               ? `You have approved ${approvedCount} sources. You are fully grounded to proceed to Phase 04 Drafting.`
               : approvedCount > 0
-              ? `You have approved ${approvedCount} source${approvedCount === 1 ? "" : "s"} (${approvedCount}/4 recommended). You can continue approving or proceed to drafting anytime.`
-              : `Citing sources is recommended (0/4 recommended) but optional. You can attach sources now or proceed directly to drafting.`}
+              ? `You have approved ${approvedCount} source${approvedCount === 1 ? "" : "s"} (${approvedCount}/${recommendedCount} recommended for ${targetWordCount.toLocaleString()} words). You can continue approving or proceed to drafting anytime.`
+              : `Citing sources is recommended (0/${recommendedCount} recommended for ${targetWordCount.toLocaleString()} words) but optional. You can attach sources now or proceed directly to drafting.`}
           </p>
         </div>
 

@@ -35,6 +35,7 @@ export const BANNED_CLICHE_TOKENS: readonly string[] = [
   "groundbreaking tapestry",
   "multifaceted tapestry",
   "rich tapestry",
+  "within the boundary conditions of this inquiry",
 ];
 
 export const BRITISH_SPELLING_MAP: Readonly<Record<string, string>> = {
@@ -101,11 +102,7 @@ You are an elite academic peer reviewer, principal investigator, and scholarly e
 
 2. SYNTACTIC BURSTINESS & EPISTEMIC HEDGING:
 - Alternate concise empirical declaratives (e.g., "The model failed under stress.") with complex, multi-clause analytical sentences.
-- Employ domain-authentic epistemic hedging where certainty cannot be absolute:
-  * "Whilst the empirical variance indicates..."
-  * "Within the boundary conditions of this inquiry..."
-  * "Preliminary coefficient divergence suggests, but does not conclusively establish..."
-  * "The observed telemetry tends to corroborate..."
+- Employ epistemic hedging where certainty cannot be absolute. Vary hedging naturally according to the strength of the evidence; never repeat the same transitional or hedging phrase across paragraphs, and never lean on stock formulas copied from style guides.
 
 3. DIALECT, ORTHOGRAPHY & UNICODE FIDELITY:
 - DIALECT: Default to ${dialect === "en-GB" ? "British English (e.g., analyse, synthesise, colour, behaviour, centre, modelling)" : "American English (e.g., analyze, synthesize, color, behavior, center, modeling)"}.
@@ -249,7 +246,9 @@ export function sanitizeScholarlyText(
       .replace(/\bbeacon of\b/gi, "model of")
       .replace(/\bgame-changer\b/gi, "significant advance")
       .replace(/\bat the end of the day\b/gi, "ultimately")
-      .replace(/\bin conclusion, it is clear\b/gi, "in summary,");
+      .replace(/\bin conclusion, it is clear\b/gi, "in summary,")
+      .replace(/\bwithin the boundary conditions of this inquiry\b/gi, "given the scope of this inquiry")
+      .replace(/\bwithin the boundary conditions of this\b/gi, "given the scope of this");
   }
 
   return result;

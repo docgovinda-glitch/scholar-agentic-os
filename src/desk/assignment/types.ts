@@ -1200,6 +1200,8 @@ export interface CitationAuditResult {
   totalBibliographyEntries: number;
   isReconciled: boolean; // true if 100% of in-text citations resolve to valid sources
   unresolvedCitations: string[]; // list of citations in text missing from reference pool
+  /** Pool sources no in-text citation matches: excluded from "100% Reconciled". */
+  orphanedSources?: number;
   reconciledCitations?: string[];
   verifiedCount?: number;
   flaggedIssues?: CitationAuditIssue[];

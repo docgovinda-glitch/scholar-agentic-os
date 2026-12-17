@@ -147,7 +147,7 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
     ].filter(Boolean).join(" ");
     const isShortQA = isTutorialOrShortQABrief(briefRaw, targetWordCount) || targetWordCount <= 200;
 
-    const frameworkGuidelines = scholarBrain.courseworkPrompts.streamSectionFrameworkGuidelines({ isShortQA, mappedSources, citationStyle });
+    const frameworkGuidelines = scholarBrain.courseworkPrompts.streamSectionFrameworkGuidelines({ isShortQA, mappedSources, citationStyle, sectionTitle });
 
     // What the agent learned in earlier stages: the plan, the brief's
     // requirements, and evidence quoted from each linked source's abstract.
@@ -263,6 +263,27 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
     effectiveDraft = ensureParagraphBreaks(effectiveDraft);
     // Trim an overrun last: expanding citation tokens and cleaning the prose change the count.
     effectiveDraft = trimToSentenceWithinWords(effectiveDraft, budgetRange.max);
+
+    // "Insert Citation" must never silently leave the student with a shorter,
+    // still-uncited draft: when approved sources exist but the model emitted no
+    // bracket token, say so, and keep the original text if the rewrite shrank it.
+    if (revisionPrompt === "citations" && mappedSources.length > 0) {
+      const tokenCount = (loopText.match(/\[\d{1,3}\]|\[[A-Za-z0-9][A-Za-z0-9_-]{2,}\]/g) ?? []).length;
+      if (tokenCount === 0) {
+        const existingWords = countProseWords(String(existingContent || ""));
+        const revisedWords = countProseWords(effectiveDraft);
+        const shrunk = existingWords > 0 && revisedWords < Math.round(existingWords * 0.9);
+        if (shrunk) effectiveDraft = formatCitations(String(existingContent || "")).trim() || effectiveDraft;
+        stream.send({
+          warning: {
+            code: shrunk ? "citations_missing_draft_kept" : "citations_missing",
+            message: shrunk
+              ? "No approved source could be cited, so your original draft was kept unchanged."
+              : "No approved source matched a claim in this draft, so no citation was inserted.",
+          },
+        });
+      }
+    }
 
     // The final text (citations expanded, prose cleaned, trimmed to budget)
     // replaces what was streamed.

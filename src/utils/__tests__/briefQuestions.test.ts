@@ -226,3 +226,47 @@ describe("question heading and marks layouts", () => {
     expect(rows[1].marks).toBeUndefined();
   });
 });
+
+describe("rubric rows are never parsed as essay questions", () => {
+  const INLINE = `Postgraduate Essay Brief
+Word Count: 2,500 words
+1. Critically evaluate the evidence base for cognitive behavioural therapy in adult depression (60 marks)
+2. Discuss the ethical issues raised by its use (40 marks)
+Grading Rubric: 1. Theoretical & Clinical Framing (25%), 2. Evidence & Support (30%), 3. Ethics (25%), 4. Writing & APA 7th (20%).`;
+
+  const MULTILINE = `Postgraduate Essay Brief
+1. Critically evaluate the evidence base for cognitive behavioural therapy in adult depression (60 marks)
+Grading Rubric:
+1. Theoretical & Clinical Framing (25%),
+2. Evidence & Support (30%),
+3. Ethics (25%),
+4. Writing & APA 7th (20%).`;
+
+  it("inline 'Grading Rubric: 1. ...' rows stay out of the questions but in the criteria", () => {
+    const questions = parseBriefQuestions(INLINE);
+    expect(questions.map((q) => q.label)).toEqual(["Q1", "Q2"]);
+    const rows = parseMarkingCriteria(INLINE, questions);
+    expect(rows.map((r) => r.weightPercent)).toEqual([25, 30, 25, 20]);
+    expect(rows.map((r) => r.criterion)).toEqual([
+      "Theoretical & Clinical Framing",
+      "Evidence & Support",
+      "Ethics",
+      "Writing & APA 7th",
+    ]);
+  });
+
+  it("multiline 'Grading Rubric:' list stays out of the questions", () => {
+    const questions = parseBriefQuestions(MULTILINE);
+    expect(questions.map((q) => q.label)).toEqual(["Q1"]);
+    expect(parseMarkingCriteria(MULTILINE, questions)).toHaveLength(4);
+  });
+
+  it("a punctuation-only tail after (25%) never renders ',.' as the expectation", () => {
+    const rows = parseMarkingCriteria(MULTILINE);
+    for (const r of rows) {
+      expect(r.expectation).toMatch(/\.$/);
+      expect(r.expectation).not.toMatch(/[,;:]\.$/);
+      expect(r.expectation).not.toBe(".");
+    }
+  });
+});

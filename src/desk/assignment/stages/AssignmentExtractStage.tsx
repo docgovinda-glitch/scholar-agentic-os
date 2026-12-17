@@ -1,5 +1,5 @@
 import { DEFAULT_CITATION_STYLE } from "../../../domain/assignment/answerKeys";
-import { clampWordLimit, suggestWordCount, WORD_LIMIT_DEFAULT, WORD_LIMIT_MAX, WORD_LIMIT_STEP } from "../../../domain/assignment/wordLimit";
+import { clampWordLimit, suggestWordCount, WORD_LIMIT_DEFAULT, WORD_LIMIT_MAX, WORD_LIMIT_MIN, WORD_LIMIT_STEP } from "../../../domain/assignment/wordLimit";
 import { tonePresetOf } from "../types";
 import { ExtractAgentPanel } from "../components/AgentPanels";
 import React,{ useState,useRef,useEffect,useMemo } from "react";
@@ -114,7 +114,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
   const courseName = project?.answers?.["course_name"] || project?.answers?.["courseCode"] || "";
   const institutionName = project?.answers?.["institution"] || "";
   const deadlineDate = project?.answers?.["deadline"] || "";
-  const markingRubricText = project?.answers?.["marking_rubric"] || project?.answers?.["rubric"] || "";
+  const markingRubricText = project?.answers?.["assignment_rubric"] || project?.answers?.["marking_rubric"] || project?.answers?.["rubric"] || "";
 
   // Dual-tab card state
   const [intakeTab, setIntakeTab] = useState<"paste" | "upload">("paste");
@@ -151,8 +151,8 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
     return resolveMappedTone(curType);
   });
 
-  const [isWordCountFocused, setIsWordCountFocused] = useState<boolean>(false);
   const [localDiscipline, setLocalDiscipline] = useState<string>(() => String(project?.answers?.["assignment_discipline"] || ""));
+  const userPickedDisciplineRef = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Details the brief states fill in the settings, once each; anything the
@@ -205,10 +205,12 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
       setWordsSuggested(true);
       Object.assign(patch, { word_count: suggestedWords, word_limit: suggestedWords, targetWordCount: suggestedWords });
     }
-    if (scope.discipline && !localDiscipline && once(`discipline:${scope.discipline}`)) {
-      Object.assign(patch, { assignment_discipline: scope.discipline });
+    // The detected subject keeps the badge and the <select> in sync until the
+    // student picks one themselves.
+    if (scope.discipline && !userPickedDisciplineRef.current) {
+      if (localDiscipline !== scope.discipline) setLocalDiscipline(scope.discipline);
+      if (once(`discipline:${scope.discipline}`)) Object.assign(patch, { assignment_discipline: scope.discipline });
     }
-    if (scope.discipline && patch.assignment_discipline) setLocalDiscipline(scope.discipline);
     // Looking at a brief that is already saved fills the form but writes nothing: Save & Build saves every setting.
     if (!reopened && Object.keys(patch).length) saveAnswers(patch);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- react to what the brief says
@@ -216,6 +218,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
 
   const answerScope = (q: "discipline" | "assignmentType" | "level", value: string) => {
     if (q === "discipline") {
+      userPickedDisciplineRef.current = true;
       setLocalDiscipline(value);
       saveAnswers({ assignment_discipline: value });
     } else if (q === "assignmentType") {
@@ -533,7 +536,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                 }`}
               >
                 <Upload className="w-3 h-3" />
-                <span>Upload Brief Document (.pdf, .docx)</span>
+                <span>Upload Brief Document (PDF, DOCX, DOC, TXT)</span>
               </button>
             </div>
 
@@ -901,13 +904,11 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                 <input
                   id="target_word_count"
                   name="target_word_count"
-                  type="text"
-                  value={
-                    isWordCountFocused
-                      ? (localWordCount > 0 ? String(localWordCount) : "")
-                      : `${(Number(localWordCount) || WORD_LIMIT_DEFAULT).toLocaleString()} words`
-                  }
-                  onFocus={() => setIsWordCountFocused(true)}
+                  type="number"
+                  min={WORD_LIMIT_MIN}
+                  max={WORD_LIMIT_MAX}
+                  step={WORD_LIMIT_STEP}
+                  value={localWordCount > 0 ? String(localWordCount) : ""}
                   onChange={(e) => {
                     const raw = e.target.value.replace(/[^0-9]/g, "");
                     if (!raw) {
@@ -919,15 +920,15 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
                     if (!isNaN(val)) setLocalWordCount(Math.min(WORD_LIMIT_MAX, val));
                   }}
                   onBlur={() => {
-                    setIsWordCountFocused(false);
                     const sanitized = clampWordLimit(localWordCount);
                     setLocalWordCount(sanitized);
                     saveAnswers({ word_limit: sanitized });
                   }}
                   aria-label="Target Word Count"
-                  placeholder="2,000 words"
-                  className="w-full min-w-[115px] whitespace-nowrap h-8 bg-[color:var(--surface-raised)] border border-[color:var(--border-subtle)] rounded-lg px-2 py-1 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-solid)] transition-all font-semibold shadow-2xs text-center tabular-nums"
+                  placeholder="2000"
+                  className="w-full min-w-[115px] whitespace-nowrap h-8 bg-[color:var(--surface-raised)] border border-[color:var(--border-subtle)] rounded-lg px-2 py-1 pr-9 text-xs text-[color:var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent-solid)] transition-all font-semibold shadow-2xs text-center tabular-nums"
                 />
+                <span className="pointer-events-none absolute inset-y-0 right-1.5 flex items-center text-[10px] text-[color:var(--text-muted)]" aria-hidden="true">words</span>
               </div>
               <button
                 type="button"
@@ -955,13 +956,14 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
             className="text-xs text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showCourseDetails ? "rotate-180" : ""}`} />
-            <span>+ Course Details &amp; Rubric (Optional)</span>
+            <span>{showCourseDetails ? "−" : "+"} Course Details &amp; Rubric (Optional)</span>
           </button>
 
           {showCourseDetails && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3">
               <input
                 type="text"
+                aria-label="Course code"
                 defaultValue={courseName}
                 onBlur={(e) => saveAnswers({ course_name: e.target.value, courseCode: e.target.value })}
                 placeholder="Course code (e.g. ECON201)"
@@ -969,6 +971,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
               />
               <input
                 type="text"
+                aria-label="Institution"
                 defaultValue={institutionName}
                 onBlur={(e) => saveAnswers({ institution: e.target.value })}
                 placeholder="Institution (e.g. Oxford)"
@@ -976,10 +979,30 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
               />
               <input
                 type="date"
+                aria-label="Due Date (Optional)"
                 defaultValue={deadlineDate}
                 onBlur={(e) => saveAnswers({ deadline: e.target.value })}
                 className="bg-[color:var(--surface-inset)]/70 border border-[color:var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900"
               />
+              <div className="sm:col-span-3">
+                <label htmlFor="assignment_rubric" className="block text-xs font-semibold text-[color:var(--text-primary)] mb-1">
+                  Grading Rubric / Marking Criteria (Optional)
+                </label>
+                <textarea
+                  id="assignment_rubric"
+                  defaultValue={project?.answers?.["assignment_rubric"] || project?.answers?.["marking_rubric"] || project?.answers?.["rubric"] || ""}
+                  onBlur={(e) =>
+                    saveAnswers({
+                      assignment_rubric: e.target.value,
+                      marking_rubric: e.target.value,
+                      rubric: e.target.value,
+                    })
+                  }
+                  placeholder={"Paste your rubric here, e.g.\n1. Theoretical & Clinical Framing (25%)\n2. Evidence & Support (30%)"}
+                  rows={4}
+                  className="w-full bg-[color:var(--surface-inset)]/70 border border-[color:var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:ring-1 focus:ring-neutral-900 resize-y"
+                />
+              </div>
             </div>
           )}
         </div>

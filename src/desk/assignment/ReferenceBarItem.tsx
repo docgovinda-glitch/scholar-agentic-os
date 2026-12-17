@@ -305,7 +305,7 @@ export const ReferenceBarItem: React.FC<ReferenceBarItemProps> = ({
             e.stopPropagation();
             onToggleApproval(source.id);
           }}
-          aria-label={isApproved ? `✓ Added: remove ${source.title} from approved` : `Add Source: approve ${source.title}`}
+          aria-label={isApproved ? `✓ Approved: remove ${source.title} from approved sources` : `Approve source: ${source.title}`}
           className={`px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer flex items-center gap-1 shrink-0 ${
             isApproved
               ? "bg-emerald-700 text-white dark:bg-emerald-500 dark:text-neutral-950 hover:bg-emerald-700"
@@ -315,12 +315,12 @@ export const ReferenceBarItem: React.FC<ReferenceBarItemProps> = ({
           {isApproved ? (
             <>
               <Check className="w-3 h-3 text-white dark:text-neutral-950" />
-              <span>✓ Added</span>
+              <span>✓ Approved</span>
             </>
           ) : (
             <>
               <Plus className="w-3 h-3" />
-              <span>Add Source</span>
+              <span>Approve</span>
             </>
           )}
         </button>
