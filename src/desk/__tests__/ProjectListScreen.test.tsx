@@ -9,7 +9,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 const createProject = vi.fn();
 const listOutputTypes = vi.fn();
@@ -1551,6 +1551,44 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
     fireEvent.click(projectsTab);
     expect(projectsTab).toHaveAttribute("aria-selected", "true");
     expect(within(aside).getByRole("button", { name: "New Project" })).toBeInTheDocument();
+  });
+
+  it("routes the three standalone workspace cards on /projects directly to their workspaces instead of creating a draft project", async () => {
+    const LocationDisplay = () => {
+      const loc = useLocation();
+      return <div data-testid="route-location">{loc.pathname}</div>;
+    };
+
+    const cases: Array<{ heading: string; expectedPath: string }> = [
+      { heading: "Sources Finder", expectedPath: "/sources-finder" },
+      { heading: "Literature & Gap Mapper", expectedPath: "/literature-gap-mapper" },
+      { heading: "Citation Audit & Auto-Cite", expectedPath: "/citation-audit" },
+    ];
+
+    for (const { heading, expectedPath } of cases) {
+      cleanup();
+      vi.clearAllMocks();
+      listProjects.mockResolvedValue({ items: [] });
+      listOutputTypes.mockResolvedValue({ items: [] });
+      getAiOperationalStatus.mockResolvedValue({ connected: true, statusText: "AI Ready" });
+
+      render(
+        <FeedbackProvider>
+          <MemoryRouter initialEntries={["/projects"]}>
+            <Routes>
+              <Route path="/projects" element={<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />} />
+              <Route path="*" element={<LocationDisplay />} />
+            </Routes>
+          </MemoryRouter>
+        </FeedbackProvider>
+      );
+
+      const cardHeading = await screen.findByRole("heading", { name: heading });
+      fireEvent.click(cardHeading.closest("button")!);
+
+      expect(await screen.findByTestId("route-location")).toHaveTextContent(expectedPath);
+      expect(createProject).not.toHaveBeenCalled();
+    }
   });
 });
 

@@ -43,6 +43,26 @@ const auditLimiter = rateLimit({ prefix: "research-tools-audit", windowMs: 60_00
 const MAX_AUDIT_CHARS = 60_000;
 const MAX_AUDIT_CITATIONS = 12;
 const MAX_CLAIM_SUGGESTIONS = 3;
+/** A single provider lookup that hangs must not hold the whole audit until the proxy times out. */
+const PROVIDER_LOOKUP_TIMEOUT_MS = 15_000;
+/** Lookups for claim suggestions run together; this bounds the whole audit. */
+const MAX_AUDIT_CLAIMS = 6;
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${Math.round(ms / 1000)}s`)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
 
 const verifiedSourceSchema = z.object({
   id: z.string(),
@@ -88,6 +108,13 @@ const generateQuestionsSchema = z.object({
 const corpusSchema = z.object({
   title: z.string().trim().min(8).max(300),
   sources: z.array(verifiedSourceSchema).min(3, "Approve at least 3 sources before synthesizing.").max(60),
+});
+
+const literatureReviewSchema = z.object({
+  title: z.string().trim().min(4, "Enter a research title or question.").max(300),
+  sources: z.array(verifiedSourceSchema).min(3, "Approve at least 3 sources before writing the review.").max(60),
+  synthesis: z.record(z.string(), z.unknown()).nullable().optional(),
+  gaps: z.array(z.record(z.string(), z.unknown())).max(12).optional(),
 });
 
 const auditSchema = z.object({
@@ -412,6 +439,43 @@ export function registerResearchToolsRoutes(app: express.Application) {
   });
 
   /**
+   * Literature & Gap Mapper step 4: the long-form, submission-ready
+   * literature review, streamed token by token over SSE (scholarBrain.stream
+   * flushes the headers and heartbeats itself, and aborts the model when the
+   * client goes away). Grounded in the same screened corpus as the synthesis
+   * and gaps; the synthesis/gap JSON is passed as context, never invented.
+   */
+  router.post("/literature-review", async (req, res) => {
+    const parsed = literatureReviewSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
+    }
+    const { title, sources, synthesis, gaps } = parsed.data;
+    const synthesisText =
+      synthesis && Object.keys(synthesis).length > 0
+        ? JSON.stringify(synthesis)
+        : "None yet — derive the major themes yourself from the corpus.";
+    const gapsText =
+      Array.isArray(gaps) && gaps.length > 0
+        ? JSON.stringify(gaps)
+        : "None yet — state only the gaps the corpus records themselves expose.";
+    try {
+      await scholarBrain.stream(
+        req,
+        {
+          systemPrompt: prompts.LITERATURE_REVIEW_SYSTEM,
+          userPrompt: prompts.literatureReviewPrompt(title, corpusJson(sources), synthesisText, gapsText),
+          taskClass: "drafting",
+          maxTokens: 8000,
+        },
+        res,
+      );
+    } catch {
+      // scholarBrain.stream already sent an error event and closed the stream.
+    }
+  });
+
+  /**
    * Citation Audit step 2: verify every author–year citation in the draft
    * against real scholarly records and flag unsupported claims. The structure
    * (spans, sentences) is computed here; the model only matches and classifies.
@@ -432,67 +496,89 @@ export function registerResearchToolsRoutes(app: express.Application) {
         citationFindings.push({ span, status: "flagged", issue: "not_found", note: "The citation's author could not be read." });
         continue;
       }
-      const lookup = `${surname} ${span.year ?? ""}`.trim();
-      const [crossref, semantic] = await Promise.allSettled([
-        searchCrossref(lookup, 10, 1, providerOptions()),
-        searchSemanticScholar(lookup, 10, providerOptions()),
-      ]);
-      const records: Array<{ record: VerifiedSourceRecordInput; provider: string }> = [];
-      for (const settled of [crossref, semantic]) {
-        if (settled.status === "fulfilled") {
-          for (const item of settled.value.items) records.push({ record: item, provider: settled.value.provider });
+      try {
+        const lookup = `${surname} ${span.year ?? ""}`.trim();
+        const [crossref, semantic] = await Promise.allSettled([
+          withTimeout(searchCrossref(lookup, 10, 1, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Crossref lookup"),
+          withTimeout(searchSemanticScholar(lookup, 10, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Semantic Scholar lookup"),
+        ]);
+        // Every index unreachable is a reachability problem, not "citation not
+        // found": the finding stays retryable instead of misleading.
+        if (crossref.status === "rejected" && semantic.status === "rejected") {
+          citationFindings.push({
+            span,
+            status: "flagged",
+            issue: "metadata_incomplete",
+            note: "The scholarly indexes could not be reached for this citation just now. Run the audit again to verify it.",
+          });
+          continue;
         }
-      }
-      const candidates = dedupeVerified(
-        records
-          .map((r) => toVerifiedSource(r.record, r.provider, 50))
-          .filter((v): v is VerifiedSource => v !== null),
-      )
-        .sort((a, b) => surnameSimilarity(a, surname) - surnameSimilarity(b, surname) || b.citationCount - a.citationCount)
-        .slice(0, 6);
-      const sentence = sentences.find((s) => span.start >= s.start && span.end <= s.end)?.text ?? "";
-      if (candidates.length === 0) {
+        const records: Array<{ record: VerifiedSourceRecordInput; provider: string }> = [];
+        for (const settled of [crossref, semantic]) {
+          if (settled.status === "fulfilled") {
+            for (const item of settled.value.items) records.push({ record: item, provider: settled.value.provider });
+          }
+        }
+        const candidates = dedupeVerified(
+          records
+            .map((r) => toVerifiedSource(r.record, r.provider, 50))
+            .filter((v): v is VerifiedSource => v !== null),
+        )
+          .sort((a, b) => surnameSimilarity(a, surname) - surnameSimilarity(b, surname) || b.citationCount - a.citationCount)
+          .slice(0, 6);
+        const sentence = sentences.find((s) => span.start >= s.start && span.end <= s.end)?.text ?? "";
+        if (candidates.length === 0) {
+          citationFindings.push({
+            span,
+            status: "flagged",
+            issue: "not_found",
+            note: "No record in the scholarly indexes matches this author and year; it may be hallucinated or mistyped.",
+          });
+          continue;
+        }
+        const match = await brainJson(
+          req,
+          "classification",
+          prompts.MATCH_CITATION_SYSTEM,
+          prompts.matchCitationPrompt(
+            span.raw,
+            sentence,
+            JSON.stringify(candidates.map((c, i) => ({ index: i + 1, title: c.title, authors: c.authors, year: c.year, venue: c.venue, doi: c.doi, isRetracted: c.isRetracted, abstract: c.abstract.slice(0, 600) }))),
+          ),
+        );
+        const matchIndex = typeof (match ?? {}).matchIndex === "number" ? (match as { matchIndex: number }).matchIndex : -1;
+        const matched = matchIndex >= 1 && matchIndex <= candidates.length ? candidates[matchIndex - 1] : null;
+        if (matched && !matched.isRetracted && (match as { claimSupported?: boolean } | null)?.claimSupported !== false) {
+          citationFindings.push({ span, status: "verified", replacement: matched });
+          continue;
+        }
+        const issue: CitationIssueKind = matched?.isRetracted
+          ? "retracted"
+          : matched
+            ? "claim_not_supported"
+            : "not_found";
         citationFindings.push({
           span,
           status: "flagged",
-          issue: "not_found",
-          note: "No record in the scholarly indexes matches this author and year; it may be hallucinated or mistyped.",
+          issue,
+          note:
+            issue === "retracted"
+              ? "This paper has been retracted; do not cite it."
+              : issue === "claim_not_supported"
+                ? "The work exists, but its abstract does not support the sentence it is attached to."
+                : (typeof (match ?? {}).issue === "string" ? String((match as { issue?: unknown }).issue) : "No scholarly record matches this citation."),
+          replacement: candidates.find((c) => c.id !== matched?.id && !c.isRetracted),
         });
-        continue;
+      } catch {
+        // A failed lookup for one citation must not fail the whole audit:
+        // the finding stays actionable and a retry can verify it.
+        citationFindings.push({
+          span,
+          status: "flagged",
+          issue: "metadata_incomplete",
+          note: "The scholarly indexes could not be reached for this citation just now. Run the audit again to verify it.",
+        });
       }
-      const match = await brainJson(
-        req,
-        "classification",
-        prompts.MATCH_CITATION_SYSTEM,
-        prompts.matchCitationPrompt(
-          span.raw,
-          sentence,
-          JSON.stringify(candidates.map((c, i) => ({ index: i + 1, title: c.title, authors: c.authors, year: c.year, venue: c.venue, doi: c.doi, isRetracted: c.isRetracted, abstract: c.abstract.slice(0, 600) }))),
-        ),
-      );
-      const matchIndex = typeof (match ?? {}).matchIndex === "number" ? (match as { matchIndex: number }).matchIndex : -1;
-      const matched = matchIndex >= 1 && matchIndex <= candidates.length ? candidates[matchIndex - 1] : null;
-      if (matched && !matched.isRetracted && (match as { claimSupported?: boolean } | null)?.claimSupported !== false) {
-        citationFindings.push({ span, status: "verified", replacement: matched });
-        continue;
-      }
-      const issue: CitationIssueKind = matched?.isRetracted
-        ? "retracted"
-        : matched
-          ? "claim_not_supported"
-          : "not_found";
-      citationFindings.push({
-        span,
-        status: "flagged",
-        issue,
-        note:
-          issue === "retracted"
-            ? "This paper has been retracted; do not cite it."
-            : issue === "claim_not_supported"
-              ? "The work exists, but its abstract does not support the sentence it is attached to."
-              : (typeof (match ?? {}).issue === "string" ? String((match as { issue?: unknown }).issue) : "No scholarly record matches this citation."),
-        replacement: candidates.find((c) => c.id !== matched?.id && !c.isRetracted),
-      });
     }
 
     const claimFindings: ClaimFinding[] = [];
@@ -502,26 +588,42 @@ export function registerResearchToolsRoutes(app: express.Application) {
       const claimSentences = Array.isArray(rawClaims)
         ? (rawClaims as unknown[]).map((c) => (typeof c === "string" ? c : (c as { sentence?: unknown })?.sentence))
         : [];
-      const claims = stringList(claimSentences, 12);
-      for (const claim of claims) {
-        const sentence = sentences.find((s) => s.text === claim.trim()) ?? sentences.find((s) => s.text.includes(claim.trim()));
-        if (!sentence || sentence.citationCount > 0) continue;
-        const suggestionQuery = claim.replace(/\s+/g, " ").slice(0, 160);
-        const retrieval = await retrieveSources({ query: suggestionQuery, mode: "scholarly", limit: 9, candidateBudget: 24 });
-        const suggestions = rankVerifiedSources(
-          dedupeVerified(
-            retrieval.results
-              .map((r) => toVerifiedSource(r as VerifiedSourceRecordInput, String(r.provider), r.relevance))
-              .filter((v): v is VerifiedSource => v !== null),
-          ).filter((s) => !s.isRetracted),
-        ).slice(0, MAX_CLAIM_SUGGESTIONS);
-        if (suggestions.length > 0) {
-          claimFindings.push({
-            sentence,
-            reason: "A factual assertion a reader would expect a scholarly source for.",
-            suggestions,
-          });
-        }
+      const claims = stringList(claimSentences, MAX_AUDIT_CLAIMS);
+      // Suggestion lookups run together (each bounded by a timeout) so a slow
+      // provider cannot stretch the audit into a proxy timeout.
+      const claimResults = await Promise.all(
+        claims.map(async (claim) => {
+          const sentence = sentences.find((s) => s.text === claim.trim()) ?? sentences.find((s) => s.text.includes(claim.trim()));
+          if (!sentence || sentence.citationCount > 0) return null;
+          const suggestionQuery = claim.replace(/\s+/g, " ").slice(0, 160);
+          try {
+            const retrieval = await withTimeout(
+              retrieveSources({ query: suggestionQuery, mode: "scholarly", limit: 9, candidateBudget: 24 }),
+              PROVIDER_LOOKUP_TIMEOUT_MS,
+              "Claim suggestion lookup",
+            );
+            const suggestions = rankVerifiedSources(
+              dedupeVerified(
+                retrieval.results
+                  .map((r) => toVerifiedSource(r as VerifiedSourceRecordInput, String(r.provider), r.relevance))
+                  .filter((v): v is VerifiedSource => v !== null),
+              ).filter((s) => !s.isRetracted),
+            ).slice(0, MAX_CLAIM_SUGGESTIONS);
+            if (suggestions.length > 0) {
+              return {
+                sentence,
+                reason: "A factual assertion a reader would expect a scholarly source for.",
+                suggestions,
+              } satisfies ClaimFinding;
+            }
+          } catch {
+            // One unreachable provider must not fail the audit; the claim is simply not suggested for.
+          }
+          return null;
+        }),
+      );
+      for (const finding of claimResults) {
+        if (finding) claimFindings.push(finding);
       }
     }
 

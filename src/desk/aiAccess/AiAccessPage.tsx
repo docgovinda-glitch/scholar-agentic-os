@@ -23,7 +23,6 @@ import { DEFAULT_OLLAMA_ENDPOINT, FALLBACK_OLLAMA_ENDPOINT } from "../../service
 import { canProbeUnprompted, setRunnerReach, useRunnerReach, type RunnerReach } from "../../services/localRunnerReachability";
 import { useAiAccess } from "./useAiAccess";
 import { UsageSection } from "./AiUsageSection";
-import { AiHealthPanel } from "./AiHealthPanel";
 import { OpenedWorkspaceProvider } from "./openedWorkspace";
 import type { WorkspaceId } from "../ai/modelChoices";
 import OnboardingProgress from "../setup/OnboardingProgress";
@@ -733,9 +732,6 @@ function ProvidersSection({
         title="Providers"
         blurb="Connect an AI that runs on your computer or a cloud provider you have a key for."
       />
-
-      {/* A configured connection can still be paused, retired or unreadable: say which, on demand. */}
-      <AiHealthPanel />
 
       {/* Auto-detected Local Runner Banner */}
       {localDetected && (

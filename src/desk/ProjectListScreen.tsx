@@ -41,6 +41,7 @@ import {
   matchesProjectSearch,
 } from "./projectNaming";
 import { markProjectDeleted, normalizeProjectList, readDeletedProjectIds, unmarkProjectDeleted, withoutDeletedProjects } from "./sidebarProjects";
+import { researchProjectUrl } from "./researchTools/researchProjectStore.ts";
 import {
   deleteEphemeralProject,
   isEphemeralProject,
@@ -149,6 +150,7 @@ import {
   type DashboardView,
   FORMAT_TILES,
   isCreatableFormat,
+  workspaceTileRoute,
   STAGE_BREAKDOWNS,
   WEBSITE_ASSISTANT_FAQS,
   getFormatTileTheme,
@@ -333,6 +335,11 @@ export default function ProjectListScreen({
       openAuth("signup", `Sign in or create an account to initialize your ${tile?.label || "research"} workspace.`, outputTypeId);
       return;
     }
+    const workspaceRoute = workspaceTileRoute(outputTypeId);
+    if (workspaceRoute) {
+      navigate(workspaceRoute);
+      return;
+    }
     if (creating || isCreatingRef.current) return;
 
     // Check if an existing zero-content draft of this format exists to reuse and prevent project bloat
@@ -386,7 +393,7 @@ export default function ProjectListScreen({
     } finally {
       isCreatingRef.current = false;
     }
-  }, [userEmail, creating, openAuth, onOpen, projects]);
+  }, [userEmail, creating, openAuth, onOpen, projects, navigate]);
 
   const [types, setTypes] = useState<OutputTypeSummary[] | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -571,7 +578,7 @@ export default function ProjectListScreen({
 
   const load = useCallback(() => {
     setError(null);
-    setDraftProjects(listEphemeralProjects());
+    setDraftProjects(withoutDeletedProjects(listEphemeralProjects(), deletedProjectIdsRef.current));
     setProjectsLoadError(null);
     setProjectsLoadNeedsSignIn(false);
     // The local-development stand-in user has no server session, so there is
@@ -606,9 +613,24 @@ export default function ProjectListScreen({
     syncActiveSessionToRegistry();
   }, [load]);
 
+  /**
+   * Opens a project where it lives: a research-tools project (Sources Finder,
+   * Literature & Gap Mapper) reopens its own workspace with its saved state;
+   * every other project opens the writing workspace.
+   */
+  const openProjectOrWorkspace = useCallback(
+    (projectId: string) => {
+      const project = [...(draftProjects || []), ...(projects || [])].find((p) => p.projectId === projectId);
+      const route = project ? researchProjectUrl(project.outputTypeId ?? "", projectId) : null;
+      if (route) navigate(route);
+      else onOpen(projectId);
+    },
+    [draftProjects, projects, navigate, onOpen],
+  );
+
   // Coming back from a workspace may have migrated or deleted a draft; re-read the browser's drafts.
   useEffect(() => {
-    const refreshDrafts = () => setDraftProjects(listEphemeralProjects());
+    const refreshDrafts = () => setDraftProjects(withoutDeletedProjects(listEphemeralProjects(), deletedProjectIdsRef.current));
     window.addEventListener("focus", refreshDrafts);
     return () => window.removeEventListener("focus", refreshDrafts);
   }, []);
@@ -2001,7 +2023,7 @@ export default function ProjectListScreen({
       }
     } else if (action === "add-to-project") {
       if (item.projectId) {
-        onOpen(item.projectId);
+        openProjectOrWorkspace(item.projectId);
       } else {
         scrollToProjects();
       }
@@ -2327,7 +2349,7 @@ export default function ProjectListScreen({
         onSelectProject={(item) => {
           setMobileMenuOpen(false);
           setActiveView("projects");
-          if (item.projectId) onOpen(item.projectId);
+          if (item.projectId) openProjectOrWorkspace(item.projectId);
           else scrollToProjects();
         }}
         onProjectAction={handleRecentAction}
@@ -2569,6 +2591,11 @@ export default function ProjectListScreen({
                                 if (creating) return;
                                 if (!userEmail) {
                                   openAuth("signin", `Sign in to boot your ${tile.label} workspace.`, tile.id);
+                                  return;
+                                }
+                                const workspaceRoute = workspaceTileRoute(tile.id);
+                                if (workspaceRoute) {
+                                  navigate(workspaceRoute);
                                   return;
                                 }
                                 handleCreate(tile.id);

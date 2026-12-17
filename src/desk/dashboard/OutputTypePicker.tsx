@@ -48,11 +48,6 @@ export function FormatIcon({ id, className = "w-4 h-4" }: { id: string; classNam
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h9l3 3v4M6 3v18h6" />
         </svg>
       );
-      return (
-        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.25-5.25M17 10.5a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0z" />
-        </svg>
-      );
     default:
       return (
         <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -78,6 +73,9 @@ export function ChooseOutputType({
   const [selected, setSelected] = useState("");
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [pageSize, setPageSize] = useState(1);
+
+  const CARD_GAP_PX = 20;
 
   const scrollToIndex = useCallback((index: number) => {
     const track = trackRef.current;
@@ -85,30 +83,35 @@ export function ChooseOutputType({
     const clamped = Math.max(0, Math.min(index, FORMAT_TILES.length - 1));
     const card = track.children[clamped] as HTMLElement | undefined;
     if (!card) return;
-    const maxScroll = track.scrollWidth - track.clientWidth;
-    track.scrollTo({ left: Math.min(card.offsetLeft, Math.max(0, maxScroll)), behavior: "smooth" });
+    track.scrollTo({ left: card.offsetLeft, behavior: "smooth" });
   }, []);
 
+  /** Measures how many cards fit one viewport, so the dots can mark pages, not cards. */
   const handleTrackScroll = useCallback(() => {
     const track = trackRef.current;
     if (!track || track.clientWidth === 0) return;
-    const center = track.scrollLeft + track.clientWidth / 2;
-    let best = 0;
-    let bestDist = Infinity;
-    Array.from(track.children).forEach((child, i) => {
-      const card = child as HTMLElement;
-      const dist = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = i;
-      }
-    });
-    setActiveIndex(best);
+    const first = track.children[0] as HTMLElement | undefined;
+    if (!first) return;
+    const step = first.offsetWidth + CARD_GAP_PX;
+    setPageSize(Math.max(1, Math.floor((track.clientWidth + CARD_GAP_PX) / step)));
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    const reachedEnd = maxScroll > 0 && track.scrollLeft >= maxScroll - 2;
+    const nearest = Math.round(track.scrollLeft / step);
+    setActiveIndex(
+      reachedEnd ? FORMAT_TILES.length - 1 : Math.max(0, Math.min(nearest, FORMAT_TILES.length - 1)),
+    );
   }, []);
 
   useEffect(() => {
     handleTrackScroll();
   }, [handleTrackScroll]);
+
+  const pageCount = Math.max(1, Math.ceil(FORMAT_TILES.length / Math.max(1, pageSize)));
+  const activePage = Math.min(pageCount - 1, Math.floor(activeIndex / Math.max(1, pageSize)));
+  const scrollToPage = useCallback(
+    (page: number) => scrollToIndex(Math.min(FORMAT_TILES.length - 1, page * pageSize)),
+    [scrollToIndex, pageSize],
+  );
 
   return (
     <div className="max-w-6xl mx-auto py-6 animate-fade-in font-sans">
@@ -168,8 +171,8 @@ export function ChooseOutputType({
               type="button"
               aria-label="Previous formats"
               disabled={creating || activeIndex === 0}
-              onClick={() => scrollToIndex(activeIndex - 1)}
-              className="hidden md:flex absolute -left-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-0 disabled:cursor-default cursor-pointer dark:border-white/10 dark:bg-ink-750 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
+              onClick={() => scrollToIndex(Math.max(0, activeIndex - pageSize))}
+              className="flex absolute -left-2 md:-left-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-0 disabled:cursor-default cursor-pointer dark:border-white/10 dark:bg-ink-750 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
@@ -179,8 +182,8 @@ export function ChooseOutputType({
               type="button"
               aria-label="Next formats"
               disabled={creating || activeIndex >= FORMAT_TILES.length - 1}
-              onClick={() => scrollToIndex(activeIndex + 1)}
-              className="hidden md:flex absolute -right-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-0 disabled:cursor-default cursor-pointer dark:border-white/10 dark:bg-ink-750 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
+              onClick={() => scrollToIndex(Math.min(FORMAT_TILES.length - 1, activeIndex + pageSize))}
+              className="flex absolute -right-2 md:-right-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm transition-colors hover:bg-neutral-100 hover:text-neutral-900 disabled:opacity-0 disabled:cursor-default cursor-pointer dark:border-white/10 dark:bg-ink-750 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
             >
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -238,17 +241,17 @@ export function ChooseOutputType({
             })}
             </div>
 
-            {/* Pagination dots */}
+            {/* Pagination dots — one per page of the carousel */}
             <div className="mt-3 flex items-center justify-center gap-2" role="tablist" aria-label="Format pages">
-              {FORMAT_TILES.map((tile, i) => (
+              {Array.from({ length: pageCount }, (_, i) => (
                 <button
-                  key={tile.id}
+                  key={i}
                   type="button"
-                  aria-label={`Go to ${tile.label}`}
-                  aria-current={activeIndex === i ? "true" : undefined}
+                  aria-label={`Go to page ${i + 1} of ${pageCount}`}
+                  aria-current={activePage === i ? "true" : undefined}
                   disabled={creating}
-                  onClick={() => scrollToIndex(i)}
-                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer disabled:cursor-default ${activeIndex === i
+                  onClick={() => scrollToPage(i)}
+                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer disabled:cursor-default ${activePage === i
                     ? "w-6 bg-neutral-800 dark:bg-white"
                     : "w-1.5 bg-neutral-300 hover:bg-neutral-400 dark:bg-white/20 dark:hover:bg-white/40"
                     }`}
