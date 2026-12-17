@@ -138,6 +138,23 @@ async function brainJson(
   systemPrompt: string,
   userPrompt: string,
 ): Promise<Record<string, unknown> | null> {
+  // The audit's matcher and claim detector degrade to "no match" / "no claims"
+  // when the account has no reachable AI (an answer from a local model comes
+  // back through the same call after the browser hand-off); the structural
+  // verification against the scholarly indexes still runs and is reported.
+  try {
+    return await brainJsonStrict(req, taskClass, systemPrompt, userPrompt);
+  } catch {
+    return null;
+  }
+}
+
+async function brainJsonStrict(
+  req: Request,
+  taskClass: "summarisation" | "verification" | "classification" | "rule_extraction",
+  systemPrompt: string,
+  userPrompt: string,
+): Promise<Record<string, unknown> | null> {
   const brainRes = await scholarBrain.complete({
     req,
     browserFallback: true,
