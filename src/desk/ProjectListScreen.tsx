@@ -248,6 +248,48 @@ export default function ProjectListScreen({
   onChangeModel?: (providerId?: string) => void;
 }) {
   const [activeView, setActiveView] = useState<DashboardView>(() => initialView ?? "projects");
+  const homeCarouselRef = useRef<HTMLDivElement | null>(null);
+  const [homeCarouselIndex, setHomeCarouselIndex] = useState(0);
+  const [homeCarouselPageSize, setHomeCarouselPageSize] = useState(3);
+  const HOME_CARD_GAP_PX = 20;
+
+  const scrollHomeCarouselTo = useCallback((index: number) => {
+    const track = homeCarouselRef.current;
+    if (!track) return;
+    const clamped = Math.max(0, Math.min(index, FORMAT_TILES.length - 1));
+    const card = track.children[clamped] as HTMLElement | undefined;
+    if (!card) return;
+    track.scrollTo({ left: card.offsetLeft, behavior: "smooth" });
+  }, []);
+
+  const handleHomeCarouselScroll = useCallback(() => {
+    const track = homeCarouselRef.current;
+    if (!track || track.clientWidth === 0) return;
+    const first = track.children[0] as HTMLElement | undefined;
+    if (!first) return;
+    const step = first.offsetWidth + HOME_CARD_GAP_PX;
+    if (step <= 0) return;
+    setHomeCarouselPageSize(Math.max(1, Math.floor((track.clientWidth + HOME_CARD_GAP_PX) / step)));
+    const maxScroll = track.scrollWidth - track.clientWidth;
+    const reachedEnd = maxScroll > 0 && track.scrollLeft >= maxScroll - 2;
+    const nearest = Math.round(track.scrollLeft / step);
+    setHomeCarouselIndex(
+      reachedEnd ? FORMAT_TILES.length - 1 : Math.max(0, Math.min(nearest, FORMAT_TILES.length - 1)),
+    );
+  }, []);
+
+  useEffect(() => {
+    handleHomeCarouselScroll();
+    window.addEventListener("resize", handleHomeCarouselScroll);
+    return () => window.removeEventListener("resize", handleHomeCarouselScroll);
+  }, [handleHomeCarouselScroll]);
+
+  const homePageCount = Math.max(1, Math.ceil(FORMAT_TILES.length / Math.max(1, homeCarouselPageSize)));
+  const homeActivePage = Math.min(homePageCount - 1, Math.floor(homeCarouselIndex / Math.max(1, homeCarouselPageSize)));
+  const scrollHomeCarouselToPage = useCallback(
+    (page: number) => scrollHomeCarouselTo(Math.min(FORMAT_TILES.length - 1, page * homeCarouselPageSize)),
+    [scrollHomeCarouselTo, homeCarouselPageSize],
+  );
   /** The model pill's destination: AI Access at this connection, unless a host wires its own. */
   const openModelSettings = (providerId?: string) => {
     if (onChangeModel) onChangeModel(providerId);
@@ -2622,8 +2664,30 @@ export default function ProjectListScreen({
                       </h1>
                     </div>
 
-                    <div className="w-full max-w-5xl mx-auto">
-                      <div className="grid w-full grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 pb-2 transition-all duration-300">
+                    <div className="relative w-full max-w-5xl mx-auto">
+                      <button
+                        type="button"
+                        aria-label="Previous workspaces"
+                        disabled={creating || homeCarouselIndex === 0}
+                        onClick={() => scrollHomeCarouselTo(Math.max(0, homeCarouselIndex - homeCarouselPageSize))}
+                        className="flex absolute -left-2 md:-left-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border-0 bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] shadow-[var(--shadow-md)] transition-colors hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)] disabled:opacity-0 disabled:cursor-default cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next workspaces"
+                        disabled={creating || homeCarouselIndex >= FORMAT_TILES.length - 1}
+                        onClick={() => scrollHomeCarouselTo(Math.min(FORMAT_TILES.length - 1, homeCarouselIndex + homeCarouselPageSize))}
+                        className="flex absolute -right-2 md:-right-5 top-1/2 z-10 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full border-0 bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] shadow-[var(--shadow-md)] transition-colors hover:bg-[color:var(--surface-hover)] hover:text-[color:var(--text-primary)] disabled:opacity-0 disabled:cursor-default cursor-pointer"
+                      >
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                      <div
+                        ref={homeCarouselRef}
+                        onScroll={handleHomeCarouselScroll}
+                        className="flex w-full gap-5 overflow-x-auto snap-x snap-mandatory pb-2 no-scrollbar transition-all duration-300"
+                      >
                         {FORMAT_TILES.map((tile) => {
                           const isBootingThis = creatingFormatId === tile.id;
                           const isOtherBooting = creating && !isBootingThis;
@@ -2647,7 +2711,7 @@ export default function ProjectListScreen({
                                 handleCreate(tile.id);
                               }}
                               disabled={isOtherBooting}
-                              className={`apple-card group w-full bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] border-0 rounded-2xl p-5 sm:p-6 transition-all duration-200 hover:-translate-y-1 shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] cursor-pointer flex flex-col justify-between min-h-[13.5rem] text-left relative ${isOtherBooting
+                              className={`apple-card group shrink-0 w-[85%] sm:w-[46%] lg:w-[31.5%] snap-start bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] border-0 rounded-2xl p-6 transition-all duration-200 hover:-translate-y-1 shadow-[var(--shadow-sm)] hover:shadow-[var(--shadow-md)] cursor-pointer flex flex-col justify-between min-h-[14.5rem] text-left relative ${isOtherBooting
                                 ? "opacity-50 cursor-not-allowed"
                                 : isBootingThis
                                   ? "ring-2 ring-[color:var(--focus-ring)] cursor-wait"
@@ -2682,6 +2746,24 @@ export default function ProjectListScreen({
                           );
                         })}
                       </div>
+                      {homePageCount > 1 && (
+                        <div className="mt-3 flex items-center justify-center gap-2" role="tablist" aria-label="Workspace pages">
+                          {Array.from({ length: homePageCount }, (_, page) => (
+                            <button
+                              key={page}
+                              type="button"
+                              aria-label={`Workspace page ${page + 1}`}
+                              aria-current={homeActivePage === page ? "true" : undefined}
+                              disabled={creating}
+                              onClick={() => scrollHomeCarouselToPage(page)}
+                              className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer disabled:cursor-default ${homeActivePage === page
+                                ? "w-6 bg-[color:var(--text-primary)]"
+                                : "w-1.5 bg-[color:var(--border-default)] hover:bg-[color:var(--text-muted)]"
+                                }`}
+                            />
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </>
                 ) : (

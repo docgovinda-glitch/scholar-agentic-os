@@ -628,40 +628,34 @@ describe("landing workspace hero & academic workspace cards", () => {
     expect(within(dialog).getByText("Create an account")).toBeInTheDocument();
   });
 
-  it("applies elevated bg-white dark:bg-ink-750 background, subtle border-neutral-200/90 dark:border-white/10 borders, and high contrast text to workspace template cards", async () => {
+  it("applies borderless tonal surface styling and high contrast text to workspace template cards", async () => {
     listProjects.mockResolvedValue({ items: [] });
     renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
     const assignmentHeading = await screen.findByRole("heading", { name: "Coursework & Essays" });
     const assignmentCard = assignmentHeading.closest("button")!;
-    expect(assignmentCard.className).toContain("bg-white");
-    expect(assignmentCard.className).toContain("dark:bg-ink-750");
-    expect(assignmentCard.className).toContain("border-neutral-200/90");
-    expect(assignmentCard.className).toContain("dark:border-white/10");
-    expect(assignmentHeading.className).toContain("dark:text-white");
-    expect(assignmentCard.innerHTML).toContain("text-neutral-600");
+    expect(assignmentCard.className).toContain("bg-[color:var(--surface-raised)]");
+    expect(assignmentCard.className).toContain("border-0");
+    expect(assignmentHeading.className).toContain("text-[color:var(--text-primary)]");
+    expect(assignmentCard.innerHTML).toContain("text-[color:var(--text-secondary)]");
     expect(assignmentCard.innerHTML).toContain("dark:text-blue-400");
     expect(assignmentCard.innerHTML).toContain("dark:bg-blue-500/10");
 
     const journalHeading = screen.getByRole("heading", { name: "Journal Article" });
     const journalCard = journalHeading.closest("button")!;
-    expect(journalCard.className).toContain("bg-white");
-    expect(journalCard.className).toContain("dark:bg-ink-750");
-    expect(journalCard.className).toContain("border-neutral-200/90");
-    expect(journalCard.className).toContain("dark:border-white/10");
-    expect(journalHeading.className).toContain("dark:text-white");
-    expect(journalCard.innerHTML).toContain("text-neutral-600");
+    expect(journalCard.className).toContain("bg-[color:var(--surface-raised)]");
+    expect(journalCard.className).toContain("border-0");
+    expect(journalHeading.className).toContain("text-[color:var(--text-primary)]");
+    expect(journalCard.innerHTML).toContain("text-[color:var(--text-secondary)]");
     expect(journalCard.innerHTML).toContain("dark:text-slate-300");
     expect(journalCard.innerHTML).toContain("dark:bg-white/10");
 
     const sourcesFinderHeading = screen.getByRole("heading", { name: "Sources Finder" });
     const sourcesFinderCard = sourcesFinderHeading.closest("button")!;
-    expect(sourcesFinderCard.className).toContain("bg-white");
-    expect(sourcesFinderCard.className).toContain("dark:bg-ink-750");
-    expect(sourcesFinderCard.className).toContain("border-neutral-200/90");
-    expect(sourcesFinderCard.className).toContain("dark:border-white/10");
-    expect(sourcesFinderHeading.className).toContain("dark:text-white");
-    expect(sourcesFinderCard.innerHTML).toContain("text-neutral-600");
+    expect(sourcesFinderCard.className).toContain("bg-[color:var(--surface-raised)]");
+    expect(sourcesFinderCard.className).toContain("border-0");
+    expect(sourcesFinderHeading.className).toContain("text-[color:var(--text-primary)]");
+    expect(sourcesFinderCard.innerHTML).toContain("text-[color:var(--text-secondary)]");
     expect(sourcesFinderCard.innerHTML).toContain("dark:text-teal-300/90");
     expect(sourcesFinderCard.innerHTML).toContain("dark:bg-teal-500/10");
   });
@@ -692,13 +686,11 @@ describe("landing workspace hero & academic workspace cards", () => {
     expect(screen.queryByText("Select an academic deliverable or paste your assignment guidelines below.")).not.toBeInTheDocument();
     expect(screen.queryByText("Ask Scholar Socratic Engine · Verify citations against official institutional rubrics.")).not.toBeInTheDocument();
 
-    // 4. Shadow & Border Fix on prompt bar
-    expect(promptForm.className).toContain("border-neutral-200/90");
-    expect(promptForm.className).toContain("dark:border-white/10");
-    expect(promptForm.className).toContain("bg-white");
-    expect(promptForm.className).toContain("dark:bg-ink-750");
-    expect(promptForm.className).toContain("shadow-sm");
-    expect(promptForm.className).not.toContain("shadow-lg");
+    // 4. Shadow & Borderless Fix on prompt bar
+    expect(promptForm.className).toContain("border-0");
+    expect(promptForm.className).toContain("bg-[color:var(--surface-raised)]");
+    expect(promptForm.className).toContain("shadow-[var(--shadow-md)]");
+    expect(promptForm.className).not.toMatch(/(^|\s)shadow-lg(\s|$)/);
     expect(promptForm.className).not.toContain("shadow-xl");
     expect(promptForm.className).not.toContain("drop-shadow");
 
@@ -1161,9 +1153,9 @@ describe("distinct academic format USPs & specs", () => {
 
     // Drag and drop interaction
     fireEvent.dragOver(promptForm);
-    expect(promptForm.className).toContain("border-[color:var(--research)]");
+    expect(promptForm.className).toContain("ring-[color:var(--focus-ring)]");
     fireEvent.dragLeave(promptForm);
-    expect(promptForm.className).not.toContain("border-[color:var(--research)]");
+    expect(promptForm.className).not.toContain("ring-[color:var(--focus-ring)]");
 
     // An image is refused in words, because the answer would depend on a model that can see it.
     const droppedFile = new File(["chart data"], "data_chart.png", { type: "image/png" });

@@ -528,6 +528,7 @@ export default function AssignmentExtractStage({ onProceed, onOpenAiAccess }: As
               </button>
               <button
                 type="button"
+                aria-label="Upload Brief Document"
                 onClick={() => setIntakeTab("upload")}
                 className={`py-1.5 px-3 rounded-lg text-xs font-medium transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                   intakeTab === "upload"
