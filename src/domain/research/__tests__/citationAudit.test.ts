@@ -32,13 +32,51 @@ describe("findCitationSpans", () => {
   it("finds parenthetical and narrative author-year citations", () => {
     const text = "Prior work (Kumar, 2021) showed gains. Shah (2019) disagreed; see also (Ali & Nguyen, 2020; Reyes, 2018).";
     const spans = findCitationSpans(text);
-    expect(spans.map((s) => s.raw)).toEqual(["(Kumar, 2021)", "Shah (2019)", "(Ali & Nguyen, 2020; Reyes, 2018)"]);
+    expect(spans.map((s) => s.raw)).toEqual(["(Kumar, 2021)", "Shah (2019)", "Ali & Nguyen, 2020", "Reyes, 2018"]);
     expect(spans[0].authors[0]).toBe("Kumar");
     expect(spans[0].year).toBe("2021");
+    expect(spans[1].authors[0]).toBe("Shah");
+    expect(spans[1].year).toBe("2019");
+  });
+
+  it("splits a multi-citation group into spans with exact offsets", () => {
+    const text = "Prior work (Vaswani et al., 2017; Smith & Doe, 2024) showed gains.";
+    const spans = findCitationSpans(text);
+    expect(spans).toHaveLength(2);
+    for (const span of spans) {
+      expect(text.slice(span.start, span.end)).toBe(span.raw);
+    }
+    expect(spans[0].raw).toBe("Vaswani et al., 2017");
+    expect(spans[0].authors[0]).toBe("Vaswani");
+    expect(spans[0].year).toBe("2017");
+    expect(spans[1].raw).toBe("Smith & Doe, 2024");
+    expect(spans[1].year).toBe("2024");
+  });
+
+  it("matches 'et al.' without a following surname and Unicode names", () => {
+    const spans = findCitationSpans("One (Vaswani et al., 2017). Two (García et al., 2022). Three García et al. (2022) said so.");
+    expect(spans.map((s) => s.raw)).toEqual(["(Vaswani et al., 2017)", "(García et al., 2022)", "García et al. (2022)"]);
+    expect(spans[1].authors[0]).toBe("García");
+  });
+
+  it("matches surname particles", () => {
+    const spans = findCitationSpans("This builds on (van der Berg & Li, 2023) heavily.");
+    expect(spans).toHaveLength(1);
+    expect(spans[0].raw).toBe("(van der Berg & Li, 2023)");
+    expect(spans[0].authors).toEqual(["van der Berg", "Li"]);
   });
 
   it("does not match a bare year or a bare name", () => {
     expect(findCitationSpans("In 2021 things changed. Kumar wrote a lot.")).toEqual([]);
+  });
+
+  it("finds numeric citations in IEEE/Vancouver styles only", () => {
+    const text = "One claim [1] stands. Another is grouped [1, 2] and a third spans [1-3] nicely.";
+    expect(findCitationSpans(text)).toEqual([]);
+    const spans = findCitationSpans(text, "IEEE");
+    expect(spans.map((s) => s.raw)).toEqual(["[1]", "[1, 2]", "[1-3]"]);
+    expect(spans[2].numbers).toEqual([1, 2, 3]);
+    expect(findCitationSpans(text, "Vancouver").map((s) => s.raw)).toEqual(["[1]", "[1, 2]", "[1-3]"]);
   });
 });
 
@@ -87,5 +125,10 @@ describe("auditHealthScore", () => {
     const score = auditHealthScore(10, 2, 3);
     expect(score).toBeLessThan(100);
     expect(score).toBeGreaterThanOrEqual(0);
+  });
+
+  it("penalizes unsupported claims when no citations were found", () => {
+    expect(auditHealthScore(0, 0, 2)).toBeLessThan(100);
+    expect(auditHealthScore(0, 0, 2)).toBe(80);
   });
 });

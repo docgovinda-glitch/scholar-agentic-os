@@ -19,6 +19,7 @@ import {
 import { sendToWritingWorkspace } from "../researchTools/sendToWorkspace.ts";
 import { copyText, VerifiedSourceCard } from "../researchTools/VerifiedSourceCard.tsx";
 import { formatSourceList, sourcesToBibtex, sourcesToRis } from "../researchTools/sourceFormat.ts";
+import { aiAccessLink } from "../ai/aiAccessLink.ts";
 import type { AskCitationStyleId } from "../scholarCitationEngine.ts";
 import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifiedSource.ts";
 
@@ -37,7 +38,46 @@ const STYLE_OPTIONS: Array<{ id: AskCitationStyleId; label: string }> = [
   { id: "apa", label: "APA" },
   { id: "mla", label: "MLA" },
   { id: "chicago", label: "Chicago" },
+  { id: "chicago-notes", label: "Chicago Notes" },
+  { id: "harvard", label: "Harvard" },
+  { id: "ieee", label: "IEEE" },
+  { id: "vancouver", label: "Vancouver" },
 ];
+
+/** Session persistence: navigating away and back keeps the reading list (until "New search"). */
+const SESSION_KEY = "sources-finder-session";
+const MAX_SOURCES = 60;
+
+interface SourcesFinderSession {
+  step: 1 | 2;
+  title: string;
+  objectives: string[];
+  questions: string[];
+  style: AskCitationStyleId;
+  recency: RecencyFilter;
+  sources: SourceWithSummary[];
+  selected: string[];
+}
+
+function readSession(): SourcesFinderSession | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as SourcesFinderSession;
+    if (!parsed || typeof parsed.title !== "string" || !Array.isArray(parsed.sources)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(session: SourcesFinderSession): void {
+  try {
+    window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    // sessionStorage can be unavailable (private mode); persistence is best-effort.
+  }
+}
 
 function downloadFile(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
@@ -57,6 +97,8 @@ function EditableList({
   aiLabel,
   onGenerateAi,
   aiBusy,
+  aiDisabled,
+  aiDisabledTitle,
 }: {
   items: string[];
   onChange: (items: string[]) => void;
@@ -65,6 +107,8 @@ function EditableList({
   aiLabel: string;
   onGenerateAi?: () => void;
   aiBusy?: boolean;
+  aiDisabled?: boolean;
+  aiDisabledTitle?: string;
 }) {
   return (
     <div className="mt-2 flex flex-col gap-2">
@@ -103,7 +147,8 @@ function EditableList({
           <button
             type="button"
             onClick={onGenerateAi}
-            disabled={aiBusy}
+            disabled={aiBusy || aiDisabled}
+            title={aiDisabled ? aiDisabledTitle : undefined}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[color:var(--research)]/40 px-3 py-1.5 text-xs font-medium text-[color:var(--research)] transition-colors hover:bg-[color:var(--research)]/10 disabled:opacity-50"
           >
             {aiBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -135,6 +180,8 @@ export default function SourcesFinderWorkspace() {
   const [peerReviewedOnly, setPeerReviewedOnly] = useState(false);
   const [openAccessOnly, setOpenAccessOnly] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
+  /** True when the last "Load more" fetch returned nothing new (or the 60-source cap was reached). */
+  const [exhausted, setExhausted] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   /** The research-tool project this session saves into (created on the first search). */
   const projectIdRef = useRef<string | null>(null);
@@ -193,12 +240,58 @@ export default function SourcesFinderWorkspace() {
     const handoff = takeResearchHandoff();
     if (handoff?.kind === "corpus-to-sources-finder") {
       if (handoff.title) setTitle(handoff.title);
+      setObjectives((handoff.objectives ?? []).filter(Boolean));
       setQuestions((handoff.questions ?? []).filter(Boolean));
       setSources(handoff.sources as SourceWithSummary[]);
       setSelected(new Set());
       setStep(2);
+      return;
+    }
+    // No project, no hand-off: restore this tab's previous session (reading list included).
+    const session = readSession();
+    if (session && (session.sources.length > 0 || session.step === 2)) {
+      setTitle(session.title);
+      setObjectives(Array.isArray(session.objectives) ? session.objectives : []);
+      setQuestions(Array.isArray(session.questions) ? session.questions : []);
+      setStyle(session.style);
+      setRecency(session.recency);
+      setSources(session.sources);
+      setSelected(new Set(session.selected));
+      setStep(session.step);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** Persists the session so returning to /sources-finder keeps the reading list. */
+  useEffect(() => {
+    writeSession({
+      step,
+      title,
+      objectives: objectives.map((o) => o.trim()).filter(Boolean),
+      questions: questions.map((q) => q.trim()).filter(Boolean),
+      style,
+      recency,
+      sources,
+      selected: [...selected],
+    });
+  }, [step, title, objectives, questions, style, recency, sources, selected]);
+
+  const handleNewSearch = useCallback(() => {
+    try {
+      window.sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+      // Best-effort.
+    }
+    projectIdRef.current = null;
+    setStep(1);
+    setTitle("");
+    setObjectives([]);
+    setQuestions([]);
+    setSources([]);
+    setSelected(new Set());
+    setResult(null);
+    setError(null);
+    setExhausted(false);
   }, []);
 
   const visibleSources = sources.filter(
@@ -251,6 +344,7 @@ export default function SourcesFinderWorkspace() {
       setResult(response);
       setFilterTag("all");
       setStep(2);
+      setExhausted(response.sources.length === 0);
       persistState(response.sources, new Set());
       if (response.sources.length === 0 && response.message) setError(response.message);
     } catch (err) {
@@ -284,6 +378,7 @@ export default function SourcesFinderWorkspace() {
       const merged = [...sources, ...response.sources.filter((s) => !known.has(s.id))];
       setSources(merged);
       setResult(response);
+      setExhausted(merged.length === sources.length || merged.length >= MAX_SOURCES);
       persistState(merged, selected);
     } catch (err) {
       if (controller.signal.aborted) return;
@@ -375,7 +470,14 @@ export default function SourcesFinderWorkspace() {
             {step === 1 ? "Objective-aligned verified reading list" : title.trim()}
           </p>
         </div>
-        <span className="w-11" aria-hidden="true" />
+        <button
+          type="button"
+          data-compact="true"
+          onClick={() => navigate(aiAccessLink({ from: "/sources-finder" }))}
+          className="inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
+        >
+          AI Access
+        </button>
       </div>
     </header>
   );
@@ -433,6 +535,8 @@ export default function SourcesFinderWorkspace() {
                   aiLabel="Auto-generate with AI"
                   onGenerateAi={() => void handleAiObjectives()}
                   aiBusy={objectivesBusy}
+                  aiDisabled={!title.trim()}
+                  aiDisabledTitle="Enter a research title or topic first"
                 />
               </div>
 
@@ -446,6 +550,8 @@ export default function SourcesFinderWorkspace() {
                   aiLabel="Auto-generate with AI"
                   onGenerateAi={() => void handleAiQuestions()}
                   aiBusy={questionsBusy}
+                  aiDisabled={!title.trim()}
+                  aiDisabledTitle="Enter a research title or topic first"
                 />
               </div>
 
@@ -532,6 +638,13 @@ export default function SourcesFinderWorkspace() {
                   >
                     {showSetup ? "Hide setup" : "View setup"}
                   </button>
+                  <button
+                    type="button"
+                    onClick={handleNewSearch}
+                    className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                  >
+                    New search
+                  </button>
                 </div>
               </div>
               {showSetup && (
@@ -582,15 +695,19 @@ export default function SourcesFinderWorkspace() {
                   <input type="checkbox" checked={openAccessOnly} onChange={(e) => setOpenAccessOnly(e.target.checked)} className="h-3.5 w-3.5 cursor-pointer accent-[color:var(--research)]" />
                   Open access
                 </label>
-                <button
-                  type="button"
-                  onClick={() => void handleLoadMore()}
-                  disabled={searching}
-                  className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
-                >
-                  {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
-                  Load more sources
-                </button>
+                {(exhausted || sources.length >= MAX_SOURCES) && !searching ? (
+                  <span className="ml-auto text-[11px] text-neutral-400 dark:text-neutral-500">All available results loaded</span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => void handleLoadMore()}
+                    disabled={searching}
+                    className="ml-auto inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 font-medium text-neutral-600 transition-colors hover:bg-neutral-100 disabled:opacity-50 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                  >
+                    {searching ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+                    Load more sources
+                  </button>
+                )}
               </div>
             </div>
 
@@ -625,6 +742,7 @@ export default function SourcesFinderWorkspace() {
               <div className="ml-auto flex flex-wrap gap-2">
                 <button
                   type="button"
+                  disabled={exportTargets.length === 0}
                   onClick={() => void copyText(formatSourceList(exportTargets, style).map((c, i) => `${i + 1}. ${c}`).join("\n\n"), "Reading list")}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
                 >
@@ -633,6 +751,7 @@ export default function SourcesFinderWorkspace() {
                 </button>
                 <button
                   type="button"
+                  disabled={exportTargets.length === 0}
                   onClick={() => downloadFile("sources.bib", sourcesToBibtex(exportTargets), "application/x-bibtex")}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
                 >
@@ -641,6 +760,7 @@ export default function SourcesFinderWorkspace() {
                 </button>
                 <button
                   type="button"
+                  disabled={exportTargets.length === 0}
                   onClick={() => downloadFile("sources.ris", sourcesToRis(exportTargets), "application/x-research-info-systems")}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-neutral-200 px-3 py-1.5 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
                 >
@@ -650,14 +770,16 @@ export default function SourcesFinderWorkspace() {
                 <button
                   type="button"
                   onClick={() => void handleUseInDraft()}
-                  className="cursor-pointer rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10"
+                  disabled={exportTargets.length === 0}
+                  className="cursor-pointer rounded-full border border-neutral-300 px-3 py-1.5 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:text-neutral-200 dark:hover:bg-white/10"
                 >
                   Use in Draft →
                 </button>
                 <button
                   type="button"
                   onClick={handleMapGaps}
-                  className="cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95"
+                  disabled={exportTargets.length === 0}
+                  className="cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   Map Literature & Gaps →
                 </button>

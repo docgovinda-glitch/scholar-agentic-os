@@ -7,6 +7,7 @@
 import {
   citationItemToCSL,
   formatAskScholarBibliography,
+  formatCSLInTextSingle,
   type AskCitationStyleId,
   type WebsiteCitationItem,
 } from "../scholarCitationEngine.ts";
@@ -51,10 +52,45 @@ export function sourcesToRis(sources: VerifiedSource[]): string {
   return exportCSLToRIS(items);
 }
 
-/** The in-text citation Auto-Cite inserts, in the project's chosen style. */
-export function inTextCitation(source: VerifiedSource, style: "APA" | "MLA" | "Chicago"): string {
-  const surname = source.authors[0]?.split(/\s+/).at(-1) ?? source.authors[0] ?? "Anonymous";
-  const etAl = source.authors.length > 2 ? " et al." : source.authors.length === 2 ? ` & ${source.authors[1]?.split(/\s+/).at(-1)}` : "";
-  if (style === "MLA") return `${surname}${etAl}${source.year ? `, ${source.year}` : ""}`;
-  return `${surname}${etAl}${source.year ? `, ${source.year}` : ""}`;
+/** The citation styles the research tools accept, as the audit API spells them. */
+export type ResearchCitationStyle = "APA" | "MLA" | "Chicago" | "Chicago Notes" | "Harvard" | "IEEE" | "Vancouver";
+
+const STYLE_ID: Record<ResearchCitationStyle, AskCitationStyleId> = {
+  APA: "apa",
+  MLA: "mla",
+  Chicago: "chicago",
+  "Chicago Notes": "chicago-notes",
+  Harvard: "harvard",
+  IEEE: "ieee",
+  Vancouver: "vancouver",
+};
+
+export function researchStyleId(style: string): AskCitationStyleId {
+  return (style in STYLE_ID ? STYLE_ID[style as ResearchCitationStyle] : "apa") as AskCitationStyleId;
+}
+
+/** Manual fallback when the CSL item cannot be built: "(Smith and Doe)" (MLA), "(Smith and Doe 2024)" (Chicago). */
+function fallbackInText(source: VerifiedSource, style: AskCitationStyleId): string {
+  const surname = (a: string) => a.split(/\s+/).at(-1) ?? a;
+  const names = source.authors.map(surname);
+  const authors =
+    names.length === 0 ? "Anonymous" : names.length === 1 ? names[0] : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} et al.`;
+  if (style === "mla") return `(${authors})`;
+  if (style === "chicago" || style === "chicago-notes") return source.year ? `(${authors} ${source.year})` : `(${authors})`;
+  return source.year ? `(${authors}, ${source.year})` : `(${authors})`;
+}
+
+/**
+ * The in-text citation Auto-Cite inserts, in the project's chosen style: the
+ * shared citation engine's own in-text renderer (the one citation engine),
+ * with a clean author-date fallback when the CSL item cannot be built.
+ */
+export function inTextCitation(source: VerifiedSource, style: ResearchCitationStyle): string {
+  const styleId = researchStyleId(style);
+  const csl = citationItemToCSL(verifiedSourceToCitationItem(source));
+  if (csl) {
+    const formatted = formatCSLInTextSingle(csl, styleId);
+    if (formatted) return formatted;
+  }
+  return fallbackInText(source, styleId);
 }

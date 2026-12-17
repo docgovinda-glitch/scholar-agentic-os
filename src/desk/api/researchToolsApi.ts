@@ -5,8 +5,22 @@
  * server responses.
  */
 import { authedFetch, authedJsonFetch } from "./client.ts";
+import { announceAiUnavailable, type AiUnavailableCode } from "../ai/aiUnavailableNotice.ts";
 import type { CitationFinding } from "../../domain/research/citationAudit.ts";
 import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifiedSource.ts";
+
+/** The AI failure codes this client routes to the app-wide AI Access recovery panel. */
+const AI_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
+  "ai_provider_required",
+  "ai_unavailable",
+  "ai_local_model_unreachable",
+]);
+
+function announceAiFailureBody(body: { error?: string; code?: string }): void {
+  if (typeof body.code === "string" && AI_UNAVAILABLE_CODES.has(body.code)) {
+    announceAiUnavailable({ code: body.code as AiUnavailableCode, message: body.error ?? "" });
+  }
+}
 
 async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let res: Response;
@@ -24,7 +38,10 @@ async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): P
     if (res.status === 429) {
       throw new Error("Too many requests — this action is rate-limited. Wait about a minute and try again.");
     }
-    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+    const errBody = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    // A missing/unreachable AI opens the app-wide recovery panel (AI Access),
+    // never a raw developer error string.
+    announceAiFailureBody(errBody);
     throw new Error(errBody.error || `Request failed (${res.status})`);
   }
   return (await res.json()) as T;
@@ -82,15 +99,26 @@ export function mapGaps(title: string, sources: VerifiedSource[], signal?: Abort
   return postJson("/map-gaps", { title, sources }, signal);
 }
 
+export type AuditCitationStyle = "APA" | "MLA" | "Chicago" | "Chicago Notes" | "Harvard" | "IEEE" | "Vancouver";
+
 export interface AuditCitationsResponse {
   citations: CitationFinding[];
   claims: Array<{ sentence: string; start: number; end: number; reason: string; suggestions: VerifiedSource[] }>;
   healthScore: number;
   auditedCitations: number;
+  /** Every citation found in the draft, including those past the audit cap. */
+  totalCitationsFound?: number;
+  /** True when only the first `auditedCitations` of `totalCitationsFound` were audited. */
+  truncated?: boolean;
+  /**
+   * The audit still runs structurally without an AI, but reports why the
+   * matcher/classifier could not run, so the client can offer AI Access.
+   */
+  aiNotice?: { code: AiUnavailableCode; message: string };
 }
 
 export function auditCitations(
-  req: { text: string; citationStyle?: "APA" | "MLA" | "Chicago"; verifyCitations?: boolean; detectClaims?: boolean },
+  req: { text: string; citationStyle?: AuditCitationStyle; verifyCitations?: boolean; detectClaims?: boolean },
   signal?: AbortSignal,
 ): Promise<AuditCitationsResponse> {
   return postJson<AuditCitationsResponse>("/audit-citations", req, signal);
@@ -138,7 +166,8 @@ export async function streamLiteratureReview(
     if (res.status === 429) {
       throw new Error("Too many requests — the review is rate-limited. Wait about a minute and try again.");
     }
-    const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+    const errBody = (await res.json().catch(() => ({}))) as { error?: string; code?: string };
+    announceAiFailureBody(errBody);
     throw new Error(errBody.error || `Request failed (${res.status})`);
   }
   if (!res.body) throw new Error("The server did not open a review stream. Try again.");

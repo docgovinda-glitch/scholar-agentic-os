@@ -18,6 +18,8 @@ export interface CitationSpan {
   authors: string[];
   /** Year as written, when present. */
   year?: string;
+  /** IEEE/Vancouver numeric citations, e.g. [1, 2] → [1, 2]; ranges expanded. */
+  numbers?: number[];
 }
 
 export interface ClaimSentence {
@@ -30,34 +32,94 @@ export interface ClaimSentence {
 }
 
 const YEAR = String.raw`\d{4}`;
-const NAME = String.raw`[A-Z][A-Za-z'’\-]+`;const NAME_CHAIN = `${NAME}(?:\\s+(?:et\\s+al\\.?|&|and)\\s+${NAME})*`;
+/** Surname particles (van der Berg, von Neumann, de la Cruz…) and Unicode Latin surnames. */
+const PARTICLES = String.raw`(?:(?:van|von|de|del|der|den|la|di|da|dos)\s+){0,3}`;
+const NAME = `${PARTICLES}[\\p{Lu}][\\p{L}'’\\-]*`;
+/** A chain of names joined by "&"/"and", optionally ending in "et al." — "Vaswani et al.", "Ali & Nguyen", "van der Berg and Li". */
+const NAME_CHAIN = `${NAME}(?:\\s+(?:&|and)\\s+${NAME})*(?:\\s+et\\s+al\\.?)?`;
 const SEGMENT = `${NAME_CHAIN}(?:\\s*,\\s*${NAME_CHAIN})*\\s*,?\\s*${YEAR}`;
 const PAREN_GROUP = /\(([^()]*\b\d{4}\b[^()]*)\)/gu;
 const NARRATIVE = new RegExp(`${NAME_CHAIN}\\s*\\(${YEAR}\\)`, "gu");
+/** IEEE/Vancouver numeric in-text citations: [1], [1, 2], [1-3], [1–3]. */
+const NUMERIC_BRACKET = /\[(\d+(?:\s*[,–-]\s*\d+)*)\]/gu;
 
 function isAuthorYearSegment(segment: string): boolean {
-  return new RegExp(`^${SEGMENT}$`).test(segment.trim());
+  return new RegExp(`^${SEGMENT}$`, "u").test(segment.trim());
 }
 
-/** Finds author–year in-text citations: "(Kumar, 2021)", "Kumar (2021)", "(Ali & Nguyen, 2020; Reyes, 2018)". */
-export function findCitationSpans(text: string): CitationSpan[] {
+function surnameFromSegment(segment: string): string[] {
+  const authorPart = segment.replace(new RegExp(String.raw`,?\s*${YEAR}$`), "");
+  return authorPart
+    .split(/,|&|;| and /)
+    .map((a) => a.replace(/\bet\s+al\.?/i, "").trim())
+    .filter((a) => /^[^\s]/.test(a) && /[\p{Lu}]/u.test(a));
+}
+
+function parseNumericGroup(raw: string): number[] {
+  const numbers: number[] = [];
+  for (const part of raw.split(/[,–-]/)) {
+    const n = Number.parseInt(part.trim(), 10);
+    if (Number.isInteger(n)) numbers.push(n);
+  }
+  if (raw.includes("-") || raw.includes("–")) {
+    const [first, ...rest] = numbers;
+    const last = rest[rest.length - 1] ?? first;
+    return Array.from({ length: Math.max(0, last - first + 1) }, (_, i) => first + i);
+  }
+  return numbers;
+}
+
+/**
+ * Finds in-text citations. Author–year styles by default: "(Kumar, 2021)",
+ * "Kumar (2021)", "(Vaswani et al., 2017; Smith & Doe, 2024)" — a
+ * semicolon-separated group yields one span per individual citation, with
+ * offsets inside the group. With an IEEE/Vancouver `citationStyle`, numeric
+ * citations ("[1]", "[1, 2]", "[1-3]") are found as well.
+ */
+export function findCitationSpans(text: string, citationStyle?: string): CitationSpan[] {
   const spans: CitationSpan[] = [];
+  const numeric = citationStyle === "IEEE" || citationStyle === "Vancouver";
+  if (numeric) {
+    for (const match of text.matchAll(NUMERIC_BRACKET)) {
+      spans.push({
+        start: match.index,
+        end: match.index + match[0].length,
+        raw: match[0],
+        authors: [],
+        numbers: parseNumericGroup(match[1]),
+      });
+    }
+  }
   for (const match of text.matchAll(PAREN_GROUP)) {
     const inner = match[1];
-    const segments = inner.split(";").map((s) => s.trim());
-    if (segments.length === 0 || !segments.every(isAuthorYearSegment)) continue;
-    const raw = match[0];
-    const authorPart = inner.replace(new RegExp(String.raw`,?\s*${YEAR}$`), "");
-    const authors = authorPart
-      .split(/,|&|;| and /)
-      .map((a) => a.replace(/\bet\s+al\.?\b/i, "").trim())
-      .filter((a) => /^[A-Z]/.test(a));
-    const yearMatch = new RegExp(YEAR).exec(inner);
-    spans.push({ start: match.index, end: match.index + raw.length, raw, authors, year: yearMatch ? yearMatch[0] : undefined });
+    const trimmedPieces = inner.split(";").map((p) => p.trim()).filter(Boolean);
+    if (trimmedPieces.length === 0 || !trimmedPieces.every(isAuthorYearSegment)) continue;
+    // One span per individual citation in a "(A, 2020; B et al., 2021)" group,
+    // each with exact character offsets inside the group. A single-citation
+    // group keeps its parentheses in `raw`; a piece of a multi-citation group
+    // does not, so replacing it keeps the surrounding "(…; …)" intact.
+    const single = trimmedPieces.length === 1;
+    const groupStart = match.index + 1;
+    let cursor = 0;
+    for (const piece of inner.split(";")) {
+      const pieceStart = cursor + piece.search(/\S/);
+      const pieceEnd = cursor + piece.trimEnd().length;
+      cursor += piece.length + 1;
+      const segment = piece.trim();
+      if (!segment || !isAuthorYearSegment(segment)) continue;
+      const yearMatch = new RegExp(YEAR).exec(segment);
+      spans.push({
+        start: single ? match.index : groupStart + pieceStart,
+        end: single ? match.index + match[0].length : groupStart + pieceEnd,
+        raw: single ? match[0] : segment,
+        authors: surnameFromSegment(segment),
+        year: yearMatch ? yearMatch[0] : undefined,
+      });
+    }
   }
   for (const match of text.matchAll(NARRATIVE)) {
     const raw = match[0];
-    const authors = [raw.replace(new RegExp(String.raw`\s*\(${YEAR}\)$`), "").trim()].filter((a) => /^[A-Z]/.test(a));
+    const authors = [raw.replace(new RegExp(String.raw`\s*\(${YEAR}\)$`, "u"), "").trim()].filter((a) => /[\p{Lu}]/u.test(a));
     const yearMatch = new RegExp(YEAR).exec(raw);
     spans.push({ start: match.index, end: match.index + raw.length, raw, authors, year: yearMatch ? yearMatch[0] : undefined });
   }
@@ -122,7 +184,8 @@ export interface ClaimFinding {
 }
 
 export function auditHealthScore(total: number, flagged: number, unsupported: number): number {
-  if (total === 0) return 100;
+  // No citations at all but unsupported claims found: the claims carry the penalty.
+  if (total === 0) return unsupported === 0 ? 100 : Math.max(0, 100 - unsupported * 10);
   const penalty = ((flagged + unsupported) / Math.max(1, total + unsupported)) * 100;
   return Math.max(0, Math.round(100 - penalty));
 }
