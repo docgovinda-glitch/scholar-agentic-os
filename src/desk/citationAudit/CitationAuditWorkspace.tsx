@@ -10,7 +10,6 @@ import { takeResearchHandoff } from "../researchTools/handoff.ts";
 import { copyText } from "../researchTools/VerifiedSourceCard.tsx";
 import { formatSourceList, inTextCitation, researchStyleId } from "../researchTools/sourceFormat.ts";
 import { aiAccessLink } from "../ai/aiAccessLink.ts";
-import { announceAiUnavailable } from "../ai/aiUnavailableNotice.ts";
 import {
   addReferenceDeduped,
   sortReferencesAlphabetically,
@@ -91,6 +90,8 @@ export default function CitationAuditWorkspace() {
   const [references, setReferences] = useState<ReferenceDraft[]>([]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<"all" | "verified" | "flagged" | "claims">("all");
+  /** The audit degrades without an AI; the reason shows inline instead of a blocking modal. */
+  const [aiNotice, setAiNotice] = useState<{ code: string; message: string } | null>(null);
   const [fixedCount, setFixedCount] = useState(0);
   const [addedCount, setAddedCount] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -145,11 +146,7 @@ export default function CitationAuditWorkspace() {
     setError(null);
     try {
       const response = await auditCitations({ text, citationStyle: style, verifyCitations, detectClaims }, controller.signal);
-      // The audit degrades without an AI, but the structured notice still
-      // opens the app-wide AI Access recovery panel.
-      if (response.aiNotice) {
-        announceAiUnavailable({ code: response.aiNotice.code, message: response.aiNotice.message });
-      }
+      setAiNotice(response.aiNotice ?? null);
       setAudit(response);
       setCitations(
         response.citations.map((c, i) => ({
@@ -491,6 +488,19 @@ export default function CitationAuditWorkspace() {
                 Finalize & review clean draft →
               </button>
             </div>
+
+            {aiNotice && (
+              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+                <span>{aiNotice.message || "No AI could run the matcher, so citations are verified structurally only."}</span>
+                <button
+                  type="button"
+                  onClick={() => navigate(aiAccessLink({ from: "/citation-audit" }))}
+                  className="cursor-pointer font-semibold underline underline-offset-2"
+                >
+                  Open AI Access
+                </button>
+              </div>
+            )}
 
             {audit?.truncated && (
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
