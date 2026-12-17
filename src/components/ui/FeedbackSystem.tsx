@@ -216,7 +216,7 @@ export function FeedbackProvider({ children }: { children: ReactNode }) {
           data-testid="toast-region"
           // Phones: top of the screen below the notch, full width with a gutter.
           // Desktop (sm+): top-right so toasts never cover bottom composers, citation pickers, or send buttons.
-          className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[9999] mx-auto flex w-full max-w-sm flex-col gap-2.5 px-4 pointer-events-none sm:inset-x-auto sm:top-[calc(env(safe-area-inset-top)+1rem)] sm:bottom-auto sm:right-4 sm:mx-0 sm:px-0"
+          className="fixed inset-x-0 top-[calc(env(safe-area-inset-top)+4rem)] z-[9999] mx-auto flex w-full max-w-sm flex-col gap-2.5 px-4 pointer-events-none sm:inset-x-auto sm:top-[calc(env(safe-area-inset-top)+4.25rem)] sm:bottom-auto sm:right-4 sm:mx-0 sm:px-0"
         >
           {toasts.map((toast) => {
             const isAlert = toast.variant === "error" || toast.variant === "warning";

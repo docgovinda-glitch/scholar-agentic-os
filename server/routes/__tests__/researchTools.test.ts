@@ -39,6 +39,7 @@ vi.mock("../../src/services/scholarBrain.ts", () => ({
 }));
 
 import request from "supertest";
+import { NoClientAiProviderError } from "../../src/ai/aiRouteErrors.ts";
 import { app } from "../../../server.ts";
 import { __resetRateLimitStore } from "../../src/middleware/rateLimit.ts";
 
@@ -209,6 +210,70 @@ describe("POST /api/research-tools/audit-citations", () => {
       .post("/api/research-tools/audit-citations")
       .send({ text: "Too short.", citationStyle: "APA" });
     expect(res.status).toBe(400);
+  });
+
+  it("rejects an audit with no checks selected", async () => {
+    const res = await request(app)
+      .post("/api/research-tools/audit-citations")
+      .send({ text: draft, citationStyle: "APA", verifyCitations: false, detectClaims: false });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain("Select at least one check");
+  });
+
+  it("discloses truncation when a draft carries more citations than the audit cap", async () => {
+    searchCrossrefMock.mockResolvedValue({ provider: "crossref", items: [] });
+    searchSemanticScholarMock.mockResolvedValue({ provider: "semantic_scholar", items: [] });
+    completeMock.mockResolvedValue({ parsedJson: { claims: [] } });
+    const longDraft =
+      "Filler paragraph text that is long enough to pass the minimum length check without any trouble at all. ".repeat(4) +
+      Array.from({ length: 15 }, (_, i) => `Claim number ${i} is cited (Author, ${2001 + i}).`).join(" ");
+    const res = await request(app)
+      .post("/api/research-tools/audit-citations")
+      .send({ text: longDraft, citationStyle: "APA" });
+    expect(res.status).toBe(200);
+    expect(res.body.auditedCitations).toBe(res.body.citations.length);
+    expect(res.body.totalCitationsFound).toBeGreaterThan(res.body.auditedCitations);
+    expect(res.body.truncated).toBe(true);
+  });
+
+  it("still audits structurally and reports an aiNotice when no AI is connected", async () => {
+    searchCrossrefMock.mockResolvedValue({ provider: "crossref", items: [] });
+    searchSemanticScholarMock.mockResolvedValue({ provider: "semantic_scholar", items: [] });
+    completeMock.mockRejectedValue(new NoClientAiProviderError());
+    const res = await request(app)
+      .post("/api/research-tools/audit-citations")
+      .send({ text: draft, citationStyle: "APA" });
+    expect(res.status).toBe(200);
+    expect(res.body.citations.length).toBeGreaterThanOrEqual(1);
+    expect(res.body.aiNotice?.code).toBe("ai_provider_required");
+  });
+
+  it("answers generate-objectives with the structured ai_provider_required payload when no AI is connected", async () => {
+    completeMock.mockRejectedValue(new NoClientAiProviderError());
+    const res = await request(app)
+      .post("/api/research-tools/generate-objectives")
+      .send({ title: "Spaced repetition in medical education" });
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("ai_provider_required");
+  });
+
+  it("accepts all seven citation styles", async () => {
+    searchCrossrefMock.mockResolvedValue({ provider: "crossref", items: [] });
+    searchSemanticScholarMock.mockResolvedValue({ provider: "semantic_scholar", items: [] });
+    completeMock.mockResolvedValue({ parsedJson: { claims: [] } });
+    for (const citationStyle of ["APA", "MLA", "Chicago", "Chicago Notes"]) {
+      const res = await request(app)
+        .post("/api/research-tools/audit-citations")
+        .send({ text: draft, citationStyle, detectClaims: false });
+      expect(res.status).toBe(200);
+    }
+    __resetRateLimitStore();
+    for (const citationStyle of ["Harvard", "IEEE", "Vancouver"]) {
+      const res = await request(app)
+        .post("/api/research-tools/audit-citations")
+        .send({ text: draft, citationStyle, detectClaims: false });
+      expect(res.status).toBe(200);
+    }
   });
 });
 

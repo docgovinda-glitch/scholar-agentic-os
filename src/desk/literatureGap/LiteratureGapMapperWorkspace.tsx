@@ -30,6 +30,7 @@ import {
 } from "../researchTools/researchProjectStore.ts";
 import { sendToWritingWorkspace } from "../researchTools/sendToWorkspace.ts";
 import { copyText, VerifiedSourceCard } from "../researchTools/VerifiedSourceCard.tsx";
+import { aiAccessLink } from "../ai/aiAccessLink.ts";
 import { formatSourceList, sourcesToBibtex } from "../researchTools/sourceFormat.ts";
 import type { AskCitationStyleId } from "../scholarCitationEngine.ts";
 import type { CanonicalReference } from "../../citation_compliance/model/reference.ts";
@@ -46,6 +47,16 @@ import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifi
  */
 
 type CorpusSource = VerifiedSource & { summary?: string; pinned?: boolean; imported?: boolean };
+
+const STYLE_OPTIONS: Array<{ id: AskCitationStyleId; label: string }> = [
+  { id: "apa", label: "APA" },
+  { id: "mla", label: "MLA" },
+  { id: "chicago", label: "Chicago" },
+  { id: "chicago-notes", label: "Chicago Notes" },
+  { id: "harvard", label: "Harvard" },
+  { id: "ieee", label: "IEEE" },
+  { id: "vancouver", label: "Vancouver" },
+];
 
 const GAP_CATEGORY_LABELS: Record<ResearchGap["category"], string> = {
   methodological: "Methodological Gap",
@@ -462,7 +473,7 @@ export default function LiteratureGapMapperWorkspace() {
       lines.push(`### ${GAP_CATEGORY_LABELS[gap.category]}`, gap.statement, `Evidence: ${evidence.join("; ")}`, `Suggested question: ${gap.suggestedQuestion}`, "");
     }
     lines.push("## References");
-    lines.push(...formatSourceList(corpus.filter((c) => !c.imported || c.doi), style));
+    lines.push(...formatSourceList(corpus, style));
     return lines.join("\n");
   }, [synthesis, gaps, title, corpus, sourceById, style]);
 
@@ -490,7 +501,14 @@ export default function LiteratureGapMapperWorkspace() {
               {step === 1 ? "Topic & scope" : step === 2 ? "Gather & screen the corpus" : step === 3 ? "Synthesis & gap map" : "Literature review"}
             </p>
           </div>
-          <span className="w-11" aria-hidden="true" />
+          <button
+            type="button"
+            data-compact="true"
+            onClick={() => navigate(aiAccessLink({ from: "/literature-gap-mapper" }))}
+            className="inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
+          >
+            AI Access
+          </button>
         </div>
       </header>
 
@@ -602,9 +620,11 @@ export default function LiteratureGapMapperWorkspace() {
                   aria-label="Citation style"
                   className="cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
                 >
-                  <option value="apa">APA</option>
-                  <option value="mla">MLA</option>
-                  <option value="chicago">Chicago</option>
+                  {STYLE_OPTIONS.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
                 </select>
               </div>
             </div>
@@ -616,12 +636,6 @@ export default function LiteratureGapMapperWorkspace() {
               multiple
               onFiles={(files) => handleDropped(files)}
             />
-
-            {error && (
-              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
-                {error}
-              </p>
-            )}
 
             <ol className="flex flex-col gap-3">
               {visibleCorpus.map((source) => (
@@ -665,6 +679,18 @@ export default function LiteratureGapMapperWorkspace() {
               <div className="rounded-2xl border border-neutral-200 bg-white p-8 text-center text-sm text-neutral-500 dark:border-white/10 dark:bg-ink-750 dark:text-neutral-400">
                 The corpus is empty. Find more sources, or drop seed papers or a reference list above.
               </div>
+            )}
+
+            {error && (
+              <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
+                {error}
+              </p>
+            )}
+
+            {corpus.length < 3 && (
+              <p className="text-center text-[11px] text-neutral-500 dark:text-neutral-400">
+                Approve at least 3 papers to synthesize ({corpus.length}/3)
+              </p>
             )}
 
             <button
@@ -825,7 +851,7 @@ export default function LiteratureGapMapperWorkspace() {
               <button
                 type="button"
                 onClick={() => {
-                  const blob = new Blob([sourcesToBibtex(corpus.filter((c) => !c.imported || c.doi))], { type: "application/x-bibtex" });
+                  const blob = new Blob([sourcesToBibtex(corpus)], { type: "application/x-bibtex" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;

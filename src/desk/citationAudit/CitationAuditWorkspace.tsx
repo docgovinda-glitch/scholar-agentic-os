@@ -3,12 +3,14 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, CheckCircle2, Copy, Download, FileWarning, Loader2, ShieldCheck, XCircle } from "lucide-react";
 import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
-import { auditCitations, type AuditCitationsResponse } from "../api/researchToolsApi.ts";
+import { auditCitations, type AuditCitationStyle, type AuditCitationsResponse } from "../api/researchToolsApi.ts";
 import { getProject, listProjects, saveIntakeAnswers } from "../api/projectsApi.ts";
 import { manuscriptAnswerPatch, readManuscriptMarkdown } from "../../domain/journal/manuscriptText.ts";
 import { takeResearchHandoff } from "../researchTools/handoff.ts";
 import { copyText } from "../researchTools/VerifiedSourceCard.tsx";
-import { formatSourceList, inTextCitation } from "../researchTools/sourceFormat.ts";
+import { formatSourceList, inTextCitation, researchStyleId } from "../researchTools/sourceFormat.ts";
+import { aiAccessLink } from "../ai/aiAccessLink.ts";
+import { announceAiUnavailable } from "../ai/aiUnavailableNotice.ts";
 import {
   addReferenceDeduped,
   sortReferencesAlphabetically,
@@ -26,7 +28,17 @@ import type { ProjectView } from "../types.ts";
  * before/after report and the sync back.
  */
 
-type AuditStyle = "APA" | "MLA" | "Chicago";
+type AuditStyle = AuditCitationStyle;
+
+const STYLE_OPTIONS: Array<{ value: AuditStyle; label: string }> = [
+  { value: "APA", label: "APA" },
+  { value: "MLA", label: "MLA" },
+  { value: "Chicago", label: "Chicago" },
+  { value: "Chicago Notes", label: "Chicago Notes" },
+  { value: "Harvard", label: "Harvard" },
+  { value: "IEEE", label: "IEEE" },
+  { value: "Vancouver", label: "Vancouver" },
+];
 
 interface WorkingCitation {
   key: string;
@@ -78,6 +90,7 @@ export default function CitationAuditWorkspace() {
   const [workingText, setWorkingText] = useState("");
   const [references, setReferences] = useState<ReferenceDraft[]>([]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "verified" | "flagged" | "claims">("all");
   const [fixedCount, setFixedCount] = useState(0);
   const [addedCount, setAddedCount] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -124,7 +137,7 @@ export default function CitationAuditWorkspace() {
 
   const runAudit = useCallback(async () => {
     const text = draftText.trim();
-    if (text.length < 200 || auditing) return;
+    if (text.length < 200 || auditing || (!verifyCitations && !detectClaims)) return;
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -132,6 +145,11 @@ export default function CitationAuditWorkspace() {
     setError(null);
     try {
       const response = await auditCitations({ text, citationStyle: style, verifyCitations, detectClaims }, controller.signal);
+      // The audit degrades without an AI, but the structured notice still
+      // opens the app-wide AI Access recovery panel.
+      if (response.aiNotice) {
+        announceAiUnavailable({ code: response.aiNotice.code, message: response.aiNotice.message });
+      }
       setAudit(response);
       setCitations(
         response.citations.map((c, i) => ({
@@ -162,7 +180,7 @@ export default function CitationAuditWorkspace() {
         .filter((c) => c.status === "verified" && c.replacement)
         .reduce<ReferenceDraft[]>((list, c) => addReferenceDeduped(list, c.replacement as VerifiedSource), []);
       setReferences(initialRefs);
-      setWorkingText(draftText);
+      setWorkingText(text);
       setFixedCount(0);
       setAddedCount(0);
       setStep(2);
@@ -174,14 +192,16 @@ export default function CitationAuditWorkspace() {
     }
   }, [draftText, style, verifyCitations, detectClaims, auditing]);
 
-  /** Applies a text edit and shifts every remaining finding's offsets. */
+  /** Applies a text edit, updates the edited finding's own range and shifts every later finding's offsets. */
   const applyEdit = useCallback((start: number, end: number, replacement: string) => {
     setWorkingText((prev) => prev.slice(0, start) + replacement + prev.slice(end));
     const delta = replacement.length - (end - start);
     const shift = <T extends { start: number; end: number }>(items: T[]) =>
-      items.map((item) =>
-        item.start >= end ? { ...item, start: item.start + delta, end: item.end + delta } : item,
-      );
+      items.map((item) => {
+        if (item.start === start && item.end === end) return { ...item, end: start + replacement.length };
+        if (item.start >= end) return { ...item, start: item.start + delta, end: item.end + delta };
+        return item;
+      });
     setCitations((prev) => shift(prev));
     setClaims((prev) => shift(prev));
   }, []);
@@ -189,7 +209,8 @@ export default function CitationAuditWorkspace() {
   const handleReplaceCitation = useCallback(
     (citation: WorkingCitation) => {
       if (!citation.replacement) return;
-      const inText = `(${inTextCitation(citation.replacement, style)})`;
+      const marker = inTextCitation(citation.replacement, style);
+      const inText = citation.raw.startsWith("(") ? marker : marker.replace(/^\(|\)$/g, "");
       applyEdit(citation.start, citation.end, inText);
       setCitations((prev) =>
         prev.map((c) => (c.key === citation.key ? { ...c, resolution: "replaced" as const, status: "verified" as const } : c)),
@@ -204,8 +225,15 @@ export default function CitationAuditWorkspace() {
   const handleFixFormatting = useCallback(
     (citation: WorkingCitation) => {
       const target = citation.replacement;
-      const inText = `(${target ? inTextCitation(target, style) : citation.raw.replace(/[()]/g, "").replace(/\s+/g, " ")})`;
+      const inText = target
+        ? citation.raw.startsWith("(")
+          ? inTextCitation(target, style)
+          : inTextCitation(target, style).replace(/^\(|\)$/g, "")
+        : citation.raw.replace(/[()]/g, "").replace(/\s+/g, " ");
       applyEdit(citation.start, citation.end, inText);
+      if (target) {
+        setReferences((prev) => addReferenceDeduped(prev, target));
+      }
       setCitations((prev) => prev.map((c) => (c.key === citation.key ? { ...c, resolution: "fixed" as const } : c)));
       setFixedCount((n) => n + 1);
       showAppToast("Citation formatting fixed.", "success", 2000);
@@ -219,10 +247,10 @@ export default function CitationAuditWorkspace() {
 
   const handleInsertClaimCitation = useCallback(
     (claim: WorkingClaim, source: VerifiedSource) => {
-      const inText = inTextCitation(source, style);
+      const marker = inTextCitation(source, style);
       const punct = /[.!?]+$/u.exec(workingText.slice(claim.start, claim.end))?.[0] ?? "";
       const body = workingText.slice(claim.start, claim.end - punct.length);
-      const replacement = `${body} (${inText})${punct}`;
+      const replacement = `${body} ${marker}${punct}`;
       applyEdit(claim.start, claim.end, replacement);
       setClaims((prev) =>
         prev.map((c) => (c.key === claim.key ? { ...c, insertedIds: [...c.insertedIds, source.id] } : c)),
@@ -243,7 +271,7 @@ export default function CitationAuditWorkspace() {
   const openClaims = claims.filter((c) => !c.dismissed && c.insertedIds.length === 0);
   const healthScore = audit ? Math.max(0, Math.round((healthScoreNow(activeCitations, openClaims.length)))) : 100;
   const formattedReferences = useMemo(
-    () => formatSourceList(sortReferencesAlphabetically(references).map((r) => r.source), style === "APA" ? "apa" : style === "MLA" ? "mla" : "chicago"),
+    () => formatSourceList(sortReferencesAlphabetically(references).map((r) => r.source), researchStyleId(style)),
     [references, style],
   );
 
@@ -289,7 +317,7 @@ export default function CitationAuditWorkspace() {
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           <button
             type="button"
-            onClick={() => (step === 2 ? setStep(1) : navigate("/projects"))}
+            onClick={() => (step === 3 ? setStep(2) : step === 2 ? setStep(1) : navigate("/projects"))}
             aria-label="Back"
             className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full px-2 text-xs font-medium text-neutral-600 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white sm:min-h-9 sm:min-w-9"
           >
@@ -302,7 +330,14 @@ export default function CitationAuditWorkspace() {
               Step {step} of 3 · {step === 1 ? "Draft intake" : step === 2 ? "Audit studio" : "Clean draft & report"}
             </p>
           </div>
-          <span className="w-11" aria-hidden="true" />
+          <button
+            type="button"
+            data-compact="true"
+            onClick={() => navigate(aiAccessLink({ from: "/citation-audit" }))}
+            className="inline-flex cursor-pointer items-center rounded-full px-2.5 py-1 text-[11px] font-medium text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-neutral-900 dark:text-neutral-400 dark:hover:bg-white/10 dark:hover:text-white"
+          >
+            AI Access
+          </button>
         </div>
       </header>
 
@@ -332,6 +367,12 @@ export default function CitationAuditWorkspace() {
                 className="mt-2 w-full resize-y rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-neutral-900 placeholder:text-neutral-400 focus:outline-2 focus:outline-offset-1 focus:outline-[color:var(--research)] dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
               />
               <p className="mt-1 text-[11px] text-neutral-400 dark:text-neutral-500">{draftText.trim().length} characters</p>
+              {draftText.trim().length < 200 && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">Minimum 200 characters ({draftText.trim().length}/200)</p>
+              )}
+              {!verifyCitations && !detectClaims && (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400">Select at least one audit check</p>
+              )}
 
               <div className="mt-4 flex flex-wrap items-center gap-4">
                 <label className="text-xs text-neutral-500 dark:text-neutral-400">
@@ -341,9 +382,11 @@ export default function CitationAuditWorkspace() {
                     onChange={(e) => setStyle(e.target.value as AuditStyle)}
                     className="ml-2 cursor-pointer rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs text-neutral-900 dark:border-white/10 dark:bg-ink-800 dark:text-neutral-100"
                   >
-                    <option value="APA">APA</option>
-                    <option value="MLA">MLA</option>
-                    <option value="Chicago">Chicago</option>
+                    {STYLE_OPTIONS.map((s) => (
+                      <option key={s.value} value={s.value}>
+                        {s.label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="flex cursor-pointer items-center gap-1.5 text-xs text-neutral-600 dark:text-neutral-300">
@@ -403,7 +446,7 @@ export default function CitationAuditWorkspace() {
               <button
                 type="button"
                 onClick={() => void runAudit()}
-                disabled={auditing || draftText.trim().length < 200}
+                disabled={auditing || draftText.trim().length < 200 || (!verifyCitations && !detectClaims)}
                 className="mt-4 inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-full bg-neutral-900 px-6 py-2.5 text-xs font-semibold text-white transition-transform hover:bg-neutral-800 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-white dark:text-neutral-900 dark:hover:bg-neutral-200"
               >
                 {auditing ? (
@@ -428,18 +471,18 @@ export default function CitationAuditWorkspace() {
               <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white dark:bg-white dark:text-neutral-900">
                 Audit health: {healthScore}%
               </span>
-              <button type="button" onClick={() => setActiveKey(null)} className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${activeKey === null ? "bg-neutral-100 dark:bg-white/10" : "hover:bg-neutral-100 dark:hover:bg-white/10"} text-neutral-600 dark:text-neutral-300`}>
+              <button type="button" onClick={() => { setActiveKey(null); setStatusFilter("all"); }} aria-pressed={statusFilter === "all"} className={`cursor-pointer rounded-full px-3 py-1 text-xs font-medium transition-colors ${statusFilter === "all" ? "bg-neutral-100 dark:bg-white/10" : "hover:bg-neutral-100 dark:hover:bg-white/10"} text-neutral-600 dark:text-neutral-300`}>
                 All ({citations.length + claims.length})
               </button>
-              <span className="inline-flex cursor-pointer items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
+              <button type="button" onClick={() => { setActiveKey(null); setStatusFilter("verified"); }} aria-pressed={statusFilter === "verified"} className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors ${statusFilter === "verified" ? "bg-emerald-100 dark:bg-emerald-500/20" : "bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:hover:bg-emerald-500/20"} text-emerald-700 dark:text-emerald-300`}>
                 <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Verified ({citations.filter((c) => c.status === "verified" || c.resolution === "replaced" || c.resolution === "fixed").length})
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-600 dark:bg-red-500/10 dark:text-red-400">
+              </button>
+              <button type="button" onClick={() => { setActiveKey(null); setStatusFilter("flagged"); }} aria-pressed={statusFilter === "flagged"} className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors ${statusFilter === "flagged" ? "bg-red-100 dark:bg-red-500/20" : "bg-red-50 hover:bg-red-100 dark:bg-red-500/10 dark:hover:bg-red-500/20"} text-red-600 dark:text-red-400`}>
                 <XCircle className="h-3.5 w-3.5" aria-hidden="true" /> Flagged ({flaggedCount})
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-3 py-1 text-xs font-medium text-violet-700 dark:bg-violet-500/10 dark:text-violet-300">
+              </button>
+              <button type="button" onClick={() => { setActiveKey(null); setStatusFilter("claims"); }} aria-pressed={statusFilter === "claims"} className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors ${statusFilter === "claims" ? "bg-violet-100 dark:bg-violet-500/20" : "bg-violet-50 hover:bg-violet-100 dark:bg-violet-500/10 dark:hover:bg-violet-500/20"} text-violet-700 dark:text-violet-300`}>
                 <FileWarning className="h-3.5 w-3.5" aria-hidden="true" /> Unsupported claims ({openClaims.length})
-              </span>
+              </button>
               <button
                 type="button"
                 onClick={() => setStep(3)}
@@ -448,6 +491,12 @@ export default function CitationAuditWorkspace() {
                 Finalize & review clean draft →
               </button>
             </div>
+
+            {audit?.truncated && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300">
+                Your draft carries {audit.totalCitationsFound} citations; the first {audit.auditedCitations} were audited. Resolve these, then run the audit again to cover the rest.
+              </p>
+            )}
 
             {error && (
               <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300">
@@ -484,6 +533,8 @@ export default function CitationAuditWorkspace() {
               <div className="flex flex-col gap-3 lg:max-h-[70vh] lg:overflow-y-auto" role="list" aria-label="Audit findings">
                 {citations
                   .filter((c) => c.resolution === "none")
+                  .filter((c) => statusFilter === "all" || statusFilter === "verified" || statusFilter === "flagged")
+                  .filter((c) => statusFilter === "all" || (statusFilter === "verified" ? c.status === "verified" : c.status === "flagged"))
                   .filter((c) => activeKey === null || activeKey === c.key)
                   .map((citation) => (
                     <article
@@ -541,6 +592,7 @@ export default function CitationAuditWorkspace() {
 
                 {claims
                   .filter((c) => !c.dismissed && c.insertedIds.length === 0)
+                  .filter((c) => statusFilter === "all" || statusFilter === "claims")
                   .filter((c) => activeKey === null || activeKey === c.key)
                   .map((claim) => (
                     <article

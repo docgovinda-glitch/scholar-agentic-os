@@ -5,7 +5,8 @@
  * citation with 1-click copy, and the abstract-grounded one-paragraph summary.
  * Used by Sources Finder's reading list and the Gap Mapper's screening gate.
  */
-import { BookOpen, BadgeCheck, Copy } from "lucide-react";
+import { useState } from "react";
+import { BookOpen, BadgeCheck, ChevronDown, ChevronUp, Copy } from "lucide-react";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
 import type { VerifiedSource } from "../../domain/research/verifiedSource.ts";
 import { formatSourceCitation } from "./sourceFormat.ts";
@@ -31,6 +32,9 @@ export async function copyText(text: string, label: string): Promise<void> {
 
 export function VerifiedSourceCard({ source, style, selected, onToggleSelect, actions }: VerifiedSourceCardProps) {
   const citation = formatSourceCitation(source, style);
+  const [showFullAbstract, setShowFullAbstract] = useState(false);
+  const summary = source.summary ?? "";
+  const hasLongerAbstract = source.abstract.trim().length > summary.trim().length;
   return (
     <li className="rounded-2xl border border-neutral-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:border-white/10 dark:bg-ink-750">
       <div className="flex items-start justify-between gap-3">
@@ -54,7 +58,7 @@ export function VerifiedSourceCard({ source, style, selected, onToggleSelect, ac
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-1.5">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {source.objectiveTag && (
           <span className="rounded-full bg-[color:var(--research)]/10 px-2 py-0.5 text-[11px] font-medium text-[color:var(--research)] dark:bg-[color:var(--research)]/15">
             {source.objectiveTag}
@@ -85,6 +89,7 @@ export function VerifiedSourceCard({ source, style, selected, onToggleSelect, ac
             href={`https://doi.org/${source.doi}`}
             target="_blank"
             rel="noopener noreferrer"
+            data-compact="true"
             className="rounded-full bg-neutral-100 px-2 py-0.5 text-[11px] font-medium text-sky-600 hover:underline dark:bg-white/10 dark:text-sky-400"
           >
             DOI: {source.doi}
@@ -117,7 +122,24 @@ export function VerifiedSourceCard({ source, style, selected, onToggleSelect, ac
         </div>
       </div>
 
-      {source.summary && <p className="mt-3 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">{source.summary}</p>}
+      {summary && <p className="mt-3 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">{summary}</p>}
+      {hasLongerAbstract && (
+        <div className="mt-1.5">
+          <button
+            type="button"
+            data-compact="true"
+            onClick={() => setShowFullAbstract((v) => !v)}
+            aria-expanded={showFullAbstract}
+            className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-neutral-500 transition-colors hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white"
+          >
+            {showFullAbstract ? <ChevronUp className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
+            {showFullAbstract ? "Hide abstract" : "Show full abstract"}
+          </button>
+          {showFullAbstract && (
+            <p className="mt-1.5 text-xs leading-relaxed text-neutral-600 dark:text-neutral-300">{source.abstract}</p>
+          )}
+        </div>
+      )}
       {actions && <div className="mt-3 flex flex-wrap gap-2">{actions}</div>}
     </li>
   );

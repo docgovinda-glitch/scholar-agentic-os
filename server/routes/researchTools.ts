@@ -36,6 +36,13 @@ import {
   type CitationFinding,
   type CitationIssueKind,
 } from "../../src/domain/research/citationAudit.ts";
+import {
+  AI_PROVIDER_REQUIRED_MESSAGE,
+  LOCAL_MODEL_UNREACHABLE_MESSAGE,
+  LocalModelUnreachableError,
+  NoClientAiProviderError,
+  sendAiFailure,
+} from "../src/ai/aiRouteErrors.ts";
 
 const researchLimiter = rateLimit({ prefix: "research-tools", windowMs: 60_000, max: 20, limitBy: "ip+user" });
 const auditLimiter = rateLimit({ prefix: "research-tools-audit", windowMs: 60_000, max: 6, limitBy: "ip+user" });
@@ -117,12 +124,16 @@ const literatureReviewSchema = z.object({
   gaps: z.array(z.record(z.string(), z.unknown())).max(12).optional(),
 });
 
-const auditSchema = z.object({
-  text: z.string().trim().min(200, "Paste or drop a draft of at least a few paragraphs.").max(MAX_AUDIT_CHARS),
-  citationStyle: z.enum(["APA", "MLA", "Chicago"]).default("APA"),
-  verifyCitations: z.boolean().default(true),
-  detectClaims: z.boolean().default(true),
-});
+const auditSchema = z
+  .object({
+    text: z.string().trim().min(200, "Paste or drop a draft of at least a few paragraphs.").max(MAX_AUDIT_CHARS),
+    citationStyle: z.enum(["APA", "MLA", "Chicago", "Chicago Notes", "Harvard", "IEEE", "Vancouver"]).default("APA"),
+    verifyCitations: z.boolean().default(true),
+    detectClaims: z.boolean().default(true),
+  })
+  .refine((d) => d.verifyCitations || d.detectClaims, {
+    message: "Select at least one check (verify citations or detect unsupported claims).",
+  });
 
 function providerOptions(): ProviderOptions {
   return {
@@ -142,9 +153,56 @@ async function brainJson(
   // when the account has no reachable AI (an answer from a local model comes
   // back through the same call after the browser hand-off); the structural
   // verification against the scholarly indexes still runs and is reported.
+  // A structural AI failure (nothing connected, the local model is
+  // unreachable, every provider failed) is not degradable: it propagates so
+  // the route answers with the app-wide `ai_provider_required` /
+  // `ai_unavailable` payload and the client can offer AI Access.
   try {
     return await brainJsonStrict(req, taskClass, systemPrompt, userPrompt);
-  } catch {
+  } catch (err) {
+    if (isStructuredAiFailure(err)) throw err;
+    return null;
+  }
+}
+
+function isStructuredAiFailure(err: unknown): boolean {
+  return (
+    err instanceof NoClientAiProviderError ||
+    err instanceof LocalModelUnreachableError ||
+    (err instanceof Error && err.name === "RouterExhaustedError")
+  );
+}
+
+/** The audit keeps its structural results when no AI can answer (documented behavior), but reports why. */
+interface AuditAiNotice {
+  code?: "ai_provider_required" | "ai_unavailable" | "ai_local_model_unreachable";
+  message?: string;
+}
+
+async function brainJsonWithNotice(
+  req: Request,
+  taskClass: "summarisation" | "verification" | "classification" | "rule_extraction",
+  systemPrompt: string,
+  userPrompt: string,
+  notice: AuditAiNotice,
+): Promise<Record<string, unknown> | null> {
+  try {
+    return await brainJsonStrict(req, taskClass, systemPrompt, userPrompt);
+  } catch (err) {
+    if (isStructuredAiFailure(err) && !notice.code) {
+      notice.code =
+        err instanceof NoClientAiProviderError
+          ? "ai_provider_required"
+          : err instanceof LocalModelUnreachableError
+            ? "ai_local_model_unreachable"
+            : "ai_unavailable";
+      notice.message =
+        err instanceof NoClientAiProviderError
+          ? AI_PROVIDER_REQUIRED_MESSAGE
+          : err instanceof LocalModelUnreachableError
+            ? LOCAL_MODEL_UNREACHABLE_MESSAGE
+            : (err instanceof Error ? err.message : undefined);
+    }
     return null;
   }
 }
@@ -292,7 +350,13 @@ export function registerResearchToolsRoutes(app: express.Application) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
     }
-    const result = await brainJson(req, "rule_extraction", prompts.EXTRACT_SETUP_SYSTEM, prompts.extractSetupPrompt(parsed.data.text));
+    let result: Record<string, unknown> | null;
+    try {
+      result = await brainJson(req, "rule_extraction", prompts.EXTRACT_SETUP_SYSTEM, prompts.extractSetupPrompt(parsed.data.text));
+    } catch (err) {
+      sendAiFailure(res, err, "The setup could not be read");
+      return;
+    }
     const extracted = (result ?? {}) as { title?: unknown; objectives?: unknown; questions?: unknown };
     const title = typeof extracted.title === "string" && extracted.title.trim() ? extracted.title.trim().slice(0, 300) : "";
     const objectives = stringList(extracted.objectives, 4);
@@ -308,7 +372,13 @@ export function registerResearchToolsRoutes(app: express.Application) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
     }
-    const result = await brainJson(req, "verification", prompts.GENERATE_OBJECTIVES_SYSTEM, prompts.generateObjectivesPrompt(parsed.data.title));
+    let result: Record<string, unknown> | null;
+    try {
+      result = await brainJson(req, "verification", prompts.GENERATE_OBJECTIVES_SYSTEM, prompts.generateObjectivesPrompt(parsed.data.title));
+    } catch (err) {
+      sendAiFailure(res, err, "Objectives could not be drafted");
+      return;
+    }
     const objectives = stringList((result ?? {}).objectives, 4);
     if (objectives.length === 0) {
       return res.status(502).json({ error: "The AI could not draft objectives just now. Write your own, or try again." });
@@ -321,12 +391,18 @@ export function registerResearchToolsRoutes(app: express.Application) {
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
     }
-    const result = await brainJson(
-      req,
-      "verification",
-      prompts.GENERATE_QUESTIONS_SYSTEM,
-      prompts.generateQuestionsPrompt(parsed.data.title, parsed.data.objectives ?? []),
-    );
+    let result: Record<string, unknown> | null;
+    try {
+      result = await brainJson(
+        req,
+        "verification",
+        prompts.GENERATE_QUESTIONS_SYSTEM,
+        prompts.generateQuestionsPrompt(parsed.data.title, parsed.data.objectives ?? []),
+      );
+    } catch (err) {
+      sendAiFailure(res, err, "Research questions could not be drafted");
+      return;
+    }
     const questions = stringList((result ?? {}).questions, 4);
     if (questions.length === 0) {
       return res.status(502).json({ error: "The AI could not draft research questions just now. Write your own, or try again." });
@@ -371,7 +447,13 @@ export function registerResearchToolsRoutes(app: express.Application) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
     }
     const sources = parsed.data.sources;
-    const result = await brainJson(req, "summarisation", prompts.SYNTHESIZE_SYSTEM, prompts.synthesizePrompt(parsed.data.title, corpusJson(sources)));
+    let result: Record<string, unknown> | null;
+    try {
+      result = await brainJson(req, "summarisation", prompts.SYNTHESIZE_SYSTEM, prompts.synthesizePrompt(parsed.data.title, corpusJson(sources)));
+    } catch (err) {
+      sendAiFailure(res, err, "The synthesis could not be written");
+      return;
+    }
     const raw = (result ?? {}) as {
       themes?: unknown;
       methodsMatrix?: unknown;
@@ -414,7 +496,13 @@ export function registerResearchToolsRoutes(app: express.Application) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
     }
     const sources = parsed.data.sources;
-    const result = await brainJson(req, "classification", prompts.MAP_GAPS_SYSTEM, prompts.mapGapsPrompt(parsed.data.title, corpusJson(sources)));
+    let result: Record<string, unknown> | null;
+    try {
+      result = await brainJson(req, "classification", prompts.MAP_GAPS_SYSTEM, prompts.mapGapsPrompt(parsed.data.title, corpusJson(sources)));
+    } catch (err) {
+      sendAiFailure(res, err, "The gap map could not be written");
+      return;
+    }
     const rawGaps: unknown[] = Array.isArray((result ?? {}).gaps) ? ((result ?? {}).gaps as unknown[]) : [];
     const gaps = rawGaps
       .map((g) => g as Record<string, unknown>)
@@ -476,25 +564,35 @@ export function registerResearchToolsRoutes(app: express.Application) {
   });
 
   /**
-   * Citation Audit step 2: verify every author–year citation in the draft
-   * against real scholarly records and flag unsupported claims. The structure
-   * (spans, sentences) is computed here; the model only matches and classifies.
+   * Citation Audit step 2: verify every citation in the draft (author–year
+   * or IEEE/Vancouver numeric) against real scholarly records and flag
+   * unsupported claims. The structure (spans, sentences) is computed here; the
+   * model only matches and classifies. Lookups run with bounded concurrency so
+   * a draft with many citations does not stretch into a proxy timeout.
    */
   router.post("/audit-citations", auditLimiter, async (req, res) => {
     const parsed = auditSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid request." });
     }
-    const { text, verifyCitations, detectClaims } = parsed.data;
+    const { text, citationStyle, verifyCitations, detectClaims } = parsed.data;
     const sentences = findSentences(text);
-    const citations = verifyCitations ? findCitationSpans(text).slice(0, MAX_AUDIT_CITATIONS) : [];
+    const allCitations = verifyCitations ? findCitationSpans(text, citationStyle) : [];
+    const citations = allCitations.slice(0, MAX_AUDIT_CITATIONS);
+    const aiNotice: AuditAiNotice = {};
 
-    const citationFindings: CitationFinding[] = [];
-    for (const span of citations) {
+    const verifyOne = async (span: (typeof allCitations)[number]): Promise<CitationFinding> => {
       const surname = span.authors[0] ?? "";
       if (!surname) {
-        citationFindings.push({ span, status: "flagged", issue: "not_found", note: "The citation's author could not be read." });
-        continue;
+        if (span.numbers) {
+          return {
+            span,
+            status: "flagged",
+            issue: "metadata_incomplete",
+            note: `A numeric in-text citation (${span.raw}) — check it points at the right entry in your numbered reference list; the scholarly indexes cannot verify it by number alone.`,
+          };
+        }
+        return { span, status: "flagged", issue: "not_found", note: "The citation's author could not be read." };
       }
       try {
         const lookup = `${surname} ${span.year ?? ""}`.trim();
@@ -505,13 +603,12 @@ export function registerResearchToolsRoutes(app: express.Application) {
         // Every index unreachable is a reachability problem, not "citation not
         // found": the finding stays retryable instead of misleading.
         if (crossref.status === "rejected" && semantic.status === "rejected") {
-          citationFindings.push({
+          return {
             span,
             status: "flagged",
             issue: "metadata_incomplete",
             note: "The scholarly indexes could not be reached for this citation just now. Run the audit again to verify it.",
-          });
-          continue;
+          };
         }
         const records: Array<{ record: VerifiedSourceRecordInput; provider: string }> = [];
         for (const settled of [crossref, semantic]) {
@@ -528,15 +625,14 @@ export function registerResearchToolsRoutes(app: express.Application) {
           .slice(0, 6);
         const sentence = sentences.find((s) => span.start >= s.start && span.end <= s.end)?.text ?? "";
         if (candidates.length === 0) {
-          citationFindings.push({
+          return {
             span,
             status: "flagged",
             issue: "not_found",
             note: "No record in the scholarly indexes matches this author and year; it may be hallucinated or mistyped.",
-          });
-          continue;
+          };
         }
-        const match = await brainJson(
+        const match = await brainJsonWithNotice(
           req,
           "classification",
           prompts.MATCH_CITATION_SYSTEM,
@@ -545,19 +641,19 @@ export function registerResearchToolsRoutes(app: express.Application) {
             sentence,
             JSON.stringify(candidates.map((c, i) => ({ index: i + 1, title: c.title, authors: c.authors, year: c.year, venue: c.venue, doi: c.doi, isRetracted: c.isRetracted, abstract: c.abstract.slice(0, 600) }))),
           ),
+          aiNotice,
         );
         const matchIndex = typeof (match ?? {}).matchIndex === "number" ? (match as { matchIndex: number }).matchIndex : -1;
         const matched = matchIndex >= 1 && matchIndex <= candidates.length ? candidates[matchIndex - 1] : null;
         if (matched && !matched.isRetracted && (match as { claimSupported?: boolean } | null)?.claimSupported !== false) {
-          citationFindings.push({ span, status: "verified", replacement: matched });
-          continue;
+          return { span, status: "verified", replacement: matched };
         }
         const issue: CitationIssueKind = matched?.isRetracted
           ? "retracted"
           : matched
             ? "claim_not_supported"
             : "not_found";
-        citationFindings.push({
+        return {
           span,
           status: "flagged",
           issue,
@@ -568,22 +664,34 @@ export function registerResearchToolsRoutes(app: express.Application) {
                 ? "The work exists, but its abstract does not support the sentence it is attached to."
                 : (typeof (match ?? {}).issue === "string" ? String((match as { issue?: unknown }).issue) : "No scholarly record matches this citation."),
           replacement: candidates.find((c) => c.id !== matched?.id && !c.isRetracted),
-        });
+        };
       } catch {
         // A failed lookup for one citation must not fail the whole audit:
         // the finding stays actionable and a retry can verify it.
-        citationFindings.push({
+        return {
           span,
           status: "flagged",
           issue: "metadata_incomplete",
           note: "The scholarly indexes could not be reached for this citation just now. Run the audit again to verify it.",
-        });
+        };
       }
-    }
+    };
+
+    // Bounded concurrency: 4 lookups at a time, findings keep the draft's order.
+    const citationFindings: CitationFinding[] = new Array(citations.length);
+    let nextIndex = 0;
+    const workers = Array.from({ length: Math.min(4, citations.length) }, async () => {
+      for (;;) {
+        const i = nextIndex++;
+        if (i >= citations.length) break;
+        citationFindings[i] = await verifyOne(citations[i]);
+      }
+    });
+    await Promise.all(workers);
 
     const claimFindings: ClaimFinding[] = [];
     if (detectClaims) {
-      const claimsResult = await brainJson(req, "classification", prompts.DETECT_CLAIMS_SYSTEM, prompts.detectClaimsPrompt(text));
+      const claimsResult = await brainJsonWithNotice(req, "classification", prompts.DETECT_CLAIMS_SYSTEM, prompts.detectClaimsPrompt(text), aiNotice);
       const rawClaims = (claimsResult ?? {}).claims;
       const claimSentences = Array.isArray(rawClaims)
         ? (rawClaims as unknown[]).map((c) => (typeof c === "string" ? c : (c as { sentence?: unknown })?.sentence))
@@ -629,11 +737,15 @@ export function registerResearchToolsRoutes(app: express.Application) {
 
     const verified = citationFindings.filter((f) => f.status === "verified").length;
     return res.json({
-      citations: citationFindings.map((f) => ({ ...f, span: { start: f.span.start, end: f.span.end, raw: f.span.raw, authors: f.span.authors, year: f.span.year } })),
+      citations: citationFindings.map((f) => ({ ...f, span: { start: f.span.start, end: f.span.end, raw: f.span.raw, authors: f.span.authors, year: f.span.year, numbers: f.span.numbers } })),
       claims: claimFindings.map((c) => ({ sentence: c.sentence.text, start: c.sentence.start, end: c.sentence.end, reason: c.reason, suggestions: c.suggestions })),
       healthScore: auditHealthScore(citationFindings.length, citationFindings.length - verified, claimFindings.length),
       auditedCitations: citationFindings.length,
+      totalCitationsFound: allCitations.length,
+      truncated: allCitations.length > citationFindings.length,
+      ...(aiNotice.code ? { aiNotice: { code: aiNotice.code, message: aiNotice.message ?? "" } } : {}),
     });
+
   });
 
   app.use("/api/research-tools", router);
