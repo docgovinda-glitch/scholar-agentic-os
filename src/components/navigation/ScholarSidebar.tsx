@@ -5,9 +5,6 @@
 import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   ChevronsLeft,
-  Database,
-  Map,
-  ShieldCheck,
   FileText,
   FolderPlus,
   Lightbulb,
@@ -252,8 +249,8 @@ export default function ScholarSidebar({
             className="flex items-center gap-2.5 min-w-0 cursor-pointer transition-opacity duration-200 hover:opacity-75 text-left"
             title="Ask Scholar Workspace"
           >
-            <span className="w-8 h-8 rounded-xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] text-[color:var(--text-primary)] flex items-center justify-center flex-shrink-0">
-              <ScholarCoreLogo size="md" className="text-[color:var(--text-primary)]" />
+            <span className="w-8 h-8 rounded-xl bg-[color:var(--accent-solid)] shadow-[var(--shadow-sm)] text-[color:var(--text-inverse)] flex items-center justify-center flex-shrink-0">
+              <ScholarCoreLogo size="sm" />
             </span>
             <span className="flex flex-col min-w-0 justify-center">
               <span className="font-bold text-sm tracking-tight text-neutral-900 dark:text-neutral-100 leading-tight truncate">Ask Scholar</span>
@@ -342,22 +339,6 @@ export default function ScholarSidebar({
       <div className="flex-1 overflow-hidden px-3 flex flex-col w-[260px] min-h-0 antialiased">
         {!hideNavLinks && (
           <nav aria-label="Workspace" className="space-y-0.5">
-            <button type="button" onClick={onOpenSourcesFinder} aria-label="Sources Finder" className={navClass(activeItem === "sources-finder")}>
-              <Database className={navIcon} aria-hidden="true" />
-              <span>Sources Finder</span>
-            </button>
-            {onOpenLiteratureGapMapper && (
-              <button type="button" onClick={onOpenLiteratureGapMapper} aria-label="Literature and Gap Mapper" className={navClass(activeItem === "literature-gap-mapper")}>
-                <Map className={navIcon} aria-hidden="true" />
-                <span>Literature & Gap Mapper</span>
-              </button>
-            )}
-            {onOpenCitationAudit && (
-              <button type="button" onClick={onOpenCitationAudit} aria-label="Citation Audit and Auto-Cite" className={navClass(activeItem === "citation-audit")}>
-                <ShieldCheck className={navIcon} aria-hidden="true" />
-                <span>Citation Audit & Auto-Cite</span>
-              </button>
-            )}
             <button type="button" onClick={onOpenAiAccess} aria-label="Manage AI Access" className={navClass(activeItem === "ai-access")}>
               <Sliders className={navIcon} aria-hidden="true" />
               <span>AI Access</span>

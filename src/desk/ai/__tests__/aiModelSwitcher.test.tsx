@@ -43,6 +43,12 @@ describe("AiModelSwitcher — the answering model, and the way to change it", ()
     await waitFor(() => expect(screen.getByTestId("model-pill")).toHaveTextContent("Auto · Groq Llama 70B"));
   });
 
+  it("always shows the full real-time model name even when compact is passed (mobile & desktop)", async () => {
+    connection = { provider: "gemini", via: "gemini", model: "Gemini 2.5 Flash", apiKey: "k" } as KeyringEntry;
+    render(<AiModelSwitcher compact testId="model-pill" />);
+    await waitFor(() => expect(screen.getByTestId("model-pill")).toHaveTextContent("Gemini 2.5 Flash"));
+  });
+
   it("names AI Access in the accessible name and the hover title", () => {
     connection = { provider: "groq", via: "groq", model: "Big Model", apiKey: "k" } as KeyringEntry;
     render(<AiModelSwitcher testId="model-pill" />);

@@ -371,7 +371,7 @@ Multi-agent verification delivers 100% citation accuracy across 5,000 tested ref
     expect(sidebar).toBeInTheDocument();
     expect(screen.getByTitle("Ask Scholar Workspace")).toHaveTextContent("Ask Scholar");
     expect(screen.getByRole("button", { name: /New Project/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Sources Finder/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Sources Finder/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Manage AI Access/i })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Search projects\.\.\./i)).toBeInTheDocument();
     // Signed out: no account card and no projects (never someone else's)

@@ -36,14 +36,15 @@ export function registerAiAccessRoutes(app: express.Express): void {
     return config;
   }
 
-  router.get(
-    "/status",
-    asyncHandler(async (req, res) => {
+  router.get("/status", async (req, res) => {
+    try {
       const connections = new SupabaseTable(restConfig(), "user_ai_connections");
       const rows = await connections.select(`user_id=eq.${encodeURIComponent(userId(req))}`);
       res.json({ connections: rows });
-    })
-  );
+    } catch {
+      res.status(503).json({ error: "AI connection status could not be loaded right now. Please try again." });
+    }
+  });
 
   // asyncHandler, not a bare `async` handler: these two write to Supabase
   // and had no error path at all. A foreign-key violation from an unseeded

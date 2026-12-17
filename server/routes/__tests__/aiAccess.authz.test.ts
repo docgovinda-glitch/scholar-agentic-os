@@ -170,4 +170,27 @@ describe("AI Access write routes answer instead of hanging when Supabase rejects
     expect(res.status).toBe(503);
     expect(res.body.error).toBeTruthy();
   });
+
+  it("GET /status returns 503 instead of 500 when Supabase rejects", async () => {
+    const app = await buildApp();
+    global.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/auth/v1/user")) {
+        const token = (init?.headers as Record<string, string>)?.Authorization?.replace("Bearer ", "");
+        if (token === "alice-token") return Promise.resolve(jsonResponse(200, { id: ALICE, email: "alice@example.com" }));
+        return Promise.resolve(jsonResponse(401, {}));
+      }
+      if (url.includes("/rest/v1/user_ai_connections")) {
+        return Promise.resolve(textResponse(503, "upstream unavailable"));
+      }
+      return Promise.resolve(textResponse(200, "[]"));
+    }) as unknown as typeof fetch;
+
+    const res = await request(app)
+      .get("/api/ai-access/status")
+      .set("Authorization", "Bearer alice-token");
+
+    expect(res.status).toBe(503);
+    expect(res.body.error).toBeTruthy();
+  });
 });

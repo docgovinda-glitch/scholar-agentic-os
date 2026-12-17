@@ -40,7 +40,7 @@ export function registerSearchRoutes(app: express.Application) {
       if (config) {
         const claimsTable = new SupabaseTable(config, "project_claims");
         const encodedQuery = encodeURIComponent(query.trim());
-        const userProjectIds = projects.map(p => p.projectId);
+        const userProjectIds = projects.map(p => p.projectId).slice(0, 100);
         const inList = userProjectIds.map(id => encodeURIComponent(id)).join(",");
         const claimsRows = (await claimsTable.select(
           `project_id=in.(${inList})&text=ilike.*${encodedQuery}*&limit=50`

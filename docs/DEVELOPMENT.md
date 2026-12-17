@@ -21,7 +21,11 @@ For local work leave `VITE_CAPTCHA_SITE_KEY` empty: the placeholder value in `.e
 | `npm run dev` | `tsx server.ts`: Express plus Vite middleware (HMR) on port 3000; `PORT` overrides |
 | `npm run lint` | `tsc --noEmit` (strict, with `noUnusedLocals`: an unused import or local fails the gate), `verify-contrast`, `verify-csp-hash`, `verify-no-pure-black`, `verify-no-raw-hex-classes` |
 | `npm run typecheck` | `tsc --noEmit` |
-| `npm test` | `vitest run` (whole suite, several minutes) |
+| `npm test` | `vitest run` (whole suite, excluding `e2e/`) |
+| `npm run test:unit` | `vitest run --project unit-node --project unit-jsdom` |
+| `npm run test:isolated` | `vitest run --project isolated` (route & backend integration suites) |
+| `npm run test:workspace` | `vitest run src/desk` |
+| `npm run test:ui` | `vitest run src/desk src/components src/features` |
 | `npx vitest run <path>` | One file or folder; prefer this while iterating |
 | `npm run test:coverage` | Vitest with V8 coverage |
 | `npm run test:e2e` | Playwright (see [`../e2e/README.md`](../e2e/README.md)) |

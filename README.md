@@ -2,7 +2,7 @@
 
 Ask Scholar is a full-stack academic research and writing platform. It provides purpose-built workspaces for coursework, journal manuscripts, theses, research proposals and presentations, backed by AI agents, a citation engine and a cross-project source library (the "Universal Vault"). One Node process serves both the API and the React single-page app.
 
-- Production: https://scholar.gkshah.com.np (Render, Docker, free plan)
+- Production: https://askscholar.net (Google Cloud Run, Docker; Render `render.yaml` and Oracle Cloud `deploy/oracle/` targets also maintained)
 - Stack: React 19 + Vite 6 + Tailwind CSS v4 (client), Express 4 + TypeScript (server), Supabase (Auth, Postgres, Storage, Edge Functions)
 - Every statement in this documentation is meant to match the code on `main`. If you find a mismatch, the code wins; please fix the doc.
 
@@ -25,7 +25,7 @@ Highlights per workspace (details in [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md)):
 - **Thesis**: chapter editor, research questions, literature matrix, references and a Viva Voce simulator.
 - **Presentation Studio**: four steps (Understand, Design, Edit Slides, Present), Gamma-style card engine, native `.pptx` export. See [`docs/presentation-studio.md`](docs/presentation-studio.md).
 
-Other surfaces: Ask Scholar chat on `/projects`, Knowledge Vault (`/vault`), AI Access (`/ai-access`), account settings (`/settings`) and the lazy-loaded admin panel (`/admin/*`).
+Other surfaces: Ask Scholar chat and horizontal workspace carousel on `/projects`, Sources Finder (`/sources-finder`), Literature & Gap Mapper (`/literature-gap`), Citation Audit & Auto-Cite (`/citation-audit`), Knowledge Vault (`/vault`), AI Access (`/ai-access`), account settings (`/settings`) and the lazy-loaded admin panel (`/admin/*`).
 
 ## Single-brain architecture
 
@@ -66,6 +66,8 @@ npm run dev               # Express + Vite middleware on http://localhost:3000
 | `npm run lint` | `tsc --noEmit` + contrast, CSP-hash, no-pure-black and no-raw-hex-class checks (pre-commit hook and CI gate) |
 | `npm run typecheck` | `tsc --noEmit` only |
 | `npm test` | `vitest run` (whole suite) |
+| `npm run test:unit` | `vitest run --project unit-node --project unit-jsdom` |
+| `npm run test:isolated` | `vitest run --project isolated` (route & backend integration suites) |
 | `npm run build` | `vite build`, chunk-budget check (< 500 kB per chunk), then esbuild bundles `server.ts` to `dist/server.cjs` |
 | `npm start` | `node dist/server.cjs` |
 | `npm run test:e2e` | Playwright end-to-end suite (see [`e2e/README.md`](e2e/README.md)) |

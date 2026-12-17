@@ -217,6 +217,28 @@ describe("DELETE /api/admin/ai/admins/:userId", () => {
   });
 });
 
+describe("GET /api/admin/ai/audit-log", () => {
+  it("clamps limit between 1 and 500 and falls back to 100 on invalid input", async () => {
+    const app = await buildApp({ adminUsersRows: [], insertShouldConflict: false });
+    const requestedUrls: string[] = [];
+    const baseFetch = global.fetch;
+    global.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      requestedUrls.push(url);
+      return baseFetch(input, init);
+    }) as typeof fetch;
+
+    await request(app).get("/api/admin/ai/audit-log?limit=99999").set("Authorization", "Bearer admin-token");
+    await request(app).get("/api/admin/ai/audit-log?limit=-5").set("Authorization", "Bearer admin-token");
+    await request(app).get("/api/admin/ai/audit-log?limit=abc").set("Authorization", "Bearer admin-token");
+
+    const auditUrls = requestedUrls.filter((u) => u.includes("/rest/v1/admin_audit_log"));
+    expect(auditUrls.some((u) => u.includes("limit=500"))).toBe(true);
+    expect(auditUrls.some((u) => u.includes("limit=1"))).toBe(true);
+    expect(auditUrls.some((u) => u.includes("limit=100"))).toBe(true);
+  });
+});
+
 describe("cleanup", () => {
   it("restores the real fetch", () => {
     global.fetch = realFetch;

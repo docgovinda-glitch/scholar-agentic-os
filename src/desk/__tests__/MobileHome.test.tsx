@@ -65,7 +65,7 @@ describe("phone home: Ask Scholar first", () => {
     delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
-  it("has no bottom bar and exposes Sources Finder, AI Access, and Chats/Projects inside the mobile sidebar drawer", async () => {
+  it("has no bottom bar and exposes AI Access and Chats/Projects inside the mobile sidebar drawer without redundant research-tool links", async () => {
     const onOpenAiAccess = vi.fn();
     renderHome(onOpenAiAccess);
     expect(screen.queryByRole("navigation", { name: "Main" })).toBeNull();
@@ -77,7 +77,7 @@ describe("phone home: Ask Scholar first", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: "Manage AI Access" }));
     expect(onOpenAiAccess).toHaveBeenCalled();
 
-    expect(within(drawer).getByRole("button", { name: "Sources Finder" })).toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Sources Finder" })).toBeNull();
   });
 
   it("keeps the desktop layout on larger screens", () => {
@@ -138,7 +138,7 @@ describe("phone home: Ask Scholar first", () => {
     it("exposes desktop navigation and theme switch inside the drawer now that the bottom bar is removed", () => {
       renderHome();
       const drawer = screen.getByLabelText("Workspace navigation", { selector: "aside" });
-      expect(within(drawer).getByRole("button", { name: "Sources Finder" })).toBeInTheDocument();
+      expect(within(drawer).queryByRole("button", { name: "Sources Finder" })).toBeNull();
       expect(within(drawer).getByRole("button", { name: "Manage AI Access" })).toBeInTheDocument();
       expect(within(drawer).getByRole("tab", { name: "Ask" })).toBeInTheDocument();
       expect(within(drawer).getByRole("tab", { name: "Projects" })).toBeInTheDocument();

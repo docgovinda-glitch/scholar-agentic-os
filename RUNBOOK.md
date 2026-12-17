@@ -2,7 +2,7 @@
 
 How to deploy, check, roll back and change Ask Scholar in production. Secrets are always referred to by **name**; values live in the Render dashboard, GitHub secrets, Supabase, or the operator's own `chmod 600` env file. Never in the repo.
 
-Production: https://scholar.gkshah.com.np (Render web service, Docker, free plan) · Database/Auth: Supabase project (Pro plan; daily backups).
+Production: https://askscholar.net (Google Cloud Run, Docker; optional Render sync & Oracle Cloud `deploy/oracle/` targets) · Database/Auth: Supabase project (Pro plan; daily backups).
 
 ---
 
@@ -23,11 +23,11 @@ Production: https://scholar.gkshah.com.np (Render web service, Docker, free plan
 ## 2. Check production
 
 ```bash
-curl -s https://scholar.gkshah.com.np/api/health
+curl -s https://askscholar.net/api/health
 ```
 
 ```bash
-curl -s "https://scholar.gkshah.com.np/api/health?deep=1"
+curl -s "https://askscholar.net/api/health?deep=1"
 ```
 
 Expected:

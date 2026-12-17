@@ -2484,7 +2484,6 @@ export default function ProjectListScreen({
 
             {userEmail && activeView === "projects" && !isAiSidebarOpen && (
               <AiModelSwitcher
-                compact={isPhone}
                 testId="active-ai-pill"
                 fallbackLabel={aiPillLabel}
                 connectedOverride={Boolean(aiStatus?.connected)}
@@ -2564,8 +2563,8 @@ export default function ProjectListScreen({
                     className="w-full rounded-2xl border-0 bg-[color:var(--surface-raised)] p-5 flex items-start justify-between gap-4 shadow-[var(--shadow-sm)]"
                   >
                     <div className="flex items-start gap-4">
-                      <div className="w-10 h-10 rounded-xl bg-neutral-100 dark:bg-gray-100 text-neutral-900 dark:text-gray-900 flex items-center justify-center flex-shrink-0 shadow-xs">
-                        <ScholarCoreLogo size="sm" className="text-neutral-900 dark:text-gray-900" />
+                      <div className="w-10 h-10 rounded-xl bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] flex items-center justify-center flex-shrink-0 shadow-[var(--shadow-sm)]">
+                        <ScholarCoreLogo size="sm" />
                       </div>
                       <div>
                         <p className="text-sm font-bold text-neutral-900 dark:text-gray-100 font-sans">Welcome to your Scholar Workspace</p>
@@ -2613,7 +2612,7 @@ export default function ProjectListScreen({
                 {/* Mobile New Chat View: Centered Ask Scholar greeting + compact borderless quick-launch pills above the composer */}
                 {isPhone && !isAiSidebarOpen ? (
                   <div className="w-full flex flex-col items-center justify-center text-center gap-5 pt-10 pb-28">
-                    <div className="w-11 h-11 rounded-2xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] flex items-center justify-center text-[color:var(--text-primary)]">
+                    <div className="w-11 h-11 rounded-2xl bg-[color:var(--accent-solid)] shadow-[var(--shadow-sm)] flex items-center justify-center text-[color:var(--text-inverse)]">
                       <ScholarCoreLogo size="sm" />
                     </div>
                     <div className="space-y-1.5 max-w-xs">
@@ -2969,7 +2968,7 @@ export default function ProjectListScreen({
                 <div className={isLandingPage ? "w-full max-w-3xl mx-auto space-y-5 py-2" : "space-y-4"}>
                     {guideMessages.length === 0 && !isGuideThinking && (
                       <div className="flex flex-col items-center justify-center text-center py-16 px-4 gap-3">
-                        <div className="w-11 h-11 rounded-2xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] flex items-center justify-center text-[color:var(--text-primary)]">
+                        <div className="w-11 h-11 rounded-2xl bg-[color:var(--accent-solid)] shadow-[var(--shadow-sm)] flex items-center justify-center text-[color:var(--text-inverse)]">
                           <ScholarCoreLogo size="sm" />
                         </div>
                         <h3 className="text-base font-semibold text-[color:var(--text-primary)]">

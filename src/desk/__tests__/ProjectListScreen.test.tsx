@@ -280,9 +280,10 @@ describe("dual-pane AI agent interface & navigation sidebar", () => {
     const sidebarSearch = await within(aside!).findByPlaceholderText("Search projects...");
     expect(sidebarSearch).toBeInTheDocument();
 
-    // Middle Section: wireframe nav links
-    const sourcesFinderBtn = within(aside!).getByRole("button", { name: /Sources Finder/i });
-    expect(sourcesFinderBtn).toBeInTheDocument();
+    // Middle Section: decluttered nav links (standalone tools live in Projects carousel, not sidebar)
+    expect(within(aside!).queryByRole("button", { name: /Sources Finder/i })).not.toBeInTheDocument();
+    expect(within(aside!).queryByRole("button", { name: /Literature & Gap Mapper/i })).not.toBeInTheDocument();
+    expect(within(aside!).queryByRole("button", { name: /Citation Audit/i })).not.toBeInTheDocument();
 
     expect(within(aside!).queryByRole("button", { name: /Editorial Agents/i })).not.toBeInTheDocument();
 
@@ -449,7 +450,7 @@ describe("sidebar projects & platform navigation", () => {
     expect(icon?.getAttribute("class")).toContain("group-hover:text-neutral-300");
   });
 
-  it("places single Search Projects box directly below the Projects heading and removes it from above Sources Finder", async () => {
+  it("places single Search Projects box directly below the Projects heading and keeps standalone tools out of the sidebar", async () => {
     listProjects.mockResolvedValue({ items: [SAMPLE_PROJECT] });
     const { container } = renderScreen(<ProjectListScreen onOpen={vi.fn()} userEmail="scholar@research.edu" />);
 
@@ -466,13 +467,12 @@ describe("sidebar projects & platform navigation", () => {
     // The search box is positioned after the Projects heading in DOM order
     expect(projectsHeading.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    // Verify Sources Finder button exists and is positioned BEFORE the Projects heading
-    const sourcesFinderBtn = within(aside!).getByRole("button", { name: /Sources Finder/i });
-    expect(sourcesFinderBtn.compareDocumentPosition(projectsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Standalone research tools live on the Projects screen, not duplicated in the sidebar
+    expect(within(aside!).queryByRole("button", { name: /Sources Finder/i })).not.toBeInTheDocument();
 
-    // New Project is before Sources Finder and search input is after Projects heading
+    // New Project is before Projects heading and search input is after Projects heading
     const newProjectBtn = within(aside!).getByRole("button", { name: /^New Project$/i });
-    expect(newProjectBtn.compareDocumentPosition(sourcesFinderBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(newProjectBtn.compareDocumentPosition(projectsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(projectsHeading.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 

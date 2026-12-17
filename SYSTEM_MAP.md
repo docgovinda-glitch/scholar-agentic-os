@@ -13,8 +13,8 @@ A navigational map of the repository: where things live and where to start when 
 | `ml-style-engine/` | Offline Python corpus, training scripts and exported model |
 | `e2e/` | Playwright specs and the stand-in AI server (`stub-ai/`) |
 | `scripts/` | Verification, operations and migration scripts |
-| `public/`, `index.html` | Static assets (logo, PWA `manifest.json`) and the SPA shell (with the hashed inline theme script) |
-| `.github/workflows/` | `ci.yml`, `e2e.yml`, `slide-parity.yml`, `deploy.yml`, `uptime.yml` |
+| `public/`, `index.html` | Static assets (PWA `manifest.json` with Apex Monogram SVG icons) and the SPA shell (Apex Monogram SVG favicon and hashed inline theme script) |
+| `.github/workflows/` | `ci.yml`, `e2e.yml`, `ai-routing.yml`, `db-migrate.yml`, `slide-parity.yml`, `deploy.yml`, `deploy-oracle.yml`, `uptime.yml` |
 | `.claude/`, `.agents/`, `.husky/` | Agent definitions and skills (single-brain guardian), an IDE assistant rule file, the pre-commit hook (`npm run lint`) |
 | `Dockerfile`, `render.yaml` | Container build and Render service |
 | `vite.config.ts`, `vitest.config.ts`, `tsconfig.json`, `tsconfig.test.json`, `playwright.config.ts` | Tooling |
@@ -26,7 +26,7 @@ A navigational map of the repository: where things live and where to start when 
 | :--- | :--- |
 | `server/routes/index.ts` | Re-exports every `register*Routes` |
 | `server/routes/{health,auth,admin,ai,aiRun,aiAccess,studio,project,search,parse,researchTools,vault,presentations,supabaseProxy}.ts` | Route modules ([`docs/API.md`](docs/API.md)) |
-| `server/routes/project/` | Per-workflow routers: `agentic/` (journal), `assignment/` (coursework), `thesis.ts`, `presentation.ts`, `presentationCards.ts`, `claims.ts`, `evidence.ts`, `files.ts`, `activity.ts`, `parse.ts`, `mesh.ts`, `journal_compliance.ts`, `submissions.ts`, `core/` (manuscript, gates, export, shared helpers) |
+| `server/routes/project/` | Per-workflow routers: `agentic/` (journal), `assignment/` (coursework), `thesis.ts`, `presentation.ts`, `presentationCards.ts`, `claims.ts`, `evidence.ts`, `files.ts`, `activity.ts`, `parse.ts`, `mesh.ts`, `submissions.ts`, `core/` (manuscript, gates, export, shared helpers) |
 | `server/src/aiEngine/` | `userKeyVault` (a user's saved keys), `rewrapKeys`, `adminUsers`, `userAdmin`, `auditLog`, `opportunityAgent` |
 | `server/src/ai/` | `routerBridge` (request chain), `browserHandoff`, `accountAi`, `liveModels`, `serverLocalAccess`, `aiEndpointGuard`, `aiRouteErrors` |
 | `server/src/services/` | `scholarBrain.ts` (the only AI brain), `sectionDrafter.ts`, `semanticRagEngine.ts`, `prompts/` (all workspace prompt text) |
@@ -66,7 +66,7 @@ A navigational map of the repository: where things live and where to start when 
 | Lint gates | `verify-contrast.mjs`, `verify-csp-hash.mjs`, `verify-no-pure-black.mjs`, `verify-no-raw-hex-classes.mjs` |
 | Build | `verify-chunk-budget.mjs`, `slide-parity/` |
 | Database | `db/replay-migrations.sh`, `db/schema-diff.sh`, `db/schema-fingerprint.sql`, `db/supabase-stub.sql`, `verify-local-supabase.sh`, `migrate-jsonb-to-relational.ts`, `create_bucket.ts` |
-| Operations | `smoke-prod.mjs`, `smoke-prod.sh`, `verify-deployment-readiness.sh`, `rewrap-user-keys.ts`, `reset-all-vaults.ts`, `migrate-users-to-supabase.ts`, `seedAiRegistry.ts`, `e2e-setup.mjs` |
+| Operations | `smoke-prod.mjs`, `smoke-prod.sh`, `clean-orphaned-project-files.mjs`, `verify-deployment-readiness.sh`, `rewrap-user-keys.ts`, `reset-all-vaults.ts`, `migrate-users-to-supabase.ts`, `e2e-setup.mjs`, `oci/` |
 
 ## 6. Where to start
 

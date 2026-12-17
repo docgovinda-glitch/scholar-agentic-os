@@ -4,13 +4,13 @@ How the application is built, shipped and verified. Day-to-day operations (rollb
 
 ## 1. Shape
 
-Production is https://scholar.gkshah.com.np: Cloudflare (DNS, Turnstile) in front of one Render Docker web service on the free plan, backed by a Supabase project. The container runs `node dist/server.cjs`, which serves the API, the Supabase proxy and the static SPA.
+Production is https://askscholar.net: Google Cloud Run (`my-new-501916`, `us-central1`, Docker, Node 22) backed by a Supabase project (with optional Render webhook sync and Oracle Cloud VM target in `deploy/oracle/`). The container runs `node dist/server.cjs`, which serves the API, the Supabase proxy and the static SPA.
 
 ```text
-Browser -> Cloudflare -> Render web service (Docker, Node 22)
-                           |-- /api/*          Express routes
-                           |-- /api/supabase/* streaming proxy -> Supabase
-                           `-- everything else  static dist/ (SPA)
+Browser -> Edge / Cloud Run -> Express 4 container (Docker, Node 22)
+                               |-- /api/*          Express routes
+                               |-- /api/supabase/* streaming proxy -> Supabase
+                               `-- everything else  static dist/ (SPA)
 Supabase: Auth, Postgres (RLS), Storage, Edge Functions
 ```
 
@@ -58,8 +58,8 @@ Local image: `docker build --build-arg VITE_SUPABASE_URL=... --build-arg VITE_SU
 ## 6. Verifying a deploy
 
 ```bash
-curl -s https://scholar.gkshah.com.np/api/health
-curl -s "https://scholar.gkshah.com.np/api/health?deep=1"
+curl -s https://askscholar.net/api/health
+curl -s "https://askscholar.net/api/health?deep=1"
 ```
 
 Expect `status: "healthy"`, `persistenceMode: "supabase-rest"`, `commit` equal to the short SHA of `main`, and (deep) `checks.database: "ok"`. A database that cannot be reached returns 503 with `status: "degraded"`. For a full functional pass run `scripts/smoke-prod.sh` as described in the runbook.

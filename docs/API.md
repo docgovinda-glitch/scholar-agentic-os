@@ -128,13 +128,13 @@ Every body is validated with zod (`schemas.ts`); a bad body is a 400 `{ code: "i
 
 ### 6.1 AI Access (`/api/ai-access`, all `requireAuth`, user-scoped)
 
-GET `/status`; POST `/connections` (tier `local` or `byok`); DELETE `/connections/:providerId`; GET `/keys`, `/keys/sync`; PUT, DELETE `/keys/:keyId` (a provider id, or `provider#2` / `#3` for a backup key).
+GET `/status` (returns `503` if upstream database is unavailable); POST `/connections` (tier `local` or `byok`); DELETE `/connections/:providerId`; GET `/keys`, `/keys/sync`; PUT, DELETE `/keys/:keyId` (a provider id, or `provider#2` / `#3` for a backup key).
 
 ## 7. Search and Vault
 
 | Method | Path | Notes |
 | :--- | :--- | :--- |
-| GET | `/api/search?q=` | Searches the user's projects and sources |
+| GET | `/api/search?q=` | Searches the user's projects and up to 100 owned projects' claims |
 | POST, GET | `/api/search/live` | Live scholarly search (every `/api/search/*` route is `requireAuth`) |
 
 `/api/vault/*` (`requireAuth`): POST `/parse-file` (multipart), `/parse-url` (SSRF-guarded), `/lookup-doi`, `/search-semantic`; GET `/drive/files`, `/onedrive/files`; GET, POST `/cloud/connections`; DELETE `/cloud/connections/:provider`. `POST /api/lookup-doi` is an alias of `/api/vault/lookup-doi`.
@@ -162,7 +162,7 @@ GET `/`, `/:id`; POST `/`; PUT `/:id`; DELETE `/:id`; POST `/parse-document` (mu
 
 ## 9. Admin (`/api/admin/ai`, `requireAuth` then `requireAdmin`; scopes in [`PRODUCT.md`](PRODUCT.md) §1)
 
-- Read: GET `/whoami`, `/opportunities`, `/admins`, `/users/search`, `/audit-log`.
+- Read: GET `/whoami`, `/opportunities`, `/admins`, `/users/search`, `/audit-log` (`limit` clamped to `1..500`, default `100`).
 - Opportunities: POST `/opportunities/research`, `/opportunities/:id/review`.
 - People: POST `/admins`; DELETE `/admins/:userId`; PATCH `/admins/:userId/scopes`, `/users/:userId/status`; DELETE `/users/:userId`.
 

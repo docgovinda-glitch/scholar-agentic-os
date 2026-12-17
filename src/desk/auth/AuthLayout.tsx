@@ -65,8 +65,8 @@ export function AuthHeading({
     <header className="mb-4 text-left">
       {!inDialog && (
       <div className="flex items-center gap-2">
-        <div className="w-7 h-7 rounded-md bg-neutral-100 dark:bg-ink-750 border border-neutral-200/80 dark:border-white/10 flex items-center justify-center shrink-0">
-          <ScholarCoreLogo size="sm" className="text-[color:var(--text-primary)]" />
+        <div className="w-7 h-7 rounded-lg bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] flex items-center justify-center shrink-0 shadow-[var(--shadow-sm)]">
+          <ScholarCoreLogo size="sm" />
         </div>
         <div className="flex flex-col">
           <div className="flex items-center gap-1.5">
