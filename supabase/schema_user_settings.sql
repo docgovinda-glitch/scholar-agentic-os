@@ -7,32 +7,16 @@
 -- WHY THIS TABLE HOLDS NO SECRETS
 -- ============================================================================
 --
--- API keys are NOT stored here, and are not stored on the server at all for
--- Desk. They stay on the device that entered them.
+-- API keys are NOT stored in user_ai_settings. They are stored encrypted in
+-- public.user_provider_keys (migration 20261103150000) and synced across
+-- devices via src/services/accountKeySync.ts, so keys follow the user.
+-- Each device re-encrypts under its own non-extractable WebCrypto CryptoKey
+-- (IndexedDB), so a database compromise alone yields nothing without
+-- MASTER_KEY, and a device compromise alone yields nothing without the
+-- device's CryptoKey.
 --
--- The existing `api_credentials` table (schema.sql) does hold keys, encrypted
--- client-side. That design is sound in principle, and its own history shows
--- exactly where it gets difficult: the encryption secret was originally the
--- login passcode hash, which lived in the same localStorage blob as the
--- ciphertext — so anyone who could read one could read the other, and the
--- encryption bought nothing. src/services/vaultPassphrase.ts fixed that by
--- holding the passphrase in memory only, never persisted. Correct, but it
--- means the user must re-supply a passphrase every session before their own
--- stored keys can be decrypted.
---
--- Desk takes the simpler position: a secret the server never receives cannot
--- leak from the server. Keys live in the browser's local storage on the device
--- that entered them, and a database compromise exposes no provider
--- credentials because none are there.
---
--- Update: keys now DO follow the user, encrypted, via public.user_provider_keys
--- (migration 20261103150000). This table still holds only which provider and
--- model they chose, which the server reads so any device uses those choices.
---
--- If cross-device key sync is wanted later, the upgrade path is a user-held
--- passphrase gating `api_credentials` — deliberately not done here, because it
--- adds a mandatory secret to onboarding to solve a problem most single-device
--- users do not have.
+-- This table holds only which provider and model they chose (non-secret),
+-- which the server reads so any device uses those choices.
 
 create table if not exists public.user_ai_settings (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -94,6 +78,27 @@ alter table public.user_vaults enable row level security;
 drop policy if exists user_vaults_all_own on public.user_vaults;
 create policy user_vaults_all_own
   on public.user_vaults
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- ============================================================================
+-- user_preferences: cross-device UI preferences (theme, citation style, etc.)
+-- ============================================================================
+-- Non-secret, user-scoped UI settings that follow the person across devices.
+-- Written directly by the browser (RLS: own row only); localStorage remains
+-- the instant cache. See migration 20261210000000 for details.
+create table if not exists public.user_preferences (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  preferences jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.user_preferences enable row level security;
+
+drop policy if exists user_preferences_all_own on public.user_preferences;
+create policy user_preferences_all_own
+  on public.user_preferences
   for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);

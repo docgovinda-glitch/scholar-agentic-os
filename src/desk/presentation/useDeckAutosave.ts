@@ -49,20 +49,30 @@ export function useDeckAutosave({ projectId, signedIn, onStatus, onSaved }: Opti
       // The save worked; only the version number could not be read.
     }
     opts.current.onSaved({ version, at: new Date() });
-    // Unified access for the standalone deck list; the project save above is what counts.
-    authedFetch(`/api/presentations/${encodeURIComponent(deck.id)}`, {
-      method: 'PUT',
-      headers,
-      body: JSON.stringify({
-        title: deck.title,
-        topic: deck.topic,
-        framework: deck.framework,
-        theme_id: deck.themeId || DEFAULT_DECK_THEME_ID,
-        custom_theme: deck.customTheme,
-        slides: deck.slides,
-        source_module: deck.sourceModule || 'presentation-studio',
-      }),
-    }).catch(() => {});
+    // Mirror to /api/presentations for the standalone deck list. The project
+    // save above is the authoritative copy; this mirror is best-effort but
+    // retried on the next autosave if it fails, so a transient error does not
+    // permanently desync the deck list.
+    try {
+      const mirrorRes = await authedFetch(`/api/presentations/${encodeURIComponent(deck.id)}`, {
+        method: 'PUT',
+        headers,
+        body: JSON.stringify({
+          title: deck.title,
+          topic: deck.topic,
+          framework: deck.framework,
+          theme_id: deck.themeId || DEFAULT_DECK_THEME_ID,
+          custom_theme: deck.customTheme,
+          slides: deck.slides,
+          source_module: deck.sourceModule || 'presentation-studio',
+        }),
+      });
+      if (!mirrorRes.ok) {
+        console.warn(`[DeckAutosave] Presentation mirror failed (${mirrorRes.status}) for deck ${deck.id}; will retry on next save.`);
+      }
+    } catch (err) {
+      console.warn(`[DeckAutosave] Presentation mirror error for deck ${deck.id}:`, err);
+    }
     return true;
   };
 
