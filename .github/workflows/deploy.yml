@@ -143,6 +143,9 @@ jobs:
     needs: [precheck, verify]
     if: always() && needs.precheck.result == 'success' && (needs.verify.result == 'success' || needs.verify.result == 'skipped')
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     environment:
       name: Production
       url: https://askscholar.net
@@ -153,7 +156,8 @@ jobs:
       - name: Authenticate to Google Cloud
         uses: google-github-actions/auth@v2
         with:
-          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          workload_identity_provider: 'projects/321279128437/locations/global/workloadIdentityPools/github-pool/providers/github-provider'
+          service_account: 'github-cloudrun-deployer@my-new-501916.iam.gserviceaccount.com'
 
       - name: Set up Cloud SDK
         uses: google-github-actions/setup-gcloud@v2
@@ -192,6 +196,7 @@ jobs:
             --region=us-central1 \
             --platform=managed \
             --allow-unauthenticated \
+            --service-account=scholar-agentic-os-sa@my-new-501916.iam.gserviceaccount.com \
             --port=3000 \
             --memory=1Gi \
             --cpu=1 \
