@@ -6,7 +6,7 @@
  * connection closes, and the server aborts the provider call.
  */
 import { initialAiRunState, reduceAiRun, type AiRunState } from "./aiRunState";
-import type { RouterEvent } from "../../platform/router/types";
+import type { RouterEvent } from "@ai-router/types";
 
 type Listener = (s: AiRunState) => void;
 

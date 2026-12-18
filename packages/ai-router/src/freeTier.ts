@@ -5,7 +5,7 @@
  *
  * Pure: shared by the server routes and tests.
  */
-import { getCloudProvider, type CloudProviderSpec } from "../../config/providerCatalog";
+import { getCloudProvider, type CloudProviderSpec } from "@/src/config/providerCatalog";
 import type { LiveModel } from "./modelCuration";
 
 const CATALOG_ID: Record<string, string> = { google: "gemini", anthropic: "claude" };

@@ -3,7 +3,7 @@ import { errorText } from "../../../../src/shared/errorText.ts";
 import { parseBody, StreamSectionBody } from "./schemas.ts";
 import express from "express";
 import { buildSectionScaffold,type ScaffoldSource } from "../../../src/utils/sectionScaffold.ts";
-import { OFFLINE_SCAFFOLD_HEADER, scaffoldAllowedFromHeader } from "../../../../src/platform/router/recoveryPrefs.ts";
+import { OFFLINE_SCAFFOLD_HEADER, scaffoldAllowedFromHeader } from "@ai-router/recoveryPrefs.ts";
 import { handOffPayload } from "../../../src/ai/handoff.ts";
 import { BrowserAiRequiredError,InvalidLlmChallengeError,LocalModelUnreachableError,NoClientAiProviderError } from "../../../src/ai/aiRouteErrors.ts";
 import { repeatsDraft,sectionWordRange,trimToSentenceWithinWords } from "../../../src/utils/sectionBudget.ts";

@@ -12,7 +12,7 @@
  * The sink is injectable so tests never touch PostgREST.
  */
 import { getSupabaseRestConfig, SupabaseTable } from "../supabaseRest.ts";
-import type { Candidate, RouterEvent } from "../../../src/platform/router/types.ts";
+import type { Candidate, RouterEvent } from "@ai-router/types.ts";
 
 export interface UsageRow {
   user_id: string;

@@ -5,16 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import express from "express";
 import request from "supertest";
 import { parseKeyring, keyringToCandidates, type KeyringEntry } from "../keyring";
-import { MAX_KEYRING_ENTRIES } from "../../../../src/platform/router/keyringAssemble";
+import { MAX_KEYRING_ENTRIES } from "@ai-router/keyringAssemble";
 import { alternatesPerConnection, clearLiveModelState, expandKeyring, fitCandidateBudget, MAX_CHAIN_CANDIDATES, setLiveModelsFetch, type ExpandResult } from "../liveModels";
 import { screenCandidates, serverAdapters } from "../aiEndpointGuard";
 import { aiRouteDecorator, configureRouterBridge, chainFor, routedCompletion } from "../routerBridge";
 import { browserHandOffSupport } from "../browserHandoff";
 import { sendAiFailure, BrowserAiRequiredError, LocalModelUnreachableError } from "../aiRouteErrors";
 import { serverBreakerKeys } from "../breaker";
-import { CircuitBreaker, MemoryBreakerStore } from "../../../../src/platform/router/circuitBreaker";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker";
 import { computePromptHash, signLlmChallenge } from "../handoff";
-import type { AdapterChunk, Candidate, ProviderAdapter } from "../../../../src/platform/router/types";
+import type { AdapterChunk, Candidate, ProviderAdapter } from "@ai-router/types";
 
 process.env.LLM_CHALLENGE_SECRET = "test-challenge-secret";
 const ring = (e: unknown[]) => Buffer.from(JSON.stringify(e)).toString("base64url");
@@ -215,7 +215,7 @@ describe("routedCompletion hands a local model's prompt to the browser", () => {
 describe("a low balance orders a connection's models lightest first", () => {
   it("uses the fast-tier model first once the connection was refused at a small ceiling, and says why", async () => {
     const { serverOutputCaps, connectionName } = await import("../breaker");
-    const { balanceHintKey } = await import("../../../../src/platform/router/outputCaps");
+    const { balanceHintKey } = await import("@ai-router/outputCaps");
     clearLiveModelState();
     const models = ["acme-pro-5", "acme-chat-5", "acme-flash-5"].map((id, i) => ({ id, created: 1_790_000_000 - i }));
     setLiveModelsFetch((async () => new Response(JSON.stringify({ data: models }), { status: 200 })) as unknown as typeof fetch);

@@ -30,9 +30,9 @@ import { __resetProjectStoreForTests } from "../../../src/app/conductor/projectS
 import { getProjectStore } from "../../../src/services/store/projectStore.ts";
 import { configureRouterBridge } from "../../src/ai/routerBridge.ts";
 import { clearLiveModelState, setLiveModelsFetch } from "../../src/ai/liveModels.ts";
-import { CircuitBreaker, MemoryBreakerStore } from "../../../src/platform/router/circuitBreaker.ts";
-import { ProviderHttpError } from "../../../src/platform/router/errors.ts";
-import type { AdapterChunk, Candidate, ProviderAdapter } from "../../../src/platform/router/types.ts";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker.ts";
+import { ProviderHttpError } from "@ai-router/errors.ts";
+import type { AdapterChunk, Candidate, ProviderAdapter } from "@ai-router/types.ts";
 
 /** The student's cloud connection: out of credit, like the one that started this. */
 const deadCloud: ProviderAdapter = {

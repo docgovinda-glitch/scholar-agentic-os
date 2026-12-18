@@ -242,7 +242,7 @@ export function ChooseOutputType({
             </div>
 
             {/* Pagination dots — one per page of the carousel */}
-            <div className="mt-3 flex items-center justify-center gap-2" role="tablist" aria-label="Format pages">
+            <div className="mt-3 flex items-center justify-center gap-2" role="group" aria-label="Format pages">
               {Array.from({ length: pageCount }, (_, i) => (
                 <button
                   key={i}

@@ -12,7 +12,7 @@
  */
 import type { Request } from "express";
 import type { Completer } from "../../../src/platform/completion.ts";
-import type { RouterEvent } from "../../../src/platform/router/types.ts";
+import type { RouterEvent } from "@ai-router/types.ts";
 import { findBrowserAnswer, handOffPayload } from "./handoff.ts";
 import { BrowserAiRequiredError, NoClientAiProviderError, LocalModelUnreachableError } from "./aiRouteErrors.ts";
 import { NoAiConnectedError, RouterHandoffError, routedResult, toRouterTask, type HandOffSupport } from "./routerBridge.ts";

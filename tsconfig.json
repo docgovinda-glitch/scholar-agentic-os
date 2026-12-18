@@ -19,6 +19,9 @@
     "noUnusedLocals": true,
     "types": ["node"],
     "paths": {
+      "@ai-router/*": [
+        "./packages/ai-router/src/*"
+      ],
       "@/*": [
         "./*"
       ]

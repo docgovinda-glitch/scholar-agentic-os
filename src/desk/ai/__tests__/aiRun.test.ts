@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("../../api/authHeaders", () => ({ authHeaders: async () => ({ Authorization: "Bearer t" }) }));
 import { AiRunError, runAi } from "../aiRun";
 import { browserCompleter } from "../completer";
-import type { RouterEvent } from "../../../platform/router/types";
+import type { RouterEvent } from "@ai-router/types";
 
 const sse = (events: object[]) => new Response(new ReadableStream({ start(c) { const e = new TextEncoder(); for (const ev of events) c.enqueue(e.encode(`event: x\ndata: ${JSON.stringify(ev)}\n\n`)); c.close(); } }), { status: 200 });
 const input = { task: "drafting" as const, messages: [{ role: "user" as const, content: "hi" }] };

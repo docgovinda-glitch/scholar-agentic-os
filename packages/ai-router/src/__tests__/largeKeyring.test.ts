@@ -7,9 +7,9 @@ import { assembleKeyring, MAX_KEYRING_ENTRIES } from "../keyringAssemble";
 import { isLocalRunnerId, localRunnerTarget, LOCAL_RUNNER_IDS } from "../localRunners";
 import { isRemoteHttpsEndpoint } from "../baseUrl";
 import { resolveRouterTarget } from "../providerMap";
-import { LOCAL_RUNNERS } from "../../../config/localRunnerCatalog";
-import { CLOUD_PROVIDERS } from "../../../config/providerCatalog";
-import { MAX_KEYS_PER_PROVIDER } from "../../../config/keySlots";
+import { LOCAL_RUNNERS } from "@/src/config/localRunnerCatalog";
+import { CLOUD_PROVIDERS } from "@/src/config/providerCatalog";
+import { MAX_KEYS_PER_PROVIDER } from "@/src/config/keySlots";
 
 const FREE = ["cerebras", "groq", "openrouter", "gemini", "mistral", "zhipu", "ovhcloud", "scaleway", "sambanova", "nvidia", "cohere", "huggingface"];
 

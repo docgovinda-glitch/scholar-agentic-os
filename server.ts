@@ -22,6 +22,7 @@ import {
   DIRECT_BROWSER_CALL_ORIGINS,
 } from "./src/config/providerCatalog.ts";
 import http from "node:http";
+import { log, requestLogger } from "./server/src/logging.ts";
 import { LOCAL_RUNNERS } from "./src/config/localRunnerCatalog.ts";
 import { registerAiRunRoutes } from "./server/routes/aiRun.ts";
 import { startDiscoverySweeper } from "./server/src/ai/discovery.ts";
@@ -45,6 +46,7 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const app = express();
 app.set("trust proxy", 1);
+app.use(requestLogger);
 
 // Security headers: CSP is enforced in BOTH development and production so CSP
 // violations (unlisted origins, inline scripts, unsafe-eval, frame-src) are
@@ -359,7 +361,7 @@ async function startServer() {
   registerProcessLifecycleGuards(server);
 
   server.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on port ${PORT}`);
+    log.info({ port: PORT }, "server listening");
   });
 }
 

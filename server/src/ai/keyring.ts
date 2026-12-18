@@ -5,9 +5,9 @@
 import { z } from "zod";
 import { getCloudProvider } from "../../../src/config/providerCatalog.ts";
 import { getLocalRunner } from "../../../src/config/localRunnerCatalog.ts";
-import { MAX_KEYRING_ENTRIES } from "../../../src/platform/router/keyringAssemble.ts";
-import { isRemoteHttpsEndpoint } from "../../../src/platform/router/baseUrl.ts";
-import type { Candidate, ProviderId } from "../../../src/platform/router/types.ts";
+import { MAX_KEYRING_ENTRIES } from "@ai-router/keyringAssemble.ts";
+import { isRemoteHttpsEndpoint } from "@ai-router/baseUrl.ts";
+import type { Candidate, ProviderId } from "@ai-router/types.ts";
 import { serverCanReachLocalModels } from "./serverLocalAccess.ts";
 
 const PROVIDERS = ["openai", "anthropic", "google", "groq", "deepseek", "mistral", "ollama", "lmstudio", "webllm", "custom"] as const;

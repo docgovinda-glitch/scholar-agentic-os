@@ -16,7 +16,7 @@
  *
  * Pure: shared by the server routes and tests.
  */
-import { isFreeWorkhorse } from "../../config/providerCatalog";
+import { isFreeWorkhorse } from "@/src/config/providerCatalog";
 import type { TaskClass } from "./types";
 
 /** What ordering needs to know about a connection: works on router candidates and on keyring previews alike. */

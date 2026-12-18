@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AiEndpointBlockedError, checkAiEndpoint, createAiFetch, screenCandidates } from "../aiEndpointGuard.ts";
-import type { Candidate } from "../../../../src/platform/router/types.ts";
+import type { Candidate } from "@ai-router/types.ts";
 
 const saved = process.env.ALLOW_PRIVATE_AI_ENDPOINTS;
 afterEach(() => {

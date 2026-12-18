@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { orderChain, strictOrderFromHeader, ROUTING_HEADER, ROUTING_MANUAL } from "../taskAffinity";
 import { cloudAllowed, confidentialModeAllows, noCloudOnly } from "../privacyPolicy";
 import { assembleKeyring } from "../keyringAssemble";
-import { CLOUD_PROVIDERS, isFreeWorkhorse, getCloudProvider } from "../../../config/providerCatalog";
+import { CLOUD_PROVIDERS, isFreeWorkhorse, getCloudProvider } from "@/src/config/providerCatalog";
 import type { Candidate } from "../types";
 
 const c = (group: string, extra: Partial<Candidate> = {}): Candidate => ({ id: `byok:${group}:m`, group, lane: "byok", provider: "custom", model: "m", label: group, contextWindow: 1, maxOutputTokens: 1, runsIn: "server", ...extra });

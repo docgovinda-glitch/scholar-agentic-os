@@ -474,7 +474,7 @@ export default function LiteratureDiscoveryWorkspace({
                 markerHeight="7"
                 orient="auto-start-reverse"
               >
-                <path d="M 0 1 L 10 5 L 0 9 z" fill="#6366f1" />
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--color-brand)" />
               </marker>
             </defs>
 
@@ -539,7 +539,7 @@ export default function LiteratureDiscoveryWorkspace({
                       <circle
                         r={baseRadius + 4}
                         fill="none"
-                        stroke="#6366f1"
+                        stroke="var(--color-brand)"
                         strokeWidth={1.5}
                         strokeDasharray="3 3"
                       />
@@ -549,7 +549,7 @@ export default function LiteratureDiscoveryWorkspace({
                     <circle
                       r={baseRadius}
                       fill={fillColor}
-                      stroke={isSelected ? "#4f46e5" : "#ffffff"}
+                      stroke={isSelected ? "var(--color-brand-strong)" : "var(--color-paper-cool)"}
                       strokeWidth={isSelected ? 2.5 : 1.5}
                       className="transition-transform duration-200 group-hover:scale-110 shadow-md"
                     />

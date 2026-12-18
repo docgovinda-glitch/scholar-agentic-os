@@ -17,12 +17,12 @@ import http from "node:http";
 import https from "node:https";
 import { Readable } from "node:stream";
 import { createRebindingSafeLookup, validateSafeUrl } from "../../utils/ssrfGuard.ts";
-import type { Candidate, ProviderAdapter, ProviderId } from "../../../src/platform/router/types.ts";
-import { defaultAdapters, ollamaAdapter, openAiCompatibleAdapter } from "../../../src/platform/router/adapters.ts";
+import type { Candidate, ProviderAdapter, ProviderId } from "@ai-router/types.ts";
+import { defaultAdapters, ollamaAdapter, openAiCompatibleAdapter } from "@ai-router/adapters.ts";
 import { serverCanReachLocalModels } from "./serverLocalAccess.ts";
 import { CLOUD_PROVIDERS } from "../../../src/config/providerCatalog.ts";
-import { COHERE_COMPAT_BASE } from "../../../src/platform/router/providerMap.ts";
-import { isRemoteHttpsEndpoint } from "../../../src/platform/router/baseUrl.ts";
+import { COHERE_COMPAT_BASE } from "@ai-router/providerMap.ts";
+import { isRemoteHttpsEndpoint } from "@ai-router/baseUrl.ts";
 
 const hostOf = (u: string): string | undefined => { try { return new URL(u).hostname; } catch { return undefined; } };
 

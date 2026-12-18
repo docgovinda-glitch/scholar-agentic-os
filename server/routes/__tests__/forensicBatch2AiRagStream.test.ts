@@ -29,8 +29,8 @@ import {
 import { scholarBrain } from "../../src/services/scholarBrain.ts";
 import { configureRouterBridge } from "../../src/ai/routerBridge.ts";
 import { createAiFetch } from "../../src/ai/aiEndpointGuard.ts";
-import { defaultAdapters } from "../../../src/platform/router/adapters.ts";
-import type { AdapterChunk, ProviderAdapter } from "../../../src/platform/router/types.ts";
+import { defaultAdapters } from "@ai-router/adapters.ts";
+import type { AdapterChunk, ProviderAdapter } from "@ai-router/types.ts";
 import { catalog } from "../../../src/app/atlas/atlas.ts";
 import { initialProjectGateState, evaluateAllChaptersGating } from "../../../src/app/conductor/conductor.ts";
 import { emptyDocument } from "../../../src/domain/document/model.ts";

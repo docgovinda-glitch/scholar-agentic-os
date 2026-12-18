@@ -6,11 +6,11 @@ import type { ConnectionTier, ProviderView } from "./useAiAccess";
 import { readProviderKey } from "../../services/userAiSettings";
 import { verifyProviderKey } from "./aiAccessApi";
 import type { ConnectCloudResult } from "./useAiAccess";
-import { normalizeBaseUrl } from "../../platform/router/baseUrl";
+import { normalizeBaseUrl } from "@ai-router/baseUrl";
 import { fetchAllModelsFor, fetchLiveModels, recommendFor, WORKSPACE_LABEL } from "../ai/modelChoices";
 import { useOpenedWorkspace } from "./openedWorkspace";
-import type { CuratedModel } from "../../platform/router/modelCuration";
-import { catalogTier } from "../../platform/router/tierCascade";
+import type { CuratedModel } from "@ai-router/modelCuration";
+import { catalogTier } from "@ai-router/tierCascade";
 
 /**
  * The configuration surface for ONE cloud provider.

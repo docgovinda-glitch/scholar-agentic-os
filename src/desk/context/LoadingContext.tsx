@@ -1,87 +1,13 @@
-import {
-  createContext,
-  useCallback,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import type { ReactNode } from "react";
+import { useLoadingStore, useLoading, loadingApi } from "./loadingStore";
 
-type LoadingListener = (isLoading: boolean) => void;
-
-class GlobalLoadingState {
-  private activeOperations = new Set<string>();
-  private counter = 0;
-  private listeners = new Set<LoadingListener>();
-  private autoIdCounter = 0;
-
-  public get isLoading(): boolean {
-    return this.activeOperations.size > 0 || this.counter > 0;
-  }
-
-  public subscribe(listener: LoadingListener): () => void {
-    this.listeners.add(listener);
-    listener(this.isLoading);
-    return () => {
-      this.listeners.delete(listener);
-    };
-  }
-
-  private notify() {
-    const state = this.isLoading;
-    for (const listener of this.listeners) {
-      listener(state);
-    }
-  }
-
-  public startLoading(id?: string): string {
-    const opId = id || `op_${++this.autoIdCounter}`;
-    this.activeOperations.add(opId);
-    this.notify();
-    return opId;
-  }
-
-  public stopLoading(id?: string): void {
-    if (id) {
-      this.activeOperations.delete(id);
-    } else if (this.activeOperations.size > 0) {
-      // Clear the most recent if no id specified
-      const last = Array.from(this.activeOperations).pop();
-      if (last) this.activeOperations.delete(last);
-    } else if (this.counter > 0) {
-      this.counter--;
-    }
-    this.notify();
-  }
-
-  public setLoading(loading: boolean): void {
-    if (loading) {
-      this.counter++;
-    } else {
-      this.counter = 0;
-      this.activeOperations.clear();
-    }
-    this.notify();
-  }
-
-  public async withLoading<T>(
-    operation: Promise<T> | (() => Promise<T>),
-    id?: string
-  ): Promise<T> {
-    const opId = this.startLoading(id);
-    try {
-      const promise = typeof operation === "function" ? operation() : operation;
-      return await promise;
-    } finally {
-      this.stopLoading(opId);
-    }
-  }
-}
-
- const globalLoading = new GlobalLoadingState();
-
-if (typeof window !== "undefined") {
-  (window as any).__globalLoading = globalLoading;
-}
+/**
+ * Backwards-compatible wrapper around the zustand loading store
+ * (loadingStore.ts). The store is module-global, so the provider no longer
+ * needs to hold state — it is kept so existing <LoadingProvider> mounts in
+ * DeskApp keep working while consumers migrate to useLoading()/loadingApi.
+ * See docs/STATE-MANAGEMENT.md.
+ */
 
 export interface LoadingContextValue {
   isLoading: boolean;
@@ -94,37 +20,15 @@ export interface LoadingContextValue {
   ) => Promise<T>;
 }
 
-const LoadingContext = createContext<LoadingContextValue | null>(null);
-
 export function LoadingProvider({ children }: { children: ReactNode }) {
-  const [isLoading, setIsLoading] = useState<boolean>(() => globalLoading.isLoading);
-
-  useEffect(() => {
-    return globalLoading.subscribe((active) => {
-      setIsLoading(active);
-    });
-  }, []);
-
-  const startLoading = useCallback((id?: string) => globalLoading.startLoading(id), []);
-  const stopLoading = useCallback((id?: string) => globalLoading.stopLoading(id), []);
-  const setLoading = useCallback((loading: boolean) => globalLoading.setLoading(loading), []);
-  const withLoading = useCallback(
-    <T,>(operation: Promise<T> | (() => Promise<T>), id?: string) =>
-      globalLoading.withLoading(operation, id),
-    []
-  );
-
-  return (
-    <LoadingContext.Provider
-      value={{
-        isLoading,
-        startLoading,
-        stopLoading,
-        setLoading,
-        withLoading,
-      }}
-    >
-      {children}
-    </LoadingContext.Provider>
-  );
+  return <>{children}</>;
 }
+
+export { useLoading, loadingApi };
+export const useLoadingContext = (): LoadingContextValue => ({
+  isLoading: useLoadingStore((s) => s.isLoading),
+  startLoading: loadingApi.startLoading,
+  stopLoading: loadingApi.stopLoading,
+  setLoading: loadingApi.setLoading,
+  withLoading: loadingApi.withLoading,
+});

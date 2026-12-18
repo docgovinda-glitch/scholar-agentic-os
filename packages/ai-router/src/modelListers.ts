@@ -9,7 +9,7 @@
  * local runners on the user's machine.
  */
 import { z } from "zod";
-import { getCloudProvider } from "../../config/providerCatalog";
+import { getCloudProvider } from "@/src/config/providerCatalog";
 import type { LiveModel } from "./modelCuration";
 import type { ProviderId } from "./types";
 

@@ -15,11 +15,11 @@
  * is reported as a key problem and the next key takes over.
  */
 import { describe, it, expect } from "vitest";
-import { route } from "../../../src/platform/router/router.ts";
-import { CircuitBreaker, MemoryBreakerStore } from "../../../src/platform/router/circuitBreaker.ts";
-import { listLiveModels } from "../../../src/platform/router/modelListers.ts";
-import { curateModels } from "../../../src/platform/router/modelCuration.ts";
-import type { Candidate, ProviderId, RouteRequest, RouterEvent } from "../../../src/platform/router/types.ts";
+import { route } from "@ai-router/router.ts";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker.ts";
+import { listLiveModels } from "@ai-router/modelListers.ts";
+import { curateModels } from "@ai-router/modelCuration.ts";
+import type { Candidate, ProviderId, RouteRequest, RouterEvent } from "@ai-router/types.ts";
 import { createAiFetch, serverAdapters } from "../../src/ai/aiEndpointGuard.ts";
 
 const PROVIDERS: Array<{ id: ProviderId; env: string }> = [

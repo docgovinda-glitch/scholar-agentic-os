@@ -3,7 +3,7 @@ vi.mock("../../api/authHeaders", () => ({ authHeaders: async () => ({ Authorizat
 import { localCandidates, runAi } from "../aiRun";
 import { browserCompleter } from "../completer";
 import { reduceAiRun, initialAiRunState } from "../aiRunState";
-import type { RouterEvent } from "../../../platform/router/types";
+import type { RouterEvent } from "@ai-router/types";
 import type { KeyringEntry } from "../keyring";
 
 const sse = (events: object[]) => new Response(new ReadableStream({ start(c) { const e = new TextEncoder(); for (const ev of events) c.enqueue(e.encode(`event: x\ndata: ${JSON.stringify(ev)}\n\n`)); c.close(); } }), { status: 200 });

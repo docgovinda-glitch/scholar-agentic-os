@@ -5,11 +5,11 @@
  * browser, so the caller sees one uninterrupted event stream.
  */
 import { authHeaders } from "../api/authHeaders";
-import { route } from "../../platform/router/router";
-import { CircuitBreaker, MemoryBreakerStore } from "../../platform/router/circuitBreaker";
-import { ollamaAdapter, openAiCompatibleAdapter, sseEvents } from "../../platform/router/adapters";
-import { isRemoteHttpsEndpoint } from "../../platform/router/baseUrl";
-import type { Candidate, ChatMessage, RouteRequest, RouterEvent, TaskClass, ToolSpec } from "../../platform/router/types";
+import { route } from "@ai-router/router";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker";
+import { ollamaAdapter, openAiCompatibleAdapter, sseEvents } from "@ai-router/adapters";
+import { isRemoteHttpsEndpoint } from "@ai-router/baseUrl";
+import type { Candidate, ChatMessage, RouteRequest, RouterEvent, TaskClass, ToolSpec } from "@ai-router/types";
 import { aiRequestParts, encodeKeyring, type KeyringEntry } from "./keyring";
 
 export interface AiRunInput {

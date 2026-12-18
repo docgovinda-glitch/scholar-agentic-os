@@ -16,20 +16,20 @@ import { randomUUID } from "node:crypto";
 import type express from "express";
 import { z } from "zod";
 import { requireAuth } from "../src/middleware/auth.ts";
-import { route, type RouterOptions } from "../../src/platform/router/router.ts";
-import { pipeToSse } from "../../src/platform/router/sseBridge.ts";
-import { CircuitBreaker, MemoryBreakerStore } from "../../src/platform/router/circuitBreaker.ts";
+import { route, type RouterOptions } from "@ai-router/router.ts";
+import { pipeToSse } from "@ai-router/sseBridge.ts";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker.ts";
 import { KeyringError, keyringToCandidates, LOCAL, type KeyringEntry } from "../src/ai/keyring.ts";
 import { buildChain, requestKeyring } from "../src/ai/routerBridge.ts";
 import { accountKeyring } from "../src/ai/accountAi.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "../src/ai/breaker.ts";
-import { assignBadges, curateModels, type MeasuredSpeed } from "../../src/platform/router/modelCuration.ts";
-import type { Candidate, RouteRequest, RouterEvent } from "../../src/platform/router/types.ts";
+import { assignBadges, curateModels, type MeasuredSpeed } from "@ai-router/modelCuration.ts";
+import type { Candidate, RouteRequest, RouterEvent } from "@ai-router/types.ts";
 import { screenCandidates, serverAdapters } from "../src/ai/aiEndpointGuard.ts";
 import { entryFromCatalog, healthFor, learnFromFailure, liveModelsFor, markModelLimited } from "../src/ai/liveModels.ts";
 import { RouteLedger, usageSummary } from "../src/ai/usageLedger.ts";
 import { observeQuotaEvent, observeQuotaFailure } from "../src/ai/quotaStore.ts";
-import { recommendModels } from "../../src/platform/router/modelRecommendation.ts";
+import { recommendModels } from "@ai-router/modelRecommendation.ts";
 
 const runBody = z.object({
   task: z.enum(["reasoning", "drafting", "coding", "fast", "long-context"]),

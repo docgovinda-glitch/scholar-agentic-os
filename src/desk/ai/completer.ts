@@ -5,8 +5,8 @@
  * The text is returned as the model wrote it; nothing here rewrites it.
  */
 import type { CompletionCall, CompletionOutcome, CompletionTask } from "../../platform/completion";
-import { toTaskClass } from "../../platform/router/taskClass";
-import type { RouterEvent } from "../../platform/router/types";
+import { toTaskClass } from "@ai-router/taskClass";
+import type { RouterEvent } from "@ai-router/types";
 import { AiRunError, runAi, type RunDeps } from "./aiRun";
 import { liveAiStatus } from "./liveAiStatus";
 

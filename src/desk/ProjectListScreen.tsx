@@ -2746,7 +2746,7 @@ export default function ProjectListScreen({
                         })}
                       </div>
                       {homePageCount > 1 && (
-                        <div className="mt-3 flex items-center justify-center gap-2" role="tablist" aria-label="Workspace pages">
+                        <div className="mt-3 flex items-center justify-center gap-2" role="group" aria-label="Workspace pages">
                           {Array.from({ length: homePageCount }, (_, page) => (
                             <button
                               key={page}

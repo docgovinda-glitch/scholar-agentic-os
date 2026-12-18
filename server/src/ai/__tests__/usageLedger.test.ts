@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { RouteLedger, recordUsage, setUsageLedgerSink, startUsagePurgeTimer, usageSummary, type UsageLedgerSink, type UsageRow } from "../usageLedger";
-import type { Candidate, RouterEvent } from "../../../../src/platform/router/types";
+import type { Candidate, RouterEvent } from "@ai-router/types";
 
 const cand = (over: Partial<Candidate>): Candidate => ({
   id: "byok:groq:auto",

@@ -1,0 +1,10 @@
+{
+  "name": "@scholar/ai-router",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Ask Scholar's standalone AI provider router: adapters, failover, key rotation, circuit breaker, model curation. Resolved in this repo via the @ai-router/* path alias (vite.config.ts + tsconfig.json), so imports read @ai-router/router.ts etc.",
+  "exports": {
+    "./*": "./src/*"
+  }
+}
