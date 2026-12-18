@@ -19,7 +19,7 @@ For local work leave `VITE_CAPTCHA_SITE_KEY` empty: the placeholder value in `.e
 | Command | Purpose |
 | :--- | :--- |
 | `npm run dev` | `tsx server.ts`: Express plus Vite middleware (HMR) on port 3000; `PORT` overrides |
-| `npm run lint` | `tsc --noEmit` (strict, with `noUnusedLocals`: an unused import or local fails the gate), `verify-contrast`, `verify-csp-hash`, `verify-no-pure-black`, `verify-no-raw-hex-classes` |
+| `npm run lint` | `tsc --noEmit` (strict, with `noUnusedLocals`: an unused import or local fails the gate), `verify-contrast`, `verify-csp-hash`, `verify-no-pure-black`, `verify-no-raw-hex-classes`, `verify-design-tokens`, `verify-domain-purity` |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm test` | `vitest run` (whole suite, excluding `e2e/`) |
 | `npm run test:unit` | `vitest run --project unit-node --project unit-jsdom` |
@@ -53,7 +53,7 @@ For local work leave `VITE_CAPTCHA_SITE_KEY` empty: the placeholder value in `.e
 
 - Strict TypeScript: no `any` without a reason, no `@ts-ignore` to hide a real error. `@/*` maps to the repository root, not `src/`. Validate external input with zod.
 - Keep components small; put pure logic in `src/domain/` or services; add or update tests beside the code.
-- Server code imports shared modules from `src/` (formatters, `document_intelligence`, mesh agents, the platform router); keep them free of browser-only APIs.
+- Server code imports shared modules from `src/` (formatters, `document_intelligence`, mesh agents, `platform/`) and from `packages/ai-router/src` via the `@ai-router/*` alias; keep them free of browser-only APIs. `src/domain/` must stay pure — `scripts/verify-domain-purity.mjs` (part of `npm run lint`) fails on React, browser globals, `fetch` or Node built-ins there.
 - AI: add capability as a method on `scholarBrain` only; run a model only through `brainRun` or a `scholarBrain` method; never add subject templates, canned outlines or keyword-to-framework tables.
 - Any server-side fetch of a user-supplied URL goes through `server/utils/ssrfGuard.ts`.
 - Request bodies must never carry provider credentials; a user's key is a transient `x-ai-*` header on AI routes only.
