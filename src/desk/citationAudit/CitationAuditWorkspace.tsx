@@ -100,7 +100,52 @@ export default function CitationAuditWorkspace() {
   const [aiNotice, setAiNotice] = useState<{ code: string; message: string } | null>(null);
   const [fixedCount, setFixedCount] = useState(0);
   const [addedCount, setAddedCount] = useState(0);
+  const [showDiff, setShowDiff] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
+  const markRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const draftPaneRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollToMark = useCallback((key: string) => {
+    const el = markRefs.current.get(key);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, []);
+
+  const openFindings = useMemo(
+    () => [
+      ...citations.filter((c) => c.resolution === "none" && c.status === "flagged").map((c) => c.key),
+      ...claims.filter((c) => !c.dismissed && c.insertedIds.length === 0).map((c) => c.key),
+    ],
+    [citations, claims],
+  );
+
+  const jumpToFinding = useCallback(
+    (direction: 1 | -1) => {
+      if (openFindings.length === 0) return;
+      const idx = openFindings.indexOf(activeKey ?? "");
+      const next = idx === -1
+        ? (direction === 1 ? 0 : openFindings.length - 1)
+        : (idx + direction + openFindings.length) % openFindings.length;
+      setActiveKey(openFindings[next]);
+      scrollToMark(openFindings[next]);
+    },
+    [openFindings, activeKey, scrollToMark],
+  );
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "ArrowDown") {
+        e.preventDefault();
+        jumpToFinding(1);
+      } else if ((e.ctrlKey || e.metaKey) && e.key === "ArrowUp") {
+        e.preventDefault();
+        jumpToFinding(-1);
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [jumpToFinding]);
 
   useEffect(() => {
     document.title = "Citation Audit & Auto-Cite | Ask Scholar";
@@ -529,13 +574,38 @@ export default function CitationAuditWorkspace() {
               <button type="button" onClick={() => { setActiveKey(null); setStatusFilter("claims"); }} aria-pressed={statusFilter === "claims"} className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-xs font-medium transition-colors ${statusFilter === "claims" ? "bg-violet-100 dark:bg-violet-500/20" : "bg-violet-50 hover:bg-violet-100 dark:bg-violet-500/10 dark:hover:bg-violet-500/20"} text-violet-700 dark:text-violet-300`}>
                 <FileWarning className="h-3.5 w-3.5" aria-hidden="true" /> Unsupported claims ({openClaims.length})
               </button>
-              <button
-                type="button"
-                onClick={() => (isGuestPreview ? navigate("/signup?redirect=%2Fcitation-audit") : setStep(3))}
-                className="ml-auto cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95"
-              >
-                {isGuestPreview ? "Sign up free to auto-fix & export →" : "Finalize & review clean draft →"}
-              </button>
+              <div className="ml-auto flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => jumpToFinding(-1)}
+                  disabled={openFindings.length === 0}
+                  title="Previous open finding (Ctrl+↑)"
+                  aria-label="Previous open finding"
+                  className="inline-flex cursor-pointer items-center justify-center rounded-full border border-neutral-200 w-7 h-7 text-neutral-500 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:text-neutral-400 dark:hover:bg-white/10"
+                >
+                  <ChevronDown className="h-3.5 w-3.5 rotate-180" aria-hidden="true" />
+                </button>
+                <span className="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">
+                  {openFindings.length > 0 ? `${openFindings.indexOf(activeKey ?? "") + 1}/${openFindings.length}` : "0/0"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => jumpToFinding(1)}
+                  disabled={openFindings.length === 0}
+                  title="Next open finding (Ctrl+↓)"
+                  aria-label="Next open finding"
+                  className="inline-flex cursor-pointer items-center justify-center rounded-full border border-neutral-200 w-7 h-7 text-neutral-500 transition-colors hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:text-neutral-400 dark:hover:bg-white/10"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => (isGuestPreview ? navigate("/signup?redirect=%2Fcitation-audit") : setStep(3))}
+                  className="ml-1 cursor-pointer rounded-full bg-[color:var(--research)] px-4 py-1.5 text-xs font-semibold text-white transition-transform hover:opacity-90 active:scale-95"
+                >
+                  {isGuestPreview ? "Sign up free to auto-fix & export →" : "Finalize & review clean draft →"}
+                </button>
+              </div>
             </div>
 
             {aiNotice && (
@@ -566,13 +636,17 @@ export default function CitationAuditWorkspace() {
             )}
 
             <div className="grid gap-4 lg:grid-cols-2">
-              <div className="rounded-2xl border border-neutral-200/90 bg-white p-5 dark:border-white/10 dark:bg-ink-750 lg:max-h-[70vh] lg:overflow-y-auto">
+              <div ref={draftPaneRef} className="rounded-2xl border border-neutral-200/90 bg-white p-5 dark:border-white/10 dark:bg-ink-750 lg:max-h-[70vh] lg:overflow-y-auto">
                 <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">Annotated draft</h2>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-neutral-800 dark:text-neutral-200">
                   {segments.map((segment, i) =>
                     segment.kind ? (
                       <mark
                         key={i}
+                        ref={(el) => {
+                          if (el && segment.key) markRefs.current.set(segment.key, el);
+                          else if (segment.key) markRefs.current.delete(segment.key);
+                        }}
                         onClick={() => setActiveKey(segment.key ?? null)}
                         className={`cursor-pointer rounded px-0.5 ${
                           segment.kind === "verified"
@@ -602,7 +676,8 @@ export default function CitationAuditWorkspace() {
                       key={citation.key}
                       id={citation.key}
                       role="listitem"
-                      className={`rounded-2xl border p-4 ${citation.status === "flagged" ? "border-red-200 bg-red-50/50 dark:border-red-500/20 dark:bg-red-500/5" : "border-emerald-200 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/5"}`}
+                      onClick={() => { setActiveKey(citation.key); scrollToMark(citation.key); }}
+                      className={`cursor-pointer rounded-2xl border p-4 transition-shadow hover:shadow-md ${citation.status === "flagged" ? "border-red-200 bg-red-50/50 dark:border-red-500/20 dark:bg-red-500/5" : "border-emerald-200 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/5"} ${activeKey === citation.key ? "ring-2 ring-[color:var(--research)]" : ""}`}
                     >
                       <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                         {citation.raw}
@@ -672,7 +747,8 @@ export default function CitationAuditWorkspace() {
                       key={claim.key}
                       id={claim.key}
                       role="listitem"
-                      className="rounded-2xl border border-violet-200 bg-violet-50/50 p-4 dark:border-violet-500/20 dark:bg-violet-500/5"
+                      onClick={() => { setActiveKey(claim.key); scrollToMark(claim.key); }}
+                      className={`cursor-pointer rounded-2xl border border-violet-200 bg-violet-50/50 p-4 transition-shadow hover:shadow-md dark:border-violet-500/20 dark:bg-violet-500/5 ${activeKey === claim.key ? "ring-2 ring-[color:var(--research)]" : ""}`}
                     >
                       <p className="text-xs italic leading-relaxed text-neutral-800 dark:text-neutral-200">“{claim.sentence}”</p>
                       <p className="mt-1 text-[11px] text-violet-700 dark:text-violet-300">{claim.reason}</p>
@@ -734,8 +810,33 @@ export default function CitationAuditWorkspace() {
             </div>
 
             <div className="rounded-2xl border border-neutral-200/90 bg-white p-6 dark:border-white/10 dark:bg-ink-750">
-              <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">Clean draft preview</h2>
-              <p className="mt-3 max-h-[40vh] overflow-y-auto whitespace-pre-wrap text-sm leading-7 text-neutral-800 dark:text-neutral-200">{workingText}</p>
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs font-semibold text-neutral-500 dark:text-neutral-400">
+                  {showDiff ? "Before / after comparison" : "Clean draft preview"}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setShowDiff((v) => !v)}
+                  aria-pressed={showDiff}
+                  className="cursor-pointer rounded-full border border-neutral-200 px-3 py-1 text-[11px] font-medium text-neutral-600 transition-colors hover:bg-neutral-100 dark:border-white/10 dark:text-neutral-300 dark:hover:bg-white/10"
+                >
+                  {showDiff ? "Show clean draft" : "Show changes (before → after)"}
+                </button>
+              </div>
+              {showDiff ? (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Original draft</p>
+                    <p className="mt-1 max-h-[40vh] overflow-y-auto whitespace-pre-wrap rounded-xl bg-neutral-50 p-3 text-xs leading-6 text-neutral-700 dark:bg-ink-800 dark:text-neutral-300">{draftText}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">Clean draft (after fixes)</p>
+                    <p className="mt-1 max-h-[40vh] overflow-y-auto whitespace-pre-wrap rounded-xl bg-emerald-50/50 p-3 text-xs leading-6 text-neutral-800 dark:bg-emerald-500/5 dark:text-neutral-200">{workingText}</p>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-3 max-h-[40vh] overflow-y-auto whitespace-pre-wrap text-sm leading-7 text-neutral-800 dark:text-neutral-200">{workingText}</p>
+              )}
               <h3 className="mt-6 text-xs font-semibold text-neutral-900 dark:text-neutral-100">References ({formattedReferences.length})</h3>
               <ol className="mt-2 flex list-decimal flex-col gap-1.5 pl-5">
                 {formattedReferences.map((ref, i) => (
