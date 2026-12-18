@@ -3,7 +3,7 @@
 Ask Scholar is a full-stack academic research and writing platform. It provides purpose-built workspaces for coursework, journal manuscripts, theses, research proposals and presentations, backed by AI agents, a citation engine and a cross-project source library (the "Universal Vault"). One Node process serves both the API and the React single-page app.
 
 - Production (dual-server): Primary `https://askscholar.net` (Google Cloud Run, Docker) + Backup `https://www.gkshah.com.np` (`gkshah.com.np` redirects to `www`; Render `render.yaml` behind Cloudflare, synced on every `main` deploy); optional Oracle Cloud `deploy/oracle/` target also maintained
-- Stack: React 19 + Vite 6 + Tailwind CSS v4 (client), Express 4 + TypeScript (server), Supabase (Auth, Postgres, Storage, Edge Functions)
+- Stack: React 19 + Vite 7 + Tailwind CSS v4 (client), Express 4 + TypeScript (server), Supabase (Auth, Postgres, Storage, Edge Functions)
 - Every statement in this documentation is meant to match the code on `main`. If you find a mismatch, the code wins; please fix the doc.
 
 ## Workspaces
@@ -63,7 +63,7 @@ npm run dev               # Express + Vite middleware on http://localhost:3000
 | Command | What it does |
 | :--- | :--- |
 | `npm run dev` | `tsx server.ts`: API plus Vite HMR on port 3000 |
-| `npm run lint` | `tsc --noEmit` + contrast, CSP-hash, no-pure-black and no-raw-hex-class checks (pre-commit hook and CI gate) |
+| `npm run lint` | `tsc --noEmit` + contrast, CSP-hash, no-pure-black, no-raw-hex-class, design-token and domain-purity checks (pre-commit hook and CI gate) |
 | `npm run typecheck` | `tsc --noEmit` only |
 | `npm test` | `vitest run` (whole suite) |
 | `npm run test:unit` | `vitest run --project unit-node --project unit-jsdom` |
@@ -87,6 +87,9 @@ npm run dev               # Express + Vite middleware on http://localhost:3000
 | [`docs/UI-UX.md`](docs/UI-UX.md) | Design tokens, themes, layout, accessibility |
 | [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | Local development and testing |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Docker, Render, CI/CD, Supabase |
+| [`docs/DATABASE-SCALING.md`](docs/DATABASE-SCALING.md) | pgvector, free-tier ceilings, upgrade triggers |
+| [`docs/STATE-MANAGEMENT.md`](docs/STATE-MANAGEMENT.md) | Client state: zustand stores vs Context, migration guidance |
+| [`docs/DEPENDENCY-RISK.md`](docs/DEPENDENCY-RISK.md) | Watch list: Express 5, pdf-parse, audit cadence |
 | [`docs/presentation-studio.md`](docs/presentation-studio.md) | Slides engine |
 | [`SETUP.md`](SETUP.md), [`RUNBOOK.md`](RUNBOOK.md), [`SYSTEM_MAP.md`](SYSTEM_MAP.md) | Setup, operations, file map |
 

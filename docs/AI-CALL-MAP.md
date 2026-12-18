@@ -6,7 +6,7 @@ Where each model call enters the AI stack and where its credentials come from. C
 
 | Layer | File | Credentials | Behaviour |
 | :--- | :--- | :--- | :--- |
-| Router | `src/platform/router/` (`route`, adapters, model listers, curation) | The candidates passed in | Provider adapters, retry, key and provider fallback, circuit breaker. The only place a provider is called |
+| Router | `packages/ai-router/src/` (`route`, adapters, model listers, curation) | The candidates passed in | Provider adapters, retry, key and provider fallback, circuit breaker. The only place a provider is called |
 | Keyring | `server/src/ai/keyring.ts` (`parseKeyring`, `keyringToCandidates`) | `x-ai-keyring` header | The one schema and candidate builder |
 | Browser hand-off | `server/src/ai/handoff.ts` (`handOffPayload`, `readVerifiedBrowserResult`, `findBrowserAnswer`, challenge signing) | Signed, 15-minute challenge bound to user and prompt | The only writer of the hand-off payload and the only reader of browser answers |
 | Router bridge | `server/src/ai/routerBridge.ts` (`buildChain`, `routedText`, `routedResult`, `routedCompletion`, `chainFor`, `requestKeyring`, `aiRouteDecorator`) | `x-ai-keyring` header, plus the user's account keys (`accountAi.ts`), then local model | One chain and one failover policy per request |

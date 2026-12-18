@@ -38,11 +38,13 @@ Process start order in `server.ts`: helmet and CSP (enforced in both dev and pro
 
 | Area | Choice (from `package.json`) |
 | :--- | :--- |
-| Client | React 19, react-router-dom 7, Vite 6, Tailwind CSS v4 (`@tailwindcss/vite`), TipTap 3, lucide-react, @dnd-kit |
+| Client | React 19, react-router-dom 7, Vite 7, Tailwind CSS v4 (`@tailwindcss/vite`), TipTap 3, lucide-react, @dnd-kit |
 | Server | Express 4 (`express-async-errors`), helmet 8, multer 2, run with `tsx` in development and bundled by esbuild to `dist/server.cjs` (`--packages=external`) |
-| Language | TypeScript ~5.8, strict; path alias `@/*` resolves to the repository root |
+| Language | TypeScript ~5.8, strict; path aliases `@/*` (repo root) and `@ai-router/*` (`packages/ai-router/src/*`) |
 | Validation | zod 4 |
-| AI libraries | None: providers are called through the app's own router adapters (`src/platform/router`), not vendor SDKs |
+| Client state | zustand 5 for global stores (see [`STATE-MANAGEMENT.md`](STATE-MANAGEMENT.md)); React Context for render-scoped ambient values |
+| Logging | pino 9 (`server/src/logging.ts`): JSON logs with credential redaction, `requestLogger` middleware adds requestId + duration |
+| AI libraries | None: providers are called through the app's own router adapters (`packages/ai-router/src`), not vendor SDKs |
 | Documents | `pdf-parse`, `mammoth`, `docx`, `pdfmake`, `pptxgenjs`, `jszip` |
 | Data | `@supabase/supabase-js` (client), Supabase Data API over HTTPS from the server, optional `pg` direct connection |
 | Tests | Vitest 4 + Testing Library (unit and route tests), Playwright + axe (end to end) |
@@ -96,7 +98,7 @@ Ownership is enforced in application code: the server holds the service-role key
 
 ### 3.5 Shared code
 
-The server imports from `src/` (citation formatters, `document_intelligence`, mesh agents, `platform/` router, completion and warden, `config/` catalogs). Those modules must stay free of browser-only APIs. SSRF-sensitive fetches of user-supplied URLs go through `server/utils/ssrfGuard.ts` (HTTP/HTTPS only, DNS pre-resolution with private-range blocking, connection pinning, per-hop redirect validation, 2 MB and 8 s caps).
+The server imports from `src/` (citation formatters, `document_intelligence`, mesh agents, `platform/` completion and warden, `config/` catalogs) and from `packages/ai-router/src` (the AI router, via the `@ai-router/*` alias). Those modules must stay free of browser-only APIs. Route modules receive shared services through the `ServiceLayer` interface (`server/src/services/serviceLayer.ts`, built by `createServiceLayer()`) rather than wiring modules directly, so the process can be split into separate services later without touching route code. SSRF-sensitive fetches of user-supplied URLs go through `server/utils/ssrfGuard.ts` (HTTP/HTTPS only, DNS pre-resolution with private-range blocking, connection pinning, per-hop redirect validation, 2 MB and 8 s caps).
 
 ## 4. Client layer
 
@@ -129,7 +131,8 @@ The server imports from `src/` (citation formatters, `document_intelligence`, me
 | `src/app/` | Client engines: `atlas` (output-type catalog), `conductor` (gates), `mesh` (agent registry and executor), `citation`, `manuscript`, `review`, `coherence`, `rubric`, `studio`, `journal`, `coverLetter`, `export` |
 | `src/domain/` | Pure models and zod schemas; no React and no I/O |
 | `src/features/` | `slides` (Presentation Studio and Gamma card engine), `coursework` (style engine, legacy coursework components), `drafting`, `sources`, `understand` |
-| `src/platform/` | `router/` (the one AI engine: adapters, failover, key rotation, circuit breaker, model listing and curation, SSE bridge), `completion.ts` (the `Completer` app modules use), `warden/` (egress policy, used by the mesh agents) |
+| `src/platform/` | `completion.ts` (the `Completer` app modules use), `warden/` (egress policy, used by the mesh agents) |
+| `packages/ai-router/` | The one AI engine, as a standalone package (`@scholar/ai-router`, imported via the `@ai-router/*` alias mapped to `packages/ai-router/src/*`): adapters, failover, key rotation, circuit breaker, model listing and curation, SSE bridge |
 | `src/services/` | Auth, Supabase client, vault, store, offline queue, crypto, capabilities, AI settings and diagnostics |
 | `src/citation_compliance/` | The one citation engine: formatters (the only reference-entry renderer), validation, CSL engine (verifies sources; its entries and in-text citations, like those of Journal and Thesis (`domain/journal/citationStyles.ts`), are rendered by the formatters), BibTeX/RIS importers (the Vault's Add Source dialog reads pasted records through them) |
 | `src/config/` | `providerCatalog.ts`, `localRunnerCatalog.ts`, `keySlots.ts`, `askScholarConfig.ts`, `accountSchema.ts` |
@@ -137,7 +140,7 @@ The server imports from `src/` (citation formatters, `document_intelligence`, me
 
 ### 4.3 State
 
-Coursework state lives in `AssignmentContext` and is saved as keyed answers through `PATCH /api/projects/:id/intake` into `projects.answers`; journal state lives in `ResearchContext`. Typed access to saved answers goes through `src/shared/projectStateSchema.ts`.
+Coursework state lives in `AssignmentContext` and is saved as keyed answers through `PATCH /api/projects/:id/intake` into `projects.answers`; journal state lives in `ResearchContext`. Typed access to saved answers goes through `src/shared/projectStateSchema.ts`. Global client state is moving to zustand stores (pilot: `src/desk/context/loadingStore.ts`); see [`STATE-MANAGEMENT.md`](STATE-MANAGEMENT.md) for the migration guidance.
 
 ### 4.4 Code splitting
 
