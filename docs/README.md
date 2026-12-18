@@ -16,6 +16,9 @@ This folder describes the application as it exists on `main`. Where a document a
 | [`UI-UX.md`](UI-UX.md) | Design tokens, themes, shell and navigation, accessibility rules |
 | [`DEVELOPMENT.md`](DEVELOPMENT.md) | Local setup, commands, tests, conventions |
 | [`DEPLOYMENT.md`](DEPLOYMENT.md) | Dockerfile, `render.yaml`, GitHub workflows, Supabase |
+| [`DATABASE-SCALING.md`](DATABASE-SCALING.md) | pgvector status, free-tier ceilings, ordered upgrade triggers |
+| [`STATE-MANAGEMENT.md`](STATE-MANAGEMENT.md) | Client state: zustand stores vs React Context, migration guidance |
+| [`DEPENDENCY-RISK.md`](DEPENDENCY-RISK.md) | Dependency watch list (Express 5, pdf-parse) and audit cadence |
 | [`presentation-studio.md`](presentation-studio.md) | Slides engine (OT-22) |
 
 Related files at the repository root: [`README.md`](../README.md), [`CLAUDE.md`](../CLAUDE.md) (agent and contributor rules), [`SETUP.md`](../SETUP.md), [`RUNBOOK.md`](../RUNBOOK.md) (operations), [`SYSTEM_MAP.md`](../SYSTEM_MAP.md) (file map), [`e2e/README.md`](../e2e/README.md), [`CHANGELOG.md`](../CHANGELOG.md).
