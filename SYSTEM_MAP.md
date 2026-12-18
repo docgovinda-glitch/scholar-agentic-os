@@ -55,7 +55,7 @@ A navigational map of the repository: where things live and where to start when 
 
 ## 4. Supabase (`supabase/`)
 
-- `schema.sql`, `schema_ai_engine.sql`, `schema_store.sql`, `schema_user_settings.sql`: base schemas.
+- `schema.sql`, `schema_ai_engine.sql`, `schema_store.sql`, `schema_user_settings.sql`: base schemas (user_settings includes `user_ai_settings`, `user_vaults`, and `user_preferences` for cross-device UI sync).
 - `migrations/`: timestamped SQL, applied in order; see [`docs/DATA-MODEL.md`](docs/DATA-MODEL.md).
 - `functions/`: `search-proxy`, `arxiv-proxy`, `request-profile-update`, shared helpers in `_shared/`.
 

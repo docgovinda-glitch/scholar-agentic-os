@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getSupabaseClient, isSupabaseConfigured } from "../services/supabaseClient";
+import { syncUserPreferences } from "../services/userPreferencesSync";
 
 /**
  * Desk's view of the Supabase session.
@@ -121,6 +122,7 @@ export function useDeskSession(): SessionState {
         });
       }
       setState({ status: "signed-in", userId: user.id, email: user.email ?? null, name });
+      void syncUserPreferences().catch(() => {});
     }
 
     // Resolve the current session once on mount...
@@ -135,6 +137,9 @@ export function useDeskSession(): SessionState {
       else if (event === "USER_UPDATED" || event === "SIGNED_OUT") {
         recovering = false;
         emailVerified = false;
+      }
+      if (event === "SIGNED_IN" && session) {
+        void syncUserPreferences().catch(() => {});
       }
       resolve(session);
     });

@@ -5,6 +5,8 @@
  * Single source of truth for dynamic retrieval budgets and discipline rules.
  */
 
+import { loadLocalUserPreferences, updateUserPreference } from "../services/userPreferencesSync";
+
 export type AskScholarRequestType =
   | "simple_factual"
   | "standard_academic"
@@ -559,6 +561,10 @@ export function generateQueryVariations(
 
 /**
  * User Settings Storage Helper (Section 15).
+ *
+ * Cross-device sync: settings are mirrored to public.user_preferences via
+ * userPreferencesSync.ts, so citation style and discipline follow the
+ * signed-in user across devices. localStorage remains the instant cache.
  */
 export interface AskScholarUserSettings {
   preferredCitationStyle: "apa" | "mla" | "chicago" | "chicago-notes" | "harvard" | "ieee" | "vancouver";
@@ -585,7 +591,21 @@ export function loadAskScholarSettings(): AskScholarUserSettings {
       }
     }
   } catch {
-    // Fall back to defaults
+    // Fall through to synced preferences
+  }
+  // No local cache yet: check synced cross-device preferences (set on another device)
+  try {
+    const synced = loadLocalUserPreferences();
+    const citationStyle = synced.askScholarCitationStyle;
+    const discipline = synced.askScholarDiscipline;
+    if (citationStyle || discipline) {
+      return {
+        preferredCitationStyle: (citationStyle as AskScholarUserSettings["preferredCitationStyle"]) || DEFAULT_ASK_SCHOLAR_SETTINGS.preferredCitationStyle,
+        preferredDiscipline: (discipline as AcademicDiscipline) || DEFAULT_ASK_SCHOLAR_SETTINGS.preferredDiscipline,
+      };
+    }
+  } catch {
+    // ignore
   }
   return { ...DEFAULT_ASK_SCHOLAR_SETTINGS };
 }
@@ -598,6 +618,11 @@ export function saveAskScholarSettings(updates: Partial<AskScholarUserSettings>)
     }
   } catch {
     // Ignore storage errors: the in-memory value is still returned
+  }
+  // Mirror to cross-device preferences (fire-and-forget; local is authoritative for this session)
+  if (typeof window !== "undefined") {
+    void updateUserPreference("askScholarCitationStyle", next.preferredCitationStyle);
+    void updateUserPreference("askScholarDiscipline", next.preferredDiscipline);
   }
   return next;
 }
