@@ -11,7 +11,7 @@
  * No model name appears here: a provider with a key but no saved model is
  * included as "auto" and the server picks from the provider's live list.
  */
-import { keyIdsFor, parseKeyId } from "../../config/keySlots";
+import { keyIdsFor, parseKeyId } from "@/src/config/keySlots";
 import { localRunnerTarget, LOCAL_RUNNER_IDS } from "./localRunners";
 import { cloudAllowed } from "./privacyPolicy";
 import { resolveRouterTarget } from "./providerMap";

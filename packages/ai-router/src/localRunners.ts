@@ -14,7 +14,7 @@
  *
  * Pure: imported by the browser (keyring, routing) and the server (candidates).
  */
-import { getLocalRunner, LOCAL_RUNNERS, resolveRunnerEndpoint } from "../../config/localRunnerCatalog";
+import { getLocalRunner, LOCAL_RUNNERS, resolveRunnerEndpoint } from "@/src/config/localRunnerCatalog";
 import type { ProviderId } from "./types";
 
 export type LocalWireProvider = Extract<ProviderId, "ollama" | "lmstudio">;

@@ -1,6 +1,6 @@
 import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
-import { isUndersizedForProse } from "../../platform/router/taskAffinity";
+import { isUndersizedForProse } from "@ai-router/taskAffinity";
 import { routeDecision } from "./aiAccessApi";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { getLocalRunner } from "../../config/localRunnerCatalog";
@@ -13,9 +13,9 @@ import {
 } from "../../services/hardwareProfiler";
 import ProviderDetail, { Chip } from "./ProviderDetail";
 import { ConfidentialExclusions } from "./AiAccessGuides";
-import { CONFIDENTIAL_PREF, privateTierPref, ROUTING_PREF } from "../../platform/router/privacyPolicy";
-import { NEVER_SPEND_PREF, OFFLINE_SCAFFOLD_PREF } from "../../platform/router/recoveryPrefs";
-import { DEFAULT_TIER_ORDER, parseTierOrder, TIER_LABEL } from "../../platform/router/tierCascade";
+import { CONFIDENTIAL_PREF, privateTierPref, ROUTING_PREF } from "@ai-router/privacyPolicy";
+import { NEVER_SPEND_PREF, OFFLINE_SCAFFOLD_PREF } from "@ai-router/recoveryPrefs";
+import { DEFAULT_TIER_ORDER, parseTierOrder, TIER_LABEL } from "@ai-router/tierCascade";
 import LocalRunnerDetail from "./LocalRunnerDetail";
 import ManualHardwareForm from "./ManualHardwareForm";
 import { fetchLocalRunner } from "../../services/localNetworkFetch";

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 vi.mock("../../aiAccess/accountKeys", () => ({ syncKeysWithAccount: vi.fn(async () => null) }));
 vi.mock("../../../services/userAiSettings", () => ({ loadUserAiSettings: vi.fn(), providersWithStoredKey: () => [], readProviderKey: vi.fn() }));
 import { buildKeyring, encodeKeyring } from "../keyring";
-import { MAX_KEYRING_ENTRIES } from "../../../platform/router/keyringAssemble";
+import { MAX_KEYRING_ENTRIES } from "@ai-router/keyringAssemble";
 import { CLOUD_PROVIDERS } from "../../../config/providerCatalog";
 
 describe("keyring", () => {
@@ -62,7 +62,7 @@ describe("keyring", () => {
   });
 });
 
-import { assembleKeyring } from "../../../platform/router/keyringAssemble";
+import { assembleKeyring } from "@ai-router/keyringAssemble";
 
 describe("assembleKeyring (shared by browser and server)", () => {
   it("builds the same keyring from the same settings and keys on any device", () => {

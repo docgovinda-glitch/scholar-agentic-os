@@ -163,7 +163,7 @@ export function useAiAccess() {
           name: runner.name,
           description: runner.description,
           icon: runner.icon,
-          color: "#64748B",
+          color: "var(--text-muted)",
           kind: "local",
           runner,
           connected: Boolean(conn),

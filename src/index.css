@@ -21,6 +21,12 @@
      text-black, bg-black/60 overlays) use the ink colour instead. */
   --color-black: #171717;
 
+  /* Brand indigo used by charts/graphs (e.g. selected nodes in the literature
+     map). Components reference var(--color-brand) / var(--color-brand-strong),
+     never the raw hex. */
+  --color-brand: #6366f1;
+  --color-brand-strong: #4f46e5;
+
   /* App-chrome palette (B7). Named so components use tokens, not raw hex;
      values match the colours they replaced. Dark surfaces: ink-950 (deepest)
      to ink-500. Danger: delete/destructive actions. */

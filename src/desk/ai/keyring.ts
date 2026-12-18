@@ -5,13 +5,13 @@
  * them for that request and keeps nothing.
  */
 import { loadUserAiSettings, providersWithStoredKey, readProviderKey, type UserAiSettings } from "../../services/userAiSettings";
-import { assembleKeyring, type KeyringEntry } from "../../platform/router/keyringAssemble";
-import { manualRouting } from "../../platform/router/privacyPolicy";
-import { ROUTING_HEADER, ROUTING_MANUAL } from "../../platform/router/taskAffinity";
-import { tierOrderFromPrefs, tierOrderHeader, TIER_ORDER_HEADER } from "../../platform/router/tierCascade";
-import { recoveryHeaders } from "../../platform/router/recoveryPrefs";
+import { assembleKeyring, type KeyringEntry } from "@ai-router/keyringAssemble";
+import { manualRouting } from "@ai-router/privacyPolicy";
+import { ROUTING_HEADER, ROUTING_MANUAL } from "@ai-router/taskAffinity";
+import { tierOrderFromPrefs, tierOrderHeader, TIER_ORDER_HEADER } from "@ai-router/tierCascade";
+import { recoveryHeaders } from "@ai-router/recoveryPrefs";
 
-export type { KeyringEntry } from "../../platform/router/keyringAssemble";
+export type { KeyringEntry } from "@ai-router/keyringAssemble";
 
 /**
  * Every AI connection on this device, primary first (see `assembleKeyring`, shared

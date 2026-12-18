@@ -1,4 +1,4 @@
-import { truncateAtWord } from "../../shared/truncateAtWord";
+import { truncateAtWord } from "@/src/shared/truncateAtWord";
 import type { Failure, FailureKind } from "./types";
 
 /** Errors adapters throw carry status/headers; anything else is classified by shape. */

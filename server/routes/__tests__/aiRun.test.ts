@@ -7,9 +7,9 @@ vi.mock("../../src/middleware/auth.ts", () => ({
 import express from "express";
 import request from "supertest";
 import { registerAiRunRoutes, type PremiumPort } from "../aiRun";
-import { CircuitBreaker, MemoryBreakerStore } from "../../../src/platform/router/circuitBreaker";
-import { ProviderHttpError } from "../../../src/platform/router/errors";
-import type { AdapterChunk, Candidate, ProviderAdapter } from "../../../src/platform/router/types";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker";
+import { ProviderHttpError } from "@ai-router/errors";
+import type { AdapterChunk, Candidate, ProviderAdapter } from "@ai-router/types";
 import { clearLiveModelState, setLiveModelsFetch } from "../../src/ai/liveModels";
 
 // No test may reach a real provider: by default every model list fails, so named models are trusted as given.

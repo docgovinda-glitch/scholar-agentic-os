@@ -1,7 +1,7 @@
 import { ExternalLink } from "lucide-react";
 import { FREE_RECIPES, GRANT_AUDIENCE_LABEL, GRANT_PROGRAMS, type GrantAudience } from "../../config/aiGrants";
 import { getCloudProvider } from "../../config/providerCatalog";
-import { confidentialModeAllows } from "../../platform/router/privacyPolicy";
+import { confidentialModeAllows } from "@ai-router/privacyPolicy";
 import { providerLabel } from "./AiAccessExtras";
 
 const AUDIENCES: GrantAudience[] = ["student", "researcher", "startup"];

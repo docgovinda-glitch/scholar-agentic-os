@@ -3,7 +3,7 @@
  * Pure, so every screen shows the same truth: which model is answering, on
  * whose key, any wait or switch and why, live speed, and how it ended.
  */
-import type { FailureKind, Lane, RouterEvent } from "../../platform/router/types";
+import type { FailureKind, Lane, RouterEvent } from "@ai-router/types";
 
 export type AiPhase = "idle" | "connecting" | "streaming" | "retrying" | "switching" | "handoff" | "done" | "error" | "cancelled";
 

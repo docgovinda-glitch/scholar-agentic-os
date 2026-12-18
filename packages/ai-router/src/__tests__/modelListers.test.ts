@@ -73,7 +73,7 @@ describe("catalog model listers (every provider)", () => {
   });
 
   it("every catalog provider either lists models or is explicitly unsupported", async () => {
-    const { CLOUD_PROVIDERS } = await import("../../../config/providerCatalog");
+    const { CLOUD_PROVIDERS } = await import("@/src/config/providerCatalog");
     for (const p of CLOUD_PROVIDERS as ReadonlyArray<{ id: string; modelsPath: string | null; baseUrl: string }>) {
       const target = { provider: "custom" as const, via: p.id, baseUrl: p.baseUrl || "https://example.org/v1" };
       const native = ["gemini", "claude", "openai", "groq", "deepseek", "mistral"].includes(p.id);

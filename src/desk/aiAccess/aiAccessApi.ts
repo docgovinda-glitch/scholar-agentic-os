@@ -11,9 +11,9 @@
 import { getSupabaseClient, isSupabaseConfigured } from "../../services/supabaseClient";
 import { buildKeyring } from "../ai/keyring";
 import { loadUserAiSettings } from "../../services/userAiSettings";
-import { orderChain } from "../../platform/router/taskAffinity";
-import { manualRouting } from "../../platform/router/privacyPolicy";
-import { isRemoteHttpsEndpoint } from "../../platform/router/baseUrl";
+import { orderChain } from "@ai-router/taskAffinity";
+import { manualRouting } from "@ai-router/privacyPolicy";
+import { isRemoteHttpsEndpoint } from "@ai-router/baseUrl";
 import { clientVerifyProviderKey } from "../../services/clientProviderVerifier";
 
 async function authHeaders(): Promise<Record<string, string>> {

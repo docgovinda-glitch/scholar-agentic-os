@@ -16,16 +16,16 @@
  * Keys are used for the request in hand; only a hash of one is ever a map key.
  */
 import { createHash } from "node:crypto";
-import { listModelsFor, ModelListError } from "../../../src/platform/router/modelListers.ts";
-import { curateModels, type LiveModel, type ModelTier } from "../../../src/platform/router/modelCuration.ts";
-import { recommendModels } from "../../../src/platform/router/modelRecommendation.ts";
-import { splitFreeTier } from "../../../src/platform/router/freeTier.ts";
-import { resolveRouterTarget } from "../../../src/platform/router/providerMap.ts";
-import type { Candidate, Failure, TaskClass } from "../../../src/platform/router/types.ts";
+import { listModelsFor, ModelListError } from "@ai-router/modelListers.ts";
+import { curateModels, type LiveModel, type ModelTier } from "@ai-router/modelCuration.ts";
+import { recommendModels } from "@ai-router/modelRecommendation.ts";
+import { splitFreeTier } from "@ai-router/freeTier.ts";
+import { resolveRouterTarget } from "@ai-router/providerMap.ts";
+import type { Candidate, Failure, TaskClass } from "@ai-router/types.ts";
 import type { KeyringEntry } from "./keyring.ts";
 import { AiEndpointBlockedError, createAiFetch } from "./aiEndpointGuard.ts";
 import { connectionName, serverOutputCaps } from "./breaker.ts";
-import { balanceHintKey } from "../../../src/platform/router/outputCaps.ts";
+import { balanceHintKey } from "@ai-router/outputCaps.ts";
 import { quotaEstimator, quotaKey } from "./quotaStore.ts";
 
 const LIST_TTL_MS = 6 * 60 * 60_000;

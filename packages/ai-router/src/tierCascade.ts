@@ -13,7 +13,7 @@
  *
  * Pure: shared by the browser, the server and the tests.
  */
-import { getCloudProvider } from "../../config/providerCatalog";
+import { getCloudProvider } from "@/src/config/providerCatalog";
 import { orderChain } from "./taskAffinity";
 import type { AiTier, TaskClass } from "./types";
 

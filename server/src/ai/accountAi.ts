@@ -9,7 +9,7 @@
  * person's connections. Keys are the person's own, read only for their own
  * requests, held in memory for 60 seconds and never logged or returned.
  */
-import { assembleKeyring, type KeyringEntry } from "../../../src/platform/router/keyringAssemble.ts";
+import { assembleKeyring, type KeyringEntry } from "@ai-router/keyringAssemble.ts";
 import { getSupabaseRestConfig, SupabaseTable } from "../supabaseRest.ts";
 import { readUserKeys, vaultAvailable } from "../aiEngine/userKeyVault.ts";
 

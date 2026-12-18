@@ -7,9 +7,9 @@ import { brainRun, routerEventLog } from "../../services/scholarBrain";
 import { sendAiFailure } from "../aiRouteErrors";
 import { openSse } from "../../utils/sse";
 import { requestCompleter } from "../browserHandoff";
-import { CircuitBreaker, MemoryBreakerStore } from "../../../../src/platform/router/circuitBreaker";
-import { ProviderHttpError } from "../../../../src/platform/router/errors";
-import type { AdapterChunk, Candidate, ProviderAdapter } from "../../../../src/platform/router/types";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker";
+import { ProviderHttpError } from "@ai-router/errors";
+import type { AdapterChunk, Candidate, ProviderAdapter } from "@ai-router/types";
 
 process.env.LLM_CHALLENGE_SECRET = "test-challenge-secret";
 // No test reaches a real provider: model lists fail, so named models are trusted as given.

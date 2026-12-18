@@ -15,15 +15,15 @@
  *   callers forward the events live.
  */
 import type { NextFunction, Request, Response } from "express";
-import { route } from "../../../src/platform/router/router.ts";
-import type { CircuitBreaker } from "../../../src/platform/router/circuitBreaker.ts";
-import { toTaskClass } from "../../../src/platform/router/taskClass.ts";
-import { MAX_KEYRING_ENTRIES } from "../../../src/platform/router/keyringAssemble.ts";
-import { ROUTING_HEADER, strictOrderFromHeader } from "../../../src/platform/router/taskAffinity.ts";
-import { orderTiers, parseTierOrder, TIER_ORDER_HEADER } from "../../../src/platform/router/tierCascade.ts";
-import { SPEND_GATE_HEADER, SPEND_GATE_NEVER } from "../../../src/platform/router/recoveryPrefs.ts";
+import { route } from "@ai-router/router.ts";
+import type { CircuitBreaker } from "@ai-router/circuitBreaker.ts";
+import { toTaskClass } from "@ai-router/taskClass.ts";
+import { MAX_KEYRING_ENTRIES } from "@ai-router/keyringAssemble.ts";
+import { ROUTING_HEADER, strictOrderFromHeader } from "@ai-router/taskAffinity.ts";
+import { orderTiers, parseTierOrder, TIER_ORDER_HEADER } from "@ai-router/tierCascade.ts";
+import { SPEND_GATE_HEADER, SPEND_GATE_NEVER } from "@ai-router/recoveryPrefs.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "./breaker.ts";
-import type { Candidate, ProviderAdapter, ProviderId, RouteRequest, RouterEvent, TaskClass } from "../../../src/platform/router/types.ts";
+import type { Candidate, ProviderAdapter, ProviderId, RouteRequest, RouterEvent, TaskClass } from "@ai-router/types.ts";
 import { keyringToCandidates, parseKeyring, type KeyringEntry } from "./keyring.ts";
 import { expandKeyring, learnFromFailure } from "./liveModels.ts";
 import { accountKeyring } from "./accountAi.ts";

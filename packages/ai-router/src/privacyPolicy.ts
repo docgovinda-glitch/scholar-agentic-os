@@ -14,7 +14,7 @@
  *
  * Pure.
  */
-import { getCloudProvider } from "../../config/providerCatalog";
+import { getCloudProvider } from "@/src/config/providerCatalog";
 
 export type Prefs = Record<string, string> | undefined;
 

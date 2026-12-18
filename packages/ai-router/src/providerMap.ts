@@ -13,7 +13,7 @@
  *
  * Pure: imported by the browser (keyring) and the server (headers, guard).
  */
-import { getCloudProvider } from "../../config/providerCatalog";
+import { getCloudProvider } from "@/src/config/providerCatalog";
 import { normalizeBaseUrl } from "./baseUrl";
 import type { ProviderId } from "./types";
 

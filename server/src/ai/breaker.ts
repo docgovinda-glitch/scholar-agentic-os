@@ -8,9 +8,9 @@
  * to the same provider. Only a hash of the key is ever part of a circuit name.
  */
 import { createHash } from "node:crypto";
-import { CircuitBreaker, MemoryBreakerStore } from "../../../src/platform/router/circuitBreaker.ts";
-import { TtlOutputCaps } from "../../../src/platform/router/outputCaps.ts";
-import type { Candidate } from "../../../src/platform/router/types.ts";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker.ts";
+import { TtlOutputCaps } from "@ai-router/outputCaps.ts";
+import type { Candidate } from "@ai-router/types.ts";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 

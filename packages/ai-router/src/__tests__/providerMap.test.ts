@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CLOUD_PROVIDERS } from "../../../config/providerCatalog";
+import { CLOUD_PROVIDERS } from "@/src/config/providerCatalog";
 import { resolveRouterTarget, COHERE_COMPAT_BASE } from "../providerMap";
 
 describe("resolveRouterTarget: every catalog provider is reachable", () => {

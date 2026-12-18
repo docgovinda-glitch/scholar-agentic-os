@@ -249,6 +249,22 @@ function resolveStore(): ProjectStore {
 
 export type { ProjectRecord, ProjectStore };
 
+/**
+ * Reports which persistence backend resolveStore() would pick, without
+ * opening a connection. Mirrors resolveStore()'s priority order exactly so
+ * /api/health never disagrees with reality. In production without a durable
+ * backend resolveStore() throws; this reports "in-memory-EPHEMERAL" so the
+ * health endpoint can surface the misconfiguration instead of crashing.
+ */
+export function describePersistence(): { mode: string; durable: boolean } {
+  let mode: string;
+  if (process.env.NODE_ENV === "test") mode = "in-memory-test";
+  else if (process.env.VITE_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) mode = "supabase-rest";
+  else if (process.env.DATABASE_URL) mode = "postgres";
+  else mode = "in-memory-EPHEMERAL";
+  return { mode, durable: mode !== "in-memory-EPHEMERAL" };
+}
+
 /** Test-only: forgets the resolved backend, so a test can flip DATABASE_URL and re-resolve. */
 export function __resetProjectStoreSelectionForTests(): void {
   store = undefined;

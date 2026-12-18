@@ -1,7 +1,7 @@
 import { Lightbulb } from "lucide-react";
 import { useState, useMemo } from "react";
 import { resolveRunnerEndpoint, type LocalRunnerSpec } from "../../config/localRunnerCatalog";
-import { isRemoteHttpsEndpoint } from "../../platform/router/baseUrl";
+import { isRemoteHttpsEndpoint } from "@ai-router/baseUrl";
 import {
   detectUserOS,
   diagnoseOllamaConnection,

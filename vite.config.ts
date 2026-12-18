@@ -10,9 +10,10 @@ export default defineConfig(({ mode }) => {
       ...(mode === 'test' ? [] : [tailwindcss()]),
     ],
     resolve: {
-      alias: {
-        '@': path.resolve(__dirname, '.'),
-      },
+      alias: [
+        { find: /^@ai-router\//, replacement: path.resolve(__dirname, 'packages/ai-router/src') + '/' },
+        { find: '@', replacement: path.resolve(__dirname, '.') },
+      ],
     },
     test: {
       setupFiles: ['./src/test/vitestSetup.ts'],

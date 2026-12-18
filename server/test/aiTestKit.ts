@@ -1,6 +1,6 @@
 import { configureRouterBridge } from "../src/ai/routerBridge.ts";
-import { CircuitBreaker, MemoryBreakerStore } from "../../src/platform/router/circuitBreaker.ts";
-import type { AdapterChunk, ProviderAdapter } from "../../src/platform/router/types.ts";
+import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker.ts";
+import type { AdapterChunk, ProviderAdapter } from "@ai-router/types.ts";
 
 const ROUTER_ID: Record<string, string> = { gemini: "google", claude: "anthropic" };
 

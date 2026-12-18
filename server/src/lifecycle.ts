@@ -1,4 +1,5 @@
 import type http from "node:http";
+import { log } from "./logging.ts";
 import { closeRedisClient } from "./redisClient.ts";
 
 export interface LifecycleServer {
@@ -31,9 +32,9 @@ export function createGracefulDrainHandler(
 
   return (reason: string, exitCode: number, fatalError?: unknown) => {
     if (fatalError !== undefined) {
-      console.error(`Fatal ${reason} — draining in-flight connections and exiting:`, fatalError);
+      log.error({ err: fatalError, reason }, "fatal — draining in-flight connections and exiting");
     } else {
-      console.log(`Received ${reason}, shutting down HTTP server gracefully...`);
+      log.info({ reason }, "shutting down HTTP server gracefully");
     }
 
     if (shuttingDown) {
@@ -42,7 +43,7 @@ export function createGracefulDrainHandler(
     shuttingDown = true;
 
     const forceTimer = setTimeout(() => {
-      console.error(`Graceful drain timed out after ${drainTimeoutMs}ms (${reason}); forcing exit.`);
+      log.error({ reason, drainTimeoutMs }, "graceful drain timed out; forcing exit");
       try {
         server.closeAllConnections?.();
       } catch {
@@ -78,7 +79,7 @@ export function registerProcessLifecycleGuards(
   const drainAndExit = createGracefulDrainHandler(server, options);
 
   const onUnhandledRejection = (reason: unknown) => {
-    console.error("unhandledRejection:", reason);
+    log.error({ err: reason }, "unhandledRejection");
   };
   const onUncaughtException = (err: Error) => {
     drainAndExit("uncaughtException", 1, err);

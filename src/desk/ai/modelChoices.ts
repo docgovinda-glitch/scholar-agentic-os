@@ -8,9 +8,9 @@
  * account-wide setting: the choice is made in AI Access, on the provider's own model
  * control, and every workspace reads it from there.
  */
-import type { CuratedModel } from "../../platform/router/modelCuration";
+import type { CuratedModel } from "@ai-router/modelCuration";
 import { authedFetch, json } from "../api/client";
-import { resolveRouterTarget } from "../../platform/router/providerMap";
+import { resolveRouterTarget } from "@ai-router/providerMap";
 import { buildKeyring, encodeKeyring, type KeyringEntry } from "./keyring";
 
 export type WorkspaceId = "ask-scholar" | "coursework" | "journal" | "presentation";

@@ -4,8 +4,8 @@
  * quota. Lives next to the breaker (`breaker.ts`): same lifecycle, memory-only,
  * learned from real traffic — never from probes.
  */
-import { QuotaEstimator } from "../../../src/platform/router/quotaEstimator.ts";
-import type { Candidate, RouterEvent } from "../../../src/platform/router/types.ts";
+import { QuotaEstimator } from "@ai-router/quotaEstimator.ts";
+import type { Candidate, RouterEvent } from "@ai-router/types.ts";
 
 export const quotaEstimator = new QuotaEstimator();
 

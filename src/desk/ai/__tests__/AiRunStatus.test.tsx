@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { AiRunStatus } from "../AiRunStatus";
 import { initialAiRunState, modelShortLabel, reduceAiRun, type AiRunState } from "../aiRunState";
-import type { RouterEvent } from "../../../platform/router/types";
+import type { RouterEvent } from "@ai-router/types";
 
 afterEach(cleanup);
 const play = (evs: RouterEvent[], now = 1_000) => evs.reduce<AiRunState>((s, e) => reduceAiRun(s, e, now), initialAiRunState);

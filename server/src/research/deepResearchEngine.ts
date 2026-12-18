@@ -20,7 +20,7 @@ import { validateAndRefineCitations } from "./citationValidator.ts";
 import { attachClaimPassages, sourceKey } from "./claimPassages.ts";
 import { canReadFullText, readFullText, relevantPassages } from "./fullTextReader.ts";
 import { fetchPmcFullText, lookupPmcIdsByDoi } from "../../../src/shared/retrieval/providers.ts";
-import { retryAfterFromMessage } from "../../../src/platform/router/errors.ts";
+import { retryAfterFromMessage } from "@ai-router/errors.ts";
 import { chunkAndRerankEvidence } from "../services/semanticRagEngine.ts";
 import { excerpt, extractKeyEvidenceSentences } from "../../../src/shared/askBudget.ts";
 import { extractStudyMetadataTag } from "./studyFacts.ts";
