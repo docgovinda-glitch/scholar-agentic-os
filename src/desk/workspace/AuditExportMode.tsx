@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useCallback, useEffect } from "react";
+import { ChevronDown } from "lucide-react";
 import { useResearchWorkspace } from "./ResearchContext";
 import { saveAuthors } from "../api";
 import type { Author } from "../types";
@@ -265,6 +266,19 @@ export default function AuditExportMode() {
   const g7Checks = [isWordCountCompliant, citationsOk, verificationOk, declarationsWritten, titlePageComplete];
   const g7Passed = g7Checks.filter(Boolean).length;
   const g7CertifiedReady = g7Checks.every(Boolean);
+
+  const g7CheckLabels: Array<{ label: string; ok: boolean; anchor: string }> = [
+    { label: "Word count", ok: isWordCountCompliant, anchor: "check-word-count" },
+    { label: "Citations", ok: citationsOk, anchor: "check-citations" },
+    { label: "Verification", ok: verificationOk, anchor: "check-verification" },
+    { label: "Declarations", ok: declarationsWritten, anchor: "check-declarations" },
+    { label: "Title page", ok: titlePageComplete, anchor: "check-title-page" },
+  ];
+  const cardRefs = React.useRef<Map<string, HTMLElement>>(new Map());
+  const scrollToCard = (anchor: string) => {
+    cardRefs.current.get(anchor)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const [collapsedCards, setCollapsedCards] = React.useState<Record<string, boolean>>({});
 
   // Append Declarations to Manuscript End-Matter
   const handleAppendDeclarations = useCallback(async () => {
@@ -662,6 +676,28 @@ export default function AuditExportMode() {
         </div>
       </div>
 
+      {/* ── G7 Check Summary Strip ── */}
+      <div className="border-b border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] px-6 py-2 flex flex-wrap items-center gap-1.5">
+        {g7CheckLabels.map((c) => (
+          <button
+            key={c.anchor}
+            type="button"
+            onClick={() => scrollToCard(c.anchor)}
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium border transition-colors ${
+              c.ok
+                ? "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)] border-[color:var(--state-success)]/30 hover:opacity-80"
+                : "bg-[color:var(--state-warning-subtle)] text-[color:var(--state-warning)] border-[color:var(--state-warning)]/30 hover:opacity-80"
+            }`}
+          >
+            <span aria-hidden="true">{c.ok ? "✓" : "✗"}</span>
+            <span>{c.label}</span>
+          </button>
+        ))}
+        <span className="ml-auto text-[11px] text-[color:var(--text-muted)]">
+          {g7Passed}/{g7Checks.length} checks pass
+        </span>
+      </div>
+
       {/* ── Feedback Notice ── */}
       {saveStatus && (
         <div className="bg-[color:var(--state-info-subtle)] text-[color:var(--state-info)] border-b border-[color:var(--border-control)] px-6 py-2.5 text-xs font-medium flex items-center justify-between">
@@ -689,9 +725,21 @@ export default function AuditExportMode() {
           </div>
 
           {/* 1. Word Count Budget Compliance */}
-          <div className="p-4 rounded-xl border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] flex flex-col gap-3">
+          <div
+            id="check-word-count"
+            ref={(el) => { if (el) cardRefs.current.set("check-word-count", el); }}
+            className="p-4 rounded-xl border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] flex flex-col gap-3 scroll-mt-4"
+          >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCollapsedCards((c) => ({ ...c, "check-word-count": !c["check-word-count"] }))}
+                  aria-expanded={!collapsedCards["check-word-count"]}
+                  className="cursor-pointer text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)]"
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${collapsedCards["check-word-count"] ? "-rotate-90" : ""}`} aria-hidden="true" />
+                </button>
                 <span className="font-bold text-sm text-[color:var(--text-primary)]">
                   1. Word Count Budget Compliance
                 </span>
@@ -712,6 +760,8 @@ export default function AuditExportMode() {
               </span>
             </div>
 
+            {!collapsedCards["check-word-count"] && (
+              <>
             <div className="grid grid-cols-3 gap-3 text-xs">
               <div className="p-2.5 rounded bg-[color:var(--surface-canvas)] border border-[color:var(--border-control)]">
                 <div className="text-xs text-[color:var(--text-muted)]">Actual Manuscript Words</div>
@@ -755,9 +805,16 @@ export default function AuditExportMode() {
                 </div>
               </div>
             )}
+              </>
+            )}
           </div>
 
           {/* 2. References */}
+          <div
+            id="check-citations"
+            ref={(el) => { if (el) cardRefs.current.set("check-citations", el); }}
+            className="scroll-mt-4 flex flex-col gap-3"
+          >
           <ReferencesCheck
             audit={referenceAudit}
             references={renderedManuscript.references}
@@ -786,8 +843,16 @@ export default function AuditExportMode() {
             />
           )}
 
+          </div>
+
           {/* 3. Verification */}
+          <div
+            id="check-verification"
+            ref={(el) => { if (el) cardRefs.current.set("check-verification", el); }}
+            className="scroll-mt-4"
+          >
           <VerificationChecks markdown={manuscriptMarkdown} figures={figures} />
+          </div>
 
           {/* Reporting guideline checklist (optional: CONSORT, PRISMA, STROBE, ARRIVE) */}
           {effectiveProjectId && (
@@ -817,12 +882,35 @@ export default function AuditExportMode() {
           )}
 
           {/* 4. 2026 Publisher Ethical & Provenance Declarations */}
-          <div className="p-4 rounded-xl border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] flex flex-col gap-4">
+          <div
+            id="check-declarations"
+            ref={(el) => { if (el) cardRefs.current.set("check-declarations", el); }}
+            className="p-4 rounded-xl border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] flex flex-col gap-4 scroll-mt-4"
+          >
             <div className="flex items-center justify-between">
               <div>
-                <span className="font-bold text-sm text-[color:var(--text-primary)]">
-                  4. 2026 Publisher Ethical & Provenance Declarations
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCollapsedCards((c) => ({ ...c, "check-declarations": !c["check-declarations"] }))}
+                    aria-expanded={!collapsedCards["check-declarations"]}
+                    className="cursor-pointer text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)]"
+                  >
+                    <ChevronDown className={`w-3.5 h-3.5 transition-transform ${collapsedCards["check-declarations"] ? "-rotate-90" : ""}`} aria-hidden="true" />
+                  </button>
+                  <span className="font-bold text-sm text-[color:var(--text-primary)]">
+                    4. 2026 Publisher Ethical & Provenance Declarations
+                  </span>
+                  <span
+                    className={`text-xs font-bold px-2 py-0.5 rounded ${
+                      declarationsWritten
+                        ? "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)]"
+                        : "bg-[color:var(--state-warning-subtle)] text-[color:var(--state-warning)]"
+                    }`}
+                  >
+                    {declarationsWritten ? "Complete" : "Incomplete"}
+                  </span>
+                </div>
                 <p className="text-xs text-[color:var(--text-muted)] mt-0.5">
                   ICMJE, COPE, Elsevier, Wiley standard compliance statements.
                 </p>
@@ -835,6 +923,9 @@ export default function AuditExportMode() {
                 Append Declarations to Manuscript End-Matter
               </button>
             </div>
+
+            {!collapsedCards["check-declarations"] && (
+              <div className="flex flex-col gap-4">
 
             {/* Declaration 1: Data Availability */}
             <div className="p-3 rounded-lg border border-[color:var(--border-control)] bg-[color:var(--surface-canvas)] flex flex-col gap-2">
@@ -955,14 +1046,30 @@ export default function AuditExportMode() {
                 />
               )}
             </div>
+              </div>
+            )}
           </div>
 
           {/* 5. Title Page & Editorial Metadata status summary */}
-          <div className="p-4 rounded-xl border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] flex items-center justify-between gap-3">
+          <div
+            id="check-title-page"
+            ref={(el) => { if (el) cardRefs.current.set("check-title-page", el); }}
+            className="p-4 rounded-xl border border-[color:var(--border-control)] bg-[color:var(--surface-raised)] flex items-center justify-between gap-3 scroll-mt-4"
+          >
             <div>
-              <span className="font-bold text-sm text-[color:var(--text-primary)]">
-                5. Title Page &amp; Editorial Metadata
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCollapsedCards((c) => ({ ...c, "check-title-page": !c["check-title-page"] }))}
+                  aria-expanded={!collapsedCards["check-title-page"]}
+                  className="cursor-pointer text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)]"
+                >
+                  <ChevronDown className={`w-3.5 h-3.5 transition-transform ${collapsedCards["check-title-page"] ? "-rotate-90" : ""}`} aria-hidden="true" />
+                </button>
+                <span className="font-bold text-sm text-[color:var(--text-primary)]">
+                  5. Title Page &amp; Editorial Metadata
+                </span>
+              </div>
               <p className="text-xs text-[color:var(--text-muted)] mt-0.5">
                 {isPlaceholderTitle(title) && checkAuthors(authorList).length > 0
                   ? "Missing full article title and author metadata."
