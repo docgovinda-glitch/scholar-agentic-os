@@ -343,8 +343,7 @@ function AiPoolTab() {
 
   const [providerId, setProviderId] = useState<string>(CLOUD_PROVIDERS[0]?.id ?? "mistral");
   const [apiKey, setApiKey] = useState("");
-  const [freeModels, setFreeModels] = useState("");
-  const [premiumModels, setPremiumModels] = useState("");
+  const [allowedModels, setAllowedModels] = useState("");
   const [inCost, setInCost] = useState("0.15");
   const [outCost, setOutCost] = useState("0.60");
   const [priority, setPriority] = useState("100");
@@ -406,16 +405,14 @@ function AiPoolTab() {
     setError(null);
     setMessage(null);
     try {
-      const parseList = (s: string) =>
-        s
-          .split(",")
-          .map((x) => x.trim())
-          .filter(Boolean);
+      const parsedModels = allowedModels
+        .split(",")
+        .map((x) => x.trim())
+        .filter(Boolean);
       await saveAdminPoolProvider({
         providerId,
         apiKey: apiKey.trim() || undefined,
-        allowedModelsFree: parseList(freeModels),
-        allowedModelsPremium: parseList(premiumModels),
+        allowedModels: parsedModels,
         inputCostPer1mUsd: Number(inCost) || 0.15,
         outputCostPer1mUsd: Number(outCost) || 0.6,
         priority: Number(priority) || 100,
@@ -543,13 +540,9 @@ function AiPoolTab() {
             API Key (leave blank to keep existing)
             <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
           </label>
-          <label className="text-xs text-[color:var(--text-secondary)]">
-            Free models (comma-separated, blank = auto)
-            <input value={freeModels} onChange={(e) => setFreeModels(e.target.value)} placeholder="mistral-small-latest" className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
-          </label>
-          <label className="text-xs text-[color:var(--text-secondary)]">
-            Premium models (comma-separated, blank = auto)
-            <input value={premiumModels} onChange={(e) => setPremiumModels(e.target.value)} placeholder="mistral-small-latest, mistral-large-latest" className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
+          <label className="text-xs text-[color:var(--text-secondary)] sm:col-span-2">
+            Allowed models for all users (comma-separated, blank = auto)
+            <input value={allowedModels} onChange={(e) => setAllowedModels(e.target.value)} placeholder="mistral-small-latest" className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
           </label>
           <label className="text-xs text-[color:var(--text-secondary)]">
             Input $/1M tokens

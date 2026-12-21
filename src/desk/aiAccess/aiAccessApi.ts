@@ -328,8 +328,7 @@ export interface PlatformProviderSummary {
   providerId: string;
   label: string | null;
   maskedPreview: string;
-  allowedModelsFree: string[];
-  allowedModelsPremium: string[];
+  allowedModels: string[];
   inputCostPer1mUsd: number;
   outputCostPer1mUsd: number;
   priority: number;
@@ -362,8 +361,7 @@ export const saveAdminPoolProvider = (input: {
   providerId: string;
   apiKey?: string;
   label?: string;
-  allowedModelsFree?: string[];
-  allowedModelsPremium?: string[];
+  allowedModels?: string[];
   inputCostPer1mUsd?: number;
   outputCostPer1mUsd?: number;
   priority?: number;

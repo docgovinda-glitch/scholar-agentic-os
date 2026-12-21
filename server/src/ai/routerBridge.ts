@@ -164,8 +164,7 @@ async function platformCandidatesForUser(
     const resolved = resolveRouterTarget(p.providerId);
     if (!resolved.ok) continue;
     labelByVia.set(resolved.target.via, p.label || resolved.target.name);
-    const models = gate.wallet.tier === "free" ? p.allowedModelsFree : p.allowedModelsPremium;
-    const chosen = models.length > 0 ? models : ["auto"];
+    const chosen = p.allowedModels.length > 0 ? p.allowedModels : ["auto"];
     for (const model of chosen) {
       entries.push({
         provider: resolved.target.provider,

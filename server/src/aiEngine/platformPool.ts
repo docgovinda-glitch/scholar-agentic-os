@@ -35,6 +35,7 @@ export interface PlatformProviderSummary {
   providerId: string;
   label: string | null;
   maskedPreview: string;
+  allowedModels: string[];
   allowedModelsFree: string[];
   allowedModelsPremium: string[];
   inputCostPer1mUsd: number;
@@ -52,6 +53,7 @@ export interface SavePlatformProviderInput {
   providerId: string;
   apiKey?: string;
   label?: string | null;
+  allowedModels?: string[];
   allowedModelsFree?: string[];
   allowedModelsPremium?: string[];
   inputCostPer1mUsd?: number;
@@ -74,13 +76,17 @@ function table() {
 }
 
 function toSummary(row: PlatformProviderRow): PlatformProviderSummary {
+  const free = Array.isArray(row.allowed_models_free) ? row.allowed_models_free : [];
+  const prem = Array.isArray(row.allowed_models_premium) ? row.allowed_models_premium : [];
+  const allowedModels = free.length > 0 ? free : prem;
   return {
     id: row.id,
     providerId: row.provider_id,
     label: row.label ?? null,
     maskedPreview: row.masked_preview,
-    allowedModelsFree: Array.isArray(row.allowed_models_free) ? row.allowed_models_free : [],
-    allowedModelsPremium: Array.isArray(row.allowed_models_premium) ? row.allowed_models_premium : [],
+    allowedModels,
+    allowedModelsFree: allowedModels,
+    allowedModelsPremium: allowedModels,
     inputCostPer1mUsd: Number(row.input_cost_per_1m_usd) || 0,
     outputCostPer1mUsd: Number(row.output_cost_per_1m_usd) || 0,
     priority: Number(row.priority) || 100,
@@ -144,14 +150,15 @@ export async function savePlatformProvider(
     throw new Error("An API key is required when adding a new provider.");
   }
 
+  const unifiedModels = input.allowedModels ?? input.allowedModelsFree ?? input.allowedModelsPremium;
   const payload = {
     provider_id: providerId,
     label: input.label !== undefined ? input.label : existing?.label ?? null,
     encrypted_cek: encryptedCek,
     encrypted_key: encryptedKey,
     masked_preview: maskedPreview,
-    allowed_models_free: input.allowedModelsFree ?? existing?.allowed_models_free ?? [],
-    allowed_models_premium: input.allowedModelsPremium ?? existing?.allowed_models_premium ?? [],
+    allowed_models_free: unifiedModels ?? existing?.allowed_models_free ?? [],
+    allowed_models_premium: unifiedModels ?? existing?.allowed_models_premium ?? [],
     input_cost_per_1m_usd: input.inputCostPer1mUsd ?? (existing ? Number(existing.input_cost_per_1m_usd) : 0.15),
     output_cost_per_1m_usd: input.outputCostPer1mUsd ?? (existing ? Number(existing.output_cost_per_1m_usd) : 0.60),
     priority: input.priority ?? existing?.priority ?? 100,
