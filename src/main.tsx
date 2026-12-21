@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import DeskApp from './desk/DeskApp.tsx';
 import './index.css';
 import { warmServer } from './services/serverWarmup';
+import { initGoogleAnalytics } from './services/analytics';
 
 /**
  * Root Application Entry Point.
@@ -28,6 +29,7 @@ if (typeof document !== 'undefined') {
 
 // Start waking the server before rendering, not after the first user action.
 void warmServer();
+initGoogleAnalytics();
 
 // Ensure all environments serve fresh assets by unregistering any stale Service Worker and clearing cache storage
 if (typeof window !== 'undefined') {

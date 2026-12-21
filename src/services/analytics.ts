@@ -1,17 +1,40 @@
 /**
- * Privacy-first, cookieless client analytics.
+ * Privacy-first analytics + optional Google Analytics 4 (GA4) loader.
  *
+ * - Always logs anonymized, cookieless page views to `/api/analytics/event`
+ *   (surfaced in the Admin Dashboard).
+ * - Automatically initializes Google Analytics 4 (`gtag.js`) when
+ *   `VITE_GA_MEASUREMENT_ID` (e.g. `G-XXXXXXXXXX`) is set in env.
  * - Respects browser Do Not Track (`navigator.doNotTrack === "1"`).
- * - Never sends PII or blocks page navigation (uses `sendBeacon` / `keepalive`).
- * - Also forwards to `window.gtag` / `window.plausible` if an external analytics
- *   script is configured in production.
  */
 
 let lastTrackedPath = "";
+let gaInitialized = false;
 
 function dntEnabled(): boolean {
   if (typeof navigator === "undefined") return true;
   return navigator.doNotTrack === "1" || (window as unknown as { doNotTrack?: string }).doNotTrack === "1";
+}
+
+/** Loads Google Analytics 4 (gtag.js) once if VITE_GA_MEASUREMENT_ID is configured. */
+export function initGoogleAnalytics(): void {
+  if (gaInitialized || typeof window === "undefined" || typeof document === "undefined" || dntEnabled()) return;
+  const measurementId = (import.meta.env?.VITE_GA_MEASUREMENT_ID as string | undefined)?.trim();
+  if (!measurementId || !/^G-[A-Z0-9]+$/i.test(measurementId)) return;
+
+  gaInitialized = true;
+  const w = window as unknown as { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void };
+  w.dataLayer = w.dataLayer || [];
+  w.gtag = function gtag(...args: unknown[]) {
+    w.dataLayer!.push(args);
+  };
+  w.gtag("js", new Date());
+  w.gtag("config", measurementId, { send_page_view: false, anonymize_ip: true });
+
+  const script = document.createElement("script");
+  script.async = true;
+  script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+  document.head.appendChild(script);
 }
 
 function sendPayload(payload: { name: string; path: string; referrer?: string }): void {
@@ -58,4 +81,8 @@ export function trackPageView(pathname: string): void {
 export function trackEvent(name: string, path?: string): void {
   const currentPath = path ?? (typeof window !== "undefined" ? window.location.pathname : "/");
   sendPayload({ name, path: currentPath });
+  const w = window as unknown as { gtag?: (...args: unknown[]) => void };
+  if (typeof w.gtag === "function") {
+    w.gtag("event", name, { page_path: currentPath });
+  }
 }

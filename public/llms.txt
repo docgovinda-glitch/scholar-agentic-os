@@ -1,0 +1,25 @@
+# Ask Scholar (askscholar.net)
+
+> AI academic research and writing workspace for verified citations, literature discovery, coursework, journal manuscripts, theses, and scholarly presentations.
+
+## Core Capabilities
+- **Ask Scholar (Quick & Deep Research):** Grounded academic Q&A and multi-step Deep Research backed by live scholarly indexes (OpenAlex, Crossref, Europe PMC / PubMed, arXiv, DOAJ, DataCite) with verified citation graphs.
+- **Coursework & Essays (OT-01):** Brief extraction, marks-weighted word allocation, scholarly source discovery, section drafting, rubric audit, and `.docx`/PDF export.
+- **Journal Article Studio (OT-10):** End-to-end IMRaD manuscript workspace with literature synthesis, gap mapping, citation lock, peer-review simulation, and submission export.
+- **Thesis Workspace (OT-07):** Multi-chapter thesis editor, research questions, literature matrix, LaTeX/Word export, and Viva Voce simulator.
+- **Presentation Studio (OT-22):** Topic or document to structured academic slide decks with PowerPoint/PDF/Markdown export.
+- **Sources Finder & Citation Audit:** Publicly previewable scholarly source search and citation verification supporting APA 7, IEEE, MLA 9, Chicago, Harvard, and Vancouver styles.
+
+## Pricing & AI Access
+- **Free Demo:** 100,000 Credits to explore every workspace (subject to monthly pool).
+- **BYOK & Local AI:** Connect any of 38 cloud AI providers (Gemini, Mistral, OpenRouter, DeepSeek, Groq, OpenAI, Claude, etc.) or local runners (Ollama, LM Studio) with zero markup.
+- **Premium Pass:** $1/week for 2,000,000 Credits (7-day pass).
+
+## Public Pages
+- Home: https://askscholar.net/
+- Sources Finder: https://askscholar.net/sources-finder
+- Citation Audit: https://askscholar.net/citation-audit
+- Presentation Studio: https://askscholar.net/presentation
+- Privacy Policy: https://askscholar.net/privacy
+- Terms & Conditions: https://askscholar.net/terms
+- Sitemap: https://askscholar.net/sitemap.xml

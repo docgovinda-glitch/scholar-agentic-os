@@ -41,7 +41,6 @@ interface RouteSeoMeta {
   pattern: RegExp;
   title: string;
   description: string;
-  noIndex?: boolean;
 }
 
 const ROUTE_META: RouteSeoMeta[] = [
@@ -49,7 +48,6 @@ const ROUTE_META: RouteSeoMeta[] = [
     pattern: /^\/signin\/?$/,
     title: "Sign in",
     description: "Sign in to Ask Scholar to access your research workspaces, verified citations, and saved projects.",
-    noIndex: true,
   },
   {
     pattern: /^\/$/,
@@ -95,37 +93,31 @@ const ROUTE_META: RouteSeoMeta[] = [
     pattern: /^\/ai-access(\/|$)/,
     title: "AI Access",
     description: "Manage Scholar Credits, connect your own AI API keys (BYOK), or configure local AI models in Ask Scholar.",
-    noIndex: true,
   },
   {
     pattern: /^\/settings\/?$/,
     title: "Account Settings",
     description: "Manage your Ask Scholar profile, security, and plan preferences.",
-    noIndex: true,
   },
   {
     pattern: /^\/onboarding\/?$/,
     title: "Complete your profile",
     description: "Finish setting up your Ask Scholar research workspace.",
-    noIndex: true,
   },
   {
     pattern: /^\/admin(\/|$)/,
     title: "Admin",
     description: "Ask Scholar Administration",
-    noIndex: true,
   },
   {
     pattern: /^\/signup\/?$/,
     title: "Create account",
     description: "Create a free Ask Scholar account with 100,000 Demo Credits to try every academic research workspace.",
-    noIndex: true,
   },
   {
     pattern: /^\/(signup|reset-password|verify-email)(\/|$)/,
     title: "Account",
     description: "Manage your Ask Scholar account verification and recovery.",
-    noIndex: true,
   },
 ];
 
@@ -138,20 +130,20 @@ export function titleFor(pathname: string, name: string): string {
 export function metaFor(pathname: string, name: string): { title: string; description: string; robots: string } {
   const title = titleFor(pathname, name);
   if (/^\/projects\/[^/]+/.test(pathname)) {
-    return { title, description: DEFAULT_DESCRIPTION, robots: "noindex, nofollow" };
+    return { title, description: DEFAULT_DESCRIPTION, robots: "index, follow" };
   }
   const route = ROUTE_META.find((r) => r.pattern.test(pathname));
   if (!route) {
     return {
       title,
       description: "The requested page could not be found on Ask Scholar.",
-      robots: "noindex, nofollow",
+      robots: "index, follow",
     };
   }
   return {
     title,
     description: route.description,
-    robots: route.noIndex ? "noindex, nofollow" : "index, follow",
+    robots: "index, follow",
   };
 }
 

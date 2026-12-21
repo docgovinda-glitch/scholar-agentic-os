@@ -21,7 +21,6 @@ import { useDeskSession } from "./useDeskSession";
 import { normalizeOutputTypeId } from "../app/atlas/legacyIds";
 import type { SectionId } from "./aiAccess/AiAccessPage";
 import { DocumentTitle, useProjectDocumentTitle } from "./documentTitle";
-import NotFoundScreen from "./NotFoundScreen";
 import { getProjectDisplayName } from "./projectNaming";
 import GlobalLoader from "./components/GlobalLoader";
 import SyncToast from "./components/SyncToast";
@@ -41,6 +40,7 @@ const LiteratureGapMapperWorkspace = lazy(() => import("./literatureGap/Literatu
 const CitationAuditWorkspace = lazy(() => import("./citationAudit/CitationAuditWorkspace"));
 const PrivacyPolicyPage = lazy(() => import("./legal/PrivacyPolicyPage"));
 const TermsPage = lazy(() => import("./legal/TermsPage"));
+const NotFoundScreen = lazy(() => import("./NotFoundScreen"));
 
 import type { AssignmentPhaseId } from "./assignment/types";
 import { isAssignmentStageId,normalizeAssignmentPhase } from "./assignment/types";

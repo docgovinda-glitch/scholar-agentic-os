@@ -123,21 +123,27 @@ export function buildCspDirectives(
       "https://fonts.googleapis.com",
       "https://fonts.gstatic.com",
       "https://accounts.google.com",
+      "https://www.googletagmanager.com",
+      "https://www.google-analytics.com",
+      "https://region1.google-analytics.com",
     ],
     // CaptchaWidget (src/desk/auth/CaptchaWidget.tsx) injects Cloudflare
     // Turnstile's script tag at runtime and Turnstile renders its
     // challenge in an iframe — both are blocked by helmet's default
     // `'self'`-only script-src/frame-src without these two additions.
     // Google Identity Services (GIS) requires https://accounts.google.com for script and iframe.
+    // Google Analytics 4 (gtag.js) uses https://www.googletagmanager.com when VITE_GA_MEASUREMENT_ID is set.
     // Hash sources allow index.html's theme script (and Vite's React Fast Refresh preamble in dev only)
     // without opening 'unsafe-inline' or 'unsafe-eval'.
     "script-src": [
       "'self'",
       "https://challenges.cloudflare.com",
       "https://accounts.google.com",
+      "https://www.googletagmanager.com",
       INLINE_THEME_SCRIPT_CSP_HASH,
       ...(isProduction ? [] : [VITE_REACT_REFRESH_CSP_HASH]),
     ],
+    "img-src": ["'self'", "data:", "https://www.google-analytics.com", "https://www.googletagmanager.com", "https://www.google.com"],
     "frame-src": ["'self'", "https://challenges.cloudflare.com", "https://accounts.google.com"],
     "form-action": ["'self'", ...(supabaseOrigin ? [supabaseOrigin] : [])],
   };
@@ -340,6 +346,10 @@ async function startServer() {
           res.setHeader("Expires", "0");
         } else if (filePath.includes("/assets/")) {
           res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        } else if (/\.(ico|svg|png|webp|json)$/i.test(filePath)) {
+          res.setHeader("Cache-Control", "public, max-age=86400");
+        } else if (/\.(xml|txt)$/i.test(filePath)) {
+          res.setHeader("Cache-Control", "public, max-age=3600");
         }
       }
     }));
@@ -362,11 +372,33 @@ async function startServer() {
       next();
     });
 
+    const escapeHtmlAttr = (s: string) => s.replace(/[&"'<>]/g, "");
+    const rawIndexHtml = fs.existsSync(path.join(distPath, "index.html"))
+      ? fs.readFileSync(path.join(distPath, "index.html"), "utf8")
+      : null;
+    const verificationTags = [
+      process.env.GOOGLE_SITE_VERIFICATION
+        ? `<meta name="google-site-verification" content="${escapeHtmlAttr(process.env.GOOGLE_SITE_VERIFICATION.trim())}" />`
+        : "",
+      process.env.BING_SITE_VERIFICATION
+        ? `<meta name="msvalidate.01" content="${escapeHtmlAttr(process.env.BING_SITE_VERIFICATION.trim())}" />`
+        : "",
+    ]
+      .filter(Boolean)
+      .join("\n    ");
+    const renderedIndexHtml =
+      rawIndexHtml && verificationTags
+        ? rawIndexHtml.replace("</head>", `    ${verificationTags}\n  </head>`)
+        : rawIndexHtml;
+
     // Single page application support with strict no-cache to guarantee fresh deployments
     app.get("*", (req, res) => {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
       res.setHeader("Pragma", "no-cache");
       res.setHeader("Expires", "0");
+      if (renderedIndexHtml) {
+        return res.type("html").send(renderedIndexHtml);
+      }
       res.sendFile(path.join(distPath, "index.html"));
     });
   }

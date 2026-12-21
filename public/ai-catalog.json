@@ -1,0 +1,25 @@
+{
+  "name": "Ask Scholar",
+  "url": "https://askscholar.net",
+  "description": "AI academic research workspace for scholarly writing, verified citations, literature discovery, coursework, theses, and presentations.",
+  "category": "Academic Research & Writing",
+  "llmsTxt": "https://askscholar.net/llms.txt",
+  "sitemap": "https://askscholar.net/sitemap.xml",
+  "publicRoutes": [
+    { "path": "/", "title": "Ask Scholar Workspace" },
+    { "path": "/sources-finder", "title": "Sources Finder" },
+    { "path": "/citation-audit", "title": "Citation Audit & Auto-Cite" },
+    { "path": "/presentation", "title": "Presentation Studio" },
+    { "path": "/privacy", "title": "Privacy Policy" },
+    { "path": "/terms", "title": "Terms & Conditions" }
+  ],
+  "citationStyles": ["APA 7", "IEEE", "MLA 9", "Chicago", "Harvard", "Vancouver"],
+  "scholarlyIndexes": ["OpenAlex", "Crossref", "Europe PMC", "PubMed", "arXiv", "DOAJ", "DataCite"],
+  "pricing": {
+    "freeDemoCredits": 100000,
+    "byok": "Free (zero markup)",
+    "localAi": "Free (Ollama, LM Studio, etc.)",
+    "premiumWeeklyUsd": 1,
+    "premiumWeeklyCredits": 2000000
+  }
+}

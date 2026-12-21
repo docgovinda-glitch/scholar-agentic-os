@@ -1,3 +1,4 @@
+# Allow standard search engines and major AI crawlers (ChatGPT, Claude, Perplexity, Gemini, Apple)
 User-agent: *
 Allow: /
 Allow: /presentation
@@ -5,8 +6,60 @@ Allow: /sources-finder
 Allow: /citation-audit
 Allow: /privacy
 Allow: /terms
+Allow: /llms.txt
+Allow: /ai-catalog.json
 Disallow: /api/
 Disallow: /admin/
 Disallow: /settings
+
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: Claude-Web
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: anthropic-ai
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: Applebot-Extended
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+
+User-agent: CCBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
 
 Sitemap: https://askscholar.net/sitemap.xml
