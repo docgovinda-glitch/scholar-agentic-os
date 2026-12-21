@@ -73,7 +73,10 @@ export default function TermsPage() {
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--border-subtle)] pt-6 text-xs text-[color:var(--text-muted)]">
           <span>© {new Date().getFullYear()} Ask Scholar</span>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
+            <Link to="/tools/peer-reviewed-source-finder" className="underline hover:text-[color:var(--text-primary)]">Source Finder</Link>
+            <Link to="/tools/academic-presentation-maker" className="underline hover:text-[color:var(--text-primary)]">Slide Maker</Link>
+            <Link to="/guides/free-byok-alternatives-jenni-elicit" className="underline hover:text-[color:var(--text-primary)]">BYOK Guide</Link>
             <Link to="/privacy" className="underline hover:text-[color:var(--text-primary)]">Privacy Policy</Link>
             <Link to="/" className="underline hover:text-[color:var(--text-primary)]">Home</Link>
           </div>

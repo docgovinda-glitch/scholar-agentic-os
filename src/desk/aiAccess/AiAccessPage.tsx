@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { isUndersizedForProse } from "@ai-router/taskAffinity";
-import { getMyCredits, requestPremiumUpgrade, routeDecision, type UserCreditsSummary } from "./aiAccessApi";
+import { claimReferralBonus, getMyCredits, requestPremiumUpgrade, routeDecision, type UserCreditsSummary } from "./aiAccessApi";
 import { getSupabaseClient, isSupabaseConfigured } from "../../services/supabaseClient";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { getLocalRunner } from "../../config/localRunnerCatalog";
@@ -1192,10 +1192,32 @@ function SubscriptionSection() {
   const [channel, setChannel] = useState<"whatsapp" | "viber">("whatsapp");
   const [submitted, setSubmitted] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const [referralNotice, setReferralNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    getMyCredits().then(setCredits).catch(() => {});
+    getMyCredits()
+      .then((data) => {
+        setCredits(data);
+        try {
+          const refBy = localStorage.getItem("scholar_ref_by");
+          if (refBy && refBy !== data.referralCode) {
+            localStorage.removeItem("scholar_ref_by");
+            claimReferralBonus(refBy)
+              .then((res) => {
+                if (res.claimed) {
+                  setReferralNotice(`Referral bonus applied: +${res.bonusCredits.toLocaleString()} Credits added to your account!`);
+                  getMyCredits().then(setCredits).catch(() => {});
+                }
+              })
+              .catch(() => {});
+          }
+        } catch {
+          // ignore storage errors
+        }
+      })
+      .catch(() => {});
     if (isSupabaseConfigured()) {
       getSupabaseClient()
         .auth.getUser()
@@ -1345,6 +1367,50 @@ function SubscriptionSection() {
           </p>
         )}
       </section>
+
+      {credits?.referralCode && (
+        <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-3">
+          <div>
+            <p className="text-sm font-semibold text-[color:var(--text-primary)]">Invite Classmates — Both Get +50,000 Bonus Credits</p>
+            <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
+              Share your personal invite link. When a friend signs up and opens Credits &amp; Premium, both of you receive +50,000 Bonus Credits automatically.
+            </p>
+          </div>
+          {referralNotice && (
+            <p role="status" className="rounded-[var(--radius-sm)] bg-[color:var(--state-success-subtle)] px-3 py-2 text-xs font-medium text-[color:var(--state-success)]">
+              {referralNotice}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const inviteUrl = `https://askscholar.net/?ref=${encodeURIComponent(credits.referralCode!)}`;
+                navigator.clipboard
+                  .writeText(inviteUrl)
+                  .then(() => {
+                    setInviteCopied(true);
+                    setTimeout(() => setInviteCopied(false), 2000);
+                  })
+                  .catch(() => {});
+              }}
+              className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-2 text-xs font-medium text-[color:var(--text-primary)]"
+            >
+              {inviteCopied ? "Invite link copied!" : "Copy Invite Link"}
+            </button>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(
+                `Check out Ask Scholar — AI academic research & verified citation checker (100,000 free credits + 50,000 bonus credits with my invite): https://askscholar.net/?ref=${credits.referralCode}`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center rounded-[var(--radius-sm)] bg-[color:var(--accent-solid)] px-3.5 py-2 text-xs font-medium text-[color:var(--text-inverse)]"
+            >
+              Share on WhatsApp
+            </a>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

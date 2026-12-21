@@ -4,8 +4,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 process.env.VITE_SUPABASE_URL = "https://example.supabase.co";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role-test-key";
 
-const { getOrCreateWallet, canUsePlatformTokens, recordPlatformUsage, adminSetUserWallet, startOfMonthUtc } =
-  await import("../creditMeter");
+const {
+  getOrCreateWallet,
+  canUsePlatformTokens,
+  recordPlatformUsage,
+  adminSetUserWallet,
+  claimReferralBonus,
+  startOfMonthUtc,
+} = await import("../creditMeter");
 
 interface DbState {
   settings: Record<string, unknown>;
@@ -58,9 +64,21 @@ function setupSupabaseMock() {
       }
     }
 
-    if (url.includes("/rest/v1/credit_ledger") && method === "POST") {
-      db.ledger.push(body);
-      return new Response(JSON.stringify([body]), { status: 201 });
+    if (url.includes("/rest/v1/credit_ledger")) {
+      if (method === "GET") {
+        const uidMatch = url.match(/user_id=eq\.([^&]+)/);
+        const reasonMatch = url.match(/reason=eq\.([^&]+)/);
+        const uid = uidMatch ? decodeURIComponent(uidMatch[1]) : undefined;
+        const reason = reasonMatch ? decodeURIComponent(reasonMatch[1]) : undefined;
+        const rows = db.ledger.filter(
+          (r) => (!uid || r.user_id === uid) && (!reason || r.reason === reason)
+        );
+        return new Response(JSON.stringify(rows), { status: 200 });
+      }
+      if (method === "POST") {
+        db.ledger.push({ id: `led-${db.ledger.length + 1}`, ...body });
+        return new Response(JSON.stringify([body]), { status: 201 });
+      }
     }
 
     if (url.includes("/rest/v1/admin_audit_log") && method === "POST") {
@@ -180,5 +198,33 @@ describe("creditMeter", () => {
     expect(w.status).toBe("exhausted");
     expect(w.tokenBalance).toBe(0);
     expect(w.periodResetAt).toBeNull();
+  });
+
+  it("awards +50,000 Credits (+25,000 tokens) to both referrer and referred user once", async () => {
+    await getOrCreateWallet("u-referrer");
+    await getOrCreateWallet("u-referred");
+
+    const first = await claimReferralBonus("u-referred", "u-referrer");
+    expect(first.claimed).toBe(true);
+    expect(first.bonusCredits).toBe(50_000);
+
+    const wReferrer = await getOrCreateWallet("u-referrer");
+    const wReferred = await getOrCreateWallet("u-referred");
+    expect(wReferrer.tokenBalance).toBe(75_000);
+    expect(wReferrer.creditsBalance).toBe(150_000);
+    expect(wReferred.tokenBalance).toBe(75_000);
+    expect(wReferred.creditsBalance).toBe(150_000);
+
+    // Second claim from the same referred user must be rejected
+    const second = await claimReferralBonus("u-referred", "u-referrer");
+    expect(second.claimed).toBe(false);
+    expect(second.reason).toMatch(/already claimed/i);
+  });
+
+  it("rejects self-referral", async () => {
+    await getOrCreateWallet("u-self");
+    const res = await claimReferralBonus("u-self", "u-self");
+    expect(res.claimed).toBe(false);
+    expect(res.bonusCredits).toBe(0);
   });
 });

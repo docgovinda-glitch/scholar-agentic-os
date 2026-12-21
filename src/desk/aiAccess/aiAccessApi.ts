@@ -186,9 +186,15 @@ export interface UserCreditsSummary {
   queuePosition: number | null;
   periodResetAt: string | null;
   nextPoolResetAt: string;
+  referralCode?: string;
   contact?: { whatsapp: string; viber: string };
 }
 export const getMyCredits = () => api<UserCreditsSummary>("/api/ai-access/credits");
+export const claimReferralBonus = (referrerId: string) =>
+  api<{ claimed: boolean; bonusCredits: number; reason?: string }>("/api/ai-access/claim-referral", {
+    method: "POST",
+    body: JSON.stringify({ referrerId }),
+  });
 export const requestPremiumUpgrade = (paymentMethod: "khalti" | "esewa", channel: "whatsapp" | "viber") =>
   api<{ success: true }>("/api/ai-access/premium-request", {
     method: "POST",

@@ -8,7 +8,7 @@
     <circle cx="96" cy="140" r="11.5" fill="#FAFAFA"/>
   </g>
   <text x="112" y="310" fill="#FAFAFA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="64" font-weight="700">Ask Scholar</text>
-  <text x="112" y="376" fill="#A1A1AA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="30" font-weight="400">AI research workspace for academic writing, verified citations,</text>
-  <text x="112" y="420" fill="#A1A1AA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="30" font-weight="400">literature discovery, and scholarly publishing.</text>
+  <text x="112" y="376" fill="#A1A1AA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="28" font-weight="400">AI research workspace for academic writing &amp; verified citations</text>
+  <text x="112" y="420" fill="#A1A1AA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="28" font-weight="400">OpenAlex, Crossref &amp; PubMed · 100,000 Free Demo Credits</text>
   <text x="112" y="510" fill="#71717A" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="24" font-weight="500">askscholar.net</text>
 </svg>

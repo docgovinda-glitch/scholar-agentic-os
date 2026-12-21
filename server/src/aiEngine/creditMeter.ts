@@ -514,6 +514,82 @@ export async function getQueueCount(): Promise<number> {
   return rows.length;
 }
 
+const REFERRAL_BONUS_TOKENS = 25_000; // = 50,000 displayed Credits
+
+/**
+ * Awards +25,000 real tokens (+50,000 Credits) to both the referred user and
+ * the referrer once per referred account, while the monthly Free pool is open.
+ */
+export async function claimReferralBonus(
+  referredUserId: string,
+  referrerId: string
+): Promise<{ claimed: boolean; bonusCredits: number; reason?: string }> {
+  if (!referrerId || referredUserId === referrerId) {
+    return { claimed: false, bonusCredits: 0, reason: "Invalid referral." };
+  }
+  const settings = await getPoolSettings();
+  if (settings.freeSpentUsd >= settings.freeMonthlyCapUsd) {
+    return { claimed: false, bonusCredits: 0, reason: "Monthly free pool cap reached." };
+  }
+
+  const existing = await ledgerTable()
+    .select(`select=id&user_id=eq.${encodeURIComponent(referredUserId)}&reason=eq.referral_bonus&limit=1`)
+    .catch(() => []);
+  if (existing.length > 0) {
+    return { claimed: false, bonusCredits: 0, reason: "Referral bonus already claimed." };
+  }
+
+  const referrerRow = await walletTable()
+    .selectOne(`user_id=eq.${encodeURIComponent(referrerId)}`)
+    .catch(() => undefined);
+  if (!referrerRow) {
+    return { claimed: false, bonusCredits: 0, reason: "Referrer not found." };
+  }
+
+  const referredWallet = await getOrCreateWallet(referredUserId);
+  const now = new Date().toISOString();
+  const bonusCredits = REFERRAL_BONUS_TOKENS * settings.creditsPerToken;
+
+  // Credit referred user
+  await walletTable().update(`user_id=eq.${encodeURIComponent(referredUserId)}`, {
+    token_balance: referredWallet.tokenBalance + REFERRAL_BONUS_TOKENS,
+    status: "active",
+    updated_at: now,
+  });
+  await ledgerTable().insert({
+    user_id: referredUserId,
+    provider_id: "referral",
+    model: null,
+    lane: "grant",
+    input_tokens: 0,
+    output_tokens: 0,
+    credits_delta: bonusCredits,
+    cost_usd: 0,
+    reason: "referral_bonus",
+  });
+
+  // Credit referrer
+  const referrerTokens = Math.max(0, Number(referrerRow.token_balance) || 0);
+  await walletTable().update(`user_id=eq.${encodeURIComponent(referrerId)}`, {
+    token_balance: referrerTokens + REFERRAL_BONUS_TOKENS,
+    status: "active",
+    updated_at: now,
+  });
+  await ledgerTable().insert({
+    user_id: referrerId,
+    provider_id: "referral",
+    model: null,
+    lane: "grant",
+    input_tokens: 0,
+    output_tokens: 0,
+    credits_delta: bonusCredits,
+    cost_usd: 0,
+    reason: `referral_reward_${referredUserId}`,
+  });
+
+  return { claimed: true, bonusCredits };
+}
+
 export interface PoolTokenStats {
   totalInputTokens: number;
   totalOutputTokens: number;

@@ -34,6 +34,7 @@ import { onProjectSaved } from "./src/services/store/projectStore.ts";
 import { mirrorAssignmentProject } from "./server/src/assignmentRelational.ts";
 import { registerHealthRoutes, registerAdminRoutes, registerAuthRoutes, registerAIRoutes, registerStudioRoutes, registerProjectRoutes, registerAiAccessRoutes, registerSearchRoutes, registerParseRoutes, registerResearchToolsRoutes, registerPresentationRoutes, registerAnalyticsRoutes, registerSupabaseProxy, registerSupabaseWsProxy } from "./server/routes/index.ts";
 import { registerProcessLifecycleGuards } from "./server/src/lifecycle.ts";
+import { PUBLIC_ROUTE_META, SEO_LANDING_BY_PATH } from "./src/shared/seoRoutes.ts";
 
 if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
   dotenv.config();
@@ -372,7 +373,15 @@ async function startServer() {
       next();
     });
 
-    const escapeHtmlAttr = (s: string) => s.replace(/[&"'<>]/g, "");
+    const escapeHtmlAttr = (s: string) =>
+      s
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    const escapeHtmlText = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     const rawIndexHtml = fs.existsSync(path.join(distPath, "index.html"))
       ? fs.readFileSync(path.join(distPath, "index.html"), "utf8")
       : null;
@@ -386,18 +395,58 @@ async function startServer() {
     ]
       .filter(Boolean)
       .join("\n    ");
-    const renderedIndexHtml =
+    const baseIndexHtml =
       rawIndexHtml && verificationTags
         ? rawIndexHtml.replace("</head>", `    ${verificationTags}\n  </head>`)
         : rawIndexHtml;
+
+    const renderRouteHtml = (reqPath: string): string | null => {
+      if (!baseIndexHtml) return null;
+      const cleanPath = reqPath === "/" ? "/" : reqPath.replace(/\/+$/, "") || "/";
+      const meta = PUBLIC_ROUTE_META[cleanPath];
+      if (!meta) return baseIndexHtml;
+
+      const canonical = `https://askscholar.net${cleanPath}`;
+      const safeTitle = escapeHtmlText(meta.title);
+      const safeTitleAttr = escapeHtmlAttr(meta.title);
+      const safeDescAttr = escapeHtmlAttr(meta.description);
+
+      let html = baseIndexHtml
+        .replace(/<title>[\s\S]*?<\/title>/, `<title>${safeTitle}</title>`)
+        .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${safeDescAttr}" />`)
+        .replace(/<meta property="og:title" content="[^"]*"\s*\/?>/, `<meta property="og:title" content="${safeTitleAttr}" />`)
+        .replace(/<meta property="og:description" content="[^"]*"\s*\/?>/, `<meta property="og:description" content="${safeDescAttr}" />`)
+        .replace(/<meta property="og:url" content="[^"]*"\s*\/?>/, `<meta property="og:url" content="${canonical}" />`)
+        .replace(/<meta name="twitter:title" content="[^"]*"\s*\/?>/, `<meta name="twitter:title" content="${safeTitleAttr}" />`)
+        .replace(/<meta name="twitter:description" content="[^"]*"\s*\/?>/, `<meta name="twitter:description" content="${safeDescAttr}" />`)
+        .replace(/<link rel="canonical" href="[^"]*"\s*\/?>/, `<link rel="canonical" href="${canonical}" />`);
+
+      const landing = SEO_LANDING_BY_PATH.get(cleanPath);
+      if (landing) {
+        const faqSchema = {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          mainEntity: landing.faqs.map((f) => ({
+            "@type": "Question",
+            name: f.q,
+            acceptedAnswer: { "@type": "Answer", text: f.a },
+          })),
+        };
+        const faqScript = `<script type="application/ld+json">${JSON.stringify(faqSchema).replace(/</g, "\\u003c")}</script>`;
+        const noscriptSummary = `<noscript><main><h1>${escapeHtmlText(landing.h1)}</h1><p>${escapeHtmlText(landing.subtitle)}</p></main></noscript>`;
+        html = html.replace("</head>", `    ${faqScript}\n  </head>`).replace('<div id="root"></div>', `<div id="root"></div>\n    ${noscriptSummary}`);
+      }
+      return html;
+    };
 
     // Single page application support with strict no-cache to guarantee fresh deployments
     app.get("*", (req, res) => {
       res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
       res.setHeader("Pragma", "no-cache");
       res.setHeader("Expires", "0");
-      if (renderedIndexHtml) {
-        return res.type("html").send(renderedIndexHtml);
+      const html = renderRouteHtml(req.path);
+      if (html) {
+        return res.type("html").send(html);
       }
       res.sendFile(path.join(distPath, "index.html"));
     });

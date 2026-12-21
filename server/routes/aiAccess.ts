@@ -8,7 +8,7 @@ import { getCloudProvider } from "../../src/config/providerCatalog";
 import { LOCAL_RUNNERS } from "../../src/config/localRunnerCatalog";
 import { rateLimit } from "../src/middleware/rateLimit";
 import { deleteUserKey, listUserKeys, readUserKeysWithStats, saveUserKey, UserKeyError, vaultAvailable } from "../src/aiEngine/userKeyVault";
-import { getOrCreateWallet } from "../src/aiEngine/creditMeter";
+import { claimReferralBonus, getOrCreateWallet } from "../src/aiEngine/creditMeter";
 
 /**
  * User-facing AI Access routes (Section 20). Every route reads/writes only
@@ -59,6 +59,7 @@ export function registerAiAccessRoutes(app: express.Express): void {
         queuePosition: w.queuePosition,
         periodResetAt: w.periodResetAt,
         nextPoolResetAt: w.nextPoolResetAt,
+        referralCode: userId(req),
         contact: {
           whatsapp: (process.env.ADMIN_WHATSAPP_NUMBER ?? fallbackPhone).trim(),
           viber: (process.env.ADMIN_VIBER_NUMBER ?? fallbackPhone).trim(),
@@ -101,6 +102,29 @@ export function registerAiAccessRoutes(app: express.Express): void {
       // Non-fatal if audit log insert fails; still return success so user can open WhatsApp/Viber
     }
     res.json({ success: true });
+  });
+
+  const referralLimiter = rateLimit({
+    prefix: "claim-referral",
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    limitBy: "ip+user",
+  });
+  const referralBody = z.object({
+    referrerId: z.string().uuid(),
+  });
+
+  router.post("/claim-referral", referralLimiter, async (req, res) => {
+    const parsed = referralBody.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "Valid referrerId is required." });
+    }
+    try {
+      const result = await claimReferralBonus(userId(req), parsed.data.referrerId);
+      res.json(result);
+    } catch {
+      res.status(503).json({ error: "Could not process referral bonus right now." });
+    }
   });
 
   // asyncHandler, not a bare `async` handler: these two write to Supabase

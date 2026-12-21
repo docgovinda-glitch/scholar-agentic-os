@@ -6,6 +6,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
 import { trackPageView } from "../services/analytics";
+import { SEO_LANDING_BY_PATH } from "../shared/seoRoutes";
 
 const APP = "Ask Scholar";
 export const CANONICAL_ORIGIN = "https://askscholar.net";
@@ -122,12 +123,20 @@ const ROUTE_META: RouteSeoMeta[] = [
 ];
 
 export function titleFor(pathname: string, name: string): string {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  const seo = SEO_LANDING_BY_PATH.get(clean);
+  if (seo) return seo.title;
   if (/^\/projects\/[^/]+/.test(pathname)) return `${name || "Project"} | ${APP}`;
   const route = ROUTE_META.find((r) => r.pattern.test(pathname));
   return `${route ? route.title : "Page not found"} | ${APP}`;
 }
 
 export function metaFor(pathname: string, name: string): { title: string; description: string; robots: string } {
+  const clean = pathname.replace(/\/+$/, "") || "/";
+  const seo = SEO_LANDING_BY_PATH.get(clean);
+  if (seo) {
+    return { title: seo.title, description: seo.description, robots: "index, follow" };
+  }
   const title = titleFor(pathname, name);
   if (/^\/projects\/[^/]+/.test(pathname)) {
     return { title, description: DEFAULT_DESCRIPTION, robots: "index, follow" };

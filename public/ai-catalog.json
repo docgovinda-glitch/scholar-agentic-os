@@ -10,6 +10,12 @@
     { "path": "/sources-finder", "title": "Sources Finder" },
     { "path": "/citation-audit", "title": "Citation Audit & Auto-Cite" },
     { "path": "/presentation", "title": "Presentation Studio" },
+    { "path": "/tools/apa-citation-checker", "title": "Free APA 7 Citation Checker" },
+    { "path": "/tools/harvard-citation-checker", "title": "Free Harvard Reference Checker" },
+    { "path": "/tools/peer-reviewed-source-finder", "title": "Free Peer-Reviewed Source Finder" },
+    { "path": "/tools/academic-presentation-maker", "title": "Free Academic Presentation Maker" },
+    { "path": "/guides/check-chatgpt-fake-citations", "title": "How to Check if ChatGPT Invented Your Citations" },
+    { "path": "/guides/free-byok-alternatives-jenni-elicit", "title": "Free BYOK Alternatives to Jenni AI & Elicit" },
     { "path": "/privacy", "title": "Privacy Policy" },
     { "path": "/terms", "title": "Terms & Conditions" }
   ],

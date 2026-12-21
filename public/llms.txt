@@ -15,11 +15,17 @@
 - **BYOK & Local AI:** Connect any of 38 cloud AI providers (Gemini, Mistral, OpenRouter, DeepSeek, Groq, OpenAI, Claude, etc.) or local runners (Ollama, LM Studio) with zero markup.
 - **Premium Pass:** $1/week for 2,000,000 Credits (7-day pass).
 
-## Public Pages
+## Public Pages & Guides
 - Home: https://askscholar.net/
 - Sources Finder: https://askscholar.net/sources-finder
 - Citation Audit: https://askscholar.net/citation-audit
 - Presentation Studio: https://askscholar.net/presentation
+- Free APA 7 Citation Checker: https://askscholar.net/tools/apa-citation-checker
+- Free Harvard Reference Checker: https://askscholar.net/tools/harvard-citation-checker
+- Free Peer-Reviewed Source Finder: https://askscholar.net/tools/peer-reviewed-source-finder
+- Free Academic Presentation Maker: https://askscholar.net/tools/academic-presentation-maker
+- Guide — Check if ChatGPT Invented Your Citations: https://askscholar.net/guides/check-chatgpt-fake-citations
+- Guide — Free BYOK Alternatives to Jenni AI & Elicit: https://askscholar.net/guides/free-byok-alternatives-jenni-elicit
 - Privacy Policy: https://askscholar.net/privacy
 - Terms & Conditions: https://askscholar.net/terms
 - Sitemap: https://askscholar.net/sitemap.xml

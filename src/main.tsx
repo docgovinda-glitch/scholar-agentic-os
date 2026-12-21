@@ -31,6 +31,18 @@ if (typeof document !== 'undefined') {
 void warmServer();
 initGoogleAnalytics();
 
+// Capture ?ref=<uuid> referral code into localStorage so it survives sign-in redirects
+if (typeof window !== 'undefined') {
+  try {
+    const ref = new URLSearchParams(window.location.search).get('ref')?.trim();
+    if (ref && /^[0-9a-f-]{36}$/i.test(ref)) {
+      localStorage.setItem('scholar_ref_by', ref);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 // Ensure all environments serve fresh assets by unregistering any stale Service Worker and clearing cache storage
 if (typeof window !== 'undefined') {
   if ('serviceWorker' in navigator) {

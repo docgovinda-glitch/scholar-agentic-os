@@ -71,7 +71,10 @@ export default function PrivacyPolicyPage() {
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[color:var(--border-subtle)] pt-6 text-xs text-[color:var(--text-muted)]">
           <span>© {new Date().getFullYear()} Ask Scholar</span>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap gap-4">
+            <Link to="/tools/apa-citation-checker" className="underline hover:text-[color:var(--text-primary)]">APA Citation Checker</Link>
+            <Link to="/tools/harvard-citation-checker" className="underline hover:text-[color:var(--text-primary)]">Harvard Checker</Link>
+            <Link to="/guides/check-chatgpt-fake-citations" className="underline hover:text-[color:var(--text-primary)]">Fake Citation Guide</Link>
             <Link to="/terms" className="underline hover:text-[color:var(--text-primary)]">Terms &amp; Conditions</Link>
             <Link to="/" className="underline hover:text-[color:var(--text-primary)]">Home</Link>
           </div>

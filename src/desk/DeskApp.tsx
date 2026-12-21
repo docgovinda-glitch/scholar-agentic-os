@@ -40,6 +40,7 @@ const LiteratureGapMapperWorkspace = lazy(() => import("./literatureGap/Literatu
 const CitationAuditWorkspace = lazy(() => import("./citationAudit/CitationAuditWorkspace"));
 const PrivacyPolicyPage = lazy(() => import("./legal/PrivacyPolicyPage"));
 const TermsPage = lazy(() => import("./legal/TermsPage"));
+const SeoLandingPage = lazy(() => import("./seo/SeoLandingPage"));
 const NotFoundScreen = lazy(() => import("./NotFoundScreen"));
 
 import type { AssignmentPhaseId } from "./assignment/types";
@@ -543,6 +544,8 @@ export default function DeskApp() {
             <Route path="/citation-audit" element={<CitationAuditRoute />} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/terms" element={<TermsPage />} />
+            <Route path="/tools/:slug" element={<SeoLandingPage />} />
+            <Route path="/guides/:slug" element={<SeoLandingPage />} />
             <Route path="/*" element={<RequireAuth />}>
               <Route path="onboarding" element={<OnboardingRoute />} />
               <Route element={<RequireOnboarding />}>
