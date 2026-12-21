@@ -16,10 +16,14 @@ function dntEnabled(): boolean {
   return navigator.doNotTrack === "1" || (window as unknown as { doNotTrack?: string }).doNotTrack === "1";
 }
 
-/** Loads Google Analytics 4 (gtag.js) once if VITE_GA_MEASUREMENT_ID is configured. */
+const DEFAULT_GA_MEASUREMENT_ID = "G-T2K4R9PWNL";
+
+/** Loads Google Analytics 4 (gtag.js) once (defaults to AskScholar GA4 stream in production, overridable via VITE_GA_MEASUREMENT_ID). */
 export function initGoogleAnalytics(): void {
   if (gaInitialized || typeof window === "undefined" || typeof document === "undefined" || dntEnabled()) return;
-  const measurementId = (import.meta.env?.VITE_GA_MEASUREMENT_ID as string | undefined)?.trim();
+  const isLocal = window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1";
+  const envId = (import.meta.env?.VITE_GA_MEASUREMENT_ID as string | undefined)?.trim();
+  const measurementId = envId || (isLocal ? "" : DEFAULT_GA_MEASUREMENT_ID);
   if (!measurementId || !/^G-[A-Z0-9]+$/i.test(measurementId)) return;
 
   gaInitialized = true;
