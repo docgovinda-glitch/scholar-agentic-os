@@ -62,6 +62,19 @@ export const FORMAT_TILES = [
     features: "Citation verification · Missing-citation suggestions · Clean insertion",
     budget: "Citation verification · Missing-citation suggestions · Clean insertion",
   },
+  {
+    id: "HUMANIZER",
+    kind: "sources-finder",
+    route: "/humanizer",
+    label: "Humanizer",
+    title: "Humanizer",
+    guidance: "Rewrite AI-assisted drafts into natural, human-cadence prose — breaking uniform sentence rhythm, removing AI clichés, and preserving every citation and figure verbatim.",
+    specs: "Multi-pass rhythm rewrite · Citation lock · Live AI-tell diff",
+    footer: "Multi-pass rhythm rewrite · Citation lock · Live AI-tell diff",
+    usp: "Natural Cadence · Citations Preserved",
+    features: "Multi-pass rhythm rewrite · Citation lock · Live AI-tell diff",
+    budget: "Multi-pass rhythm rewrite · Citation lock · Live AI-tell diff",
+  },
 ];
 
 /** Tiles that open a dedicated workspace instead of creating a project. */
@@ -172,6 +185,12 @@ export function getFormatTileTheme(id: string) {
         badgeBg: "bg-teal-50/90 text-teal-600 dark:bg-teal-500/10 dark:text-teal-300/90 border border-teal-100 dark:border-teal-500/20",
         accentText: "text-teal-600 dark:text-teal-300/90",
         hoverBorder: "hover:border-teal-300 dark:hover:border-teal-500/40",
+      };
+    case "HUMANIZER":
+      return {
+        badgeBg: "bg-emerald-50/90 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300/90 border border-emerald-100 dark:border-emerald-500/20",
+        accentText: "text-emerald-600 dark:text-emerald-300/90",
+        hoverBorder: "hover:border-emerald-300 dark:hover:border-emerald-500/40",
       };
     default:
       return {

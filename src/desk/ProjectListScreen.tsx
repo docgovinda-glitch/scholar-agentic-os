@@ -3657,6 +3657,10 @@ export default function ProjectListScreen({
           setIsCommandPaletteOpen(false);
           navigate("/citation-audit");
         }}
+        onOpenHumanizer={() => {
+          setIsCommandPaletteOpen(false);
+          navigate("/humanizer");
+        }}
         onOpenAiAccess={() => {
           setIsCommandPaletteOpen(false);
           if (onOpenAiAccess) onOpenAiAccess();

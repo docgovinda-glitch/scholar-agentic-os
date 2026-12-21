@@ -14,6 +14,7 @@ import express, { type Request } from "express";
 import { z } from "zod";
 import { requireAuth } from "../src/middleware/auth.ts";
 import { rateLimit } from "../src/middleware/rateLimit.ts";
+import { abortOnClose } from "../src/utils/abortOnClose.ts";
 import { scholarBrain } from "../src/services/scholarBrain.ts";
 import * as prompts from "../src/services/prompts/researchToolsPrompts.ts";
 import { retrieveSources } from "../src/retrieval/retrievalService.ts";
@@ -46,6 +47,7 @@ import {
 
 const researchLimiter = rateLimit({ prefix: "research-tools", windowMs: 60_000, max: 20, limitBy: "ip+user" });
 const auditLimiter = rateLimit({ prefix: "research-tools-audit", windowMs: 60_000, max: 6, limitBy: "ip+user" });
+const humanizeLimiter = rateLimit({ prefix: "research-tools-humanize", windowMs: 60_000, max: 12, limitBy: "ip+user" });
 const previewLimiter = rateLimit({ prefix: "research-tools-preview", windowMs: 60_000, max: 10, limitBy: "ip" });
 
 const MAX_AUDIT_CHARS = 60_000;
@@ -138,6 +140,27 @@ const auditSchema = z
   .refine((d) => d.verifyCitations || d.detectClaims, {
     message: "Select at least one check (verify citations or detect unsupported claims).",
   });
+
+const humanizeSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(30, "Paste at least a sentence or two (30+ characters) to humanize.")
+    .max(40_000, "Text is over the 40,000-character limit. Split it into smaller sections."),
+  tone: z.enum(["academic", "natural", "formal", "concise", "conversational"]).default("academic"),
+  strength: z.enum(["light", "balanced", "deep"]).default("balanced"),
+  dialect: z.enum(["en-GB", "en-US"]).default("en-GB"),
+  preserveCitations: z.boolean().default(true),
+  styleSample: z.string().trim().max(3000).optional(),
+});
+
+const humanizeAlternativesSchema = z.object({
+  sentence: z.string().trim().min(10, "Select a full sentence to rewrite.").max(1500),
+  surroundingContext: z.string().trim().max(2500).default(""),
+  tone: z.enum(["academic", "natural", "formal", "concise", "conversational"]).default("academic"),
+  dialect: z.enum(["en-GB", "en-US"]).default("en-GB"),
+  preserveCitations: z.boolean().default(true),
+});
 
 function providerOptions(): ProviderOptions {
   return {
@@ -901,6 +924,69 @@ export function registerResearchToolsRoutes(app: express.Application) {
       ...(aiNotice.code ? { aiNotice: { code: aiNotice.code, message: aiNotice.message ?? "" } } : {}),
     });
 
+  });
+
+  /**
+   * Humanizer workspace: multi-pass diagnostic-guided humanization via scholarBrain.
+   * Preserves citations/figures, strips invisible Unicode chars, and returns measured
+   * before/after stylometric diagnostics (burstiness, clichés, openers, lexical diversity).
+   */
+  router.post("/humanize", humanizeLimiter, async (req, res) => {
+    const parsed = humanizeSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid humanize request." });
+    }
+    const signal = abortOnClose(req);
+    try {
+      const output = await scholarBrain.humanizeText({
+        req,
+        text: parsed.data.text,
+        tone: parsed.data.tone,
+        strength: parsed.data.strength,
+        dialect: parsed.data.dialect,
+        preserveCitations: parsed.data.preserveCitations,
+        styleSample: parsed.data.styleSample,
+        signal,
+      });
+      if (!output.result.trim()) {
+        return res.status(502).json({ error: "The AI returned empty text. Try again in a moment." });
+      }
+      return res.json(output);
+    } catch (err) {
+      if (signal.aborted || res.writableEnded) return;
+      sendAiFailure(res, err, "The text could not be humanized");
+      return;
+    }
+  });
+
+  /**
+   * Humanizer workspace: generate 3 distinct human rewrites for a single clicked sentence.
+   */
+  router.post("/humanize-alternatives", humanizeLimiter, async (req, res) => {
+    const parsed = humanizeAlternativesSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid sentence rewrite request." });
+    }
+    const signal = abortOnClose(req);
+    try {
+      const output = await scholarBrain.humanizeSentenceAlternatives({
+        req,
+        sentence: parsed.data.sentence,
+        surroundingContext: parsed.data.surroundingContext,
+        tone: parsed.data.tone,
+        dialect: parsed.data.dialect,
+        preserveCitations: parsed.data.preserveCitations,
+        signal,
+      });
+      if (output.alternatives.length === 0) {
+        return res.status(502).json({ error: "Could not generate sentence alternatives just now. Try again." });
+      }
+      return res.json(output);
+    } catch (err) {
+      if (signal.aborted || res.writableEnded) return;
+      sendAiFailure(res, err, "Sentence alternatives could not be generated");
+      return;
+    }
   });
 
   app.use("/api/research-tools", router);

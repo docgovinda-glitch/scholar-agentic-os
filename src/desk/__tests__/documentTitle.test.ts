@@ -6,6 +6,7 @@ describe("titleFor", () => {
     expect(titleFor("/projects/p1/sources", "Communist Movement")).toBe("Communist Movement | Ask Scholar");
     expect(titleFor("/projects", "Communist Movement")).toBe("Projects | Ask Scholar");
     expect(titleFor("/sources-finder", "Communist Movement")).toBe("Sources Finder | Ask Scholar");
+    expect(titleFor("/humanizer", "Communist Movement")).toBe("Humanizer | Ask Scholar");
     expect(titleFor("/ai-access/providers", "x")).toBe("AI Access | Ask Scholar");
     expect(titleFor("/nonexistent", "x")).toBe("Page not found | Ask Scholar");
   });
@@ -17,6 +18,7 @@ describe("canonicalUrlFor", () => {
     expect(canonicalUrlFor("/")).toBe("https://askscholar.net/");
     expect(canonicalUrlFor("/sources-finder/")).toBe("https://askscholar.net/sources-finder");
     expect(canonicalUrlFor("/citation-audit")).toBe("https://askscholar.net/citation-audit");
+    expect(canonicalUrlFor("/humanizer")).toBe("https://askscholar.net/humanizer");
     expect(canonicalUrlFor("/presentation")).toBe("https://askscholar.net/presentation");
   });
 });

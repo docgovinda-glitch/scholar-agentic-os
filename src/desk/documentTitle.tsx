@@ -81,6 +81,11 @@ const ROUTE_META: RouteSeoMeta[] = [
     description: "Verify in-text citations against live scholarly indexes, detect unsupported claims, and format APA, IEEE, MLA, Chicago, Harvard, and Vancouver references.",
   },
   {
+    pattern: /^\/humanizer\/?$/,
+    title: "Humanizer",
+    description: "Rewrite AI-assisted academic prose into natural human cadence while locking citations, figures, and clean Unicode.",
+  },
+  {
     pattern: /^\/privacy\/?$/,
     title: "Privacy Policy",
     description: "Learn how Ask Scholar protects your academic drafts, encrypts BYOK API keys, and handles privacy and data deletion.",

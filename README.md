@@ -25,7 +25,7 @@ Highlights per workspace (details in [`docs/WORKFLOWS.md`](docs/WORKFLOWS.md)):
 - **Thesis**: chapter editor, research questions, literature matrix, references and a Viva Voce simulator.
 - **Presentation Studio**: four steps (Understand, Design, Edit Slides, Present), Gamma-style card engine, native `.pptx` export. See [`docs/presentation-studio.md`](docs/presentation-studio.md).
 
-Other surfaces: Ask Scholar chat and horizontal workspace carousel on `/projects`, Sources Finder (`/sources-finder`), Literature & Gap Mapper (`/literature-gap`), Citation Audit & Auto-Cite (`/citation-audit`), Knowledge Vault (`/vault`), AI Access (`/ai-access`), account settings (`/settings`) and the lazy-loaded admin panel (`/admin/*`).
+Other surfaces: Ask Scholar chat and horizontal workspace carousel on `/projects`, Sources Finder (`/sources-finder`), Literature & Gap Mapper (`/literature-gap-mapper`), Citation Audit & Auto-Cite (`/citation-audit`), Humanizer (`/humanizer`), Knowledge Vault (`/vault`), AI Access (`/ai-access`), account settings (`/settings`) and the lazy-loaded admin panel (`/admin/*`).
 
 ## Single-brain architecture
 

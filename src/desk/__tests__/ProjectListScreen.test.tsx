@@ -1555,6 +1555,7 @@ describe("UI/UX Enhancements: Command Palette, Boot Project, Related Inquiries, 
       { heading: "Sources Finder", expectedPath: "/sources-finder" },
       { heading: "Literature & Gap Mapper", expectedPath: "/literature-gap-mapper" },
       { heading: "Citation Audit & Auto-Cite", expectedPath: "/citation-audit" },
+      { heading: "Humanizer", expectedPath: "/humanizer" },
     ];
 
     for (const { heading, expectedPath } of cases) {

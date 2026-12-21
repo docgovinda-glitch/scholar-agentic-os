@@ -30,6 +30,7 @@ export default function NotFoundScreen() {
 
         <nav aria-label="Helpful links" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 pt-4 border-t border-[color:var(--border-subtle)] text-xs text-[color:var(--text-muted)]">
           <Link to="/citation-audit" className="underline hover:text-[color:var(--text-primary)]">Citation Audit</Link>
+          <Link to="/humanizer" className="underline hover:text-[color:var(--text-primary)]">Humanizer</Link>
           <Link to="/presentation" className="underline hover:text-[color:var(--text-primary)]">Presentation Studio</Link>
           <Link to="/privacy" className="underline hover:text-[color:var(--text-primary)]">Privacy Policy</Link>
           <Link to="/terms" className="underline hover:text-[color:var(--text-primary)]">Terms</Link>

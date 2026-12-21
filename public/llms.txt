@@ -8,7 +8,7 @@
 - **Journal Article Studio (OT-10):** End-to-end IMRaD manuscript workspace with literature synthesis, gap mapping, citation lock, peer-review simulation, and submission export.
 - **Thesis Workspace (OT-07):** Multi-chapter thesis editor, research questions, literature matrix, LaTeX/Word export, and Viva Voce simulator.
 - **Presentation Studio (OT-22):** Topic or document to structured academic slide decks with PowerPoint/PDF/Markdown export.
-- **Sources Finder & Citation Audit:** Publicly previewable scholarly source search and citation verification supporting APA 7, IEEE, MLA 9, Chicago, Harvard, and Vancouver styles.
+- **Sources Finder, Citation Audit & Humanizer:** Publicly previewable scholarly source search, citation verification (APA 7, IEEE, MLA 9, Chicago, Harvard, Vancouver), and diagnostic-guided academic prose humanization with citation locking.
 
 ## Pricing & AI Access
 - **Free Demo:** 100,000 Credits to explore every workspace (subject to monthly pool).
@@ -19,6 +19,7 @@
 - Home: https://askscholar.net/
 - Sources Finder: https://askscholar.net/sources-finder
 - Citation Audit: https://askscholar.net/citation-audit
+- Humanizer: https://askscholar.net/humanizer
 - Presentation Studio: https://askscholar.net/presentation
 - Free APA 7 Citation Checker: https://askscholar.net/tools/apa-citation-checker
 - Free Harvard Reference Checker: https://askscholar.net/tools/harvard-citation-checker

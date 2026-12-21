@@ -4,6 +4,7 @@ Allow: /
 Allow: /presentation
 Allow: /sources-finder
 Allow: /citation-audit
+Allow: /humanizer
 Allow: /privacy
 Allow: /terms
 Allow: /llms.txt

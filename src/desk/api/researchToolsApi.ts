@@ -8,6 +8,13 @@ import { authedFetch, authedJsonFetch } from "./client.ts";
 import { announceAiUnavailable, type AiUnavailableCode } from "../ai/aiUnavailableNotice.ts";
 import type { CitationFinding } from "../../domain/research/citationAudit.ts";
 import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifiedSource.ts";
+import type {
+  CitationIntegrityReport,
+  HumanizerDialect,
+  HumanizerStrength,
+  HumanizerTone,
+  ProseDiagnostics,
+} from "../../domain/research/humanizer.ts";
 
 /** The AI failure codes this client routes to the app-wide AI Access recovery panel. */
 const AI_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
@@ -278,4 +285,46 @@ export async function streamLiteratureReview(
     }
   }
   return fullText;
+}
+
+export interface HumanizeTextRequest {
+  text: string;
+  tone: HumanizerTone;
+  strength: HumanizerStrength;
+  dialect: HumanizerDialect;
+  preserveCitations: boolean;
+  styleSample?: string;
+}
+
+export interface HumanizeTextResponse {
+  result: string;
+  passesUsed: 1 | 2;
+  before: ProseDiagnostics;
+  after: ProseDiagnostics;
+  citationIntegrity: CitationIntegrityReport;
+  model: string;
+}
+
+export function humanizeText(req: HumanizeTextRequest, signal?: AbortSignal): Promise<HumanizeTextResponse> {
+  return postJson<HumanizeTextResponse>("/humanize", req, signal);
+}
+
+export interface HumanizeSentenceAlternativesRequest {
+  sentence: string;
+  surroundingContext: string;
+  tone: HumanizerTone;
+  dialect: HumanizerDialect;
+  preserveCitations: boolean;
+}
+
+export interface HumanizeSentenceAlternativesResponse {
+  alternatives: string[];
+  model: string;
+}
+
+export function humanizeSentenceAlternatives(
+  req: HumanizeSentenceAlternativesRequest,
+  signal?: AbortSignal,
+): Promise<HumanizeSentenceAlternativesResponse> {
+  return postJson<HumanizeSentenceAlternativesResponse>("/humanize-alternatives", req, signal);
 }

@@ -31,6 +31,7 @@ describe("ChooseOutputType on a phone", () => {
     expect(screen.getByRole("button", { name: "Open Sources Finder" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open Literature & Gap Mapper" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open Citation Audit & Auto-Cite" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Open Humanizer" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Start Slides & Keynotes" })).toBeNull();
   });
 
@@ -55,6 +56,8 @@ describe("ChooseOutputType on a phone", () => {
     expect(onOpenWorkspace).toHaveBeenCalledWith("/literature-gap-mapper");
     fireEvent.click(screen.getByRole("button", { name: "Open Citation Audit & Auto-Cite" }));
     expect(onOpenWorkspace).toHaveBeenCalledWith("/citation-audit");
+    fireEvent.click(screen.getByRole("button", { name: "Open Humanizer" }));
+    expect(onOpenWorkspace).toHaveBeenCalledWith("/humanizer");
     expect(onPick).not.toHaveBeenCalled();
   });
 

@@ -40,7 +40,7 @@ A navigational map of the repository: where things live and where to start when 
 | Path | Contents |
 | :--- | :--- |
 | `main.tsx` | SPA entry: `/admin/*` (lazy) and `/*` (`DeskApp`) |
-| `desk/` | UI by feature; `DeskApp.tsx` routes, `DeskShell.tsx` generic shell, `ProjectListScreen.tsx`, workspaces `assignment/`, `thesis/`, `workspace/` (journal studio), `journal/`, `presentation/`, plus `vault/`, `sourcesFinder/`, `literatureGap/`, `citationAudit/`, `researchTools/` (shared hand-off and formatting for those three), `aiAccess/`, `ai/`, `auth/`, `account/`, `admin/`, `dashboard/`, `setup/`, `regions/`, `api/` (typed client) |
+| `desk/` | UI by feature; `DeskApp.tsx` routes, `DeskShell.tsx` generic shell, `ProjectListScreen.tsx`, workspaces `assignment/`, `thesis/`, `workspace/` (journal studio), `journal/`, `presentation/`, plus `vault/`, `sourcesFinder/`, `literatureGap/`, `citationAudit/`, `humanizer/`, `researchTools/` (shared hand-off and formatting for those standalone tools), `aiAccess/`, `ai/`, `auth/`, `account/`, `admin/`, `dashboard/`, `setup/`, `regions/`, `api/` (typed client) |
 | `app/` | Engines: `atlas` (output-type catalog), `conductor` (project store and gates), `mesh`, `citation`, `manuscript`, `review`, `coherence`, `rubric`, `studio`, `journal`, `coverLetter`, `export` |
 | `domain/` | Pure models and zod schemas |
 | `features/` | `slides` (Gamma engine, Presentation Studio steps), `coursework` (style engine, legacy components), `drafting`, `sources`, `understand` |

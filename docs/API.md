@@ -141,7 +141,7 @@ GET `/status` (returns `503` if upstream database is unavailable); POST `/connec
 
 ## 7a. Research tools (`server/routes/researchTools.ts`, rate-limited)
 
-The HTTP surface behind Sources Finder, Literature & Gap Mapper and Citation Audit & Auto-Cite. Every scholarly record comes from the one retrieval path; the AI steps run through `scholarBrain` with prompt text in `server/src/services/prompts/researchToolsPrompts.ts`.
+The HTTP surface behind Sources Finder, Literature & Gap Mapper, Citation Audit & Auto-Cite, and Humanizer. Every scholarly record comes from the one retrieval path; the AI steps run through `scholarBrain` with prompt text in `server/src/services/prompts/researchToolsPrompts.ts` and `server/src/services/prompts/humanizerPrompts.ts`.
 
 Public unauthenticated preview routes (`previewLimiter`, 10/min/IP, zero LLM calls):
 - `POST /api/research-tools/preview/find-sources` — returns up to 5 verified sources (`totalMatched`, `preview: true`).
@@ -159,8 +159,10 @@ Authenticated workspace routes (`requireAuth`, `researchLimiter`):
 | POST | `/api/research-tools/map-gaps` | `{ title, sources[] }` → categorized, evidence-locked research gaps |
 | POST | `/api/research-tools/audit-citations` | `{ text, citationStyle?, verifyCitations?, detectClaims? }` (`citationStyle`: APA, MLA, Chicago, Chicago Notes, Harvard, IEEE, Vancouver; at least one of `verifyCitations`/`detectClaims` required) → per-citation verification against scholarly indexes (retracted / not-found / claim-unsupported; IEEE/Vancouver numeric citations included), unsupported claims with 2-3 verified supporting sources, the audit health score, plus `totalCitationsFound`/`truncated` when a draft exceeds the audit cap and `aiNotice` (structured `ai_provider_required`/`ai_unavailable`/`ai_local_model_unreachable`) when no AI could run the matcher/classifier; provider lookups are timeout-bounded and run with bounded concurrency, and a citation whose indexes are unreachable is flagged retryable instead of failing the audit |
 | POST | `/api/research-tools/literature-review` | `{ title, sources[], synthesis?, gaps? }` → SSE (`chunk` tokens streamed live, final `done` with the guardrail-checked text): a long-form, submission-ready literature review grounded in the screened corpus and the existing synthesis/gap map |
+| POST | `/api/research-tools/humanize` | `{ text, tone?, strength?, dialect?, preserveCitations?, styleSample? }` (`humanizeLimiter`, 12/min/IP+user) → multi-pass diagnostic-guided humanization via `scholarBrain.humanizeText`; returns `{ result, passesUsed, before, after, citationIntegrity, model }` with measured stylometric metrics (burstiness CV, clichés, repetitive openers, lexical diversity), clean NFC Unicode (0 hidden chars), and preserved citation/figure audit |
+| POST | `/api/research-tools/humanize-alternatives` | `{ sentence, surroundingContext?, tone?, dialect?, preserveCitations? }` (`humanizeLimiter`) → `{ alternatives, model }` with up to 3 syntactically distinct rewrites for a single clicked sentence in context |
 
-The pure-AI endpoints (`extract-setup`, `generate-objectives`, `generate-questions`, `synthesize`, `map-gaps`) answer with the app-wide structured AI failure payload (`{ error, code }` with `ai_provider_required`, `ai_local_model_unreachable` or `ai_unavailable`) when no AI could answer, so the client can offer AI Access. The audit keeps its structural results in that case and reports the reason in `aiNotice` instead.
+The pure-AI endpoints (`extract-setup`, `generate-objectives`, `generate-questions`, `synthesize`, `map-gaps`, `humanize`, `humanize-alternatives`) answer with the app-wide structured AI failure payload (`{ error, code }` with `ai_provider_required`, `ai_local_model_unreachable` or `ai_unavailable`) when no AI could answer, so the client can offer AI Access. The audit keeps its structural results in that case and reports the reason in `aiNotice` instead.
 
 ## 8. Presentations library (`/api/presentations`, all `requireAuth`)
 

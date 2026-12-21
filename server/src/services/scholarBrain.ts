@@ -17,6 +17,19 @@ import * as journalPrompts from "./prompts/journalPrompts.ts";
 import * as thesisPrompts from "./prompts/thesisPrompts.ts";
 import * as presentationPrompts from "./prompts/presentationPrompts.ts";
 import * as researchToolsPrompts from "./prompts/researchToolsPrompts.ts";
+import * as humanizerPrompts from "./prompts/humanizerPrompts.ts";
+import {
+  analyzeProseSignals,
+  auditPreservedTokens,
+  chunkTextByParagraphs,
+  stripHumanizerWrapper,
+  stripInvisibleUnicode,
+  type CitationIntegrityReport,
+  type HumanizerDialect,
+  type HumanizerStrength,
+  type HumanizerTone,
+  type ProseDiagnostics,
+} from "../../../src/domain/research/humanizer.ts";
 import { draftSection, priorSectionsContext, researchContextFromAnswers, runSectionDraft } from "./sectionDrafter.ts";
 import { openSse } from "../utils/sse.ts";
 import { ASK_SEARCH_PLAN_SYSTEM, askSearchPlanPrompt, buildAskGeneralPrompt, buildAskSearchPrompt, parseAskSearchPlan, type AskSearchPlan } from "../../../src/shared/askPrompts.ts";
@@ -301,6 +314,9 @@ export const scholarBrain = {
 
   /** Research tools (Sources Finder, Literature & Gap Mapper, Citation Audit) prompt text. */
   researchToolsPrompts,
+
+  /** Humanizer workspace prompt text. */
+  humanizerPrompts,
 
   /**
    * The one section drafter: every manuscript section the AI writes (the
@@ -752,6 +768,222 @@ Output strict JSON only: {"title":"...","body":"..."}`;
     const userPrompt = `Slide: ${options.slideTitle}\nContext:\n${options.context.slice(0, 4000)}${options.existing ? `\nCurrent text: ${options.existing}` : ""}`;
     const res = await scholarBrain.complete({ req: options.req, browserFallback: true, taskClass: "verification", systemPrompt, userPrompt, responseFormat: "json", signal: options.signal });
     return res.parsedJson ?? (res.text ? parseAndRepairLLMJson(res.text) : null);
+  },
+
+  /**
+   * Humanizer workspace: multi-pass, diagnostic-guided prose humanization.
+   *
+   * Pass 1 restructures uniform AI syntax using measured stylometric diagnostics
+   * (burstiness, clichés, repetitive openers, locked citations/figures).
+   * Pass 2 runs automatically on server-routed calls when `strength === "deep"`
+   * or when Pass 1 still has remaining clichés, flat sentence cadence, or
+   * dropped citations. Always strips invisible Unicode characters and never
+   * fabricates detector scores.
+   */
+  async humanizeText(options: {
+    req: ScholarBrainAiRequestLike;
+    text: string;
+    tone: HumanizerTone;
+    strength: HumanizerStrength;
+    dialect: HumanizerDialect;
+    preserveCitations: boolean;
+    styleSample?: string;
+    signal?: AbortSignal;
+  }): Promise<{
+    result: string;
+    passesUsed: 1 | 2;
+    before: ProseDiagnostics;
+    after: ProseDiagnostics;
+    citationIntegrity: CitationIntegrityReport;
+    model: string;
+  }> {
+    const cleanInput = stripInvisibleUnicode(options.text.trim());
+    const before = analyzeProseSignals(cleanInput);
+    const chunks = chunkTextByParagraphs(cleanInput, 850);
+    const req = (options.req ?? { headers: {} }) as unknown as Request;
+    const fromBrowser =
+      (req.body as { llmResult?: unknown } | undefined)?.llmResult !== undefined &&
+      (req.body as { llmResult?: unknown }).llmResult !== null;
+
+    const tempByStrength: Record<HumanizerStrength, number> = {
+      light: 0.72,
+      balanced: 0.85,
+      deep: 0.94,
+    };
+
+    const systemPass1 = humanizerPrompts.buildHumanizePass1System({
+      tone: options.tone,
+      strength: options.strength,
+      dialect: options.dialect,
+      preserveCitations: options.preserveCitations,
+      hasStyleSample: Boolean(options.styleSample?.trim()),
+    });
+
+    const isSingleChunk = chunks.length === 1;
+    const rewrittenChunks: string[] = [];
+
+    for (const chunk of chunks) {
+      const chunkDiag = isSingleChunk ? before : analyzeProseSignals(chunk);
+      const userPass1 = humanizerPrompts.buildHumanizePass1UserPrompt({
+        text: chunk,
+        diagnostics: chunkDiag,
+        preserveCitations: options.preserveCitations,
+        styleSample: options.styleSample,
+      });
+
+      const rawPass1 = await brainRun(req, {
+        task: toRouterTask("drafting"),
+        systemPrompt: systemPass1,
+        userPrompt: userPass1,
+        temperature: tempByStrength[options.strength],
+        maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(chunkDiag.wordCount * 2.4))),
+        oneCall: isSingleChunk,
+        handOff: isSingleChunk ? "always" : false,
+        signal: options.signal,
+      });
+
+      rewrittenChunks.push(stripInvisibleUnicode(stripHumanizerWrapper(rawPass1)));
+    }
+
+    let currentText = rewrittenChunks.join("\n\n").trim();
+    let passesUsed: 1 | 2 = 1;
+
+    // Pass 2 adversarial refinement (server-side AI only so 426 browser hand-off stays single-call)
+    const canRunPass2 = !fromBrowser && !options.signal?.aborted && chunks.length <= 3;
+    if (canRunPass2 && currentText.length > 0) {
+      const pass1Diag = analyzeProseSignals(currentText);
+      const pass1Citations = options.preserveCitations
+        ? auditPreservedTokens(cleanInput, currentText)
+        : {
+            totalCitations: 0,
+            preservedCitations: 0,
+            missingCitations: [],
+            totalNumbers: 0,
+            preservedNumbers: 0,
+            missingNumbers: [],
+          };
+
+      const needsRefinement =
+        options.strength === "deep" ||
+        pass1Diag.clicheCount > 0 ||
+        (pass1Diag.sentenceCount >= 4 && pass1Diag.burstinessScore < 0.35) ||
+        pass1Diag.repetitiveOpeners > 0 ||
+        pass1Citations.missingCitations.length > 0;
+
+      if (needsRefinement) {
+        const systemPass2 = humanizerPrompts.buildHumanizePass2System({
+          tone: options.tone,
+          dialect: options.dialect,
+          preserveCitations: options.preserveCitations,
+        });
+        const userPass2 = humanizerPrompts.buildHumanizePass2UserPrompt({
+          draft: currentText,
+          draftDiagnostics: pass1Diag,
+          missingCitations: pass1Citations.missingCitations,
+          missingNumbers: pass1Citations.missingNumbers,
+        });
+
+        try {
+          const rawPass2 = await brainRun(req, {
+            task: toRouterTask("drafting"),
+            systemPrompt: systemPass2,
+            userPrompt: userPass2,
+            temperature: Math.min(0.95, tempByStrength[options.strength] + 0.04),
+            maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(before.wordCount * 2.4))),
+            handOff: false,
+            signal: options.signal,
+          });
+          const candidate = stripInvisibleUnicode(stripHumanizerWrapper(rawPass2));
+          // Keep Pass 2 only if it produced substantive prose (never truncate on flaky model output)
+          if (candidate.length >= currentText.length * 0.6) {
+            currentText = candidate;
+            passesUsed = 2;
+          }
+        } catch {
+          // If Pass 2 fails (e.g. rate limit), keep the already-valid Pass 1 output.
+        }
+      }
+    }
+
+    // Final deterministic orthographic & cliché safety pass (zero invisible chars, NFC)
+    const sanitized = stripInvisibleUnicode(
+      sanitizeScholarlyText(currentText, {
+        dialect: options.dialect,
+        stripCliches: true,
+      }),
+    );
+
+    const after = analyzeProseSignals(sanitized);
+    const citationIntegrity = auditPreservedTokens(cleanInput, sanitized);
+    const model = fromBrowser ? "browser-local" : answeredByLabel(req);
+
+    return {
+      result: sanitized,
+      passesUsed,
+      before,
+      after,
+      citationIntegrity,
+      model,
+    };
+  },
+
+  /**
+   * Humanizer workspace: generate 3 distinct human rewrites for a single sentence in context.
+   */
+  async humanizeSentenceAlternatives(options: {
+    req: ScholarBrainAiRequestLike;
+    sentence: string;
+    surroundingContext: string;
+    tone: HumanizerTone;
+    dialect: HumanizerDialect;
+    preserveCitations: boolean;
+    signal?: AbortSignal;
+  }): Promise<{ alternatives: string[]; model: string }> {
+    const req = (options.req ?? { headers: {} }) as unknown as Request;
+    const fromBrowser =
+      (req.body as { llmResult?: unknown } | undefined)?.llmResult !== undefined &&
+      (req.body as { llmResult?: unknown }).llmResult !== null;
+
+    const systemPrompt = humanizerPrompts.buildHumanizeAlternativesSystem({
+      tone: options.tone,
+      dialect: options.dialect,
+      preserveCitations: options.preserveCitations,
+    });
+    const userPrompt = humanizerPrompts.buildHumanizeAlternativesUserPrompt({
+      sentence: stripInvisibleUnicode(options.sentence.trim()),
+      surroundingContext: stripInvisibleUnicode(options.surroundingContext.trim()),
+    });
+
+    const raw = await brainRun(req, {
+      task: toRouterTask("verification"),
+      systemPrompt,
+      userPrompt,
+      temperature: 0.9,
+      maxOutputTokens: 1024,
+      oneCall: true,
+      handOff: "always",
+      signal: options.signal,
+    });
+
+    const parsed = parseAndRepairLLMJson<{ alternatives?: unknown } | null>(raw, null);
+    const rawList = Array.isArray(parsed?.alternatives) ? parsed.alternatives : [];
+    const alternatives = rawList
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .map((item) =>
+        stripInvisibleUnicode(
+          sanitizeScholarlyText(stripHumanizerWrapper(item), {
+            dialect: options.dialect,
+            stripCliches: true,
+          }),
+        ),
+      )
+      .filter((item, idx, arr) => item !== options.sentence.trim() && arr.indexOf(item) === idx)
+      .slice(0, 3);
+
+    return {
+      alternatives,
+      model: fromBrowser ? "browser-local" : answeredByLabel(req),
+    };
   },
 
   allocateWordsByMarks(
