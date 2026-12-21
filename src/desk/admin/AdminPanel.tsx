@@ -436,26 +436,64 @@ function AiPoolTab() {
       {message && <p role="status" className="text-sm text-[color:var(--text-secondary)]">{message}</p>}
 
       {pool && (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <>
           <Card>
-            <p className="text-xs text-[color:var(--text-muted)]">Free Demo Pool (Monthly)</p>
-            <p className="mt-1 text-lg font-semibold text-[color:var(--text-primary)]">
-              ${pool.settings.freeSpentUsd.toFixed(4)} / ${pool.settings.freeMonthlyCapUsd.toFixed(2)}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-[color:var(--text-primary)]">Actual Pool Token Meter (This Month)</h2>
+              <span className="text-xs text-[color:var(--text-muted)]">
+                Est. blended rate: ${pool.tokenStats.blendedCostPer1mUsd}/1M tokens
+              </span>
+            </div>
+            <p className="mt-1 text-xl font-semibold text-[color:var(--text-primary)]">
+              {pool.tokenStats.totalTokensUsed.toLocaleString()} tokens used{" "}
+              <span className="text-xs font-normal text-[color:var(--text-muted)]">
+                ({pool.tokenStats.totalInputTokens.toLocaleString()} in · {pool.tokenStats.totalOutputTokens.toLocaleString()} out)
+              </span>
             </p>
             <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
-              Grant: {(pool.settings.freeGrantTokens * pool.settings.creditsPerToken).toLocaleString()} Credits ({pool.settings.freeGrantTokens.toLocaleString()} tokens) · Queued: {pool.queuedCount}
+              Est. total pool capacity left:{" "}
+              <strong>{(pool.tokenStats.estFreeTokensRemaining + pool.tokenStats.estPremiumTokensRemaining).toLocaleString()} tokens</strong>{" "}
+              (Free ~{pool.tokenStats.estFreeTokensRemaining.toLocaleString()} · Premium ~{pool.tokenStats.estPremiumTokensRemaining.toLocaleString()})
             </p>
           </Card>
-          <Card>
-            <p className="text-xs text-[color:var(--text-muted)]">Premium Pool (Monthly Seed)</p>
-            <p className="mt-1 text-lg font-semibold text-[color:var(--text-primary)]">
-              ${pool.settings.premiumSpentUsd.toFixed(4)} / ${pool.settings.premiumSeedCapUsd.toFixed(2)}
-            </p>
-            <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
-              Weekly: {(pool.settings.premiumWeeklyTokens * pool.settings.creditsPerToken).toLocaleString()} Credits ({pool.settings.premiumWeeklyTokens.toLocaleString()} tokens)
-            </p>
-          </Card>
-        </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card>
+              <p className="text-xs text-[color:var(--text-muted)]">Free Demo Pool (Monthly)</p>
+              <p className="mt-1 text-lg font-semibold text-[color:var(--text-primary)]">
+                ${pool.settings.freeSpentUsd.toFixed(4)} / ${pool.settings.freeMonthlyCapUsd.toFixed(2)}
+              </p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--surface-inset)]">
+                <div
+                  className="h-full bg-[color:var(--accent-solid)]"
+                  style={{
+                    width: `${Math.min(100, pool.settings.freeMonthlyCapUsd > 0 ? (pool.settings.freeSpentUsd / pool.settings.freeMonthlyCapUsd) * 100 : 100)}%`,
+                  }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-[color:var(--text-secondary)]">
+                Used: {pool.tokenStats.freeTokensUsed.toLocaleString()} tokens · Est. left: ~{pool.tokenStats.estFreeTokensRemaining.toLocaleString()} · Queued: {pool.queuedCount}
+              </p>
+            </Card>
+            <Card>
+              <p className="text-xs text-[color:var(--text-muted)]">Premium Pool (Monthly Seed)</p>
+              <p className="mt-1 text-lg font-semibold text-[color:var(--text-primary)]">
+                ${pool.settings.premiumSpentUsd.toFixed(4)} / ${pool.settings.premiumSeedCapUsd.toFixed(2)}
+              </p>
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--surface-inset)]">
+                <div
+                  className="h-full bg-[color:var(--accent-solid)]"
+                  style={{
+                    width: `${Math.min(100, pool.settings.premiumSeedCapUsd > 0 ? (pool.settings.premiumSpentUsd / pool.settings.premiumSeedCapUsd) * 100 : 100)}%`,
+                  }}
+                />
+              </div>
+              <p className="mt-2 text-xs text-[color:var(--text-secondary)]">
+                Used: {pool.tokenStats.premiumTokensUsed.toLocaleString()} tokens · Est. left: ~{pool.tokenStats.estPremiumTokensRemaining.toLocaleString()}
+              </p>
+            </Card>
+          </div>
+        </>
       )}
 
       <Card>

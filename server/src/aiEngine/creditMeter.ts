@@ -457,3 +457,70 @@ export async function getQueueCount(): Promise<number> {
   const rows = await walletTable().select("select=user_id&status=eq.queued");
   return rows.length;
 }
+
+export interface PoolTokenStats {
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalTokensUsed: number;
+  freeTokensUsed: number;
+  premiumTokensUsed: number;
+  estFreeTokensRemaining: number;
+  estPremiumTokensRemaining: number;
+  blendedCostPer1mUsd: number;
+}
+
+/**
+ * Computes actual token usage for the current monthly pool period from
+ * `credit_ledger` + `user_credit_wallets` tiers, plus estimated remaining
+ * token capacity from the configured `$5` caps and active provider rates.
+ */
+export async function getPoolTokenStats(settings: PoolSettings): Promise<PoolTokenStats> {
+  const [ledgerRows, wallets, providers] = await Promise.all([
+    ledgerTable()
+      .select(
+        `select=user_id,input_tokens,output_tokens&lane=eq.platform&created_at=gte.${encodeURIComponent(settings.periodStart)}`
+      )
+      .catch(() => [] as LedgerRow[]),
+    walletTable().select("select=user_id,tier").catch(() => [] as WalletRow[]),
+    readPlatformProvidersForRouting().catch(() => []),
+  ]);
+
+  const tierByUser = new Map<string, WalletTier>();
+  for (const w of wallets) tierByUser.set(w.user_id, w.tier);
+
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
+  let freeTokensUsed = 0;
+  let premiumTokensUsed = 0;
+
+  for (const row of ledgerRows) {
+    const inp = Math.max(0, Number(row.input_tokens) || 0);
+    const out = Math.max(0, Number(row.output_tokens) || 0);
+    const sum = inp + out;
+    totalInputTokens += inp;
+    totalOutputTokens += out;
+    if (tierByUser.get(row.user_id) === "premium") {
+      premiumTokensUsed += sum;
+    } else {
+      freeTokensUsed += sum;
+    }
+  }
+
+  // Blended cost per 1M tokens at 3:1 input:output ratio from lowest-cost enabled provider (default $0.2625/1M)
+  const activeRates = providers.map((p) => (p.inputCostPer1mUsd * 3 + p.outputCostPer1mUsd) / 4).filter((r) => r > 0);
+  const blendedCostPer1mUsd = activeRates.length > 0 ? Math.min(...activeRates) : 0.2625;
+
+  const freeRemainingUsd = Math.max(0, settings.freeMonthlyCapUsd - settings.freeSpentUsd);
+  const premiumRemainingUsd = Math.max(0, settings.premiumSeedCapUsd - settings.premiumSpentUsd);
+
+  return {
+    totalInputTokens,
+    totalOutputTokens,
+    totalTokensUsed: totalInputTokens + totalOutputTokens,
+    freeTokensUsed,
+    premiumTokensUsed,
+    estFreeTokensRemaining: Math.floor((freeRemainingUsd / blendedCostPer1mUsd) * 1_000_000),
+    estPremiumTokensRemaining: Math.floor((premiumRemainingUsd / blendedCostPer1mUsd) * 1_000_000),
+    blendedCostPer1mUsd: Number(blendedCostPer1mUsd.toFixed(4)),
+  };
+}

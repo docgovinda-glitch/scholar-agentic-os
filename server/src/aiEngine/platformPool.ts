@@ -199,13 +199,52 @@ export async function deletePlatformProvider(providerId: string, adminId: string
   await writeAuditLog(adminId, "delete_platform_provider", "platform_ai_provider", cleanId, {});
 }
 
+async function findUserIdByEmail(email: string): Promise<string | null> {
+  const config = getSupabaseRestConfig();
+  if (!config) return null;
+  const target = email.trim().toLowerCase();
+  for (let page = 1; page <= 5; page++) {
+    const res = await fetch(
+      `${config.supabaseUrl.replace(/\/+$/, "")}/auth/v1/admin/users?page=${page}&per_page=200`,
+      {
+        headers: {
+          apikey: config.serviceRoleKey,
+          Authorization: `Bearer ${config.serviceRoleKey}`,
+        },
+      }
+    );
+    if (!res.ok) break;
+    const body = (await res.json()) as { users?: Array<{ id: string; email?: string }> } | Array<{ id: string; email?: string }>;
+    const users = Array.isArray(body) ? body : body.users ?? [];
+    const hit = users.find((u) => u.email?.trim().toLowerCase() === target);
+    if (hit) return hit.id;
+    if (users.length < 200) break;
+  }
+  return null;
+}
+
 /**
  * Copies the main admin's saved `user_provider_keys` into `platform_ai_providers`
  * so existing configured keys immediately power the server pool without re-typing.
+ * Falls back to looking up `fallbackEmail` (e.g. `doc.govinda@gmail.com`) when
+ * running under local dev auth bypass where `adminUserId` is a synthetic UUID.
  */
-export async function importKeysFromAdminUser(adminUserId: string): Promise<{ importedCount: number; providers: string[] }> {
+export async function importKeysFromAdminUser(
+  adminUserId: string,
+  fallbackEmail = "doc.govinda@gmail.com"
+): Promise<{ importedCount: number; providers: string[]; sourceEmail?: string }> {
   if (!vaultAvailable()) throw new Error("MASTER_KEY is not configured on the server.");
-  const userKeys = await readUserKeys(adminUserId);
+  let userKeys = await readUserKeys(adminUserId).catch(() => []);
+  let usedEmail: string | undefined;
+
+  if (userKeys.length === 0 && fallbackEmail) {
+    const resolvedId = await findUserIdByEmail(fallbackEmail);
+    if (resolvedId) {
+      userKeys = await readUserKeys(resolvedId);
+      usedEmail = fallbackEmail;
+    }
+  }
+
   const imported: string[] = [];
   const seenBase = new Set<string>();
 
@@ -217,5 +256,5 @@ export async function importKeysFromAdminUser(adminUserId: string): Promise<{ im
     imported.push(baseId);
   }
 
-  return { importedCount: imported.length, providers: imported };
+  return { importedCount: imported.length, providers: imported, sourceEmail: usedEmail };
 }

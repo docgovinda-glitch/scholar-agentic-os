@@ -337,10 +337,22 @@ export interface PlatformProviderSummary {
   updatedAt: string;
 }
 
+export interface PoolTokenStats {
+  totalInputTokens: number;
+  totalOutputTokens: number;
+  totalTokensUsed: number;
+  freeTokensUsed: number;
+  premiumTokensUsed: number;
+  estFreeTokensRemaining: number;
+  estPremiumTokensRemaining: number;
+  blendedCostPer1mUsd: number;
+}
+
 export interface AdminPoolState {
   settings: PoolSettings;
   providers: PlatformProviderSummary[];
   queuedCount: number;
+  tokenStats: PoolTokenStats;
 }
 
 export const getAdminPool = () => api<AdminPoolState>("/api/admin/ai/pool");

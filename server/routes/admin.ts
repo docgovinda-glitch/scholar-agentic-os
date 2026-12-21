@@ -15,6 +15,7 @@ import {
 import {
   adminSetUserWallet,
   getPoolSettings,
+  getPoolTokenStats,
   getQueueCount,
   listAllWallets,
   updatePoolSettings,
@@ -80,12 +81,13 @@ export function registerAdminRoutes(app: express.Express): void {
   admin.get("/pool", async (req, res) => {
     if (!requireMainAdminInline(req, res)) return;
     try {
-      const [settings, providers, queuedCount] = await Promise.all([
-        getPoolSettings(),
+      const settings = await getPoolSettings();
+      const [providers, queuedCount, tokenStats] = await Promise.all([
         listPlatformProviders(),
         getQueueCount(),
+        getPoolTokenStats(settings),
       ]);
-      res.json({ settings, providers, queuedCount });
+      res.json({ settings, providers, queuedCount, tokenStats });
     } catch (err) {
       res.status(503).json({ error: (err as Error).message });
     }
