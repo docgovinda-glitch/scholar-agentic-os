@@ -10,7 +10,7 @@ What Ask Scholar does today, who uses it, and which parts are built. Behaviour i
 | Signed-in user | Supabase session verified by `requireAuth` | Own projects, Vault, AI Access, settings |
 | Admin | Row in `admin_users` or the `MAIN_ADMIN_EMAIL` account | `/admin/*` panel and `/api/admin/ai/*`, limited by scope |
 
-Admin scopes (`server/src/middleware/requireAdmin.ts`): `manage_opportunities`, `manage_users`, `manage_admins`.
+Admin scopes (`server/src/middleware/requireAdmin.ts`): `manage_users`, `manage_admins`.
 
 Profiles carry username, full name, phone, affiliation, user type and education level (`public.profiles`).
 
@@ -57,7 +57,7 @@ Workspace ids match the catalog: the Thesis workspace is `OT-07`. Projects saved
 
 **AI Access** (`/ai-access`): Overview, Providers, Subscription and Preferences sections. See [`AI-SYSTEM.md`](AI-SYSTEM.md).
 
-**Admin panel** (`/admin/*`): AI opportunity agent, admin roster, user status, audit log. (Premium plans, platform credentials, the AI resource pool, budget and usage were removed with Premium.)
+**Admin panel** (`/admin/*`): admin roster, user status, audit log. (Premium plans, platform credentials, the AI resource pool, budget and usage were removed with Premium.)
 
 ## 4. Principles that shape the product
 

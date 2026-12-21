@@ -168,8 +168,7 @@ GET `/`, `/:id`; POST `/`; PUT `/:id`; DELETE `/:id`; POST `/parse-document` (mu
 
 ## 9. Admin (`/api/admin/ai`, `requireAuth` then `requireAdmin`; scopes in [`PRODUCT.md`](PRODUCT.md) §1)
 
-- Read: GET `/whoami`, `/opportunities`, `/admins`, `/users/search`, `/audit-log` (`limit` clamped to `1..500`, default `100`).
-- Opportunities: POST `/opportunities/research`, `/opportunities/:id/review`.
+- Read: GET `/whoami`, `/admins`, `/users/search`, `/audit-log` (`limit` clamped to `1..500`, default `100`).
 - People: POST `/admins`; DELETE `/admins/:userId`; PATCH `/admins/:userId/scopes`, `/users/:userId/status`; DELETE `/users/:userId`.
 
 ## 10. Static and SPA

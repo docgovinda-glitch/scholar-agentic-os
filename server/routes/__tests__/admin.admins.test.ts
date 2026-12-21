@@ -156,7 +156,7 @@ describe("POST /api/admin/ai/admins", () => {
     const res = await request(app)
       .post("/api/admin/ai/admins")
       .set("Authorization", "Bearer admin-token")
-      .send({ userId: TARGET_ID, scopes: ["manage_opportunities", "not_a_real_scope"] });
+      .send({ userId: TARGET_ID, scopes: ["manage_users", "not_a_real_scope"] });
     expect(res.status).toBe(400);
   });
 
@@ -165,7 +165,7 @@ describe("POST /api/admin/ai/admins", () => {
     const res = await request(app)
       .post("/api/admin/ai/admins")
       .set("Authorization", "Bearer admin-token")
-      .send({ userId: TARGET_ID, scopes: ["manage_opportunities", "manage_users"] });
+      .send({ userId: TARGET_ID, scopes: ["manage_admins", "manage_users"] });
     expect(res.status).toBe(200);
   });
 });

@@ -24,7 +24,7 @@ A user's own key reaches the server only on AI routes (`routeUsesClientAi` in `s
 | `server/routes/ai.ts` (Ask Scholar, search, deep research) | scholarBrain, `brainRun` |
 | `server/routes/project/agentic/*`, `server/routes/project/assignment/*`, `thesis.ts`, `presentation.ts` | `brainRun` and `scholarBrain.*` (Coursework prompt text: `scholarBrain.courseworkPrompts`, `server/src/services/prompts/courseworkPrompts.ts`; manuscript section drafting for the Journal studio and the desk generation job: `scholarBrain.draftSection`, prompts in `server/src/services/prompts/journalPrompts.ts`) |
 | `server/routes/project/core/manuscriptAndGateRoutes.ts`, `server/routes/project.ts`, `server/routes/studio.ts` | `requestCompleter` (`browserHandoff.ts`) |
-| `server/src/research/deepResearchEngine.ts`, `server/src/aiEngine/opportunityAgent.ts` | `brainRun` / router bridge |
+| `server/src/research/deepResearchEngine.ts` | `brainRun` / router bridge |
 
 ## 3. Browser call sites
 

@@ -1,7 +1,6 @@
 /**
  * Literature discovery — calls the already-deployed, already-cost-controlled
- * arxiv-proxy and search-proxy Supabase Edge Functions (same call pattern as
- * server/src/aiEngine/opportunityAgent.ts's searchWeb) to find candidate
+ * arxiv-proxy and search-proxy Supabase Edge Functions to find candidate
  * sources for a research question.
  *
  * Returns plain discovery results only — never a DiscoveredSource (that

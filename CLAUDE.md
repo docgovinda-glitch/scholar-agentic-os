@@ -69,7 +69,7 @@ server.ts                 Express entry: helmet/CSP, rate limit, body limits, ro
                           Vite middleware in dev, static dist/ in prod, /api/health
 server/routes/            HTTP routes (index.ts exports register*Routes); project/ holds per-workflow
                           routers (agentic/, assignment/, thesis, proposal, presentation, journal_compliance…)
-server/src/aiEngine/      userKeyVault (a user's own keys, MASTER_KEY-wrapped), admin/user admin, opportunity agent
+server/src/aiEngine/      userKeyVault (a user's own keys, MASTER_KEY-wrapped), admin/user admin, audit log
 server/src/ai/            routerBridge (chain per request from the x-ai-keyring header), aiEndpointGuard (SSRF)
 server/src/middleware/    auth (Supabase JWT via service role), requireAdmin, rateLimit,
                           uploadGuard, rejectClientCredentials, errorHandler

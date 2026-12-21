@@ -3,8 +3,6 @@ import { requireAuth, type AuthenticatedUser } from "../src/middleware/auth";
 import { createAsyncRouter } from "../src/middleware/asyncHandler";
 import { requireAdmin, requireScopeInline, isValidScope, type AdminInfo, type Scope } from "../src/middleware/requireAdmin";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest";
-import { writeAuditLog } from "../src/aiEngine/auditLog";
-import { runOpportunityResearch } from "../src/aiEngine/opportunityAgent";
 import { listAdmins, grantAdmin, revokeAdmin, updateAdminScopes, AlreadyAdminError } from "../src/aiEngine/adminUsers";
 import { searchUsers, setAccountStatus, hardDeleteUser, DeleteConfirmationMismatchError } from "../src/aiEngine/userAdmin";
 
@@ -52,42 +50,6 @@ export function registerAdminRoutes(app: express.Express): void {
     if (!config) throw new Error("Supabase is not configured.");
     return config;
   }
-
-  // ── AI Opportunity Agent ─────────────────────────────────────────────
-  admin.get("/opportunities", async (req, res) => {
-    const opportunities = new SupabaseTable(restConfig(), "ai_opportunities");
-    const statusFilter = typeof req.query.status === "string" ? `&status=eq.${encodeURIComponent(req.query.status)}` : "";
-    res.json(await opportunities.select(`order=discovered_at.desc${statusFilter}`));
-  });
-
-  admin.post("/opportunities/research", async (req, res) => {
-    if (!requireScopeInline(req, res, "manage_opportunities")) return;
-    const { query } = req.body as { query: string };
-    if (!query || query.trim().length < 3) return res.status(400).json({ error: "A research query is required." });
-    try {
-      const count = await runOpportunityResearch(query.trim(), req);
-      await writeAuditLog(actor(req), "run_opportunity_research", "opportunity_research", null, { query, foundCount: count });
-      res.json({ success: true, foundCount: count });
-    } catch (err) {
-      res.status(502).json({ error: (err as Error).message });
-    }
-  });
-
-  admin.post("/opportunities/:id/review", async (req, res) => {
-    if (!requireScopeInline(req, res, "manage_opportunities")) return;
-    const { decision, notes } = req.body as { decision: "approved" | "rejected" | "ignored"; notes?: string };
-    if (!["approved", "rejected", "ignored"].includes(decision)) {
-      return res.status(400).json({ error: "decision must be approved, rejected, or ignored." });
-    }
-    const config = restConfig();
-    const opportunities = new SupabaseTable(config, "ai_opportunities");
-    const reviews = new SupabaseTable(config, "opportunity_reviews");
-
-    await reviews.insert({ opportunity_id: req.params.id, admin_id: actor(req), decision, notes: notes ?? null } as any);
-    await opportunities.update(`id=eq.${encodeURIComponent(req.params.id)}`, { status: decision } as any);
-    await writeAuditLog(actor(req), "review_opportunity", "ai_opportunity", req.params.id, { decision, notes });
-    res.json({ success: true });
-  });
 
   // ── Admins (who can reach this panel at all) ─────────────────────────
   // admin_users otherwise has zero UI — the only other way to see or change

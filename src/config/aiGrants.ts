@@ -5,7 +5,7 @@
  * "about" where it can, and the screen tells people to confirm on the official page. Nothing here is an account
  * or an application; Scholar never signs anyone up.
  *
- * The line this list draws (and `server/src/aiEngine/opportunityAgent.ts` enforces when it files findings):
+ * The line this list draws:
  * student, researcher and personal free-tier credits belong to one person and are used only with that person's own
  * key (BYOK). Only startup and cloud-partner programs are the kind of grant a shared platform pool may use.
  */

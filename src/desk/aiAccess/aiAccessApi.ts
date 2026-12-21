@@ -240,7 +240,7 @@ export async function routeDecision(taskType?: RoutingTaskType): Promise<Routing
 // ── Admin ───────────────────────────────────────────────────────────────
 
 /** Mirrors server/src/middleware/requireAdmin.ts's SCOPES — kept in sync by hand, same pattern as RoutingTier above. */
-export const SCOPES = ["manage_opportunities", "manage_users", "manage_admins"] as const;
+export const SCOPES = ["manage_users", "manage_admins"] as const;
 export type Scope = (typeof SCOPES)[number];
 
 export interface AdminWhoAmI {
@@ -282,25 +282,6 @@ export const setUserAccountStatus = (userId: string, status: "active" | "suspend
 /** confirmEmail must match the account's actual current email — checked again server-side, never trusted from the client alone. Irreversible. */
 export const deleteUserPermanently = (userId: string, confirmEmail: string) =>
   api<{ success: true }>(`/api/admin/ai/users/${encodeURIComponent(userId)}`, { method: "DELETE", body: JSON.stringify({ confirmEmail }) });
-
-export interface Opportunity {
-  id: string;
-  provider_name: string;
-  opportunity_name: string;
-  official_url: string;
-  eligibility: string | null;
-  value_estimate: string | null;
-  multi_user_allowed: string;
-  confidence: string;
-  risk: string;
-  status: string;
-  discovered_at: string;
-}
-export const getOpportunities = (status?: string) => api<Opportunity[]>(`/api/admin/ai/opportunities${status ? `?status=${status}` : ""}`);
-export const runOpportunityResearch = (query: string) =>
-  api<{ success: true; foundCount: number }>("/api/admin/ai/opportunities/research", { method: "POST", body: JSON.stringify({ query }) });
-export const reviewOpportunity = (id: string, decision: "approved" | "rejected" | "ignored", notes?: string) =>
-  api<{ success: true }>(`/api/admin/ai/opportunities/${encodeURIComponent(id)}/review`, { method: "POST", body: JSON.stringify({ decision, notes }) });
 
 export interface AuditLogEntry {
   id: string;

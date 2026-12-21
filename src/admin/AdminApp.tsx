@@ -100,7 +100,7 @@ export default function AdminApp() {
     return (
       <Routes>
         <Route path="/:tab" element={<AdminPanelRoute onClose={handleSignOut} identity={identity} />} />
-        <Route path="*" element={<Navigate to="/admin/opportunities" replace />} />
+        <Route path="*" element={<Navigate to="/admin/users" replace />} />
       </Routes>
     );
   }
@@ -125,7 +125,7 @@ function BackToWorkspace() {
 function AdminPanelRoute({ onClose, identity }: { onClose: () => void; identity: AdminIdentity }) {
   const navigate = useNavigate();
   const { tab } = useParams<{ tab: string }>();
-  if (!isAdminTab(tab)) return <Navigate to="/admin/opportunities" replace />;
+  if (!isAdminTab(tab)) return <Navigate to="/admin/users" replace />;
 
   return (
     <AdminPanel

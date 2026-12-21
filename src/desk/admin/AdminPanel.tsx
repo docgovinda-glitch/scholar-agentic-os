@@ -1,9 +1,6 @@
 import { useEffect, useState } from "react";
 import { getSupabaseClient, isSupabaseConfigured } from "../../services/supabaseClient";
 import {
-  getOpportunities,
-  runOpportunityResearch,
-  reviewOpportunity,
   getAdmins,
   grantAdminAccess,
   revokeAdminAccess,
@@ -14,16 +11,14 @@ import {
   getAuditLog,
   SCOPES,
   type Scope,
-  type Opportunity,
   type AdminRosterEntry,
   type UserSearchResult,
   type AuditLogEntry,
 } from "../aiAccess/aiAccessApi";
 
-export type Tab = "opportunities" | "users" | "admins" | "audit";
+export type Tab = "users" | "admins" | "audit";
 
 const TABS: Array<{ id: Tab; label: string; requiredScope?: Scope }> = [
-  { id: "opportunities", label: "AI Opportunity Agent", requiredScope: "manage_opportunities" },
   { id: "users", label: "Users", requiredScope: "manage_users" },
   { id: "admins", label: "Admins", requiredScope: "manage_admins" },
   { id: "audit", label: "Audit Logs" },
@@ -36,7 +31,6 @@ export function isAdminTab(value: string | undefined): value is Tab {
 
 /** Friendly, one-line description of what each scope actually unlocks — used by the Admins tab's grant/edit checkboxes. */
  const SCOPE_LABELS: Record<Scope, string> = {
-  manage_opportunities: "Run and review the AI Opportunity Agent",
   manage_users: "Search, suspend/restore, and permanently delete user accounts",
   manage_admins: "Grant, revoke, and edit other admins' permissions",
 };
@@ -103,7 +97,6 @@ export default function AdminPanel({
       </header>
 
       <div className="mx-auto max-w-4xl px-5 py-6">
-        {tab === "opportunities" && canSee("opportunities") && <OpportunitiesTab />}
         {tab === "users" && canSee("users") && <UsersTab />}
         {tab === "admins" && canSee("admins") && <AdminsTab isMainAdmin={identity.isMainAdmin} />}
         {tab === "audit" && <AuditTab />}
@@ -122,89 +115,6 @@ function ErrorNotice({ error }: { error: string | null }) {
     <p role="alert" className="mb-4 rounded-[var(--radius-md)] border border-[color:var(--accent-border)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
       {error}
     </p>
-  );
-}
-
-function OpportunitiesTab() {
-  const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState("official free tier AI API 2026");
-  const [running, setRunning] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
-
-  function load() {
-    getOpportunities("new").then(setOpportunities).catch((e) => setError((e as Error).message));
-  }
-  useEffect(load, []);
-
-  async function handleResearch() {
-    setRunning(true);
-    setMessage(null);
-    try {
-      const result = await runOpportunityResearch(query);
-      setMessage(`Found ${result.foundCount} new opportunit${result.foundCount === 1 ? "y" : "ies"}.`);
-      load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setRunning(false);
-    }
-  }
-
-  async function decide(id: string, decision: "approved" | "rejected" | "ignored") {
-    await reviewOpportunity(id, decision);
-    load();
-  }
-
-  return (
-    <div className="space-y-4">
-      <ErrorNotice error={error} />
-      <Card>
-        <h2 className="text-sm font-semibold text-[color:var(--text-primary)]">Run research</h2>
-        <p className="mt-1 text-xs text-[color:var(--text-muted)]">
-          Searches official sources only (via Tavily's cost-controlled basic search) and asks Gemini to extract legitimate opportunities — never
-          creates accounts or applies for anything automatically.
-        </p>
-        <div className="mt-3 flex gap-2">
-          <input value={query} onChange={(e) => setQuery(e.target.value)} className="flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2.5 py-1.5 text-sm" />
-          <button type="button" onClick={handleResearch} disabled={running} className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium disabled:opacity-50">
-            {running ? "Researching…" : "Run research"}
-          </button>
-        </div>
-        {message && <p role="status" className="mt-2 text-sm text-[color:var(--text-secondary)]">{message}</p>}
-      </Card>
-
-      {opportunities.map((o) => (
-        <Card key={o.id}>
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="text-sm font-semibold text-[color:var(--text-primary)]">{o.opportunity_name}</p>
-              <p className="text-xs text-[color:var(--text-muted)]">{o.provider_name}</p>
-            </div>
-            <a href={o.official_url} target="_blank" rel="noreferrer" className="text-xs text-[color:var(--accent)] underline shrink-0">
-              Official page
-            </a>
-          </div>
-          {o.eligibility && <p className="mt-2 text-xs text-[color:var(--text-secondary)]">Eligibility: {o.eligibility}</p>}
-          {o.value_estimate && <p className="mt-1 text-xs text-[color:var(--text-secondary)]">Value: {o.value_estimate}</p>}
-          <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
-            Multi-user use: <strong>{o.multi_user_allowed}</strong> · Confidence: {o.confidence} · Risk: {o.risk}
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={() => decide(o.id, "approved")} className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium">
-              Approve
-            </button>
-            <button type="button" onClick={() => decide(o.id, "rejected")} className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[color:var(--state-danger)]">
-              Reject
-            </button>
-            <button type="button" onClick={() => decide(o.id, "ignored")} className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs text-[color:var(--text-muted)]">
-              Ignore
-            </button>
-          </div>
-        </Card>
-      ))}
-      {opportunities.length === 0 && !error && <p className="text-sm text-[color:var(--text-muted)]">No pending opportunities. Run research to look for some.</p>}
-    </div>
   );
 }
 
