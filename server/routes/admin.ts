@@ -4,7 +4,7 @@ import { createAsyncRouter } from "../src/middleware/asyncHandler";
 import { requireAdmin, requireScopeInline, isValidScope, type AdminInfo, type Scope } from "../src/middleware/requireAdmin";
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest";
 import { listAdmins, grantAdmin, revokeAdmin, updateAdminScopes, AlreadyAdminError } from "../src/aiEngine/adminUsers";
-import { searchUsers, setAccountStatus, hardDeleteUser, DeleteConfirmationMismatchError } from "../src/aiEngine/userAdmin";
+import { listAllUsers, searchUsers, setAccountStatus, hardDeleteUser, DeleteConfirmationMismatchError } from "../src/aiEngine/userAdmin";
 
 /**
  * Admin routes — every route here is gated
@@ -110,7 +110,16 @@ export function registerAdminRoutes(app: express.Express): void {
     res.json({ success: true });
   });
 
-  // ── Users (search, suspend/restore, hard delete) ─────────────────────
+  // ── Users (list, search, suspend/restore, hard delete) ───────────────
+  admin.get("/users", async (req, res) => {
+    if (!requireScopeInline(req, res, "manage_users")) return;
+    try {
+      res.json(await listAllUsers());
+    } catch (err) {
+      res.status(503).json({ error: (err as Error).message });
+    }
+  });
+
   admin.get("/users/search", async (req, res) => {
     if (!requireScopeInline(req, res, "manage_users")) return;
     const q = typeof req.query.q === "string" ? req.query.q : "";

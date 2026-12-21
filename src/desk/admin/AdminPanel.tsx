@@ -5,6 +5,7 @@ import {
   grantAdminAccess,
   revokeAdminAccess,
   setAdminScopes,
+  listUsers,
   searchUsers,
   setUserAccountStatus,
   deleteUserPermanently,
@@ -129,18 +130,35 @@ function ErrorNotice({ error }: { error: string | null }) {
 function UsersTab() {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UserSearchResult[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UserSearchResult | null>(null);
   const [confirmEmail, setConfirmEmail] = useState("");
 
+  function loadAll() {
+    setLoading(true);
+    setError(null);
+    listUsers()
+      .then(setResults)
+      .catch((e) => setError((e as Error).message))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(loadAll, []);
+
   async function handleSearch() {
-    if (query.trim().length < 2) return;
+    const trimmed = query.trim();
+    if (!trimmed) {
+      loadAll();
+      return;
+    }
+    if (trimmed.length < 2) return;
     setSearching(true);
     setError(null);
     try {
-      setResults(await searchUsers(query.trim()));
+      setResults(await searchUsers(trimmed));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -182,20 +200,30 @@ function UsersTab() {
       {message && <p role="status" className="text-sm text-[color:var(--text-secondary)]">{message}</p>}
 
       <Card>
-        <h2 className="text-sm font-semibold text-[color:var(--text-primary)]">Search users</h2>
+        <h2 className="text-sm font-semibold text-[color:var(--text-primary)]">Users ({results.length})</h2>
         <div className="mt-2 flex gap-2">
           <input
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setQuery(next);
+              if (next.trim() === "") loadAll();
+            }}
             onKeyDown={(e) => e.key === "Enter" && handleSearch()}
             placeholder="Search by email or username"
             className="min-w-[220px] flex-1 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2.5 py-1.5 text-sm"
           />
-          <button type="button" onClick={handleSearch} disabled={searching} className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium disabled:opacity-50">
+          <button type="button" onClick={handleSearch} disabled={searching || loading} className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium disabled:opacity-50">
             {searching ? "Searching…" : "Search"}
           </button>
         </div>
       </Card>
+
+      {loading && <p className="text-sm text-[color:var(--text-muted)]">Loading users…</p>}
+
+      {!loading && results.length === 0 && !error && (
+        <p className="text-sm text-[color:var(--text-muted)]">No users found.</p>
+      )}
 
       <div className="space-y-2">
         {results.map((u) => (
@@ -203,6 +231,7 @@ function UsersTab() {
             <div>
               <span className="text-sm font-medium text-[color:var(--text-primary)]">{u.email ?? u.username ?? u.userId}</span>
               {u.username && u.email && <span className="ml-2 text-xs text-[color:var(--text-muted)]">@{u.username}</span>}
+              {u.fullName && <span className="ml-2 text-xs text-[color:var(--text-secondary)]">· {u.fullName}</span>}
               <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">{u.accountStatus ?? "active"}</p>
             </div>
             <div className="flex shrink-0 gap-2">

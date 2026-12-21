@@ -171,6 +171,53 @@ export async function searchUsers(query: string): Promise<UserSearchResult[]> {
   return [...byId.values()].slice(0, 25);
 }
 
+/**
+ * Lists all users by merging `profiles` rows with GoTrue auth users (for emails).
+ */
+export async function listAllUsers(): Promise<UserSearchResult[]> {
+  const profiles = await profileTable().select("select=id,username,full_name,account_status");
+  const byId = new Map<string, UserSearchResult>();
+  for (const p of profiles) {
+    byId.set(p.id, {
+      userId: p.id,
+      email: null,
+      username: p.username,
+      fullName: p.full_name,
+      accountStatus: p.account_status,
+    });
+  }
+
+  for (let page = 1; page <= 10; page++) {
+    let body: unknown;
+    try {
+      body = await goTrueAdminFetch(`/users?page=${page}&per_page=200`);
+    } catch {
+      break;
+    }
+    const users = extractUsers(body);
+    if (users.length === 0) break;
+    for (const u of users) {
+      const existing = byId.get(u.id);
+      if (existing) {
+        existing.email = u.email ?? null;
+      } else {
+        byId.set(u.id, {
+          userId: u.id,
+          email: u.email ?? null,
+          username: null,
+          fullName: null,
+          accountStatus: null,
+        });
+      }
+    }
+    if (users.length < 200) break;
+  }
+
+  return [...byId.values()].sort((a, b) =>
+    (a.email ?? a.username ?? a.userId).localeCompare(b.email ?? b.username ?? b.userId)
+  );
+}
+
 export type AccountStatus = "active" | "suspended";
 
 export async function setAccountStatus(userId: string, status: AccountStatus, setBy: string, reason?: string): Promise<void> {

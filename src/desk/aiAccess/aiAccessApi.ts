@@ -276,6 +276,7 @@ export interface UserSearchResult {
   fullName: string | null;
   accountStatus: string | null;
 }
+export const listUsers = () => api<UserSearchResult[]>("/api/admin/ai/users");
 export const searchUsers = (q: string) => api<UserSearchResult[]>(`/api/admin/ai/users/search?q=${encodeURIComponent(q)}`);
 export const setUserAccountStatus = (userId: string, status: "active" | "suspended", reason?: string) =>
   api<{ success: true }>(`/api/admin/ai/users/${encodeURIComponent(userId)}/status`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
