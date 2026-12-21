@@ -50,6 +50,7 @@ export function registerAiAccessRoutes(app: express.Express): void {
   router.get("/credits", async (req, res) => {
     try {
       const w = await getOrCreateWallet(userId(req));
+      const fallbackPhone = (process.env.ADMIN_CONTACT_PHONE ?? "").trim();
       res.json({
         tier: w.tier,
         status: w.status,
@@ -58,10 +59,41 @@ export function registerAiAccessRoutes(app: express.Express): void {
         queuePosition: w.queuePosition,
         periodResetAt: w.periodResetAt,
         nextPoolResetAt: w.nextPoolResetAt,
+        contact: {
+          whatsapp: (process.env.ADMIN_WHATSAPP_NUMBER ?? fallbackPhone).trim(),
+          viber: (process.env.ADMIN_VIBER_NUMBER ?? fallbackPhone).trim(),
+        },
       });
     } catch {
       res.status(503).json({ error: "Credit balance could not be loaded right now." });
     }
+  });
+
+  const premiumReqBody = z.object({
+    paymentMethod: z.enum(["khalti", "esewa"]),
+    channel: z.enum(["whatsapp", "viber"]),
+  });
+
+  router.post("/premium-request", async (req, res) => {
+    const parsed = premiumReqBody.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: "paymentMethod (khalti|esewa) and channel (whatsapp|viber) are required." });
+    }
+    const uid = userId(req);
+    const email = (req as express.Request & { user: AuthenticatedUser }).user.email ?? uid;
+    try {
+      const log = new SupabaseTable(restConfig(), "admin_audit_log");
+      await log.insert({
+        admin_id: uid,
+        action: "request_premium",
+        target_type: parsed.data.paymentMethod,
+        target_id: parsed.data.channel,
+        details: { email, paymentMethod: parsed.data.paymentMethod, channel: parsed.data.channel },
+      });
+    } catch {
+      // Non-fatal if audit log insert fails; still return success so user can open WhatsApp/Viber
+    }
+    res.json({ success: true });
   });
 
   // asyncHandler, not a bare `async` handler: these two write to Supabase

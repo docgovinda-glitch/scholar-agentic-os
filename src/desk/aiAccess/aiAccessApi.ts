@@ -186,8 +186,14 @@ export interface UserCreditsSummary {
   queuePosition: number | null;
   periodResetAt: string | null;
   nextPoolResetAt: string;
+  contact?: { whatsapp: string; viber: string };
 }
 export const getMyCredits = () => api<UserCreditsSummary>("/api/ai-access/credits");
+export const requestPremiumUpgrade = (paymentMethod: "khalti" | "esewa", channel: "whatsapp" | "viber") =>
+  api<{ success: true }>("/api/ai-access/premium-request", {
+    method: "POST",
+    body: JSON.stringify({ paymentMethod, channel }),
+  });
 
 export type RoutingTier = "local" | "byok";
 export type RoutingTaskType = "simple" | "multimodal" | "reasoning" | "coding" | "long-context" | "literatureDiscovery";

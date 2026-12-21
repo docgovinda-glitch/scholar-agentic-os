@@ -1,7 +1,8 @@
 import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { isUndersizedForProse } from "@ai-router/taskAffinity";
-import { getMyCredits, routeDecision, type UserCreditsSummary } from "./aiAccessApi";
+import { getMyCredits, requestPremiumUpgrade, routeDecision, type UserCreditsSummary } from "./aiAccessApi";
+import { getSupabaseClient, isSupabaseConfigured } from "../../services/supabaseClient";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { getLocalRunner } from "../../config/localRunnerCatalog";
 import {
@@ -1186,11 +1187,57 @@ function ProvidersSection({
 
 function SubscriptionSection() {
   const [credits, setCredits] = useState<UserCreditsSummary | null>(null);
+  const [userEmail, setUserEmail] = useState<string>("");
+  const [paymentMethod, setPaymentMethod] = useState<"khalti" | "esewa">("khalti");
+  const [channel, setChannel] = useState<"whatsapp" | "viber">("whatsapp");
+  const [submitted, setSubmitted] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+
   useEffect(() => {
     getMyCredits().then(setCredits).catch(() => {});
+    if (isSupabaseConfigured()) {
+      getSupabaseClient()
+        .auth.getUser()
+        .then(({ data }) => {
+          if (data.user?.email) setUserEmail(data.user.email);
+        })
+        .catch(() => {});
+    }
   }, []);
 
   const resetDate = credits?.nextPoolResetAt ? new Date(credits.nextPoolResetAt).toLocaleDateString() : "next month";
+  const rawPhone =
+    (channel === "whatsapp" ? credits?.contact?.whatsapp : credits?.contact?.viber) ?? "";
+  const digits = rawPhone.replace(/\D/g, "");
+  const messageText = `Hi, I want to upgrade to Scholar Premium ($1/week - 2,000,000 Credits/week). Account: ${userEmail || "my Scholar account"}. Payment method: ${paymentMethod === "khalti" ? "Khalti" : "eSewa"}. Please send me the QR code.`;
+
+  function buildChatUrl(): string | null {
+    if (!digits) return null;
+    if (channel === "whatsapp") {
+      return `https://wa.me/${digits}?text=${encodeURIComponent(messageText)}`;
+    }
+    return `viber://chat?number=%2B${digits}`;
+  }
+
+  async function handleRequestPremium() {
+    setBusy(true);
+    try {
+      await requestPremiumUpgrade(paymentMethod, channel).catch(() => {});
+      setSubmitted(true);
+      const url = buildChatUrl();
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function handleCopy() {
+    navigator.clipboard.writeText(messageText).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }).catch(() => {});
+  }
 
   return (
     <div className="space-y-4 text-left">
@@ -1223,13 +1270,80 @@ function SubscriptionSection() {
           )}
         </section>
       )}
-      <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5">
-        <p className="text-sm font-medium text-[color:var(--text-primary)]">Plans</p>
-        <ul className="mt-3 space-y-2 text-sm text-[color:var(--text-secondary)]">
-          <li>• <strong>Free Demo:</strong> 100,000 Credits to explore every workspace.</li>
-          <li>• <strong>BYOK (Providers tab):</strong> Connect your own API key or local model anytime with zero markup.</li>
-          <li>• <strong>Premium ($1/week):</strong> 2,000,000 Credits every week with priority access.</li>
-        </ul>
+
+      <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-4">
+        <div>
+          <p className="text-sm font-semibold text-[color:var(--text-primary)]">Upgrade to Premium ($1/week — 2,000,000 Credits/week)</p>
+          <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
+            Choose Khalti or eSewa and message us on WhatsApp or Viber. We will send you the QR code and activate Premium right after payment.
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <p className="text-xs font-medium text-[color:var(--text-secondary)]">1. Payment method</p>
+            <div className="mt-1.5 flex gap-2">
+              {(["khalti", "esewa"] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPaymentMethod(m)}
+                  className={`flex-1 rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium ${
+                    paymentMethod === m
+                      ? "border-[color:var(--accent)] bg-[color:var(--accent-subtle)] text-[color:var(--text-primary)]"
+                      : "border-[color:var(--border-subtle)] text-[color:var(--text-secondary)]"
+                  }`}
+                >
+                  {m === "khalti" ? "Khalti" : "eSewa"}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <p className="text-xs font-medium text-[color:var(--text-secondary)]">2. Receive QR via</p>
+            <div className="mt-1.5 flex gap-2">
+              {(["whatsapp", "viber"] as const).map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  onClick={() => setChannel(ch)}
+                  className={`flex-1 rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium ${
+                    channel === ch
+                      ? "border-[color:var(--accent)] bg-[color:var(--accent-subtle)] text-[color:var(--text-primary)]"
+                      : "border-[color:var(--border-subtle)] text-[color:var(--text-secondary)]"
+                  }`}
+                >
+                  {ch === "whatsapp" ? "WhatsApp" : "Viber"}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRequestPremium}
+            disabled={busy}
+            className="rounded-[var(--radius-sm)] bg-[color:var(--accent-solid)] px-4 py-2 text-xs font-medium text-[color:var(--text-inverse)] disabled:opacity-50"
+          >
+            {busy ? "Opening…" : `Request QR via ${channel === "whatsapp" ? "WhatsApp" : "Viber"}`}
+          </button>
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-2 text-xs font-medium text-[color:var(--text-secondary)]"
+          >
+            {copied ? "Copied message" : "Copy message"}
+          </button>
+        </div>
+
+        {submitted && (
+          <p role="status" className="text-xs text-[color:var(--text-secondary)]">
+            Request logged! {digits ? `Send the message in ${channel === "whatsapp" ? "WhatsApp" : "Viber"} to receive your ${paymentMethod === "khalti" ? "Khalti" : "eSewa"} QR.` : "Admin contact number is not configured yet — copy the message above and send it to the admin."}
+          </p>
+        )}
       </section>
     </div>
   );
