@@ -169,7 +169,9 @@ GET `/`, `/:id`; POST `/`; PUT `/:id`; DELETE `/:id`; POST `/parse-document` (mu
 ## 9. Admin (`/api/admin/ai`, `requireAuth` then `requireAdmin`; scopes in [`PRODUCT.md`](PRODUCT.md) §1)
 
 - Read: GET `/whoami`, `/admins`, `/users`, `/users/search`, `/audit-log` (`limit` clamped to `1..500`, default `100`).
-- People: POST `/admins`; DELETE `/admins/:userId`; PATCH `/admins/:userId/scopes`, `/users/:userId/status`; DELETE `/users/:userId`.
+- People: POST `/admins`; DELETE `/admins/:userId`; PATCH `/admins/:userId/scopes`, `/users/:userId/status`, `/users/:userId/credits`; DELETE `/users/:userId`.
+- AI Pool (main admin only): GET `/pool`; PUT `/pool/settings`; POST `/pool/providers`, `/pool/providers/import-admin`; PATCH `/pool/providers/:providerId`; DELETE `/pool/providers/:providerId`.
+- User Credits (`/api/ai-access`, `requireAuth`): GET `/credits`; POST `/premium-request`.
 
 ## 10. Static and SPA
 

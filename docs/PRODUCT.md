@@ -57,7 +57,7 @@ Workspace ids match the catalog: the Thesis workspace is `OT-07`. Projects saved
 
 **AI Access** (`/ai-access`): Overview, Providers, Subscription and Preferences sections. See [`AI-SYSTEM.md`](AI-SYSTEM.md).
 
-**Admin panel** (`/admin/*`): admin roster, user status, audit log. (Premium plans, platform credentials, the AI resource pool, budget and usage were removed with Premium.)
+**Admin panel** (`/admin/*`): user directory & credit/tier management, main-admin AI Pool (server keys, `$5` monthly caps, actual token meter), admin roster, audit log.
 
 ## 4. Principles that shape the product
 

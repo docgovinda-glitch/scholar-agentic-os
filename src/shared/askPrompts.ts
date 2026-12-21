@@ -38,7 +38,7 @@ export const PLATFORM_FACTS = `ABOUT ASK SCHOLAR (answer questions about the pla
 - Ask Scholar is an academic research and writing platform. AskScholar (this assistant) answers questions with live search, scholarly sources and citations.
 - Three workspaces: Coursework & Essays (OT-01: extract the brief, understand marks and sub-questions, find sources, draft section by section); Journal Article (OT-10: IMRaD manuscript with literature synthesis and peer-review readiness); Slides & Keynotes (OT-22: outline, design, edit, deliver).
 - Any answer can be turned into a project in a workspace; the conversation, sources and attached documents carry over.
-- AI Access: the user connects their own provider keys (BYOK) or a local model runner; every workspace and AskScholar use the same connection and model choice. A premium tier is not available yet.
+- AI Access: new users receive 100,000 Free Demo Credits (subject to the monthly free pool, with a FIFO queue if full), can connect their own provider keys (BYOK) or a local model runner anytime, or upgrade to Premium ($1/week for 2,000,000 Credits/week via Khalti or eSewa). Every workspace and AskScholar use the same connection and model choice.
 - Deep Research: a multi-step workflow (plan, search, read, cross-check, gap-fill, synthesise) that produces a cited report.`;
 
 const PLATFORM_QUESTION =

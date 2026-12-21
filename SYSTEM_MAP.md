@@ -27,7 +27,7 @@ A navigational map of the repository: where things live and where to start when 
 | `server/routes/index.ts` | Re-exports every `register*Routes` |
 | `server/routes/{health,auth,admin,ai,aiRun,aiAccess,studio,project,search,parse,researchTools,vault,presentations,supabaseProxy}.ts` | Route modules ([`docs/API.md`](docs/API.md)) |
 | `server/routes/project/` | Per-workflow routers: `agentic/` (journal), `assignment/` (coursework), `thesis.ts`, `presentation.ts`, `presentationCards.ts`, `claims.ts`, `evidence.ts`, `files.ts`, `activity.ts`, `parse.ts`, `mesh.ts`, `submissions.ts`, `core/` (manuscript, gates, export, shared helpers) |
-| `server/src/aiEngine/` | `userKeyVault` (a user's saved keys), `rewrapKeys`, `adminUsers`, `userAdmin`, `auditLog` |
+| `server/src/aiEngine/` | `userKeyVault` (a user's saved keys), `rewrapKeys`, `adminUsers`, `userAdmin`, `auditLog`, `platformPool` (admin AI keys), `creditMeter` (Free queue + Premium weekly credits) |
 | `server/src/ai/` | `routerBridge` (request chain), `browserHandoff`, `accountAi`, `liveModels`, `serverLocalAccess`, `aiEndpointGuard`, `aiRouteErrors` |
 | `server/src/services/` | `scholarBrain.ts` (the only AI brain), `sectionDrafter.ts`, `semanticRagEngine.ts`, `prompts/` (all workspace prompt text) |
 | `server/src/research/`, `server/src/discovery/` | Web search, deep research, citation validation, scholarly retrieval, live search, blueprint scout |

@@ -577,14 +577,14 @@ function AiPoolTab() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => toggleAdminPoolProvider(p.providerId, !p.isEnabled).then(load)}
+                onClick={() => toggleAdminPoolProvider(p.providerId, !p.isEnabled).then(load).catch((e) => setError((e as Error).message))}
                 className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium"
               >
                 {p.isEnabled ? "Disable" : "Enable"}
               </button>
               <button
                 type="button"
-                onClick={() => deleteAdminPoolProvider(p.providerId).then(load)}
+                onClick={() => deleteAdminPoolProvider(p.providerId).then(load).catch((e) => setError((e as Error).message))}
                 className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-[color:var(--state-danger)]"
               >
                 Remove

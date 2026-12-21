@@ -89,7 +89,7 @@ Four steps (Understand, Design, Edit Slides, Present) and the card engine are do
 1. Overview shows what is connected and the active routing. Providers lists the catalogued cloud providers and local runners.
 2. For a cloud provider the user adds a key and verifies it (`POST /api/ai-access/models` discovers models from the provider with that key); the key can be saved to the account for other devices (`PUT /api/ai-access/keys/:providerId`).
 3. For a local runner the browser probes `localhost` (`src/services/localRunnerProbe.ts`) and hardware can be profiled (`hardwareProfiler.ts`).
-4. Premium is shown as "Coming soon"; there is no Premium code or endpoint.
+4. Premium shows the user's Credits balance (`100,000 Credits` Free Demo or `2,000,000 Credits/week` Premium), Free monthly queue status if capped, and a Khalti/eSewa upgrade request via WhatsApp or Viber (`GET /api/ai-access/credits`, `POST /api/ai-access/premium-request`).
 5. Preferences set default routing. During onboarding the same page appears with continue and skip actions.
 
 ## 10. Ask Scholar (`/projects`)

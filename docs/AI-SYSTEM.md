@@ -64,9 +64,14 @@ Router behaviour (`packages/ai-router/src/`): circuit breakers by failure kind (
 
 `src/platform/completion.ts` defines `Completer`, the one way application modules ask a model for text; they never name a provider or hold a key. There is no consent prompt: connecting a key or local model is the user's choice to send their text there. `CompletionInterrupted` (no AI connected, browser hand-off) ends a multi-call operation instead of counting as one failed pass.
 
-## 3. Premium
+## 3. Credits & Premium (Admin AI Pool)
 
-Premium (a platform-managed AI service) is not available: AI Access supports **Local** and **BYOK** only, and the UI shows Premium as "Coming soon". There is no Premium code, table or route; it will be designed again if it returns.
+Server-managed AI access runs through the `"platform"` lane in `routerBridge.ts`, backed by `platformPool.ts` (main-admin-managed provider keys encrypted under `MASTER_KEY`) and `creditMeter.ts`:
+
+- **Credits abstraction (`1 token = 2 Credits`):** Users see **Credits** (`100,000 Credits` one-time Free Demo = `50,000` real tokens; `2,000,000 Credits/week` for Premium = `1,000,000` real tokens/week), while internal metering tracks exact real tokens and USD spend.
+- **Monthly Free pool cap (`$5.00`):** When monthly Free spend reaches `$5.00`, new Free users enter a FIFO queue (`status: 'queued'`) until the 1st of the next month.
+- **BYOK-first priority:** User BYOK keys always run before `"platform"` pool keys; all Free and Premium users share the admin-configured model list per provider.
+- **Premium upgrades:** Users can request Premium (`$1/week`) via Khalti or eSewa over WhatsApp or Viber (`POST /api/ai-access/premium-request`), and admins activate Premium in `/admin → Users`.
 
 ## 4. Providers and models
 
@@ -81,7 +86,7 @@ Model names are never listed in code: they come live from the provider (`GET /ap
 
 ## 5. AI Access (user surface)
 
-`/ai-access` (`src/desk/aiAccess/AiAccessPage.tsx`) has four sections: Overview, Providers, Premium ("Coming soon") and Preferences (legacy section ids are normalised). Connecting a provider needs only a key: the server lists the live models, tests one and recommends what answered (`POST /api/ai/verify`); a provider page also holds up to two backup keys. Server routes (`server/routes/aiAccess.ts`, `/api/ai-access`, `requireAuth`, caller's own rows only): `GET /status`; `POST /connections` (tier `local` or `byok`), `DELETE /connections/:providerId`; saved keys `GET /keys`, `GET /keys/sync`, `PUT`/`DELETE /keys/:keyId` (a key id is a provider id, or `provider#2` / `#3` for a backup). The model switcher shows which model answered the last step and flags a backup answer.
+`/ai-access` (`src/desk/aiAccess/AiAccessPage.tsx`) has four sections: Providers, Premium (Credits balance, Free queue status, and Khalti/eSewa WhatsApp/Viber upgrade requests), Preferences and Usage (legacy section ids are normalised). Connecting a provider needs only a key: the server lists the live models, tests one and recommends what answered (`POST /api/ai/verify`); a provider page also holds up to two backup keys. Server routes (`server/routes/aiAccess.ts`, `/api/ai-access`, `requireAuth`, caller's own rows only): `GET /status`, `GET /credits`, `POST /premium-request`; `POST /connections` (tier `local` or `byok`), `DELETE /connections/:providerId`; saved keys `GET /keys`, `GET /keys/sync`, `PUT`/`DELETE /keys/:keyId` (a key id is a provider id, or `provider#2` / `#3` for a backup). The model switcher shows which model answered the last step and flags a backup answer.
 
 ## 6. Credentials
 

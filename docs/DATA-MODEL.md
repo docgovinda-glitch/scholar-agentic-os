@@ -81,6 +81,8 @@ The relational claim, evidence and source tables are written by `server/src/sync
 | `user_ai_connections` | A user's connected sources (`provider_id`, `tier` is `local` or `byok`, `status`, `storage_mode`, `models_detected`). The Premium tables were dropped by `20261113000000_remove_premium_infrastructure.sql` |
 | `user_provider_keys` | Saved user keys, one row per main key (`openai`) or backup key (`openai#2`, `openai#3`): `encrypted_cek`, `encrypted_key`, `masked_preview` |
 | `hardware_profiles` | Detected device specs for local-model suggestions |
+| `platform_ai_providers`, `platform_pool_settings` | Admin-managed server AI keys (`MASTER_KEY`-encrypted), model allowlists, USD rates, and monthly `$5` pool caps (`20261221110000`) |
+| `user_credit_wallets`, `credit_ledger` | Per-user tier (`free` / `premium`), FIFO queue state, real token balance, and credit/USD audit ledger (`20261221110000`) |
 | `admin_audit_log` | Admin actions (`action`, `target_type`, `target_id`, `details`) |
 
 ### 2.7 Ask Scholar (`20261113120000_ask_threads.sql`, `20261130100000_ask_thread_delete_tombstones.sql`)

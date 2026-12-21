@@ -573,18 +573,18 @@ export default function AccountSettingsScreen({
 
               <div className="rounded-2xl border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-lg font-bold text-[color:var(--text-primary)]">Ask Scholar Premium</h3>
-                  <span className="inline-flex text-xs font-semibold px-3 py-1 rounded-full bg-[color:var(--surface-inset)] text-[color:var(--text-secondary)]">Coming soon</span>
+                  <h3 className="text-lg font-bold text-[color:var(--text-primary)]">Ask Scholar Credits & Premium</h3>
+                  <span className="inline-flex text-xs font-semibold px-3 py-1 rounded-full bg-[color:var(--accent-subtle)] text-[color:var(--text-primary)]">$1 / week</span>
                 </div>
                 <p className="text-xs text-[color:var(--text-muted)] leading-relaxed">
-                  A platform-managed AI service is planned. For now, connect a local model or your own API key in AI Access.
+                  Start with 100,000 Free Demo Credits, connect your own API key (BYOK) or local model, or upgrade to Premium (2,000,000 Credits/week) via Khalti or eSewa.
                 </p>
                 <a
-                  href="/ai-access"
+                  href="/ai-access/subscription"
                   onClick={() => onClose()}
                   className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--accent-solid)] px-4 py-2 text-xs font-semibold text-[color:var(--text-inverse)] hover:opacity-90 transition-opacity"
                 >
-                  Open AI Access
+                  Manage Credits & Premium
                 </a>
               </div>
             </div>

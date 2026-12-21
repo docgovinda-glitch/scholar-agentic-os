@@ -34,7 +34,7 @@ import CredentialResetNotice from "../security/CredentialResetNotice";
  *
  * 3-tab architecture:
  * 1. Providers (Quick-Start + More Providers progressive disclosure)
- * 2. Premium (coming soon)
+ * 2. Premium (Credits & Khalti/eSewa upgrade requests)
  * 3. Preferences (Routing, Active Models, Privacy & Security)
  */
 
@@ -1183,7 +1183,7 @@ function ProvidersSection({
   );
 }
 
-/* ── 3. Premium (coming soon) ────────────────────────────────────────────── */
+/* ── 3. Credits & Premium ────────────────────────────────────────────────── */
 
 function SubscriptionSection() {
   const [credits, setCredits] = useState<UserCreditsSummary | null>(null);
