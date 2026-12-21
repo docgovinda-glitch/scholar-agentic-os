@@ -105,6 +105,7 @@ const PUBLIC_API_ALLOWLIST = new Set<string>([
   "POST /api/auth/check-availability",
   "POST /api/research-tools/preview/find-sources",
   "POST /api/research-tools/preview/audit-citations",
+  "POST /api/analytics/event",
 ]);
 
 function materializeRoutePath(
