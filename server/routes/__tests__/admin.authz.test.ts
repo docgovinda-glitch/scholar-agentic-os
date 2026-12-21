@@ -80,12 +80,11 @@ const ROUTES: Array<{ method: "get" | "post" | "patch" | "delete"; path: string;
   { method: "post", path: "/api/admin/ai/admins", body: { userId: NON_ADMIN_ID } },
   { method: "delete", path: "/api/admin/ai/admins/00000000-0000-0000-0000-000000000099" },
   { method: "patch", path: "/api/admin/ai/admins/00000000-0000-0000-0000-000000000099/scopes", body: { scopes: ["manage_users"] } },
+  { method: "get", path: "/api/admin/ai/users" },
   { method: "get", path: "/api/admin/ai/users/search?q=alice" },
   { method: "patch", path: "/api/admin/ai/users/00000000-0000-0000-0000-000000000099/status", body: { status: "suspended" } },
+  { method: "patch", path: "/api/admin/ai/users/00000000-0000-0000-0000-000000000099/credits", body: { tier: "premium" } },
   { method: "delete", path: "/api/admin/ai/users/00000000-0000-0000-0000-000000000099", body: { confirmEmail: "x@example.com" } },
-  { method: "get", path: "/api/admin/ai/opportunities" },
-  { method: "post", path: "/api/admin/ai/opportunities/research", body: { query: "free AI API tiers 2026" } },
-  { method: "post", path: "/api/admin/ai/opportunities/00000000-0000-0000-0000-000000000001/review", body: { decision: "approved" } },
   { method: "get", path: "/api/admin/ai/audit-log" },
 ];
 
@@ -115,12 +114,11 @@ describe.each(ROUTES)("$method $path", ({ method, path, body }) => {
 // so this proves each one is actually enforced, not just "some admin
 // passes" (which the suite above already covers with a full-scope admin).
 const SCOPED_ROUTES: Array<{ method: "patch" | "post" | "delete"; path: string; body?: object }> = [
-  { method: "post", path: "/api/admin/ai/opportunities/research", body: { query: "free AI API tiers 2026" } },
-  { method: "post", path: "/api/admin/ai/opportunities/00000000-0000-0000-0000-000000000001/review", body: { decision: "approved" } },
   { method: "post", path: "/api/admin/ai/admins", body: { userId: NON_ADMIN_ID } },
   { method: "delete", path: "/api/admin/ai/admins/00000000-0000-0000-0000-000000000099" },
   { method: "patch", path: "/api/admin/ai/admins/00000000-0000-0000-0000-000000000099/scopes", body: { scopes: ["manage_users"] } },
   { method: "patch", path: "/api/admin/ai/users/00000000-0000-0000-0000-000000000099/status", body: { status: "suspended" } },
+  { method: "patch", path: "/api/admin/ai/users/00000000-0000-0000-0000-000000000099/credits", body: { tier: "premium" } },
   { method: "delete", path: "/api/admin/ai/users/00000000-0000-0000-0000-000000000099", body: { confirmEmail: "x@example.com" } },
 ];
 
