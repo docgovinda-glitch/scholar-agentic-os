@@ -38,7 +38,7 @@ const ProjectListScreen = lazy(() => import("./ProjectListScreen"));
 const SourcesFinderWorkspace = lazy(() => import("./sourcesFinder/SourcesFinderWorkspace"));
 const LiteratureGapMapperWorkspace = lazy(() => import("./literatureGap/LiteratureGapMapperWorkspace"));
 const CitationAuditWorkspace = lazy(() => import("./citationAudit/CitationAuditWorkspace"));
-const HumanizerWorkspace = lazy(() => import("./humanizer/HumanizerWorkspace"));
+const ParaphraserWorkspace = lazy(() => import("./paraphraser/ParaphraserWorkspace"));
 const PrivacyPolicyPage = lazy(() => import("./legal/PrivacyPolicyPage"));
 const TermsPage = lazy(() => import("./legal/TermsPage"));
 const SeoLandingPage = lazy(() => import("./seo/SeoLandingPage"));
@@ -447,17 +447,17 @@ function CitationAuditRoute() {
   );
 }
 
-/** Humanizer route: diagnostic-guided scholarly prose humanizer workspace. */
-function HumanizerRoute() {
+/** Paraphraser route: diagnostic-guided scholarly prose paraphraser workspace. */
+function ParaphraserRoute() {
   return (
     <Suspense
       fallback={
         <div className="min-h-screen flex items-center justify-center bg-[color:var(--surface-canvas)]">
-          <p className="text-sm text-[color:var(--text-muted)]">Loading Humanizer…</p>
+          <p className="text-sm text-[color:var(--text-muted)]">Loading Paraphraser…</p>
         </div>
       }
     >
-      <HumanizerWorkspace />
+      <ParaphraserWorkspace />
     </Suspense>
   );
 }
@@ -558,7 +558,7 @@ export default function DeskApp() {
             <Route path="/presentation" element={<NewPresentationRoute />} />
             <Route path="/sources-finder" element={<SourcesFinderRoute />} />
             <Route path="/citation-audit" element={<CitationAuditRoute />} />
-            <Route path="/humanizer" element={<HumanizerRoute />} />
+            <Route path="/paraphraser" element={<ParaphraserRoute />} />
             <Route path="/privacy" element={<PrivacyPolicyPage />} />
             <Route path="/terms" element={<TermsPage />} />
             <Route path="/tools/:slug" element={<SeoLandingPage />} />

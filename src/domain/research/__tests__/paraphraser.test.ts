@@ -5,12 +5,12 @@ import {
   chunkTextByParagraphs,
   computeWordDiff,
   extractProtectedTokens,
-  splitSentencesForHumanizer,
-  stripHumanizerWrapper,
+  splitSentencesForParaphraser,
+  stripParaphraserWrapper,
   stripInvisibleUnicode,
-} from "../humanizer";
+} from "../paraphraser";
 
-describe("humanizer pure domain engine", () => {
+describe("paraphraser pure domain engine", () => {
   it("strips zero-width characters and normalizes exotic spaces without corrupting diacritics", () => {
     const dirty = "Scholars\u200B study\u00A0Pāṇini\uFEFF and\u2009rig\u00ADour.";
     const clean = stripInvisibleUnicode(dirty);
@@ -74,7 +74,7 @@ describe("humanizer pure domain engine", () => {
 
   it("splits sentences cleanly without breaking on abbreviations or decimal numbers", () => {
     const text = "Dr. Chen et al. found p < 0.05 in Fig. 2. Retention rose 12.5%! Did it last?";
-    const spans = splitSentencesForHumanizer(text);
+    const spans = splitSentencesForParaphraser(text);
     expect(spans).toHaveLength(3);
     expect(spans[0].text).toBe("Dr. Chen et al. found p < 0.05 in Fig. 2.");
     expect(spans[1].text).toBe("Retention rose 12.5%!");
@@ -93,8 +93,8 @@ describe("humanizer pure domain engine", () => {
   });
 
   it("strips chatty LLM wrappers and computes accurate word diffs", () => {
-    expect(stripHumanizerWrapper("Here is the humanized version:\n\nPlain prose.")).toBe("Plain prose.");
-    expect(stripHumanizerWrapper("```text\nClean text.\n```")).toBe("Clean text.");
+    expect(stripParaphraserWrapper("Here is the paraphrased version:\n\nPlain prose.")).toBe("Plain prose.");
+    expect(stripParaphraserWrapper("```text\nClean text.\n```")).toBe("Clean text.");
 
     const diff = computeWordDiff("AI delves into data.", "Researchers examine data.");
     expect(diff.some((s) => s.kind === "removed" && s.text.includes("delves"))).toBe(true);

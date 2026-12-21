@@ -125,7 +125,7 @@ export async function commitProjectToDatabase(projectId: string): Promise<Projec
   /^\/api\/ai(\/|$)/,
   /^\/api\/projects\/[^/]+\/(agentic|assignment|thesis|presentation|manuscript|journal-requirements|cover-letter)(\/|$)/,
   /^\/api\/studio\/refine(\/|$)/,
-  /^\/api\/research-tools\/(extract-setup|generate-objectives|generate-questions|synthesize|map-gaps|audit-citations|literature-review|humanize|humanize-alternatives)(\/|$)/,
+  /^\/api\/research-tools\/(extract-setup|generate-objectives|generate-questions|synthesize|map-gaps|audit-citations|literature-review|paraphrase|paraphrase-alternatives)(\/|$)/,
 ];
 
 export function routeUsesClientAi(input: string): boolean {

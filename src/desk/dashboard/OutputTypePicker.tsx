@@ -48,7 +48,7 @@ export function FormatIcon({ id, className = "w-4 h-4" }: { id: string; classNam
           <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h9l3 3v4M6 3v18h6" />
         </svg>
       );
-    case "HUMANIZER":
+    case "PARAPHRASER":
       return (
         <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 4V2m0 14v-2M8 9h2m10 0h2m-4.2-4.2l1.4-1.4M10.8 11.8L3 19.6a1.4 1.4 0 002 2l7.8-7.8m-2-2l2 2m0 0l2.8-2.8a1.4 1.4 0 00-2-2L10.8 11.8z" />
@@ -312,8 +312,8 @@ export function ChooseOutputType({
           </span>
           <span aria-hidden="true" className="hidden sm:inline text-gray-300 dark:text-neutral-700">·</span>
           <span className="flex items-center gap-1.5">
-            <strong className="font-semibold text-gray-900 dark:text-gray-100">Humanizer</strong>
-            <span>— natural prose, locked citations</span>
+            <strong className="font-semibold text-gray-900 dark:text-gray-100">Paraphraser</strong>
+            <span>— varied prose, locked citations</span>
           </span>
         </div>
       </footer>

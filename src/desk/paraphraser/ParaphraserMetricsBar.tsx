@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle2, Layers, ShieldCheck } from "lucide-react";
-import type { CitationIntegrityReport, ProseDiagnostics } from "../../domain/research/humanizer.ts";
+import type { CitationIntegrityReport, ProseDiagnostics } from "../../domain/research/paraphraser.ts";
 
-interface HumanizerMetricsBarProps {
+interface ParaphraserMetricsBarProps {
   before: ProseDiagnostics;
   after: ProseDiagnostics;
   citationIntegrity: CitationIntegrityReport;
@@ -15,13 +15,13 @@ function burstinessLabel(cv: number): string {
   return "Uniform cadence";
 }
 
-export function HumanizerMetricsBar({
+export function ParaphraserMetricsBar({
   before,
   after,
   citationIntegrity,
   passesUsed,
   model,
-}: HumanizerMetricsBarProps) {
+}: ParaphraserMetricsBarProps) {
   const burstImproved = after.burstinessScore >= before.burstinessScore;
   const clichesRemoved = Math.max(0, before.clicheCount - after.clicheCount);
   const removedPhrases = [
@@ -86,7 +86,7 @@ export function HumanizerMetricsBar({
 
         <div className="rounded-xl bg-[color:var(--surface-subtle)] p-3 space-y-1">
           <p className="text-[11px] font-medium text-[color:var(--text-muted)]">
-            AI Clichés & Transitions
+            Clichés &amp; Transitions
           </p>
           <p className="text-sm font-semibold text-[color:var(--text-primary)] tabular-nums">
             {before.clicheCount}{" "}
@@ -147,7 +147,7 @@ export function HumanizerMetricsBar({
       {removedPhrases.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <span className="text-[11px] font-medium text-[color:var(--text-muted)] mr-1">
-            Eliminated AI tells:
+            Eliminated clichés:
           </span>
           {removedPhrases.map((phrase) => (
             <span

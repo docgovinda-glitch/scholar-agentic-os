@@ -47,7 +47,7 @@ import {
 
 const researchLimiter = rateLimit({ prefix: "research-tools", windowMs: 60_000, max: 20, limitBy: "ip+user" });
 const auditLimiter = rateLimit({ prefix: "research-tools-audit", windowMs: 60_000, max: 6, limitBy: "ip+user" });
-const humanizeLimiter = rateLimit({ prefix: "research-tools-humanize", windowMs: 60_000, max: 12, limitBy: "ip+user" });
+const paraphraseLimiter = rateLimit({ prefix: "research-tools-paraphrase", windowMs: 60_000, max: 12, limitBy: "ip+user" });
 const previewLimiter = rateLimit({ prefix: "research-tools-preview", windowMs: 60_000, max: 10, limitBy: "ip" });
 
 const MAX_AUDIT_CHARS = 60_000;
@@ -141,11 +141,11 @@ const auditSchema = z
     message: "Select at least one check (verify citations or detect unsupported claims).",
   });
 
-const humanizeSchema = z.object({
+const paraphraseSchema = z.object({
   text: z
     .string()
     .trim()
-    .min(30, "Paste at least a sentence or two (30+ characters) to humanize.")
+    .min(30, "Paste at least a sentence or two (30+ characters) to paraphrase.")
     .max(40_000, "Text is over the 40,000-character limit. Split it into smaller sections."),
   tone: z.enum(["academic", "natural", "formal", "concise", "conversational"]).default("academic"),
   strength: z.enum(["light", "balanced", "deep"]).default("balanced"),
@@ -154,7 +154,7 @@ const humanizeSchema = z.object({
   styleSample: z.string().trim().max(3000).optional(),
 });
 
-const humanizeAlternativesSchema = z.object({
+const paraphraseAlternativesSchema = z.object({
   sentence: z.string().trim().min(10, "Select a full sentence to rewrite.").max(1500),
   surroundingContext: z.string().trim().max(2500).default(""),
   tone: z.enum(["academic", "natural", "formal", "concise", "conversational"]).default("academic"),
@@ -927,18 +927,18 @@ export function registerResearchToolsRoutes(app: express.Application) {
   });
 
   /**
-   * Humanizer workspace: multi-pass diagnostic-guided humanization via scholarBrain.
+   * Paraphraser workspace: multi-pass diagnostic-guided paraphrasing via scholarBrain.
    * Preserves citations/figures, strips invisible Unicode chars, and returns measured
    * before/after stylometric diagnostics (burstiness, clichés, openers, lexical diversity).
    */
-  router.post("/humanize", humanizeLimiter, async (req, res) => {
-    const parsed = humanizeSchema.safeParse(req.body ?? {});
+  router.post("/paraphrase", paraphraseLimiter, async (req, res) => {
+    const parsed = paraphraseSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid humanize request." });
+      return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid paraphrase request." });
     }
     const signal = abortOnClose(req);
     try {
-      const output = await scholarBrain.humanizeText({
+      const output = await scholarBrain.paraphraseText({
         req,
         text: parsed.data.text,
         tone: parsed.data.tone,
@@ -954,22 +954,22 @@ export function registerResearchToolsRoutes(app: express.Application) {
       return res.json(output);
     } catch (err) {
       if (signal.aborted || res.writableEnded) return;
-      sendAiFailure(res, err, "The text could not be humanized");
+      sendAiFailure(res, err, "The text could not be paraphrased");
       return;
     }
   });
 
   /**
-   * Humanizer workspace: generate 3 distinct human rewrites for a single clicked sentence.
+   * Paraphraser workspace: generate 3 distinct rewrites for a single clicked sentence.
    */
-  router.post("/humanize-alternatives", humanizeLimiter, async (req, res) => {
-    const parsed = humanizeAlternativesSchema.safeParse(req.body ?? {});
+  router.post("/paraphrase-alternatives", paraphraseLimiter, async (req, res) => {
+    const parsed = paraphraseAlternativesSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       return res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid sentence rewrite request." });
     }
     const signal = abortOnClose(req);
     try {
-      const output = await scholarBrain.humanizeSentenceAlternatives({
+      const output = await scholarBrain.paraphraseSentenceAlternatives({
         req,
         sentence: parsed.data.sentence,
         surroundingContext: parsed.data.surroundingContext,

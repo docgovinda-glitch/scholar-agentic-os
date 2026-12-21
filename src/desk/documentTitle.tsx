@@ -81,9 +81,9 @@ const ROUTE_META: RouteSeoMeta[] = [
     description: "Verify in-text citations against live scholarly indexes, detect unsupported claims, and format APA, IEEE, MLA, Chicago, Harvard, and Vancouver references.",
   },
   {
-    pattern: /^\/humanizer\/?$/,
-    title: "Humanizer",
-    description: "Rewrite AI-assisted academic prose into natural human cadence while locking citations, figures, and clean Unicode.",
+    pattern: /^\/paraphraser\/?$/,
+    title: "Paraphraser",
+    description: "Paraphrase academic drafts into clear, varied prose while locking citations, figures, and clean Unicode.",
   },
   {
     pattern: /^\/privacy\/?$/,

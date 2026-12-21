@@ -20,9 +20,9 @@ import {
 import { SharedFileDropzone, reportParsedFiles } from "../../components/shared/SharedFileDropzone.tsx";
 import { showAppToast } from "../../components/ui/FeedbackSystem.tsx";
 import {
-  humanizeSentenceAlternatives,
-  humanizeText,
-  type HumanizeTextResponse,
+  paraphraseSentenceAlternatives,
+  paraphraseText,
+  type ParaphraseTextResponse,
 } from "../api/researchToolsApi.ts";
 import { getProject, listProjects } from "../api/projectsApi.ts";
 import { readManuscriptMarkdown } from "../../domain/journal/manuscriptText.ts";
@@ -32,16 +32,16 @@ import { useDeskSession } from "../useDeskSession.ts";
 import {
   analyzeProseSignals,
   computeWordDiff,
-  splitSentencesForHumanizer,
-  type HumanizerDialect,
-  type HumanizerStrength,
-  type HumanizerTone,
+  splitSentencesForParaphraser,
+  type ParaphraserDialect,
+  type ParaphraserStrength,
+  type ParaphraserTone,
   type SentenceSpan,
-} from "../../domain/research/humanizer.ts";
+} from "../../domain/research/paraphraser.ts";
 import type { ProjectView } from "../types.ts";
-import { HumanizerMetricsBar } from "./HumanizerMetricsBar.tsx";
+import { ParaphraserMetricsBar } from "./ParaphraserMetricsBar.tsx";
 
-const TONE_OPTIONS: Array<{ value: HumanizerTone; label: string; hint: string }> = [
+const TONE_OPTIONS: Array<{ value: ParaphraserTone; label: string; hint: string }> = [
   { value: "academic", label: "Academic", hint: "Scholarly, precise, peer-reviewable" },
   { value: "natural", label: "Natural", hint: "Fluid editorial essay prose" },
   { value: "formal", label: "Formal", hint: "Executive reports & policy briefs" },
@@ -49,7 +49,7 @@ const TONE_OPTIONS: Array<{ value: HumanizerTone; label: string; hint: string }>
   { value: "conversational", label: "Conversational", hint: "Plain, approachable seminar voice" },
 ];
 
-const STRENGTH_OPTIONS: Array<{ value: HumanizerStrength; label: string; desc: string }> = [
+const STRENGTH_OPTIONS: Array<{ value: ParaphraserStrength; label: string; desc: string }> = [
   { value: "light", label: "Light", desc: "Fixes clichés & flow, keeps your phrasing" },
   { value: "balanced", label: "Balanced", desc: "Rebuilds cadence & transitions naturally" },
   { value: "deep", label: "Deep · 2-Pass", desc: "Full restructuring + adversarial polish" },
@@ -71,7 +71,7 @@ function downloadPlainText(filename: string, content: string): void {
   URL.revokeObjectURL(url);
 }
 
-export default function HumanizerWorkspace() {
+export default function ParaphraserWorkspace() {
   const navigate = useNavigate();
   const session = useDeskSession();
   const isLocalhost =
@@ -80,9 +80,9 @@ export default function HumanizerWorkspace() {
   const canRunAi = session.status === "signed-in" || isLocalhost;
 
   const [inputText, setInputText] = useState("");
-  const [tone, setTone] = useState<HumanizerTone>("academic");
-  const [strength, setStrength] = useState<HumanizerStrength>("balanced");
-  const [dialect, setDialect] = useState<HumanizerDialect>("en-GB");
+  const [tone, setTone] = useState<ParaphraserTone>("academic");
+  const [strength, setStrength] = useState<ParaphraserStrength>("balanced");
+  const [dialect, setDialect] = useState<ParaphraserDialect>("en-GB");
   const [preserveCitations, setPreserveCitations] = useState(true);
   const [styleSample, setStyleSample] = useState("");
   const [showStyleSample, setShowStyleSample] = useState(false);
@@ -95,7 +95,7 @@ export default function HumanizerWorkspace() {
 
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [response, setResponse] = useState<HumanizeTextResponse | null>(null);
+  const [response, setResponse] = useState<ParaphraseTextResponse | null>(null);
   const [outputText, setOutputText] = useState("");
   const [outputView, setOutputView] = useState<OutputViewMode>("clean");
 
@@ -132,7 +132,7 @@ export default function HumanizerWorkspace() {
   );
 
   const outputSentences = useMemo(
-    () => (outputText ? splitSentencesForHumanizer(outputText) : []),
+    () => (outputText ? splitSentencesForParaphraser(outputText) : []),
     [outputText],
   );
 
@@ -205,12 +205,12 @@ export default function HumanizerWorkspace() {
     }
   }, []);
 
-  const runHumanizer = useCallback(
+  const runParaphraser = useCallback(
     async (sourceOverride?: string) => {
       const text = (sourceOverride ?? inputText).trim();
       if (text.length < 30 || running) return;
       if (!canRunAi) {
-        navigate("/signup?redirect=%2Fhumanizer");
+        navigate("/signup?redirect=%2Fparaphraser");
         return;
       }
       abortRef.current?.abort();
@@ -222,7 +222,7 @@ export default function HumanizerWorkspace() {
       setAlternatives([]);
       setAlternativesError(null);
       try {
-        const res = await humanizeText(
+        const res = await paraphraseText(
           {
             text,
             tone,
@@ -237,7 +237,7 @@ export default function HumanizerWorkspace() {
         setOutputText(res.result);
       } catch (err) {
         if (controller.signal.aborted) return;
-        setError(err instanceof Error ? err.message : "Could not humanize text. Try again.");
+        setError(err instanceof Error ? err.message : "Could not paraphrase text. Try again.");
       } finally {
         setRunning(false);
       }
@@ -253,13 +253,13 @@ export default function HumanizerWorkspace() {
   const handleRefineOutputAgain = useCallback(() => {
     if (!outputText.trim()) return;
     setInputText(outputText);
-    void runHumanizer(outputText);
-  }, [outputText, runHumanizer]);
+    void runParaphraser(outputText);
+  }, [outputText, runParaphraser]);
 
   const handleSelectSentence = useCallback(
     async (sentence: SentenceSpan) => {
       if (!canRunAi) {
-        navigate("/signup?redirect=%2Fhumanizer");
+        navigate("/signup?redirect=%2Fparaphraser");
         return;
       }
       if (activeSentenceIndex === sentence.index) {
@@ -277,7 +277,7 @@ export default function HumanizerWorkspace() {
       const contextStart = Math.max(0, sentence.start - 350);
       const contextEnd = Math.min(outputText.length, sentence.end + 350);
       try {
-        const res = await humanizeSentenceAlternatives(
+        const res = await paraphraseSentenceAlternatives(
           {
             sentence: sentence.text,
             surroundingContext: outputText.slice(contextStart, contextEnd),
@@ -338,7 +338,7 @@ export default function HumanizerWorkspace() {
     saveResearchHandoff({
       kind: "draft-to-audit",
       sources: [],
-      draft: { text, originWorkspace: "humanizer" },
+      draft: { text, originWorkspace: "paraphraser" },
     });
     navigate("/citation-audit");
   }, [outputText, navigate]);
@@ -367,10 +367,10 @@ export default function HumanizerWorkspace() {
               </span>
               <div className="min-w-0">
                 <h1 className="text-sm font-semibold tracking-tight text-[color:var(--text-primary)] truncate">
-                  Humanizer
+                  Paraphraser
                 </h1>
                 <p className="hidden @md:block text-[11px] text-[color:var(--text-muted)] truncate">
-                  Diagnostic-guided prose humanizer · preserves citations &amp; clean Unicode
+                  Diagnostic-guided academic paraphraser · preserves citations &amp; clean Unicode
                 </p>
               </div>
             </div>
@@ -425,7 +425,7 @@ export default function HumanizerWorkspace() {
             {canRunAi ? (
               <button
                 type="button"
-                onClick={() => navigate(aiAccessLink({ from: "/humanizer" }))}
+                onClick={() => navigate(aiAccessLink({ from: "/paraphraser" }))}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--surface-raised)] hover:bg-[color:var(--surface-hover)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] shadow-[var(--shadow-sm)] transition-colors cursor-pointer"
               >
                 <span>AI Access</span>
@@ -433,7 +433,7 @@ export default function HumanizerWorkspace() {
             ) : (
               <button
                 type="button"
-                onClick={() => navigate("/signup?redirect=%2Fhumanizer")}
+                onClick={() => navigate("/signup?redirect=%2Fparaphraser")}
                 className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
               >
                 <span>Sign in free</span>
@@ -447,26 +447,26 @@ export default function HumanizerWorkspace() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5">
         {!canRunAi && (
           <div
-            data-testid="humanizer-guest-banner"
+            data-testid="paraphraser-guest-banner"
             className="rounded-2xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
           >
             <p className="text-xs text-[color:var(--text-secondary)] leading-relaxed">
-              <strong className="font-semibold text-[color:var(--text-primary)]">Free AI-Tell Scanner active:</strong>{" "}
-              paste any text to inspect burstiness, clichés, and robotic transitions instantly. Sign in free (100,000 Demo Credits included) to run the multi-pass AI Humanizer.
+              <strong className="font-semibold text-[color:var(--text-primary)]">Free Stylometric Scanner active:</strong>{" "}
+              paste any text to inspect burstiness, clichés, and repetitive transitions instantly. Sign in free (100,000 Demo Credits included) to run the multi-pass Paraphraser.
             </p>
             <button
               type="button"
-              onClick={() => navigate("/signin?redirect=%2Fhumanizer")}
+              onClick={() => navigate("/signin?redirect=%2Fparaphraser")}
               className="rounded-full bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] px-3.5 py-1.5 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer shrink-0"
             >
-              Sign in to Humanize
+              Sign in to Paraphrase
             </button>
           </div>
         )}
 
         {/* Settings Toolbar */}
         <section
-          aria-label="Humanizer settings"
+          aria-label="Paraphraser settings"
           className="rounded-2xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-4 space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-4">
@@ -506,7 +506,7 @@ export default function HumanizerWorkspace() {
               <div
                 className="inline-flex rounded-full bg-[color:var(--surface-subtle)] p-0.5"
                 role="group"
-                aria-label="Humanization intensity"
+                aria-label="Paraphrasing intensity"
               >
                 {STRENGTH_OPTIONS.map((opt) => {
                   const active = strength === opt.value;
@@ -596,13 +596,13 @@ export default function HumanizerWorkspace() {
           {showStyleSample && (
             <div className="pt-3 border-t border-[color:var(--border-subtle)] space-y-1.5">
               <label
-                htmlFor="humanizer-style-sample"
+                htmlFor="paraphraser-style-sample"
                 className="block text-xs font-medium text-[color:var(--text-secondary)]"
               >
                 Optional writing sample (1–2 paragraphs you wrote yourself — we match your cadence &amp; phrasing, never its facts)
               </label>
               <textarea
-                id="humanizer-style-sample"
+                id="paraphraser-style-sample"
                 value={styleSample}
                 onChange={(e) => setStyleSample(e.target.value)}
                 rows={3}
@@ -631,7 +631,7 @@ export default function HumanizerWorkspace() {
                   setShowDropzone(false);
                 }
               }}
-              label="Drop a .docx, .pdf, .txt, or .md draft to load into the Humanizer"
+              label="Drop a .docx, .pdf, .txt, or .md draft to load into the Paraphraser"
             />
           </div>
         )}
@@ -646,7 +646,7 @@ export default function HumanizerWorkspace() {
             <div className="px-4 py-3 border-b border-[color:var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <label
-                  htmlFor="humanizer-input"
+                  htmlFor="paraphraser-input"
                   className="text-xs font-semibold text-[color:var(--text-primary)]"
                 >
                   Original Draft
@@ -687,7 +687,7 @@ export default function HumanizerWorkspace() {
                         : "bg-[color:var(--surface-subtle)] text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)]"
                     }`}
                   >
-                    {inspectInputTells ? "Edit Text" : `AI Tells (${liveInputDiagnostics.clicheCount})`}
+                    {inspectInputTells ? "Edit Text" : `Clichés (${liveInputDiagnostics.clicheCount})`}
                   </button>
                 )}
                 {inputText.length > 0 && (
@@ -712,7 +712,7 @@ export default function HumanizerWorkspace() {
             <div className="flex-1 p-4 flex flex-col">
               {inspectInputTells && highlightedInputNodes ? (
                 <div
-                  data-testid="humanizer-tells-view"
+                  data-testid="paraphraser-tells-view"
                   className="flex-1 min-h-[18rem] text-sm leading-7 whitespace-pre-wrap text-[color:var(--text-primary)] overflow-y-auto"
                 >
                   {highlightedInputNodes.map((node) =>
@@ -737,10 +737,10 @@ export default function HumanizerWorkspace() {
                 </div>
               ) : (
                 <textarea
-                  id="humanizer-input"
+                  id="paraphraser-input"
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  placeholder="Paste AI-generated text, an essay draft, or a paper section here… Citations like (Smith, 2024) and statistics stay locked."
+                  placeholder="Paste an essay draft or paper section to paraphrase… Citations like (Smith, 2024) and statistics stay locked."
                   className="flex-1 min-h-[18rem] w-full bg-transparent text-sm leading-7 text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none resize-none"
                 />
               )}
@@ -755,7 +755,7 @@ export default function HumanizerWorkspace() {
                     </strong>
                   </span>
                   <span>
-                    AI tells:{" "}
+                    Clichés &amp; tells:{" "}
                     <strong
                       className={`font-semibold ${
                         liveInputDiagnostics.clicheCount > 0
@@ -809,26 +809,26 @@ export default function HumanizerWorkspace() {
                   <button
                     type="button"
                     disabled={trimmedLength < 30 || tooLong}
-                    onClick={() => void runHumanizer()}
+                    onClick={() => void runParaphraser()}
                     className="inline-flex items-center gap-2 rounded-full bg-[color:var(--accent-solid)] text-[color:var(--text-inverse)] px-5 py-2 text-xs font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed transition-opacity cursor-pointer"
                   >
                     <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{canRunAi ? "Humanize Text" : "Sign in to Humanize"}</span>
+                    <span>{canRunAi ? "Paraphrase Text" : "Sign in to Paraphrase"}</span>
                   </button>
                 )}
               </div>
             </div>
           </section>
 
-          {/* RIGHT PANE: Humanized Output */}
+          {/* RIGHT PANE: Paraphrased Output */}
           <section
-            aria-label="Humanized output"
+            aria-label="Paraphrased output"
             className="rounded-2xl bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] flex flex-col min-h-[26rem]"
           >
             <div className="px-4 py-3 border-b border-[color:var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <h2 className="text-xs font-semibold text-[color:var(--text-primary)]">
-                  Humanized Output
+                  Paraphrased Output
                 </h2>
                 {liveAfterDiagnostics && (
                   <span className="text-[11px] text-[color:var(--text-muted)] tabular-nums">
@@ -885,11 +885,11 @@ export default function HumanizerWorkspace() {
                   <div className="space-y-1 max-w-xs">
                     <p className="text-sm font-medium text-[color:var(--text-primary)]">
                       {strength === "deep"
-                        ? "Running 2-pass structural humanization…"
+                        ? "Running 2-pass structural paraphrase…"
                         : "Rebuilding sentence rhythm and phrasing…"}
                     </p>
                     <p className="text-xs text-[color:var(--text-muted)]">
-                      Eliminating detected AI tells while keeping your citations and facts intact.
+                      Eliminating clichés while keeping your citations and facts intact.
                     </p>
                   </div>
                 </div>
@@ -899,22 +899,22 @@ export default function HumanizerWorkspace() {
                     <Wand2 className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <p className="text-sm font-medium text-[color:var(--text-primary)]">
-                    Your humanized prose appears here
+                    Your paraphrased prose appears here
                   </p>
                   <p className="text-xs text-[color:var(--text-muted)] max-w-sm leading-relaxed">
-                    Uses real syntactic reconstruction, burstiness calibration, and cliché removal — never invisible Unicode characters or homoglyphs.
+                    Uses syntactic restructuring, burstiness calibration, and cliché removal — with clean Unicode and locked citations.
                   </p>
                 </div>
               ) : outputView === "clean" ? (
                 <textarea
-                  aria-label="Humanized output text"
+                  aria-label="Paraphrased output text"
                   value={outputText}
                   onChange={(e) => setOutputText(e.target.value)}
                   className="flex-1 min-h-[18rem] w-full bg-transparent text-sm leading-7 text-[color:var(--text-primary)] focus:outline-none resize-none"
                 />
               ) : outputView === "diff" ? (
                 <div
-                  data-testid="humanizer-diff-view"
+                  data-testid="paraphraser-diff-view"
                   className="flex-1 min-h-[18rem] text-sm leading-7 whitespace-pre-wrap overflow-y-auto"
                 >
                   {diffSegments.map((seg, idx) =>
@@ -940,7 +940,7 @@ export default function HumanizerWorkspace() {
               ) : (
                 <div className="flex-1 min-h-[18rem] space-y-3 overflow-y-auto">
                   <p className="text-[11px] text-[color:var(--text-muted)]">
-                    Click any sentence to generate 3 distinct human rewrites and swap in one click.
+                    Click any sentence to generate 3 distinct rewrites and swap in one click.
                   </p>
                   <div className="space-y-1.5">
                     {outputSentences.map((sent) => {
@@ -1038,7 +1038,7 @@ export default function HumanizerWorkspace() {
 
                   <button
                     type="button"
-                    onClick={() => downloadPlainText("humanized-draft.txt", outputText)}
+                    onClick={() => downloadPlainText("paraphrased-draft.txt", outputText)}
                     className="inline-flex items-center gap-1.5 rounded-full bg-[color:var(--surface-subtle)] hover:bg-[color:var(--surface-hover)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1071,7 +1071,7 @@ export default function HumanizerWorkspace() {
 
         {/* Measured Before/After Stylometric Comparison */}
         {response && liveAfterDiagnostics && (
-          <HumanizerMetricsBar
+          <ParaphraserMetricsBar
             before={response.before}
             after={liveAfterDiagnostics}
             citationIntegrity={response.citationIntegrity}

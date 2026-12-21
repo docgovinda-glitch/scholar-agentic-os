@@ -10,11 +10,11 @@ import type { CitationFinding } from "../../domain/research/citationAudit.ts";
 import type { RecencyFilter, VerifiedSource } from "../../domain/research/verifiedSource.ts";
 import type {
   CitationIntegrityReport,
-  HumanizerDialect,
-  HumanizerStrength,
-  HumanizerTone,
+  ParaphraserDialect,
+  ParaphraserStrength,
+  ParaphraserTone,
   ProseDiagnostics,
-} from "../../domain/research/humanizer.ts";
+} from "../../domain/research/paraphraser.ts";
 
 /** The AI failure codes this client routes to the app-wide AI Access recovery panel. */
 const AI_UNAVAILABLE_CODES: ReadonlySet<string> = new Set([
@@ -287,16 +287,16 @@ export async function streamLiteratureReview(
   return fullText;
 }
 
-export interface HumanizeTextRequest {
+export interface ParaphraseTextRequest {
   text: string;
-  tone: HumanizerTone;
-  strength: HumanizerStrength;
-  dialect: HumanizerDialect;
+  tone: ParaphraserTone;
+  strength: ParaphraserStrength;
+  dialect: ParaphraserDialect;
   preserveCitations: boolean;
   styleSample?: string;
 }
 
-export interface HumanizeTextResponse {
+export interface ParaphraseTextResponse {
   result: string;
   passesUsed: 1 | 2;
   before: ProseDiagnostics;
@@ -305,26 +305,26 @@ export interface HumanizeTextResponse {
   model: string;
 }
 
-export function humanizeText(req: HumanizeTextRequest, signal?: AbortSignal): Promise<HumanizeTextResponse> {
-  return postJson<HumanizeTextResponse>("/humanize", req, signal);
+export function paraphraseText(req: ParaphraseTextRequest, signal?: AbortSignal): Promise<ParaphraseTextResponse> {
+  return postJson<ParaphraseTextResponse>("/paraphrase", req, signal);
 }
 
-export interface HumanizeSentenceAlternativesRequest {
+export interface ParaphraseSentenceAlternativesRequest {
   sentence: string;
   surroundingContext: string;
-  tone: HumanizerTone;
-  dialect: HumanizerDialect;
+  tone: ParaphraserTone;
+  dialect: ParaphraserDialect;
   preserveCitations: boolean;
 }
 
-export interface HumanizeSentenceAlternativesResponse {
+export interface ParaphraseSentenceAlternativesResponse {
   alternatives: string[];
   model: string;
 }
 
-export function humanizeSentenceAlternatives(
-  req: HumanizeSentenceAlternativesRequest,
+export function paraphraseSentenceAlternatives(
+  req: ParaphraseSentenceAlternativesRequest,
   signal?: AbortSignal,
-): Promise<HumanizeSentenceAlternativesResponse> {
-  return postJson<HumanizeSentenceAlternativesResponse>("/humanize-alternatives", req, signal);
+): Promise<ParaphraseSentenceAlternativesResponse> {
+  return postJson<ParaphraseSentenceAlternativesResponse>("/paraphrase-alternatives", req, signal);
 }

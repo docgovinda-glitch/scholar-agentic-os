@@ -1,13 +1,12 @@
 /**
- * Humanizer workspace prompt text.
+ * Paraphraser workspace prompt text.
  *
- * Every AI call for the Humanizer workspace reads its prompts from here via
- * `scholarBrain.humanizerPrompts`; no route under `server/routes/` holds prompt text.
+ * Every AI call for the Paraphraser workspace reads its prompts from here via
+ * `scholarBrain.paraphraserPrompts`; no route under `server/routes/` holds prompt text.
  *
  * Design goals:
- * - Genuinely dismantle statistical AI writing signatures (uniform sentence cadence,
- *   stock transitional adverbs, LLM cliché vocabulary, symmetrical triplets, empty
- *   participial clauses, abstract nominalizations).
+ * - Rewrite stiff, formulaic drafts into clear, varied academic or natural prose
+ *   (reducing cliché density, repetitive sentence openers, and flat cadence).
  * - Preserve exact factual meaning, paragraph structure, in-text citations, DOIs,
  *   and empirical numbers.
  * - Never use encoding tricks, zero-width characters, or homoglyphs; never invent
@@ -15,13 +14,13 @@
  */
 
 import type {
-  HumanizerDialect,
-  HumanizerStrength,
-  HumanizerTone,
+  ParaphraserDialect,
+  ParaphraserStrength,
+  ParaphraserTone,
   ProseDiagnostics,
-} from "../../../../src/domain/research/humanizer.ts";
+} from "../../../../src/domain/research/paraphraser.ts";
 
-const TONE_GUIDANCE: Record<HumanizerTone, string> = {
+const TONE_GUIDANCE: Record<ParaphraserTone, string> = {
   academic:
     "Scholarly academic prose: precise, disciplined, peer-reviewable, yet unmistakably written by a human researcher — varied clause rhythm, concrete verbs, natural epistemic qualification, and zero throat-clearing.",
   natural:
@@ -34,19 +33,19 @@ const TONE_GUIDANCE: Record<HumanizerTone, string> = {
     "Plain, approachable prose: explain ideas the way a sharp colleague speaks in a seminar — clear everyday words where technical terms aren't needed, natural contractions where fitting, zero stiffness.",
 };
 
-const STRENGTH_GUIDANCE: Record<HumanizerStrength, string> = {
+const STRENGTH_GUIDANCE: Record<ParaphraserStrength, string> = {
   light:
-    "LIGHT POLISH: keep the author's original sentence order and phrasing wherever it already reads naturally. Replace AI clichés, robotic transition openers, and stiff constructions, and vary any flat runs of identical-length sentences.",
+    "LIGHT POLISH: keep the author's original sentence order and phrasing wherever it already reads naturally. Replace clichés, robotic transition openers, and stiff constructions, and vary any flat runs of identical-length sentences.",
   balanced:
-    "BALANCED HUMANIZATION: actively restructure sentences and clauses to create natural human rhythm (mix 7-12 word sentences with 20-32 word analytical sentences), replace predictable AI word choices with specific human phrasing, and link sentences organically through ideas rather than stock transition adverbs.",
+    "BALANCED PARAPHRASE: actively restructure sentences and clauses to create natural rhythm (mix 7-12 word sentences with 20-32 word analytical sentences), replace predictable word choices with specific phrasing, and link sentences organically through ideas rather than stock transition adverbs.",
   deep:
-    "DEEP STRUCTURAL RECONSTRUCTION: re-architect every paragraph from the ground up while preserving 100% of the factual substance, argument arc, and citations. Radically vary sentence length and syntactic openings (front a concrete subject, a contrast, a brief claim, or a subordinate clause rather than repeating Subject-Verb-Object templates). Break symmetrical 3-item lists and 'Not only X, but also Y' patterns. Aim for unmistakable human cadence and phrasing.",
+    "DEEP STRUCTURAL PARAPHRASE: re-architect every paragraph from the ground up while preserving 100% of the factual substance, argument arc, and citations. Radically vary sentence length and syntactic openings (front a concrete subject, a contrast, a brief claim, or a subordinate clause rather than repeating Subject-Verb-Object templates). Break symmetrical 3-item lists and 'Not only X, but also Y' patterns.",
 };
 
-export function buildHumanizePass1System(options: {
-  tone: HumanizerTone;
-  strength: HumanizerStrength;
-  dialect: HumanizerDialect;
+export function buildParaphrasePass1System(options: {
+  tone: ParaphraserTone;
+  strength: ParaphraserStrength;
+  dialect: ParaphraserDialect;
   preserveCitations: boolean;
   hasStyleSample: boolean;
 }): string {
@@ -91,7 +90,7 @@ OUTPUT FORMAT:
 Return ONLY the rewritten prose. No preface, no explanation, no bulleted summary of changes, no surrounding quotes, and no markdown code fences.`;
 }
 
-export function buildHumanizePass1UserPrompt(options: {
+export function buildParaphrasePass1UserPrompt(options: {
   text: string;
   diagnostics: ProseDiagnostics;
   preserveCitations: boolean;
@@ -125,13 +124,13 @@ export function buildHumanizePass1UserPrompt(options: {
     parts.push(`USER WRITING STYLE SAMPLE (emulate cadence and voice only, do not copy facts):\n${options.styleSample.trim().slice(0, 2000)}`);
   }
 
-  parts.push(`DRAFT TO HUMANIZE:\n${options.text}`);
+  parts.push(`DRAFT TO PARAPHRASE:\n${options.text}`);
   return parts.join("\n\n");
 }
 
-export function buildHumanizePass2System(options: {
-  tone: HumanizerTone;
-  dialect: HumanizerDialect;
+export function buildParaphrasePass2System(options: {
+  tone: ParaphraserTone;
+  dialect: ParaphraserDialect;
   preserveCitations: boolean;
 }): string {
   const dialectRule =
@@ -155,7 +154,7 @@ ${options.preserveCitations ? "CITATIONS & NUMBERS: Preserve every citation, DOI
 Return ONLY the final polished prose — no preface, no notes, no quotes, no markdown fences.`;
 }
 
-export function buildHumanizePass2UserPrompt(options: {
+export function buildParaphrasePass2UserPrompt(options: {
   draft: string;
   draftDiagnostics: ProseDiagnostics;
   missingCitations: string[];
@@ -188,9 +187,9 @@ export function buildHumanizePass2UserPrompt(options: {
   return `ISSUES TO FIX IN THIS PASS:\n${issues.join("\n")}\n\nPASS-1 DRAFT TO REFINE:\n${options.draft}`;
 }
 
-export function buildHumanizeAlternativesSystem(options: {
-  tone: HumanizerTone;
-  dialect: HumanizerDialect;
+export function buildParaphraseAlternativesSystem(options: {
+  tone: ParaphraserTone;
+  dialect: ParaphraserDialect;
   preserveCitations: boolean;
 }): string {
   return `You are a human editor offering 3 genuinely distinct, natural-sounding ways to rewrite a single sentence in context.
@@ -204,7 +203,7 @@ ${options.preserveCitations ? "- Preserve every citation, DOI, URL, and figure i
 - Return STRICT JSON only, no markdown fences: {"alternatives":["...","...","..."]}`;
 }
 
-export function buildHumanizeAlternativesUserPrompt(options: {
+export function buildParaphraseAlternativesUserPrompt(options: {
   sentence: string;
   surroundingContext: string;
 }): string {

@@ -314,10 +314,10 @@ export const PUBLIC_ROUTE_META: Record<string, { title: string; description: str
     description:
       "Verify in-text citations against live scholarly indexes, detect unsupported claims, and format APA, IEEE, MLA, Chicago, Harvard, and Vancouver references.",
   },
-  "/humanizer": {
-    title: "Humanizer | Ask Scholar",
+  "/paraphraser": {
+    title: "Paraphraser | Ask Scholar",
     description:
-      "Rewrite AI-assisted academic prose into natural human cadence while locking citations, figures, and clean Unicode.",
+      "Paraphrase academic drafts into clear, varied prose while locking citations, figures, and clean Unicode.",
   },
   "/presentation": {
     title: "Presentation Studio | Ask Scholar",

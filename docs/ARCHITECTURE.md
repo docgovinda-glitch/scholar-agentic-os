@@ -66,7 +66,7 @@ Registered in `server.ts` in this order: health, admin, auth, `/api/ai/run` and 
 | `project.ts` | `/api/projects/*` and `/api/atlas/output-types`; mounts the sub-routers in `server/routes/project/` |
 | `aiAccess.ts` | `/api/ai-access/*` |
 | `search.ts` | `/api/search/*` |
-| `researchTools.ts` | `/api/research-tools/*` (Sources Finder, Literature & Gap Mapper, Citation Audit & Auto-Cite, Humanizer) |
+| `researchTools.ts` | `/api/research-tools/*` (Sources Finder, Literature & Gap Mapper, Citation Audit & Auto-Cite, Paraphraser) |
 | `vault.ts` | `/api/vault/*` and `POST /api/lookup-doi` |
 | `presentations.ts` | `/api/presentations/*` |
 | `supabaseProxy.ts` | `/api/supabase/*` (HTTP) and WebSocket upgrade |
@@ -94,7 +94,7 @@ Ownership is enforced in application code: the server holds the service-role key
 
 ### 3.4 AI layer
 
-`server/src/services/scholarBrain.ts` is the only AI brain. Routing, credentials and providers are documented in [`AI-SYSTEM.md`](AI-SYSTEM.md); entry layers in [`AI-CALL-MAP.md`](AI-CALL-MAP.md). Prompt text lives in `server/src/services/prompts/` (`courseworkPrompts`, `journalPrompts`, `thesisPrompts`, `researchToolsPrompts`, `humanizerPrompts`, `presentationPrompts`), reached only through `scholarBrain`; no route file holds prompt text and no module but `scholarBrain` takes a completion from the router bridge (both enforced by `src/__tests__/singleBrainGuardian.test.ts`). Supporting modules: `server/src/aiEngine/` (a user's saved keys in `userKeyVault`, admin roster and user administration, audit log), `server/src/ai/` (router bridge, browser hand-off, account AI settings, live model lists, endpoint guard), `server/src/research/` (web search, deep research, citation validator, scholarly retrieval), `server/src/discovery/` (live search, blueprint scout), `server/src/services/semanticRagEngine.ts`.
+`server/src/services/scholarBrain.ts` is the only AI brain. Routing, credentials and providers are documented in [`AI-SYSTEM.md`](AI-SYSTEM.md); entry layers in [`AI-CALL-MAP.md`](AI-CALL-MAP.md). Prompt text lives in `server/src/services/prompts/` (`courseworkPrompts`, `journalPrompts`, `thesisPrompts`, `researchToolsPrompts`, `paraphraserPrompts`, `presentationPrompts`), reached only through `scholarBrain`; no route file holds prompt text and no module but `scholarBrain` takes a completion from the router bridge (both enforced by `src/__tests__/singleBrainGuardian.test.ts`). Supporting modules: `server/src/aiEngine/` (a user's saved keys in `userKeyVault`, admin roster and user administration, audit log), `server/src/ai/` (router bridge, browser hand-off, account AI settings, live model lists, endpoint guard), `server/src/research/` (web search, deep research, citation validator, scholarly retrieval), `server/src/discovery/` (live search, blueprint scout), `server/src/services/semanticRagEngine.ts`.
 
 ### 3.5 Shared code
 
@@ -113,7 +113,7 @@ The server imports from `src/` (citation formatters, `document_intelligence`, me
 | `/reset-password/confirm`, `/verify-email` | Public |
 | `/presentation` | Public: a new deck. Signed in it is a local draft that becomes a project on first save; signed out nothing is sent to the server |
 | `/sources-finder`, `/citation-audit` | Public preview when signed out (top 5 sources / up to 5 deterministic citations); full workspaces when signed in |
-| `/humanizer` | Public live client-side AI-tell & stylometric scanner when signed out; full multi-pass AI Humanizer when signed in |
+| `/paraphraser` | Public live client-side cliché & stylometric scanner when signed out; full multi-pass Paraphraser when signed in |
 | `/onboarding` | Signed in |
 | `/projects`, `/projects/:projectId`, `/projects/:projectId/:view` | Signed in and onboarded |
 | `/literature-gap-mapper` | Signed in and onboarded |

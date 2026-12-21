@@ -17,19 +17,19 @@ import * as journalPrompts from "./prompts/journalPrompts.ts";
 import * as thesisPrompts from "./prompts/thesisPrompts.ts";
 import * as presentationPrompts from "./prompts/presentationPrompts.ts";
 import * as researchToolsPrompts from "./prompts/researchToolsPrompts.ts";
-import * as humanizerPrompts from "./prompts/humanizerPrompts.ts";
+import * as paraphraserPrompts from "./prompts/paraphraserPrompts.ts";
 import {
   analyzeProseSignals,
   auditPreservedTokens,
   chunkTextByParagraphs,
-  stripHumanizerWrapper,
+  stripParaphraserWrapper,
   stripInvisibleUnicode,
   type CitationIntegrityReport,
-  type HumanizerDialect,
-  type HumanizerStrength,
-  type HumanizerTone,
+  type ParaphraserDialect,
+  type ParaphraserStrength,
+  type ParaphraserTone,
   type ProseDiagnostics,
-} from "../../../src/domain/research/humanizer.ts";
+} from "../../../src/domain/research/paraphraser.ts";
 import { draftSection, priorSectionsContext, researchContextFromAnswers, runSectionDraft } from "./sectionDrafter.ts";
 import { openSse } from "../utils/sse.ts";
 import { ASK_SEARCH_PLAN_SYSTEM, askSearchPlanPrompt, buildAskGeneralPrompt, buildAskSearchPrompt, parseAskSearchPlan, type AskSearchPlan } from "../../../src/shared/askPrompts.ts";
@@ -315,8 +315,8 @@ export const scholarBrain = {
   /** Research tools (Sources Finder, Literature & Gap Mapper, Citation Audit) prompt text. */
   researchToolsPrompts,
 
-  /** Humanizer workspace prompt text. */
-  humanizerPrompts,
+  /** Paraphraser workspace prompt text. */
+  paraphraserPrompts,
 
   /**
    * The one section drafter: every manuscript section the AI writes (the
@@ -771,21 +771,20 @@ Output strict JSON only: {"title":"...","body":"..."}`;
   },
 
   /**
-   * Humanizer workspace: multi-pass, diagnostic-guided prose humanization.
+   * Paraphraser workspace: multi-pass, diagnostic-guided prose paraphrasing.
    *
-   * Pass 1 restructures uniform AI syntax using measured stylometric diagnostics
+   * Pass 1 restructures uniform syntax using measured stylometric diagnostics
    * (burstiness, clichés, repetitive openers, locked citations/figures).
    * Pass 2 runs automatically on server-routed calls when `strength === "deep"`
    * or when Pass 1 still has remaining clichés, flat sentence cadence, or
-   * dropped citations. Always strips invisible Unicode characters and never
-   * fabricates detector scores.
+   * dropped citations. Always strips invisible Unicode characters.
    */
-  async humanizeText(options: {
+  async paraphraseText(options: {
     req: ScholarBrainAiRequestLike;
     text: string;
-    tone: HumanizerTone;
-    strength: HumanizerStrength;
-    dialect: HumanizerDialect;
+    tone: ParaphraserTone;
+    strength: ParaphraserStrength;
+    dialect: ParaphraserDialect;
     preserveCitations: boolean;
     styleSample?: string;
     signal?: AbortSignal;
@@ -805,13 +804,13 @@ Output strict JSON only: {"title":"...","body":"..."}`;
       (req.body as { llmResult?: unknown } | undefined)?.llmResult !== undefined &&
       (req.body as { llmResult?: unknown }).llmResult !== null;
 
-    const tempByStrength: Record<HumanizerStrength, number> = {
+    const tempByStrength: Record<ParaphraserStrength, number> = {
       light: 0.72,
       balanced: 0.85,
       deep: 0.94,
     };
 
-    const systemPass1 = humanizerPrompts.buildHumanizePass1System({
+    const systemPass1 = paraphraserPrompts.buildParaphrasePass1System({
       tone: options.tone,
       strength: options.strength,
       dialect: options.dialect,
@@ -824,7 +823,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
 
     for (const chunk of chunks) {
       const chunkDiag = isSingleChunk ? before : analyzeProseSignals(chunk);
-      const userPass1 = humanizerPrompts.buildHumanizePass1UserPrompt({
+      const userPass1 = paraphraserPrompts.buildParaphrasePass1UserPrompt({
         text: chunk,
         diagnostics: chunkDiag,
         preserveCitations: options.preserveCitations,
@@ -842,7 +841,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
         signal: options.signal,
       });
 
-      rewrittenChunks.push(stripInvisibleUnicode(stripHumanizerWrapper(rawPass1)));
+      rewrittenChunks.push(stripInvisibleUnicode(stripParaphraserWrapper(rawPass1)));
     }
 
     let currentText = rewrittenChunks.join("\n\n").trim();
@@ -871,12 +870,12 @@ Output strict JSON only: {"title":"...","body":"..."}`;
         pass1Citations.missingCitations.length > 0;
 
       if (needsRefinement) {
-        const systemPass2 = humanizerPrompts.buildHumanizePass2System({
+        const systemPass2 = paraphraserPrompts.buildParaphrasePass2System({
           tone: options.tone,
           dialect: options.dialect,
           preserveCitations: options.preserveCitations,
         });
-        const userPass2 = humanizerPrompts.buildHumanizePass2UserPrompt({
+        const userPass2 = paraphraserPrompts.buildParaphrasePass2UserPrompt({
           draft: currentText,
           draftDiagnostics: pass1Diag,
           missingCitations: pass1Citations.missingCitations,
@@ -893,7 +892,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
             handOff: false,
             signal: options.signal,
           });
-          const candidate = stripInvisibleUnicode(stripHumanizerWrapper(rawPass2));
+          const candidate = stripInvisibleUnicode(stripParaphraserWrapper(rawPass2));
           // Keep Pass 2 only if it produced substantive prose (never truncate on flaky model output)
           if (candidate.length >= currentText.length * 0.6) {
             currentText = candidate;
@@ -928,14 +927,14 @@ Output strict JSON only: {"title":"...","body":"..."}`;
   },
 
   /**
-   * Humanizer workspace: generate 3 distinct human rewrites for a single sentence in context.
+   * Paraphraser workspace: generate 3 distinct rewrites for a single sentence in context.
    */
-  async humanizeSentenceAlternatives(options: {
+  async paraphraseSentenceAlternatives(options: {
     req: ScholarBrainAiRequestLike;
     sentence: string;
     surroundingContext: string;
-    tone: HumanizerTone;
-    dialect: HumanizerDialect;
+    tone: ParaphraserTone;
+    dialect: ParaphraserDialect;
     preserveCitations: boolean;
     signal?: AbortSignal;
   }): Promise<{ alternatives: string[]; model: string }> {
@@ -944,12 +943,12 @@ Output strict JSON only: {"title":"...","body":"..."}`;
       (req.body as { llmResult?: unknown } | undefined)?.llmResult !== undefined &&
       (req.body as { llmResult?: unknown }).llmResult !== null;
 
-    const systemPrompt = humanizerPrompts.buildHumanizeAlternativesSystem({
+    const systemPrompt = paraphraserPrompts.buildParaphraseAlternativesSystem({
       tone: options.tone,
       dialect: options.dialect,
       preserveCitations: options.preserveCitations,
     });
-    const userPrompt = humanizerPrompts.buildHumanizeAlternativesUserPrompt({
+    const userPrompt = paraphraserPrompts.buildParaphraseAlternativesUserPrompt({
       sentence: stripInvisibleUnicode(options.sentence.trim()),
       surroundingContext: stripInvisibleUnicode(options.surroundingContext.trim()),
     });
@@ -971,7 +970,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
       .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
       .map((item) =>
         stripInvisibleUnicode(
-          sanitizeScholarlyText(stripHumanizerWrapper(item), {
+          sanitizeScholarlyText(stripParaphraserWrapper(item), {
             dialect: options.dialect,
             stripCliches: true,
           }),

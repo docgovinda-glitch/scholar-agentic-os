@@ -1,16 +1,15 @@
 /**
- * Pure Humanizer domain logic — deterministic stylometric diagnostics,
+ * Pure Paraphraser domain logic — deterministic stylometric diagnostics,
  * citation/number locking, invisible-character scrubbing, paragraph chunking,
  * and word-level diffing.
  *
  * Pure module: zero React, zero I/O, safe for both Node server and browser.
- * Never fabricates AI-detector pass scores — every metric here is directly
- * measured from the text itself.
+ * Every metric here is directly measured from the text itself.
  */
 
-export type HumanizerTone = "academic" | "natural" | "formal" | "concise" | "conversational";
-export type HumanizerStrength = "light" | "balanced" | "deep";
-export type HumanizerDialect = "en-GB" | "en-US";
+export type ParaphraserTone = "academic" | "natural" | "formal" | "concise" | "conversational";
+export type ParaphraserStrength = "light" | "balanced" | "deep";
+export type ParaphraserDialect = "en-GB" | "en-US";
 
 export interface FlaggedPhraseSpan {
   phrase: string;
@@ -153,7 +152,7 @@ export function countWords(text: string): number {
  * Splits prose into sentences with exact character offsets so the UI can
  * highlight or re-humanize individual sentences safely.
  */
-export function splitSentencesForHumanizer(text: string): SentenceSpan[] {
+export function splitSentencesForParaphraser(text: string): SentenceSpan[] {
   if (!text || !text.trim()) return [];
   const spans: SentenceSpan[] = [];
   // Match sentence-like runs ending at ., ?, ! followed by whitespace/EOF, or paragraph breaks.
@@ -303,7 +302,7 @@ export function analyzeProseSignals(text: string): ProseDiagnostics {
     .filter((w) => w.length > 0);
   const wordCount = countWords(clean);
 
-  const sentences = splitSentencesForHumanizer(clean);
+  const sentences = splitSentencesForParaphraser(clean);
   const sentenceCount = sentences.length;
 
   let avgSentenceLength = 0;
@@ -445,14 +444,14 @@ export function chunkTextByParagraphs(text: string, maxWordsPerChunk = 850): str
  * Strips accidental LLM preamble/postamble wrappers if a model replies with
  * "Here is the rewritten text:\n\n..." despite prompt instructions.
  */
-export function stripHumanizerWrapper(raw: string): string {
+export function stripParaphraserWrapper(raw: string): string {
   let out = raw.trim();
   // Remove leading markdown code fences if the model wrapped prose in them
   if (/^```(?:markdown|text|txt)?\s*\n/i.test(out) && /\n```$/.test(out)) {
     out = out.replace(/^```(?:markdown|text|txt)?\s*\n/i, "").replace(/\n```$/, "").trim();
   }
   // Remove common chatty lead-in lines
-  const preambleRe = /^(?:here(?:'s| is)\s+(?:the\s+|your\s+)?(?:humanized|rewritten|revised|polished|updated|refined)(?:\s+(?:version|text|draft|passage|paragraph))?[^:\n]*:\s*\n+)/i;
+  const preambleRe = /^(?:here(?:'s| is)\s+(?:the\s+|your\s+)?(?:paraphrased|humanized|rewritten|revised|polished|updated|refined)(?:\s+(?:version|text|draft|passage|paragraph))?[^:\n]*:\s*\n+)/i;
   out = out.replace(preambleRe, "").trim();
   // Remove surrounding quotes if the entire passage was wrapped in double quotes
   if (out.startsWith("\"") && out.endsWith("\"") && out.indexOf("\"", 1) === out.length - 1) {

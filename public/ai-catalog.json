@@ -9,7 +9,7 @@
     { "path": "/", "title": "Ask Scholar Workspace" },
     { "path": "/sources-finder", "title": "Sources Finder" },
     { "path": "/citation-audit", "title": "Citation Audit & Auto-Cite" },
-    { "path": "/humanizer", "title": "Humanizer" },
+    { "path": "/paraphraser", "title": "Paraphraser" },
     { "path": "/presentation", "title": "Presentation Studio" },
     { "path": "/tools/apa-citation-checker", "title": "Free APA 7 Citation Checker" },
     { "path": "/tools/harvard-citation-checker", "title": "Free Harvard Reference Checker" },

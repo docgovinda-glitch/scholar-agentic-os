@@ -26,7 +26,7 @@ export interface CommandPaletteProps {
   onOpenSourcesFinder: () => void;
   onOpenLiteratureGapMapper?: () => void;
   onOpenCitationAudit?: () => void;
-  onOpenHumanizer?: () => void;
+  onOpenParaphraser?: () => void;
   onOpenAiAccess: () => void;
   onOpenAskScholar: () => void;
   theme: "light" | "dark";
@@ -42,7 +42,7 @@ export function CommandPalette({
   onOpenSourcesFinder,
   onOpenLiteratureGapMapper,
   onOpenCitationAudit,
-  onOpenHumanizer,
+  onOpenParaphraser,
   onOpenAiAccess,
   onOpenAskScholar,
   theme,
@@ -186,16 +186,16 @@ export function CommandPalette({
             },
           ]
         : []),
-      ...(onOpenHumanizer
+      ...(onOpenParaphraser
         ? [
             {
-              id: "act-humanizer",
-              title: "Humanizer",
-              subtitle: "Rewrite AI prose into natural human cadence while locking citations",
+              id: "act-paraphraser",
+              title: "Paraphraser",
+              subtitle: "Paraphrase prose with varied cadence while locking citations",
               icon: <Wand2 className="w-4 h-4 text-emerald-500" />,
               action: () => {
                 onClose();
-                onOpenHumanizer();
+                onOpenParaphraser();
               },
             },
           ]
@@ -246,7 +246,7 @@ export function CommandPalette({
     }
 
     return list;
-  }, [query, projects, theme, onClose, onOpenProject, onCreateProject, onOpenSourcesFinder, onOpenLiteratureGapMapper, onOpenCitationAudit, onOpenHumanizer, onOpenAiAccess, onOpenAskScholar, onToggleTheme]);
+  }, [query, projects, theme, onClose, onOpenProject, onCreateProject, onOpenSourcesFinder, onOpenLiteratureGapMapper, onOpenCitationAudit, onOpenParaphraser, onOpenAiAccess, onOpenAskScholar, onToggleTheme]);
 
   // Keep selected index in bounds
   useEffect(() => {

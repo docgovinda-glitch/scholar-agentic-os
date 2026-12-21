@@ -5,7 +5,7 @@ import { app } from "../../../server.ts";
 import { scholarBrain } from "../../src/services/scholarBrain.ts";
 import { __resetRateLimitStore } from "../../src/middleware/rateLimit.ts";
 
-const TEST_JWT_SECRET = "humanizer-route-test-secret-32-chars-min!!";
+const TEST_JWT_SECRET = "paraphraser-route-test-secret-32-chars-min!!";
 const USER_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 function mintJwt(): string {
@@ -26,7 +26,7 @@ function mintJwt(): string {
   return `${header}.${payload}.${sig}`;
 }
 
-describe("Humanizer HTTP routes (/api/research-tools/humanize*)", () => {
+describe("Paraphraser HTTP routes (/api/research-tools/paraphrase*)", () => {
   const originalJwtSecret = process.env.SUPABASE_JWT_SECRET;
   const originalSupabaseUrl = process.env.VITE_SUPABASE_URL;
   const originalServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -49,7 +49,7 @@ describe("Humanizer HTTP routes (/api/research-tools/humanize*)", () => {
   it("fails fast with ai_provider_required instead of hanging when no AI provider is connected", async () => {
     __resetRateLimitStore();
     const res = await request(app)
-      .post("/api/research-tools/humanize")
+      .post("/api/research-tools/paraphrase")
       .set("Authorization", `Bearer ${token}`)
       .send({
         text: "Furthermore, artificial intelligence plays a crucial role in modern classrooms (Smith, 2024). Moreover, it delves into adaptive testing.",
@@ -63,10 +63,10 @@ describe("Humanizer HTTP routes (/api/research-tools/humanize*)", () => {
     expect(res.body.code).toBe("ai_provider_required");
   });
 
-  it("runs multi-pass humanization through scholarBrain and returns measured before/after metrics", async () => {
+  it("runs multi-pass paraphrasing through scholarBrain and returns measured before/after metrics", async () => {
     __resetRateLimitStore();
     const runSpy = vi
-      .spyOn(scholarBrain, "humanizeText")
+      .spyOn(scholarBrain, "paraphraseText")
       .mockResolvedValueOnce({
         result:
           "Universities are changing how they teach with AI (Smith, 2024). Adaptive quizzes now adjust to each student's mistakes.",
@@ -118,7 +118,7 @@ describe("Humanizer HTTP routes (/api/research-tools/humanize*)", () => {
       });
 
     const res = await request(app)
-      .post("/api/research-tools/humanize")
+      .post("/api/research-tools/paraphrase")
       .set("Authorization", `Bearer ${token}`)
       .send({
         text: "Furthermore, artificial intelligence plays a crucial role in modern classrooms (Smith, 2024). Moreover, it delves into adaptive testing.",
@@ -139,7 +139,7 @@ describe("Humanizer HTTP routes (/api/research-tools/humanize*)", () => {
   it("validates short input with 400", async () => {
     __resetRateLimitStore();
     const res = await request(app)
-      .post("/api/research-tools/humanize")
+      .post("/api/research-tools/paraphrase")
       .set("Authorization", `Bearer ${token}`)
       .send({ text: "Too short." });
 
