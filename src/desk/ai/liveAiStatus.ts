@@ -17,7 +17,7 @@ const listeners = new Set<Listener>();
 const emit = () => listeners.forEach((l) => l(state));
 
 /** Who answered the most recent AI step, from streaming steps and from JSON answers alike. */
-export interface LastAnswer { label: string; lane: "byok" | "local"; switched: boolean; at: number }
+export interface LastAnswer { label: string; lane: "byok" | "platform" | "local"; switched: boolean; at: number }
 let lastAnswer: LastAnswer | null = null;
 const answerListeners = new Set<(a: LastAnswer | null) => void>();
 export const lastAiAnswer = {
@@ -26,7 +26,7 @@ export const lastAiAnswer = {
     answerListeners.add(l);
     return () => answerListeners.delete(l);
   },
-  record(label: string, lane: "byok" | "local", switched: boolean): void {
+  record(label: string, lane: "byok" | "platform" | "local", switched: boolean): void {
     lastAnswer = { label, lane, switched, at: Date.now() };
     answerListeners.forEach((l) => l(lastAnswer));
   },

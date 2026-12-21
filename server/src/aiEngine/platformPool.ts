@@ -1,0 +1,221 @@
+/**
+ * Admin-managed platform AI provider key pool.
+ *
+ * Stores server-owned API keys encrypted at rest with MASTER_KEY (same
+ * envelope encryption as userKeyVault.ts). Plaintext keys are decrypted only
+ * in server memory for routing and are never returned to any client.
+ */
+
+import { decryptToString, encrypt, generateCEK, getMasterKeyFromEnv, unwrapKey, wrapKey } from "../../../src/services/crypto/crypto";
+import type { EncryptedPayload } from "../../../src/services/crypto/types";
+import { getSupabaseRestConfig, SupabaseTable } from "../supabaseRest";
+import { checkKeyShape, checkProviderId, readUserKeys, vaultAvailable } from "./userKeyVault";
+import { writeAuditLog } from "./auditLog";
+
+interface PlatformProviderRow extends Record<string, unknown> {
+  id: string;
+  provider_id: string;
+  label: string | null;
+  encrypted_cek: EncryptedPayload;
+  encrypted_key: EncryptedPayload;
+  masked_preview: string;
+  allowed_models_free: string[] | null;
+  allowed_models_premium: string[] | null;
+  input_cost_per_1m_usd: number | string;
+  output_cost_per_1m_usd: number | string;
+  priority: number;
+  is_enabled: boolean;
+  updated_by: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlatformProviderSummary {
+  id: string;
+  providerId: string;
+  label: string | null;
+  maskedPreview: string;
+  allowedModelsFree: string[];
+  allowedModelsPremium: string[];
+  inputCostPer1mUsd: number;
+  outputCostPer1mUsd: number;
+  priority: number;
+  isEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface PlatformProviderSecret extends PlatformProviderSummary {
+  apiKey: string;
+}
+
+export interface SavePlatformProviderInput {
+  providerId: string;
+  apiKey?: string;
+  label?: string | null;
+  allowedModelsFree?: string[];
+  allowedModelsPremium?: string[];
+  inputCostPer1mUsd?: number;
+  outputCostPer1mUsd?: number;
+  priority?: number;
+  isEnabled?: boolean;
+}
+
+const CACHE_TTL_MS = 30_000;
+let routingCache: { at: number; items: PlatformProviderSecret[] } | null = null;
+
+export function clearPlatformPoolCache(): void {
+  routingCache = null;
+}
+
+function table() {
+  const config = getSupabaseRestConfig();
+  if (!config) throw new Error("Supabase is not configured.");
+  return new SupabaseTable<PlatformProviderRow>(config, "platform_ai_providers");
+}
+
+function toSummary(row: PlatformProviderRow): PlatformProviderSummary {
+  return {
+    id: row.id,
+    providerId: row.provider_id,
+    label: row.label ?? null,
+    maskedPreview: row.masked_preview,
+    allowedModelsFree: Array.isArray(row.allowed_models_free) ? row.allowed_models_free : [],
+    allowedModelsPremium: Array.isArray(row.allowed_models_premium) ? row.allowed_models_premium : [],
+    inputCostPer1mUsd: Number(row.input_cost_per_1m_usd) || 0,
+    outputCostPer1mUsd: Number(row.output_cost_per_1m_usd) || 0,
+    priority: Number(row.priority) || 100,
+    isEnabled: Boolean(row.is_enabled),
+    updatedAt: row.updated_at,
+  };
+}
+
+export async function listPlatformProviders(): Promise<PlatformProviderSummary[]> {
+  const rows = await table().select(
+    "select=id,provider_id,label,masked_preview,allowed_models_free,allowed_models_premium,input_cost_per_1m_usd,output_cost_per_1m_usd,priority,is_enabled,updated_at&order=priority.asc,provider_id.asc"
+  );
+  return rows.map(toSummary);
+}
+
+export async function readPlatformProvidersForRouting(): Promise<PlatformProviderSecret[]> {
+  if (!vaultAvailable()) return [];
+  if (routingCache && Date.now() - routingCache.at < CACHE_TTL_MS) {
+    return routingCache.items;
+  }
+  const masterKey = getMasterKeyFromEnv();
+  const rows = await table().select("is_enabled=eq.true&order=priority.asc,provider_id.asc");
+  const items: PlatformProviderSecret[] = [];
+  for (const row of rows) {
+    try {
+      const cek = unwrapKey(row.encrypted_cek, masterKey);
+      const apiKey = decryptToString(row.encrypted_key, cek);
+      items.push({ ...toSummary(row), apiKey });
+    } catch {
+      // Skip corrupted/unreadable row without crashing routing
+    }
+  }
+  routingCache = { at: Date.now(), items };
+  return items;
+}
+
+export async function savePlatformProvider(
+  input: SavePlatformProviderInput,
+  adminId: string
+): Promise<PlatformProviderSummary> {
+  const providerId = input.providerId.trim().toLowerCase();
+  checkProviderId(providerId);
+
+  const existing = await table().selectOne(`provider_id=eq.${encodeURIComponent(providerId)}`).catch(() => undefined);
+  const now = new Date().toISOString();
+
+  let encryptedCek = existing?.encrypted_cek;
+  let encryptedKey = existing?.encrypted_key;
+  let maskedPreview = existing?.masked_preview;
+
+  if (input.apiKey !== undefined && input.apiKey.trim() !== "") {
+    const cleanKey = checkKeyShape(input.apiKey);
+    const masterKey = getMasterKeyFromEnv();
+    const cek = generateCEK();
+    encryptedCek = wrapKey(cek, masterKey);
+    encryptedKey = encrypt(cleanKey, cek);
+    maskedPreview = `••••${cleanKey.slice(-4)}`;
+  }
+
+  if (!encryptedCek || !encryptedKey || !maskedPreview) {
+    throw new Error("An API key is required when adding a new provider.");
+  }
+
+  const payload = {
+    provider_id: providerId,
+    label: input.label !== undefined ? input.label : existing?.label ?? null,
+    encrypted_cek: encryptedCek,
+    encrypted_key: encryptedKey,
+    masked_preview: maskedPreview,
+    allowed_models_free: input.allowedModelsFree ?? existing?.allowed_models_free ?? [],
+    allowed_models_premium: input.allowedModelsPremium ?? existing?.allowed_models_premium ?? [],
+    input_cost_per_1m_usd: input.inputCostPer1mUsd ?? (existing ? Number(existing.input_cost_per_1m_usd) : 0.15),
+    output_cost_per_1m_usd: input.outputCostPer1mUsd ?? (existing ? Number(existing.output_cost_per_1m_usd) : 0.60),
+    priority: input.priority ?? existing?.priority ?? 100,
+    is_enabled: input.isEnabled ?? existing?.is_enabled ?? true,
+    updated_by: adminId,
+    updated_at: now,
+  };
+
+  if (existing) {
+    await table().update(`provider_id=eq.${encodeURIComponent(providerId)}`, payload);
+  } else {
+    await table().insert({ ...payload, created_at: now });
+  }
+
+  clearPlatformPoolCache();
+  await writeAuditLog(adminId, "save_platform_provider", "platform_ai_provider", providerId, {
+    isEnabled: payload.is_enabled,
+    priority: payload.priority,
+  });
+
+  const saved = await table().selectOne(`provider_id=eq.${encodeURIComponent(providerId)}`);
+  if (!saved) throw new Error("Saved provider could not be read back.");
+  return toSummary(saved);
+}
+
+export async function setPlatformProviderEnabled(
+  providerId: string,
+  isEnabled: boolean,
+  adminId: string
+): Promise<void> {
+  const cleanId = providerId.trim().toLowerCase();
+  await table().update(`provider_id=eq.${encodeURIComponent(cleanId)}`, {
+    is_enabled: isEnabled,
+    updated_by: adminId,
+    updated_at: new Date().toISOString(),
+  });
+  clearPlatformPoolCache();
+  await writeAuditLog(adminId, isEnabled ? "enable_platform_provider" : "disable_platform_provider", "platform_ai_provider", cleanId, {});
+}
+
+export async function deletePlatformProvider(providerId: string, adminId: string): Promise<void> {
+  const cleanId = providerId.trim().toLowerCase();
+  await table().delete(`provider_id=eq.${encodeURIComponent(cleanId)}`);
+  clearPlatformPoolCache();
+  await writeAuditLog(adminId, "delete_platform_provider", "platform_ai_provider", cleanId, {});
+}
+
+/**
+ * Copies the main admin's saved `user_provider_keys` into `platform_ai_providers`
+ * so existing configured keys immediately power the server pool without re-typing.
+ */
+export async function importKeysFromAdminUser(adminUserId: string): Promise<{ importedCount: number; providers: string[] }> {
+  if (!vaultAvailable()) throw new Error("MASTER_KEY is not configured on the server.");
+  const userKeys = await readUserKeys(adminUserId);
+  const imported: string[] = [];
+  const seenBase = new Set<string>();
+
+  for (const k of userKeys) {
+    const baseId = k.providerId.split("#")[0].toLowerCase();
+    if (seenBase.has(baseId)) continue;
+    seenBase.add(baseId);
+    await savePlatformProvider({ providerId: baseId, apiKey: k.apiKey, isEnabled: true }, adminUserId);
+    imported.push(baseId);
+  }
+
+  return { importedCount: imported.length, providers: imported };
+}

@@ -25,7 +25,7 @@ export interface UsageRow {
   tier?: string;
   model: string;
   task?: string;
-  lane: "byok" | "local";
+  lane: "byok" | "platform" | "local";
   outcome: string;
   http_status?: number;
   input_tokens?: number;
@@ -251,7 +251,7 @@ export class RouteLedger {
         tier: c?.tier,
         model: c?.model ?? "unknown",
         task: this.task,
-        lane: (c?.lane ?? "byok") as "byok" | "local",
+        lane: (c?.lane ?? "byok") as "byok" | "platform" | "local",
         outcome,
       };
     };

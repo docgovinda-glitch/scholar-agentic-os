@@ -8,6 +8,7 @@ import { getCloudProvider } from "../../src/config/providerCatalog";
 import { LOCAL_RUNNERS } from "../../src/config/localRunnerCatalog";
 import { rateLimit } from "../src/middleware/rateLimit";
 import { deleteUserKey, listUserKeys, readUserKeysWithStats, saveUserKey, UserKeyError, vaultAvailable } from "../src/aiEngine/userKeyVault";
+import { getOrCreateWallet } from "../src/aiEngine/creditMeter";
 
 /**
  * User-facing AI Access routes (Section 20). Every route reads/writes only
@@ -43,6 +44,23 @@ export function registerAiAccessRoutes(app: express.Express): void {
       res.json({ connections: rows });
     } catch {
       res.status(503).json({ error: "AI connection status could not be loaded right now. Please try again." });
+    }
+  });
+
+  router.get("/credits", async (req, res) => {
+    try {
+      const w = await getOrCreateWallet(userId(req));
+      res.json({
+        tier: w.tier,
+        status: w.status,
+        creditsBalance: w.creditsBalance,
+        weeklyCreditsLimit: w.weeklyCreditsLimit,
+        queuePosition: w.queuePosition,
+        periodResetAt: w.periodResetAt,
+        nextPoolResetAt: w.nextPoolResetAt,
+      });
+    } catch {
+      res.status(503).json({ error: "Credit balance could not be loaded right now." });
     }
   });
 

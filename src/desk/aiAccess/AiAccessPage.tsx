@@ -1,7 +1,7 @@
 import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, Search } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { isUndersizedForProse } from "@ai-router/taskAffinity";
-import { routeDecision } from "./aiAccessApi";
+import { getMyCredits, routeDecision, type UserCreditsSummary } from "./aiAccessApi";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { getLocalRunner } from "../../config/localRunnerCatalog";
 import {
@@ -1185,33 +1185,50 @@ function ProvidersSection({
 /* ── 3. Premium (coming soon) ────────────────────────────────────────────── */
 
 function SubscriptionSection() {
-  const roadmap: Array<{ item: string; status: "Planned" | "Exploring" }> = [
-    { item: "Managed cloud tier with a usage dashboard", status: "Planned" },
-    { item: "Priority queue during peak hours", status: "Planned" },
-    { item: "Team workspaces with shared keys", status: "Exploring" },
-  ];
+  const [credits, setCredits] = useState<UserCreditsSummary | null>(null);
+  useEffect(() => {
+    getMyCredits().then(setCredits).catch(() => {});
+  }, []);
+
+  const resetDate = credits?.nextPoolResetAt ? new Date(credits.nextPoolResetAt).toLocaleDateString() : "next month";
+
   return (
     <div className="space-y-4 text-left">
-      <SectionHeading title="Premium" blurb="A platform-managed AI service is on the roadmap." />
+      <SectionHeading title="Credits & Premium" blurb="Use Scholar Credits out of the box, connect your own API key (BYOK) in Providers, or upgrade to Premium." />
+      {credits && (
+        <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
+                {credits.tier === "premium" ? "Premium Plan ($1/week)" : "Free Demo Plan"}
+              </p>
+              <p className="mt-1 text-2xl font-semibold text-[color:var(--text-primary)]">
+                {credits.creditsBalance.toLocaleString()} Credits
+              </p>
+            </div>
+            <span className="inline-flex items-center rounded-full border border-[color:var(--border-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-secondary)]">
+              {credits.status === "queued" ? `Queued #${credits.queuePosition ?? 1}` : credits.status}
+            </span>
+          </div>
+          {credits.status === "queued" && (
+            <p className="mt-3 text-sm text-[color:var(--text-secondary)]">
+              Free demo credits for this month are full. You are #{credits.queuePosition ?? 1} in the queue for the next reset on {resetDate} — or connect your own API key in Providers to start immediately.
+            </p>
+          )}
+          {credits.tier === "premium" && (
+            <p className="mt-3 text-xs text-[color:var(--text-secondary)]">
+              Weekly allowance: {credits.weeklyCreditsLimit.toLocaleString()} Credits / week.
+              {credits.periodResetAt ? ` Resets ${new Date(credits.periodResetAt).toLocaleDateString()}.` : ""}
+            </p>
+          )}
+        </section>
+      )}
       <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5">
-        <span className="inline-flex items-center rounded-full border border-[color:var(--border-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-secondary)]">
-          Coming soon
-        </span>
-        <p className="mt-3 text-sm text-[color:var(--text-secondary)]">
-          Premium is not available yet. Everything in Ask Scholar works today with your own AI: connect a local model or your own API key in Providers.
-        </p>
-        <ul className="mt-4 space-y-2.5">
-          {roadmap.map((r) => (
-            <li key={r.item} className="flex items-center justify-between gap-3 text-sm">
-              <span className="flex items-center gap-2.5 text-[color:var(--text-primary)]">
-                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full border border-[color:var(--text-muted)]" />
-                {r.item}
-              </span>
-              <span className="shrink-0 rounded-full bg-[color:var(--surface-inset)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[color:var(--text-secondary)]">
-                {r.status}
-              </span>
-            </li>
-          ))}
+        <p className="text-sm font-medium text-[color:var(--text-primary)]">Plans</p>
+        <ul className="mt-3 space-y-2 text-sm text-[color:var(--text-secondary)]">
+          <li>• <strong>Free Demo:</strong> 100,000 Credits to explore every workspace.</li>
+          <li>• <strong>BYOK (Providers tab):</strong> Connect your own API key or local model anytime with zero markup.</li>
+          <li>• <strong>Premium ($1/week):</strong> 2,000,000 Credits every week with priority access.</li>
         </ul>
       </section>
     </div>

@@ -178,6 +178,17 @@ export const verifyProviderKey = async (providerId: string, apiKey: string, base
   return { ...(await clientVerifyProviderKey(providerId, apiKey, baseUrlOverride)), checkedBy: "browser-list" };
 };
 
+export interface UserCreditsSummary {
+  tier: "free" | "premium";
+  status: "active" | "queued" | "exhausted";
+  creditsBalance: number;
+  weeklyCreditsLimit: number;
+  queuePosition: number | null;
+  periodResetAt: string | null;
+  nextPoolResetAt: string;
+}
+export const getMyCredits = () => api<UserCreditsSummary>("/api/ai-access/credits");
+
 export type RoutingTier = "local" | "byok";
 export type RoutingTaskType = "simple" | "multimodal" | "reasoning" | "coding" | "long-context" | "literatureDiscovery";
 
@@ -269,17 +280,92 @@ export const revokeAdminAccess = (userId: string) =>
 export const setAdminScopes = (userId: string, scopes: Scope[]) =>
   api<{ success: true }>(`/api/admin/ai/admins/${encodeURIComponent(userId)}/scopes`, { method: "PATCH", body: JSON.stringify({ scopes }) });
 
+export interface UserWallet {
+  userId: string;
+  tier: "free" | "premium";
+  status: "active" | "queued" | "exhausted";
+  tokenBalance: number;
+  creditsBalance: number;
+  weeklyTokenLimit: number;
+  weeklyCreditsLimit: number;
+  queuePosition: number | null;
+  queuedAt: string | null;
+  periodResetAt: string | null;
+  nextPoolResetAt: string;
+}
+
 export interface UserSearchResult {
   userId: string;
   email: string | null;
   username: string | null;
   fullName: string | null;
   accountStatus: string | null;
+  wallet?: UserWallet | null;
 }
 export const listUsers = () => api<UserSearchResult[]>("/api/admin/ai/users");
 export const searchUsers = (q: string) => api<UserSearchResult[]>(`/api/admin/ai/users/search?q=${encodeURIComponent(q)}`);
 export const setUserAccountStatus = (userId: string, status: "active" | "suspended", reason?: string) =>
   api<{ success: true }>(`/api/admin/ai/users/${encodeURIComponent(userId)}/status`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
+export const updateUserCredits = (
+  userId: string,
+  patch: { tier?: "free" | "premium"; setTokens?: number; addTokens?: number }
+) => api<UserWallet>(`/api/admin/ai/users/${encodeURIComponent(userId)}/credits`, { method: "PATCH", body: JSON.stringify(patch) });
+
+export interface PoolSettings {
+  freeMonthlyCapUsd: number;
+  premiumSeedCapUsd: number;
+  freeGrantTokens: number;
+  premiumWeeklyTokens: number;
+  creditsPerToken: number;
+  freeSpentUsd: number;
+  premiumSpentUsd: number;
+  periodStart: string;
+  nextPoolResetAt: string;
+}
+
+export interface PlatformProviderSummary {
+  id: string;
+  providerId: string;
+  label: string | null;
+  maskedPreview: string;
+  allowedModelsFree: string[];
+  allowedModelsPremium: string[];
+  inputCostPer1mUsd: number;
+  outputCostPer1mUsd: number;
+  priority: number;
+  isEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface AdminPoolState {
+  settings: PoolSettings;
+  providers: PlatformProviderSummary[];
+  queuedCount: number;
+}
+
+export const getAdminPool = () => api<AdminPoolState>("/api/admin/ai/pool");
+export const updateAdminPoolSettings = (patch: Partial<PoolSettings>) =>
+  api<PoolSettings>("/api/admin/ai/pool/settings", { method: "PUT", body: JSON.stringify(patch) });
+export const saveAdminPoolProvider = (input: {
+  providerId: string;
+  apiKey?: string;
+  label?: string;
+  allowedModelsFree?: string[];
+  allowedModelsPremium?: string[];
+  inputCostPer1mUsd?: number;
+  outputCostPer1mUsd?: number;
+  priority?: number;
+  isEnabled?: boolean;
+}) => api<PlatformProviderSummary>("/api/admin/ai/pool/providers", { method: "POST", body: JSON.stringify(input) });
+export const importAdminPoolKeys = () =>
+  api<{ importedCount: number; providers: string[] }>("/api/admin/ai/pool/providers/import-admin", { method: "POST" });
+export const toggleAdminPoolProvider = (providerId: string, isEnabled: boolean) =>
+  api<{ success: true }>(`/api/admin/ai/pool/providers/${encodeURIComponent(providerId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ isEnabled }),
+  });
+export const deleteAdminPoolProvider = (providerId: string) =>
+  api<{ success: true }>(`/api/admin/ai/pool/providers/${encodeURIComponent(providerId)}`, { method: "DELETE" });
 /** confirmEmail must match the account's actual current email — checked again server-side, never trusted from the client alone. Irreversible. */
 export const deleteUserPermanently = (userId: string, confirmEmail: string) =>
   api<{ success: true }>(`/api/admin/ai/users/${encodeURIComponent(userId)}`, { method: "DELETE", body: JSON.stringify({ confirmEmail }) });

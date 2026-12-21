@@ -66,7 +66,7 @@ export function tierOrderFromPrefs(prefs: Record<string, string | undefined> | u
 
 /** What ordering needs to know about one candidate. */
 export interface Tierable {
-  lane: "byok" | "local";
+  lane: "byok" | "platform" | "local";
   provider: string;
   /** The catalog connection ("openrouter", "cerebras#2"); falls back to `provider`. */
   group?: string;
@@ -88,7 +88,7 @@ export function tierOf(c: Tierable): AiTier {
  * task's workhorse-first and undersized-local-last rules applied inside a tier
  * (never across tiers). This wraps `orderChain`, which orders one flat list.
  */
-export function orderTiers<T extends { lane: "byok" | "local"; provider: string; group?: string; tier?: AiTier; model?: string; runsIn?: "server" | "browser" }>(
+export function orderTiers<T extends { lane: "byok" | "platform" | "local"; provider: string; group?: string; tier?: AiTier; model?: string; runsIn?: "server" | "browser" }>(
   candidates: T[],
   task: TaskClass,
   opts: { strict?: boolean; tierOrder?: AiTier[]; /** False when the person set "never spend without asking": the paid tier is a hard stop, not a failover target. Default true. */ allowPaid?: boolean } = {},

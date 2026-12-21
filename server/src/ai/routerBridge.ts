@@ -30,6 +30,9 @@ import { accountKeyring } from "./accountAi.ts";
 import { RouteLedger } from "./usageLedger.ts";
 import { observeQuotaEvent, observeQuotaFailure } from "./quotaStore.ts";
 import { screenCandidates, serverAdapters } from "./aiEndpointGuard.ts";
+import { resolveRouterTarget } from "@ai-router/providerMap";
+import { readPlatformProvidersForRouting } from "../aiEngine/platformPool.ts";
+import { canUsePlatformTokens, recordPlatformUsage } from "../aiEngine/creditMeter.ts";
 import { handOffPayload } from "./handoff.ts";
 import { BrowserAiRequiredError, LocalModelUnreachableError, NoClientAiProviderError, type BrowserAiPayload } from "./aiRouteErrors.ts";
 
@@ -143,15 +146,70 @@ export async function buildChain(req: { headers?: Request["headers"] }, task: Ta
   return { chain, blocked, notices };
 }
 
+async function platformCandidatesForUser(
+  userId: string | undefined,
+  task: TaskClass
+): Promise<{ candidates: Candidate[]; deniedReason?: string }> {
+  if (!userId) return { candidates: [] };
+  const providers = await readPlatformProvidersForRouting().catch(() => []);
+  if (providers.length === 0) return { candidates: [] };
+
+  const gate = await canUsePlatformTokens(userId).catch(() => null);
+  if (!gate) return { candidates: [] };
+  if (!gate.allowed) return { candidates: [], deniedReason: gate.reason };
+
+  const entries: KeyringEntry[] = [];
+  const labelByVia = new Map<string, string>();
+  for (const p of providers) {
+    const resolved = resolveRouterTarget(p.providerId);
+    if (!resolved.ok) continue;
+    labelByVia.set(resolved.target.via, p.label || resolved.target.name);
+    const models = gate.wallet.tier === "free" ? p.allowedModelsFree : p.allowedModelsPremium;
+    const chosen = models.length > 0 ? models : ["auto"];
+    for (const model of chosen) {
+      entries.push({
+        provider: resolved.target.provider,
+        via: resolved.target.via,
+        baseUrl: resolved.target.baseUrl,
+        apiKey: p.apiKey,
+        model,
+        tier: "free",
+        label: `${p.label || resolved.target.name} (Scholar Credits)`,
+      });
+    }
+  }
+  if (entries.length === 0) return { candidates: [] };
+
+  const { entries: expanded } = await expandKeyring(entries, task);
+  const { kept } = await screenCandidates(keyringToCandidates(expanded));
+  return {
+    candidates: kept.map((c) => ({
+      ...c,
+      id: `platform:${c.id}`,
+      lane: "platform" as const,
+      label: `${labelByVia.get(c.group ?? c.provider) ?? c.provider} (Scholar Credits)`,
+    })),
+  };
+}
+
 /**
  * The chain for this request and task, laid out over the person's tier order
  * (`x-ai-tier-order`, default free → paid → local), each tier's members in
  * their own order. Throws NoAiConnectedError when it is empty.
  */
 export async function chainFor(req: Scoped, task: TaskClass): Promise<Candidate[]> {
-  const { chain, blocked, notices } = await buildChain(req, task, await requestKeyring(req));
+  const { chain: userChain, blocked, notices } = await buildChain(req, task, await requestKeyring(req));
   for (const n of notices) (req.aiRoute ??= { notices: [] }).notices.push(n);
   for (const b of blocked) (req.aiRoute ??= { notices: [] }).notices.push({ kind: "skipped", text: `Skipped ${b.label}: ${b.reason}` });
+
+  const cloudUser = userChain.filter((c) => c.lane !== "local");
+  const localUser = userChain.filter((c) => c.lane === "local");
+  const platform = await platformCandidatesForUser(req.user?.id, task);
+  const chain = [...cloudUser, ...platform.candidates, ...localUser];
+
+  if (!chain.length && platform.deniedReason) {
+    throw new RouterExhaustedError(platform.deniedReason, "non_retryable");
+  }
   if (!chain.length && blocked.length) {
     throw new RouterExhaustedError(blocked.map((b) => `${b.label}: ${b.reason}`).join("; "), "non_retryable");
   }
@@ -249,6 +307,15 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
       finishReason = next.finishReason;
     }
     if (mayContinue && finishReason === "length") scoped.aiRoute.notices.push({ kind: "limit", text: "The answer reached the model's length limit and may be incomplete." });
+    if (answered.lane === "platform" && scoped.user?.id && (usage.inputTokens > 0 || usage.outputTokens > 0)) {
+      void recordPlatformUsage({
+        userId: scoped.user.id,
+        providerId: answered.provider,
+        model: answered.model,
+        inputTokens: usage.inputTokens,
+        outputTokens: usage.outputTokens,
+      }).catch(() => {});
+    }
     return { text, ...answered, usage };
   } finally {
     await ledger.flush();

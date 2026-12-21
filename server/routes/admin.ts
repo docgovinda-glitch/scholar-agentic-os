@@ -5,6 +5,22 @@ import { requireAdmin, requireScopeInline, isValidScope, type AdminInfo, type Sc
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest";
 import { listAdmins, grantAdmin, revokeAdmin, updateAdminScopes, AlreadyAdminError } from "../src/aiEngine/adminUsers";
 import { listAllUsers, searchUsers, setAccountStatus, hardDeleteUser, DeleteConfirmationMismatchError } from "../src/aiEngine/userAdmin";
+import {
+  deletePlatformProvider,
+  importKeysFromAdminUser,
+  listPlatformProviders,
+  savePlatformProvider,
+  setPlatformProviderEnabled,
+} from "../src/aiEngine/platformPool";
+import {
+  adminSetUserWallet,
+  getPoolSettings,
+  getQueueCount,
+  listAllWallets,
+  updatePoolSettings,
+  type UserWallet,
+  type WalletTier,
+} from "../src/aiEngine/creditMeter";
 
 /**
  * Admin routes — every route here is gated
@@ -50,6 +66,80 @@ export function registerAdminRoutes(app: express.Express): void {
     if (!config) throw new Error("Supabase is not configured.");
     return config;
   }
+
+  function requireMainAdminInline(req: express.Request, res: express.Response): boolean {
+    const info = (req as express.Request & { adminInfo?: AdminInfo }).adminInfo;
+    if (!info?.isMainAdmin) {
+      res.status(403).json({ error: "Only the main admin can manage the AI Pool." });
+      return false;
+    }
+    return true;
+  }
+
+  // ── AI Pool (main admin only) ─────────────────────────────────────────
+  admin.get("/pool", async (req, res) => {
+    if (!requireMainAdminInline(req, res)) return;
+    try {
+      const [settings, providers, queuedCount] = await Promise.all([
+        getPoolSettings(),
+        listPlatformProviders(),
+        getQueueCount(),
+      ]);
+      res.json({ settings, providers, queuedCount });
+    } catch (err) {
+      res.status(503).json({ error: (err as Error).message });
+    }
+  });
+
+  admin.put("/pool/settings", async (req, res) => {
+    if (!requireMainAdminInline(req, res)) return;
+    try {
+      const updated = await updatePoolSettings(req.body ?? {}, actor(req));
+      res.json(updated);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  admin.post("/pool/providers", async (req, res) => {
+    if (!requireMainAdminInline(req, res)) return;
+    const body = req.body ?? {};
+    if (!body.providerId || typeof body.providerId !== "string") {
+      return res.status(400).json({ error: "providerId is required." });
+    }
+    try {
+      const saved = await savePlatformProvider(body, actor(req));
+      res.json(saved);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  admin.post("/pool/providers/import-admin", async (req, res) => {
+    if (!requireMainAdminInline(req, res)) return;
+    try {
+      const result = await importKeysFromAdminUser(actor(req));
+      res.json(result);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
+    }
+  });
+
+  admin.patch("/pool/providers/:providerId", async (req, res) => {
+    if (!requireMainAdminInline(req, res)) return;
+    const { isEnabled } = req.body as { isEnabled?: boolean };
+    if (typeof isEnabled !== "boolean") {
+      return res.status(400).json({ error: "isEnabled boolean is required." });
+    }
+    await setPlatformProviderEnabled(req.params.providerId, isEnabled, actor(req));
+    res.json({ success: true });
+  });
+
+  admin.delete("/pool/providers/:providerId", async (req, res) => {
+    if (!requireMainAdminInline(req, res)) return;
+    await deletePlatformProvider(req.params.providerId, actor(req));
+    res.json({ success: true });
+  });
 
   // ── Admins (who can reach this panel at all) ─────────────────────────
   // admin_users otherwise has zero UI — the only other way to see or change
@@ -110,11 +200,15 @@ export function registerAdminRoutes(app: express.Express): void {
     res.json({ success: true });
   });
 
-  // ── Users (list, search, suspend/restore, hard delete) ───────────────
+  // ── Users (list, search, suspend/restore, credits, hard delete) ─────
   admin.get("/users", async (req, res) => {
     if (!requireScopeInline(req, res, "manage_users")) return;
     try {
-      res.json(await listAllUsers());
+      const [users, wallets] = await Promise.all([
+        listAllUsers(),
+        listAllWallets().catch((): Record<string, UserWallet> => ({})),
+      ]);
+      res.json(users.map((u) => ({ ...u, wallet: wallets[u.userId] ?? null })));
     } catch (err) {
       res.status(503).json({ error: (err as Error).message });
     }
@@ -124,9 +218,31 @@ export function registerAdminRoutes(app: express.Express): void {
     if (!requireScopeInline(req, res, "manage_users")) return;
     const q = typeof req.query.q === "string" ? req.query.q : "";
     try {
-      res.json(await searchUsers(q));
+      const [users, wallets] = await Promise.all([
+        searchUsers(q),
+        listAllWallets().catch((): Record<string, UserWallet> => ({})),
+      ]);
+      res.json(users.map((u) => ({ ...u, wallet: wallets[u.userId] ?? null })));
     } catch (err) {
       res.status(503).json({ error: (err as Error).message });
+    }
+  });
+
+  admin.patch("/users/:userId/credits", async (req, res) => {
+    if (!requireScopeInline(req, res, "manage_users")) return;
+    const { tier, setTokens, addTokens } = req.body as {
+      tier?: WalletTier;
+      setTokens?: number;
+      addTokens?: number;
+    };
+    if (tier !== undefined && tier !== "free" && tier !== "premium") {
+      return res.status(400).json({ error: `tier must be "free" or "premium".` });
+    }
+    try {
+      const wallet = await adminSetUserWallet(req.params.userId, { tier, setTokens, addTokens }, actor(req));
+      res.json(wallet);
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
     }
   });
 

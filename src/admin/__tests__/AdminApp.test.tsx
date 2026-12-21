@@ -88,7 +88,7 @@ vi.mock("../../desk/admin/AdminPanel", () => ({
   // guard (redirecting an unknown :tab to /admin/users) is exactly what
   // "renders the admin panel..." etc below rely on to reach the stub at all.
   isAdminTab: (value: string | undefined) =>
-    ["users", "admins", "audit"].includes(value ?? ""),
+    ["users", "pool", "admins", "audit"].includes(value ?? ""),
 }));
 
 afterEach(() => {

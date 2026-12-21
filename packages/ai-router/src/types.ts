@@ -7,7 +7,7 @@ export type ProviderId =
   | "custom";
 
 /** Who pays and where the call runs. */
-export type Lane = "byok" | "local";
+export type Lane = "byok" | "platform" | "local";
 
 /** Which tier of the person's cascade a connection spends from (the cascade's failover order is over tiers). */
 export type AiTier = "free" | "paid" | "local";

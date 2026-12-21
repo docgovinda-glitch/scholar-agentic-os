@@ -21,7 +21,7 @@ import type { TaskClass } from "./types";
 
 /** What ordering needs to know about a connection: works on router candidates and on keyring previews alike. */
 export interface Orderable {
-  lane: "byok" | "local";
+  lane: "byok" | "platform" | "local";
   provider: string;
   /** The catalog connection ("openrouter", "cerebras#2"); falls back to `provider`. */
   group?: string;
