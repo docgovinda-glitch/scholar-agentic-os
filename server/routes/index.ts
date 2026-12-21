@@ -10,4 +10,5 @@ export { registerSearchRoutes } from "./search.ts";
 export { registerParseRoutes } from "./parse.ts";
 export { registerResearchToolsRoutes } from "./researchTools.ts";
 export { registerPresentationRoutes } from "./presentations.ts";
+export { registerAnalyticsRoutes, getAnalyticsSnapshot } from "./analytics.ts";
 export { registerSupabaseProxy, registerSupabaseWsProxy, getRemoteSupabaseUrl } from "./supabaseProxy.ts";

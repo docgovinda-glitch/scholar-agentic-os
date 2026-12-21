@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#171717"/>
+  <rect x="64" y="64" width="1072" height="502" rx="28" fill="#1E1E20" stroke="#2C2C2E" stroke-width="2"/>
+  <g transform="translate(112, 130) scale(0.55)">
+    <rect fill="#171717" width="192" height="192" rx="42" stroke="#3F3F46" stroke-width="4"/>
+    <path d="M44 152L96 36L148 152" fill="none" stroke="#FAFAFA" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M72 108C84 96 108 96 120 108" fill="none" stroke="#FAFAFA" stroke-width="15" stroke-linecap="round"/>
+    <circle cx="96" cy="140" r="11.5" fill="#FAFAFA"/>
+  </g>
+  <text x="112" y="310" fill="#FAFAFA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="64" font-weight="700">Ask Scholar</text>
+  <text x="112" y="376" fill="#A1A1AA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="30" font-weight="400">AI research workspace for academic writing, verified citations,</text>
+  <text x="112" y="420" fill="#A1A1AA" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="30" font-weight="400">literature discovery, and scholarly publishing.</text>
+  <text x="112" y="510" fill="#71717A" font-family="Plus Jakarta Sans, Inter, system-ui, sans-serif" font-size="24" font-weight="500">askscholar.net</text>
+</svg>

@@ -172,6 +172,8 @@ export default function SlideCardBlock({ block, viewMode = 'stage', theme }: Sli
               <img
                 src={block.imageUrl}
                 alt={block.alt || block.caption || 'Slide Visual'}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover rounded-xl"
               />
             ) : (

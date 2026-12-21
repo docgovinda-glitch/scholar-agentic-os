@@ -355,11 +355,20 @@ export interface PoolTokenStats {
   blendedCostPer1mUsd: number;
 }
 
+export interface AnalyticsSnapshot {
+  startedAt: string;
+  totalPageViews: number;
+  totalEvents: number;
+  topPaths: Array<{ path: string; views: number }>;
+  events: Record<string, number>;
+}
+
 export interface AdminPoolState {
   settings: PoolSettings;
   providers: PlatformProviderSummary[];
   queuedCount: number;
   tokenStats: PoolTokenStats;
+  analytics?: AnalyticsSnapshot;
 }
 
 export const getAdminPool = () => api<AdminPoolState>("/api/admin/ai/pool");

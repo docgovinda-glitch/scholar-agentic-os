@@ -1,12 +1,17 @@
 /**
- * The one writer of `document.title`. Routes have fixed titles; a project route shows the name its workspace
- * publishes, so a name can never outlive the page it belonged to.
+ * The one writer of `document.title` and per-route SEO meta tags (description,
+ * canonical URL, OpenGraph, Twitter Cards, and robots directives). Also fires
+ * cookieless page-view analytics on route changes.
  */
 import { useEffect, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
+import { trackPageView } from "../services/analytics";
 
 const APP = "Ask Scholar";
 export const CANONICAL_ORIGIN = "https://askscholar.net";
+const DEFAULT_DESCRIPTION =
+  "Ask Scholar: AI academic research workspace for scholarly writing, verified citations, literature discovery, coursework, theses, and presentations.";
+
 let projectName = "";
 const listeners = new Set<() => void>();
 
@@ -32,26 +37,122 @@ export function useProjectDocumentTitle(name: string | null | undefined): void {
   useEffect(() => () => publish(""), []);
 }
 
-const ROUTE_TITLES: Array<[RegExp, string]> = [
-  [/^\/signin\/?$/, "Sign in"],
-  [/^\/$/, "Projects"],
-  [/^\/projects\/?$/, "Projects"],
-  [/^\/presentation\/?$/, "Presentation Studio"],
-  [/^\/sources-finder\/?$/, "Sources Finder"],
-  [/^\/literature-gap-mapper\/?$/, "Literature & Gap Mapper"],
-  [/^\/citation-audit\/?$/, "Citation Audit & Auto-Cite"],
-  [/^\/ai-access(\/|$)/, "AI Access"],
-  [/^\/settings\/?$/, "Account Settings"],
-  [/^\/onboarding\/?$/, "Complete your profile"],
-  [/^\/admin(\/|$)/, "Admin"],
-  [/^\/signup\/?$/, "Create account"],
-  [/^\/(signup|reset-password|verify-email)(\/|$)/, "Account"],
+interface RouteSeoMeta {
+  pattern: RegExp;
+  title: string;
+  description: string;
+  noIndex?: boolean;
+}
+
+const ROUTE_META: RouteSeoMeta[] = [
+  {
+    pattern: /^\/signin\/?$/,
+    title: "Sign in",
+    description: "Sign in to Ask Scholar to access your research workspaces, verified citations, and saved projects.",
+    noIndex: true,
+  },
+  {
+    pattern: /^\/$/,
+    title: "Projects",
+    description: DEFAULT_DESCRIPTION,
+  },
+  {
+    pattern: /^\/projects\/?$/,
+    title: "Projects",
+    description: DEFAULT_DESCRIPTION,
+  },
+  {
+    pattern: /^\/presentation\/?$/,
+    title: "Presentation Studio",
+    description: "Create academic slides, defense decks, and scholarly presentations with AI-assisted structure and themes.",
+  },
+  {
+    pattern: /^\/sources-finder\/?$/,
+    title: "Sources Finder",
+    description: "Discover peer-reviewed papers, DOIs, and scholarly references across OpenAlex, Crossref, PubMed, and arXiv.",
+  },
+  {
+    pattern: /^\/literature-gap-mapper\/?$/,
+    title: "Literature & Gap Mapper",
+    description: "Synthesize academic literature, map research consensus and contradictions, and identify evidence-locked gaps.",
+  },
+  {
+    pattern: /^\/citation-audit\/?$/,
+    title: "Citation Audit & Auto-Cite",
+    description: "Verify in-text citations against live scholarly indexes, detect unsupported claims, and format APA, IEEE, MLA, Chicago, Harvard, and Vancouver references.",
+  },
+  {
+    pattern: /^\/privacy\/?$/,
+    title: "Privacy Policy",
+    description: "Learn how Ask Scholar protects your academic drafts, encrypts BYOK API keys, and handles privacy and data deletion.",
+  },
+  {
+    pattern: /^\/terms\/?$/,
+    title: "Terms & Conditions",
+    description: "Read Ask Scholar's Terms & Conditions covering academic integrity, Scholar Credits, BYOK, and 7-day Premium passes.",
+  },
+  {
+    pattern: /^\/ai-access(\/|$)/,
+    title: "AI Access",
+    description: "Manage Scholar Credits, connect your own AI API keys (BYOK), or configure local AI models in Ask Scholar.",
+    noIndex: true,
+  },
+  {
+    pattern: /^\/settings\/?$/,
+    title: "Account Settings",
+    description: "Manage your Ask Scholar profile, security, and plan preferences.",
+    noIndex: true,
+  },
+  {
+    pattern: /^\/onboarding\/?$/,
+    title: "Complete your profile",
+    description: "Finish setting up your Ask Scholar research workspace.",
+    noIndex: true,
+  },
+  {
+    pattern: /^\/admin(\/|$)/,
+    title: "Admin",
+    description: "Ask Scholar Administration",
+    noIndex: true,
+  },
+  {
+    pattern: /^\/signup\/?$/,
+    title: "Create account",
+    description: "Create a free Ask Scholar account with 100,000 Demo Credits to try every academic research workspace.",
+    noIndex: true,
+  },
+  {
+    pattern: /^\/(signup|reset-password|verify-email)(\/|$)/,
+    title: "Account",
+    description: "Manage your Ask Scholar account verification and recovery.",
+    noIndex: true,
+  },
 ];
 
 export function titleFor(pathname: string, name: string): string {
   if (/^\/projects\/[^/]+/.test(pathname)) return `${name || "Project"} | ${APP}`;
-  const route = ROUTE_TITLES.find(([pattern]) => pattern.test(pathname));
-  return `${route ? route[1] : "Page not found"} | ${APP}`;
+  const route = ROUTE_META.find((r) => r.pattern.test(pathname));
+  return `${route ? route.title : "Page not found"} | ${APP}`;
+}
+
+export function metaFor(pathname: string, name: string): { title: string; description: string; robots: string } {
+  const title = titleFor(pathname, name);
+  if (/^\/projects\/[^/]+/.test(pathname)) {
+    return { title, description: DEFAULT_DESCRIPTION, robots: "noindex, nofollow" };
+  }
+  const route = ROUTE_META.find((r) => r.pattern.test(pathname));
+  if (!route) {
+    return {
+      title,
+      description: "The requested page could not be found on Ask Scholar.",
+      robots: "noindex, nofollow",
+    };
+  }
+  return {
+    title,
+    description: route.description,
+    robots: route.noIndex ? "noindex, nofollow" : "index, follow",
+  };
 }
 
 export function canonicalUrlFor(pathname: string): string {
@@ -69,11 +170,11 @@ function upsertHeadLink(rel: string, href: string): void {
   if (el.href !== href) el.href = href;
 }
 
-function upsertMetaProperty(property: string, content: string): void {
-  let el = document.querySelector<HTMLMetaElement>(`meta[property="${property}"]`);
+function upsertMeta(attr: "name" | "property", key: string, content: string): void {
+  let el = document.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
   if (!el) {
     el = document.createElement("meta");
-    el.setAttribute("property", property);
+    el.setAttribute(attr, key);
     document.head.appendChild(el);
   }
   if (el.content !== content) el.content = content;
@@ -83,10 +184,18 @@ export function DocumentTitle(): null {
   const { pathname } = useLocation();
   const name = useSyncExternalStore(subscribe, () => projectName, () => "");
   useEffect(() => {
-    document.title = titleFor(pathname, name);
+    const meta = metaFor(pathname, name);
+    document.title = meta.title;
     const canonical = canonicalUrlFor(pathname);
     upsertHeadLink("canonical", canonical);
-    upsertMetaProperty("og:url", canonical);
+    upsertMeta("name", "description", meta.description);
+    upsertMeta("name", "robots", meta.robots);
+    upsertMeta("property", "og:title", meta.title);
+    upsertMeta("property", "og:description", meta.description);
+    upsertMeta("property", "og:url", canonical);
+    upsertMeta("name", "twitter:title", meta.title);
+    upsertMeta("name", "twitter:description", meta.description);
+    trackPageView(pathname);
   }, [pathname, name]);
   return null;
 }

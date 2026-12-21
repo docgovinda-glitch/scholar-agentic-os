@@ -10,28 +10,51 @@
          handled properly in src/index.css instead, by keeping focused inputs
          at a 16px font size. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Ask Scholar</title>
-    <meta name="description" content="Ask Scholar: Autonomous multi-agent research workspace for academic writing, citations, and scholarly publishing." />
-    <meta property="og:title" content="Ask Scholar" />
-    <meta property="og:description" content="Autonomous multi-agent research workspace for academic writing, citations, and scholarly publishing." />
+    <title>Ask Scholar — AI Academic Research &amp; Writing Workspace</title>
+    <meta name="description" content="Ask Scholar: AI academic research workspace for scholarly writing, verified citations, literature discovery, coursework, theses, and presentations." />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="Ask Scholar" />
+    <meta property="og:title" content="Ask Scholar — AI Academic Research &amp; Writing Workspace" />
+    <meta property="og:description" content="AI academic research workspace for scholarly writing, verified citations, literature discovery, and publishing." />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://askscholar.net/" />
+    <meta property="og:image" content="https://askscholar.net/og-image.svg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Ask Scholar — AI Academic Research &amp; Writing Workspace" />
+    <meta name="twitter:description" content="AI academic research workspace for scholarly writing, verified citations, literature discovery, and publishing." />
+    <meta name="twitter:image" content="https://askscholar.net/og-image.svg" />
     <link rel="canonical" href="https://askscholar.net/" />
 
     <!-- Matches the browser chrome to the app surface in dark theme. -->
     <meta name="theme-color" content="#171717" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%23171717' width='192' height='192' rx='42'/><path d='M44 152L96 36L148 152' fill='none' stroke='%23FAFAFA' stroke-width='16' stroke-linecap='round' stroke-linejoin='round'/><path d='M72 108C84 96 108 96 120 108' fill='none' stroke='%23FAFAFA' stroke-width='15' stroke-linecap='round'/><circle cx='96' cy='140' r='11.5' fill='%23FAFAFA'/></svg>"
-    />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.json" />
 
-    <!-- Typography: Plus Jakarta Sans, Inter & Manrope for warm, modern Airbnb-inspired typography -->
+    <!-- Structured Data (JSON-LD) for Search Engines -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Ask Scholar",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web",
+        "url": "https://askscholar.net/",
+        "description": "AI academic research workspace for scholarly writing, verified citations, literature discovery, coursework, and presentations.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      }
+    </script>
+
+    <!-- Typography: Plus Jakarta Sans & Inter (removed unused Manrope weights for faster FCP/LCP) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
 

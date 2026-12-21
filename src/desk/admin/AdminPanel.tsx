@@ -421,6 +421,34 @@ function DashboardTab({
         </Card>
       )}
 
+      {identity.isMainAdmin && pool?.analytics && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">Site Analytics (Privacy-First)</h3>
+              <p className="text-xs text-[color:var(--text-muted)]">
+                Cookieless traffic counters since server start ({new Date(pool.analytics.startedAt).toLocaleString()}).
+              </p>
+            </div>
+            <span className="rounded-full bg-[color:var(--surface-inset)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-primary)]">
+              {pool.analytics.totalPageViews.toLocaleString()} page views · {pool.analytics.totalEvents.toLocaleString()} events
+            </span>
+          </div>
+          {pool.analytics.topPaths.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {pool.analytics.topPaths.map((item) => (
+                <span
+                  key={item.path}
+                  className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-2.5 py-1 text-xs text-[color:var(--text-secondary)]"
+                >
+                  <strong className="text-[color:var(--text-primary)]">{item.path}</strong> · {item.views}
+                </span>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
       {canManageUsers && (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -802,15 +830,23 @@ function AiPoolTab() {
   useEffect(load, []);
 
   async function saveSettings() {
+    const fc = Number(freeCap);
+    const pc = Number(premiumCap);
+    const fg = Number(freeGrant);
+    const pw = Number(premiumWeekly);
+    if (![fc, pc, fg, pw].every((n) => Number.isFinite(n) && n >= 0)) {
+      setError("All pool settings must be valid non-negative numbers.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       await updateAdminPoolSettings({
-        freeMonthlyCapUsd: Number(freeCap),
-        premiumSeedCapUsd: Number(premiumCap),
-        freeGrantTokens: Number(freeGrant),
-        premiumWeeklyTokens: Number(premiumWeekly),
+        freeMonthlyCapUsd: fc,
+        premiumSeedCapUsd: pc,
+        freeGrantTokens: fg,
+        premiumWeeklyTokens: pw,
       });
       setMessage("Pool settings saved.");
       load();
@@ -841,6 +877,13 @@ function AiPoolTab() {
   }
 
   async function handleAddProvider() {
+    const inNum = Number(inCost);
+    const outNum = Number(outCost);
+    const prioNum = Number(priority);
+    if (!Number.isFinite(inNum) || inNum < 0 || !Number.isFinite(outNum) || outNum < 0 || !Number.isFinite(prioNum) || prioNum < 0) {
+      setError("Input cost, output cost, and priority must be valid non-negative numbers.");
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -854,9 +897,9 @@ function AiPoolTab() {
         slot,
         apiKey: apiKey.trim() || undefined,
         allowedModels: parsedModels,
-        inputCostPer1mUsd: Number(inCost) || 0.15,
-        outputCostPer1mUsd: Number(outCost) || 0.6,
-        priority: Number(priority) || 100,
+        inputCostPer1mUsd: inNum,
+        outputCostPer1mUsd: outNum,
+        priority: prioNum,
       });
       setApiKey("");
       setMessage(`Saved ${providerId}${slot > 1 ? ` (Key #${slot})` : ""} to AI Pool.`);

@@ -32,7 +32,7 @@ import { aiRouteDecorator } from "./server/src/ai/routerBridge.ts";
 import { legacyAgentPath } from "./server/src/middleware/legacyAgentPath.ts";
 import { onProjectSaved } from "./src/services/store/projectStore.ts";
 import { mirrorAssignmentProject } from "./server/src/assignmentRelational.ts";
-import { registerHealthRoutes, registerAdminRoutes, registerAuthRoutes, registerAIRoutes, registerStudioRoutes, registerProjectRoutes, registerAiAccessRoutes, registerSearchRoutes, registerParseRoutes, registerResearchToolsRoutes, registerPresentationRoutes, registerSupabaseProxy, registerSupabaseWsProxy } from "./server/routes/index.ts";
+import { registerHealthRoutes, registerAdminRoutes, registerAuthRoutes, registerAIRoutes, registerStudioRoutes, registerProjectRoutes, registerAiAccessRoutes, registerSearchRoutes, registerParseRoutes, registerResearchToolsRoutes, registerPresentationRoutes, registerAnalyticsRoutes, registerSupabaseProxy, registerSupabaseWsProxy } from "./server/routes/index.ts";
 import { registerProcessLifecycleGuards } from "./server/src/lifecycle.ts";
 
 if (!process.env.VITEST && process.env.NODE_ENV !== "test") {
@@ -46,6 +46,26 @@ const PORT = Number(process.env.PORT) || 3000;
 
 const app = express();
 app.set("trust proxy", 1);
+
+// Force HTTPS in production (respecting reverse-proxy x-forwarded-proto, skipping loopback & health checks)
+if (process.env.NODE_ENV === "production") {
+  app.use((req, res, next) => {
+    const proto = req.get("x-forwarded-proto");
+    const host = req.get("host");
+    if (
+      proto &&
+      proto !== "https" &&
+      host &&
+      !host.startsWith("localhost") &&
+      !host.startsWith("127.0.0.1") &&
+      req.path !== "/api/health"
+    ) {
+      return res.redirect(301, `https://${host}${req.originalUrl}`);
+    }
+    next();
+  });
+}
+
 app.use(requestLogger);
 
 // Security headers: CSP is enforced in BOTH development and production so CSP
@@ -256,6 +276,7 @@ registerSearchRoutes(app);
 registerParseRoutes(app);
 registerResearchToolsRoutes(app);
 registerPresentationRoutes(app);
+registerAnalyticsRoutes(app);
 
 // Unmatched /api/* paths must answer as the API (JSON 404), never fall through
 // to the SPA catch-all below, which would mask the miss behind a 200 HTML shell.
@@ -324,8 +345,8 @@ async function startServer() {
     }));
 
     // Static Route Guard (B5): Prevent missing assets and crawler files from falling through to index.html
-    const staticExtensionRegex = /\.(js|css|json|map|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|eot|webp|txt)$/i;
-    const knownRootFiles = new Set(["/robots.txt", "/llms.txt", "/ai-catalog.json", "/favicon.ico"]);
+    const staticExtensionRegex = /\.(js|css|json|map|png|jpg|jpeg|gif|svg|ico|woff2?|ttf|eot|webp|txt|xml)$/i;
+    const knownRootFiles = new Set(["/robots.txt", "/sitemap.xml", "/llms.txt", "/ai-catalog.json", "/favicon.ico", "/favicon.svg"]);
 
     app.get("*", (req, res, next) => {
       const cleanPath = req.path;

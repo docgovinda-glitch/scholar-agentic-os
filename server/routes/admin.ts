@@ -5,6 +5,7 @@ import { requireAdmin, requireScopeInline, isValidScope, type AdminInfo, type Sc
 import { getSupabaseRestConfig, SupabaseTable } from "../src/supabaseRest";
 import { listAdmins, grantAdmin, revokeAdmin, updateAdminScopes, AlreadyAdminError } from "../src/aiEngine/adminUsers";
 import { listAllUsers, searchUsers, setAccountStatus, hardDeleteUser, DeleteConfirmationMismatchError } from "../src/aiEngine/userAdmin";
+import { getAnalyticsSnapshot } from "./analytics";
 import {
   deletePlatformProvider,
   importKeysFromAdminUser,
@@ -87,7 +88,7 @@ export function registerAdminRoutes(app: express.Express): void {
         getQueueCount(),
         getPoolTokenStats(settings),
       ]);
-      res.json({ settings, providers, queuedCount, tokenStats });
+      res.json({ settings, providers, queuedCount, tokenStats, analytics: getAnalyticsSnapshot() });
     } catch (err) {
       res.status(503).json({ error: (err as Error).message });
     }

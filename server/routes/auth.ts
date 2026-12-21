@@ -84,7 +84,13 @@ export function registerAuthRoutes(app: express.Express): void {
       username?: string;
       password?: string;
       captchaToken?: string;
+      /** Hidden honeypot field — automated bots populate it; real browsers leave it empty. */
+      website?: string;
     };
+
+    if (typeof body.website === "string" && body.website.trim().length > 0) {
+      return res.status(400).json({ success: false, error: UNIFORM_LOGIN_ERROR });
+    }
 
     const rawIdentifier = (body.identifier ?? body.username ?? "").trim();
     const password = body.password ?? "";

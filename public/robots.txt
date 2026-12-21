@@ -3,6 +3,8 @@ Allow: /
 Allow: /presentation
 Allow: /sources-finder
 Allow: /citation-audit
+Allow: /privacy
+Allow: /terms
 Disallow: /api/
 Disallow: /admin/
 Disallow: /settings

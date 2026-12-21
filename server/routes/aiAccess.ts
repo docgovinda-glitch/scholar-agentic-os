@@ -69,12 +69,19 @@ export function registerAiAccessRoutes(app: express.Express): void {
     }
   });
 
+  const premiumReqLimiter = rateLimit({
+    prefix: "premium-request",
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    limitBy: "ip+user",
+  });
+
   const premiumReqBody = z.object({
     paymentMethod: z.enum(["khalti", "esewa"]),
     channel: z.enum(["whatsapp", "viber"]),
   });
 
-  router.post("/premium-request", async (req, res) => {
+  router.post("/premium-request", premiumReqLimiter, async (req, res) => {
     const parsed = premiumReqBody.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({ error: "paymentMethod (khalti|esewa) and channel (whatsapp|viber) are required." });

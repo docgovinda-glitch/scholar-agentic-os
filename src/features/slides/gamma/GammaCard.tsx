@@ -214,7 +214,9 @@ function ElementView({ el, editable, accent, shadow, onEdit }: { el: CardElement
       return (
         <img
           src={el.url}
-          alt={el.alt || ''}
+          alt={el.alt || "Slide illustration"}
+          loading="lazy"
+          decoding="async"
           draggable={false}
           style={{ position: 'absolute', left: el.x, top: el.y, width: el.w, height: el.h, objectFit: 'cover', borderRadius: el.radius }}
         />

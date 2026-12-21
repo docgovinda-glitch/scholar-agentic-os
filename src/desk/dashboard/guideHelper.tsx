@@ -306,6 +306,9 @@ export function InlineCitationBadge({
                 <img
                   src={`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}
                   alt=""
+                  aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
                   className="w-3.5 h-3.5 rounded-xs shrink-0"
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = "none";

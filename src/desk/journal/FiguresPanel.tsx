@@ -131,7 +131,7 @@ export default function FiguresPanel({ figures: saved, onChange: save }: { figur
                   <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
               </div>
-              {f.kind === "figure" && f.image && <img src={f.image} alt={f.altText || f.caption || "Uploaded figure"} className="max-h-40 rounded border border-[color:var(--border-subtle)]" />}
+              {f.kind === "figure" && f.image && <img src={f.image} alt={f.altText || f.caption || "Uploaded figure"} loading="lazy" decoding="async" className="max-h-40 rounded border border-[color:var(--border-subtle)]" />}
               {f.kind === "table" && (
                 <>
                   <textarea

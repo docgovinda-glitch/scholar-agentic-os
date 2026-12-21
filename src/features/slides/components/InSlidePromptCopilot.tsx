@@ -239,6 +239,8 @@ export default function InSlidePromptCopilot({
               <img
                 src={referenceScreenshot}
                 alt="Reference Screenshot"
+                loading="lazy"
+                decoding="async"
                 className="w-14 h-9 object-cover rounded-lg border border-blue-300 dark:border-blue-700 shadow-2xs"
               />
               <div className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 rounded-full border-2 border-white dark:border-[#1C1C1E]" />

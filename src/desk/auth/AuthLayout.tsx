@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { Option } from "../../config/accountSchema";
 import { COUNTRIES, type Country } from "../../config/countries";
 import ScholarCoreLogo from "../../components/ScholarCoreLogo";
@@ -44,6 +45,10 @@ export function AuthShell({
       <div className={`mx-auto w-full ${maxWidth} bg-white dark:bg-ink-800 border border-neutral-200/90 dark:border-white/10 rounded-2xl shadow-sm p-6 sm:p-8`}>
         {children}
       </div>
+      <nav aria-label="Legal" className="mx-auto mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-neutral-500 dark:text-neutral-400">
+        <Link to="/privacy" className="underline hover:text-neutral-800 dark:hover:text-neutral-200">Privacy Policy</Link>
+        <Link to="/terms" className="underline hover:text-neutral-800 dark:hover:text-neutral-200">Terms &amp; Conditions</Link>
+      </nav>
     </div>
   );
 }

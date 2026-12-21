@@ -39,6 +39,8 @@ const ProjectListScreen = lazy(() => import("./ProjectListScreen"));
 const SourcesFinderWorkspace = lazy(() => import("./sourcesFinder/SourcesFinderWorkspace"));
 const LiteratureGapMapperWorkspace = lazy(() => import("./literatureGap/LiteratureGapMapperWorkspace"));
 const CitationAuditWorkspace = lazy(() => import("./citationAudit/CitationAuditWorkspace"));
+const PrivacyPolicyPage = lazy(() => import("./legal/PrivacyPolicyPage"));
+const TermsPage = lazy(() => import("./legal/TermsPage"));
 
 import type { AssignmentPhaseId } from "./assignment/types";
 import { isAssignmentStageId,normalizeAssignmentPhase } from "./assignment/types";
@@ -539,6 +541,8 @@ export default function DeskApp() {
             <Route path="/presentation" element={<NewPresentationRoute />} />
             <Route path="/sources-finder" element={<SourcesFinderRoute />} />
             <Route path="/citation-audit" element={<CitationAuditRoute />} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms" element={<TermsPage />} />
             <Route path="/*" element={<RequireAuth />}>
               <Route path="onboarding" element={<OnboardingRoute />} />
               <Route element={<RequireOnboarding />}>

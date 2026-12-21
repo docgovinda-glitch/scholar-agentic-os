@@ -586,6 +586,10 @@ export default function AccountSettingsScreen({
                 >
                   Manage Credits & Premium
                 </a>
+                <div className="pt-2 flex flex-wrap gap-4 text-xs text-[color:var(--text-muted)]">
+                  <a href="/privacy" onClick={() => onClose()} className="underline hover:text-[color:var(--text-primary)]">Privacy Policy</a>
+                  <a href="/terms" onClick={() => onClose()} className="underline hover:text-[color:var(--text-primary)]">Terms &amp; Conditions</a>
+                </div>
               </div>
             </div>
           </div>
