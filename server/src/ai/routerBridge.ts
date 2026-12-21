@@ -31,6 +31,7 @@ import { RouteLedger } from "./usageLedger.ts";
 import { observeQuotaEvent, observeQuotaFailure } from "./quotaStore.ts";
 import { screenCandidates, serverAdapters } from "./aiEndpointGuard.ts";
 import { resolveRouterTarget } from "@ai-router/providerMap";
+import { parseKeyId } from "../../../src/config/keySlots.ts";
 import { readPlatformProvidersForRouting } from "../aiEngine/platformPool.ts";
 import { canUsePlatformTokens, recordPlatformUsage } from "../aiEngine/creditMeter.ts";
 import { handOffPayload } from "./handoff.ts";
@@ -161,7 +162,8 @@ async function platformCandidatesForUser(
   const entries: KeyringEntry[] = [];
   const labelByVia = new Map<string, string>();
   for (const p of providers) {
-    const resolved = resolveRouterTarget(p.providerId);
+    const { providerId: baseId, slot } = parseKeyId(p.providerId);
+    const resolved = resolveRouterTarget(baseId);
     if (!resolved.ok) continue;
     labelByVia.set(resolved.target.via, p.label || resolved.target.name);
     const chosen = p.allowedModels.length > 0 ? p.allowedModels : ["auto"];
@@ -172,6 +174,7 @@ async function platformCandidatesForUser(
         baseUrl: resolved.target.baseUrl,
         apiKey: p.apiKey,
         model,
+        slot,
         tier: "free",
         label: `${p.label || resolved.target.name} (Scholar Credits)`,
       });

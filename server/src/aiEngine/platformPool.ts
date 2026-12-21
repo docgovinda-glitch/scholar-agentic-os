@@ -8,6 +8,7 @@
 
 import { decryptToString, encrypt, generateCEK, getMasterKeyFromEnv, unwrapKey, wrapKey } from "../../../src/services/crypto/crypto";
 import type { EncryptedPayload } from "../../../src/services/crypto/types";
+import { keyIdFor, parseKeyId } from "../../../src/config/keySlots";
 import { getSupabaseRestConfig, SupabaseTable } from "../supabaseRest";
 import { checkKeyShape, checkProviderId, readUserKeys, vaultAvailable } from "./userKeyVault";
 import { writeAuditLog } from "./auditLog";
@@ -32,7 +33,12 @@ interface PlatformProviderRow extends Record<string, unknown> {
 
 export interface PlatformProviderSummary {
   id: string;
+  /** Stored key id (e.g. "groq" for slot 1, "groq#2" for slot 2). */
   providerId: string;
+  /** Base catalog provider id (e.g. "groq"). */
+  baseProviderId: string;
+  /** 1-indexed key slot for this provider. */
+  slot: number;
   label: string | null;
   maskedPreview: string;
   allowedModels: string[];
@@ -51,6 +57,7 @@ export interface PlatformProviderSecret extends PlatformProviderSummary {
 
 export interface SavePlatformProviderInput {
   providerId: string;
+  slot?: number;
   apiKey?: string;
   label?: string | null;
   allowedModels?: string[];
@@ -79,9 +86,12 @@ function toSummary(row: PlatformProviderRow): PlatformProviderSummary {
   const free = Array.isArray(row.allowed_models_free) ? row.allowed_models_free : [];
   const prem = Array.isArray(row.allowed_models_premium) ? row.allowed_models_premium : [];
   const allowedModels = free.length > 0 ? free : prem;
+  const parsed = parseKeyId(row.provider_id);
   return {
     id: row.id,
     providerId: row.provider_id,
+    baseProviderId: parsed.providerId,
+    slot: parsed.slot,
     label: row.label ?? null,
     maskedPreview: row.masked_preview,
     allowedModels,
@@ -127,7 +137,10 @@ export async function savePlatformProvider(
   input: SavePlatformProviderInput,
   adminId: string
 ): Promise<PlatformProviderSummary> {
-  const providerId = input.providerId.trim().toLowerCase();
+  const rawId = input.providerId.trim().toLowerCase();
+  const parsedInput = parseKeyId(rawId);
+  const slot = input.slot !== undefined ? Math.max(1, Math.min(9, Math.floor(input.slot))) : parsedInput.slot;
+  const providerId = keyIdFor(parsedInput.providerId, slot);
   checkProviderId(providerId);
 
   const existing = await table().selectOne(`provider_id=eq.${encodeURIComponent(providerId)}`).catch(() => undefined);
@@ -253,14 +266,11 @@ export async function importKeysFromAdminUser(
   }
 
   const imported: string[] = [];
-  const seenBase = new Set<string>();
 
   for (const k of userKeys) {
-    const baseId = k.providerId.split("#")[0].toLowerCase();
-    if (seenBase.has(baseId)) continue;
-    seenBase.add(baseId);
-    await savePlatformProvider({ providerId: baseId, apiKey: k.apiKey, isEnabled: true }, adminUserId);
-    imported.push(baseId);
+    const keyId = k.providerId.trim().toLowerCase();
+    await savePlatformProvider({ providerId: keyId, apiKey: k.apiKey, isEnabled: true }, adminUserId);
+    imported.push(keyId);
   }
 
   return { importedCount: imported.length, providers: imported, sourceEmail: usedEmail };

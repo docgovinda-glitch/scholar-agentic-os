@@ -88,7 +88,7 @@ vi.mock("../../desk/admin/AdminPanel", () => ({
   // guard (redirecting an unknown :tab to /admin/users) is exactly what
   // "renders the admin panel..." etc below rely on to reach the stub at all.
   isAdminTab: (value: string | undefined) =>
-    ["users", "pool", "admins", "audit"].includes(value ?? ""),
+    ["dashboard", "users", "pool", "admins", "audit"].includes(value ?? ""),
 }));
 
 afterEach(() => {
@@ -126,19 +126,19 @@ describe("AdminApp", () => {
     expect(screen.getByText("scopes: manage_users,manage_admins")).toBeInTheDocument();
   });
 
-  it("gives each admin tab its own URL, defaults to users, and lets Back step back through tabs", async () => {
+  it("gives each admin tab its own URL, defaults to dashboard, and lets Back step back through tabs", async () => {
     sessionState = { session: { access_token: "t" } };
     whoAmIMock.mockResolvedValue({ isAdmin: true, isMainAdmin: true, scopes: [] });
 
     renderAdminApp();
 
-    expect(await screen.findByText("Active tab: users")).toBeInTheDocument();
+    expect(await screen.findByText("Active tab: dashboard")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Admins" }));
     expect(await screen.findByText("Active tab: admins")).toBeInTheDocument();
 
     window.history.back();
-    await waitFor(() => expect(screen.getByText("Active tab: users")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Active tab: dashboard")).toBeInTheDocument());
   });
 
   it("marks the main admin distinctly", async () => {

@@ -222,6 +222,54 @@ export async function updatePoolSettings(
   return getPoolSettings();
 }
 
+const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * Automatically revokes Premium access once its 1-week window (`period_reset_at`)
+ * has elapsed, downgrading the wallet to `free` / `exhausted` (0 balance) until
+ * renewed by an admin.
+ */
+async function expirePremiumIfElapsed(row: WalletRow, settings: PoolSettings): Promise<WalletRow> {
+  if (row.tier !== "premium" || !row.period_reset_at) return row;
+  const now = new Date();
+  if (new Date(row.period_reset_at).getTime() > now.getTime()) return row;
+
+  const oldTokens = Math.max(0, Number(row.token_balance) || 0);
+  const nowIso = now.toISOString();
+  await walletTable().update(`user_id=eq.${encodeURIComponent(row.user_id)}`, {
+    tier: "free",
+    status: "exhausted",
+    token_balance: 0,
+    period_reset_at: null,
+    updated_at: nowIso,
+  });
+
+  if (oldTokens > 0) {
+    await ledgerTable()
+      .insert({
+        user_id: row.user_id,
+        provider_id: "platform",
+        model: null,
+        lane: "expiry",
+        input_tokens: 0,
+        output_tokens: 0,
+        credits_delta: -(oldTokens * settings.creditsPerToken),
+        cost_usd: 0,
+        reason: "premium_auto_revoked_after_7d",
+      })
+      .catch(() => {});
+  }
+
+  return {
+    ...row,
+    tier: "free",
+    status: "exhausted",
+    token_balance: 0,
+    period_reset_at: null,
+    updated_at: nowIso,
+  };
+}
+
 export async function getOrCreateWallet(userId: string): Promise<UserWallet> {
   const settings = await getPoolSettings();
   const tbl = walletTable();
@@ -229,18 +277,7 @@ export async function getOrCreateWallet(userId: string): Promise<UserWallet> {
   const now = new Date();
 
   if (row) {
-    // Weekly reset for active Premium users
-    if (row.tier === "premium" && row.period_reset_at && new Date(row.period_reset_at).getTime() <= now.getTime()) {
-      const nextReset = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
-      const limit = Number(row.weekly_token_limit) || settings.premiumWeeklyTokens;
-      await tbl.update(`user_id=eq.${encodeURIComponent(userId)}`, {
-        status: "active",
-        token_balance: limit,
-        period_reset_at: nextReset,
-        updated_at: now.toISOString(),
-      });
-      row = { ...row, status: "active", token_balance: limit, period_reset_at: nextReset };
-    }
+    row = await expirePremiumIfElapsed(row, settings);
     return toWallet(row, settings);
   }
 
@@ -341,7 +378,7 @@ export async function recordPlatformUsage(params: {
   const settings = await getPoolSettings();
   const wallet = await getOrCreateWallet(params.userId);
   const providers = await readPlatformProvidersForRouting().catch(() => []);
-  const matched = providers.find((p) => p.providerId === params.providerId);
+  const matched = providers.find((p) => p.providerId === params.providerId || p.baseProviderId === params.providerId);
   const inRate = matched?.inputCostPer1mUsd ?? 0.15;
   const outRate = matched?.outputCostPer1mUsd ?? 0.60;
   const costUsd = (params.inputTokens * inRate + params.outputTokens * outRate) / 1_000_000;
@@ -382,32 +419,43 @@ export async function recordPlatformUsage(params: {
 
 export async function adminSetUserWallet(
   userId: string,
-  patch: { tier?: WalletTier; setTokens?: number; addTokens?: number },
+  patch: { tier?: WalletTier; setTokens?: number; addTokens?: number; extendDays?: number; revokePremium?: boolean },
   adminId: string
 ): Promise<UserWallet> {
   const current = await getOrCreateWallet(userId);
   const settings = await getPoolSettings();
   const now = new Date();
-  const nextTier = patch.tier ?? current.tier;
+
+  const isRevoking = Boolean(patch.revokePremium) || (patch.tier === "free" && current.tier === "premium");
+  const isGrantingPremium = patch.tier === "premium" && !isRevoking;
+  const nextTier: WalletTier = isRevoking ? "free" : patch.tier ?? current.tier;
 
   let nextTokens = current.tokenBalance;
   if (patch.setTokens !== undefined) {
     nextTokens = Math.max(0, Math.floor(patch.setTokens));
   } else if (patch.addTokens !== undefined) {
     nextTokens = Math.max(0, current.tokenBalance + Math.floor(patch.addTokens));
-  } else if (patch.tier === "premium" && current.tier !== "premium") {
+  } else if (isRevoking) {
+    nextTokens = 0;
+  } else if (isGrantingPremium || patch.extendDays) {
     nextTokens = settings.premiumWeeklyTokens;
-  } else if (patch.tier === "free" && current.tier !== "free") {
-    nextTokens = settings.freeGrantTokens;
   }
 
   const nextStatus: WalletStatus = nextTokens > 0 ? "active" : "exhausted";
-  const periodResetAt =
-    nextTier === "premium"
-      ? current.periodResetAt && current.tier === "premium"
-        ? current.periodResetAt
-        : new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString()
-      : null;
+  let periodResetAt: string | null = null;
+  if (nextTier === "premium") {
+    if (patch.extendDays && patch.extendDays > 0) {
+      const baseMs =
+        current.tier === "premium" && current.periodResetAt
+          ? Math.max(now.getTime(), new Date(current.periodResetAt).getTime())
+          : now.getTime();
+      periodResetAt = new Date(baseMs + patch.extendDays * 24 * 60 * 60 * 1000).toISOString();
+    } else if (isGrantingPremium || !current.periodResetAt) {
+      periodResetAt = new Date(now.getTime() + ONE_WEEK_MS).toISOString();
+    } else {
+      periodResetAt = current.periodResetAt;
+    }
+  }
 
   await walletTable().update(`user_id=eq.${encodeURIComponent(userId)}`, {
     tier: nextTier,
@@ -430,15 +478,22 @@ export async function adminSetUserWallet(
       output_tokens: 0,
       credits_delta: delta,
       cost_usd: 0,
-      reason: `admin_adjustment_by_${adminId}`,
+      reason: isRevoking ? `premium_revoked_by_${adminId}` : `admin_adjustment_by_${adminId}`,
     });
   }
 
-  await writeAuditLog(adminId, "update_user_credits", "user_credit_wallet", userId, {
-    tier: nextTier,
-    tokenBalance: nextTokens,
-    creditsBalance: nextTokens * settings.creditsPerToken,
-  });
+  await writeAuditLog(
+    adminId,
+    isRevoking ? "revoke_premium" : isGrantingPremium ? "grant_premium" : "update_user_credits",
+    "user_credit_wallet",
+    userId,
+    {
+      tier: nextTier,
+      tokenBalance: nextTokens,
+      creditsBalance: nextTokens * settings.creditsPerToken,
+      expiresAt: periodResetAt,
+    }
+  );
 
   return getOrCreateWallet(userId);
 }
@@ -448,7 +503,8 @@ export async function listAllWallets(): Promise<Record<string, UserWallet>> {
   const rows = await walletTable().select("");
   const out: Record<string, UserWallet> = {};
   for (const r of rows) {
-    out[r.user_id] = toWallet(r, settings);
+    const checked = await expirePremiumIfElapsed(r, settings);
+    out[checked.user_id] = toWallet(checked, settings);
   }
   return out;
 }

@@ -50,7 +50,7 @@ export function registerAiAccessRoutes(app: express.Express): void {
   router.get("/credits", async (req, res) => {
     try {
       const w = await getOrCreateWallet(userId(req));
-      const fallbackPhone = (process.env.ADMIN_CONTACT_PHONE ?? "").trim();
+      const fallbackPhone = (process.env.ADMIN_CONTACT_PHONE ?? "9779851108291").trim();
       res.json({
         tier: w.tier,
         status: w.status,

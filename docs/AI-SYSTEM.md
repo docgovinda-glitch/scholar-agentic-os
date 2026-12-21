@@ -71,7 +71,7 @@ Server-managed AI access runs through the `"platform"` lane in `routerBridge.ts`
 - **Credits abstraction (`1 token = 2 Credits`):** Users see **Credits** (`100,000 Credits` one-time Free Demo = `50,000` real tokens; `2,000,000 Credits/week` for Premium = `1,000,000` real tokens/week), while internal metering tracks exact real tokens and USD spend.
 - **Monthly Free pool cap (`$5.00`):** When monthly Free spend reaches `$5.00`, new Free users enter a FIFO queue (`status: 'queued'`) until the 1st of the next month.
 - **BYOK-first priority:** User BYOK keys always run before `"platform"` pool keys; all Free and Premium users share the admin-configured model list per provider.
-- **Premium upgrades:** Users can request Premium (`$1/week`) via Khalti or eSewa over WhatsApp or Viber (`POST /api/ai-access/premium-request`), and admins activate Premium in `/admin → Users`.
+- **Premium upgrades:** Users can request Premium (`$1/week`) via Khalti or eSewa over WhatsApp or Viber (`POST /api/ai-access/premium-request`), and admins grant/renew/revoke Premium in `/admin → Dashboard` or `Users`. Premium passes automatically revoke after 7 days (1 week). Multiple API keys per provider are supported via key slots (`#1`–`#5`).
 
 ## 4. Providers and models
 

@@ -1264,8 +1264,8 @@ function SubscriptionSection() {
           )}
           {credits.tier === "premium" && (
             <p className="mt-3 text-xs text-[color:var(--text-secondary)]">
-              Weekly allowance: {credits.weeklyCreditsLimit.toLocaleString()} Credits / week.
-              {credits.periodResetAt ? ` Resets ${new Date(credits.periodResetAt).toLocaleDateString()}.` : ""}
+              Weekly pass: {credits.weeklyCreditsLimit.toLocaleString()} Credits for 7 days.
+              {credits.periodResetAt ? ` Auto-expires ${new Date(credits.periodResetAt).toLocaleDateString()}.` : ""}
             </p>
           )}
         </section>

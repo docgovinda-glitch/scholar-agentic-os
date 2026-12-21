@@ -314,7 +314,7 @@ export const setUserAccountStatus = (userId: string, status: "active" | "suspend
   api<{ success: true }>(`/api/admin/ai/users/${encodeURIComponent(userId)}/status`, { method: "PATCH", body: JSON.stringify({ status, reason }) });
 export const updateUserCredits = (
   userId: string,
-  patch: { tier?: "free" | "premium"; setTokens?: number; addTokens?: number }
+  patch: { tier?: "free" | "premium"; setTokens?: number; addTokens?: number; extendDays?: number; revokePremium?: boolean }
 ) => api<UserWallet>(`/api/admin/ai/users/${encodeURIComponent(userId)}/credits`, { method: "PATCH", body: JSON.stringify(patch) });
 
 export interface PoolSettings {
@@ -332,6 +332,8 @@ export interface PoolSettings {
 export interface PlatformProviderSummary {
   id: string;
   providerId: string;
+  baseProviderId: string;
+  slot: number;
   label: string | null;
   maskedPreview: string;
   allowedModels: string[];
@@ -365,6 +367,7 @@ export const updateAdminPoolSettings = (patch: Partial<PoolSettings>) =>
   api<PoolSettings>("/api/admin/ai/pool/settings", { method: "PUT", body: JSON.stringify(patch) });
 export const saveAdminPoolProvider = (input: {
   providerId: string;
+  slot?: number;
   apiKey?: string;
   label?: string;
   allowedModels?: string[];

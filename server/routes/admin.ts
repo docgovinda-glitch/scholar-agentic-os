@@ -232,16 +232,22 @@ export function registerAdminRoutes(app: express.Express): void {
 
   admin.patch("/users/:userId/credits", async (req, res) => {
     if (!requireScopeInline(req, res, "manage_users")) return;
-    const { tier, setTokens, addTokens } = req.body as {
+    const { tier, setTokens, addTokens, extendDays, revokePremium } = req.body as {
       tier?: WalletTier;
       setTokens?: number;
       addTokens?: number;
+      extendDays?: number;
+      revokePremium?: boolean;
     };
     if (tier !== undefined && tier !== "free" && tier !== "premium") {
       return res.status(400).json({ error: `tier must be "free" or "premium".` });
     }
     try {
-      const wallet = await adminSetUserWallet(req.params.userId, { tier, setTokens, addTokens }, actor(req));
+      const wallet = await adminSetUserWallet(
+        req.params.userId,
+        { tier, setTokens, addTokens, extendDays, revokePremium },
+        actor(req)
+      );
       res.json(wallet);
     } catch (err) {
       res.status(400).json({ error: (err as Error).message });

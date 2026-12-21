@@ -24,16 +24,62 @@ import {
   type UserSearchResult,
   type AuditLogEntry,
   type AdminPoolState,
+  type PlatformProviderSummary,
 } from "../aiAccess/aiAccessApi";
 
-export type Tab = "users" | "pool" | "admins" | "audit";
+export type Tab = "dashboard" | "users" | "pool" | "admins" | "audit";
 
 const TABS: Array<{ id: Tab; label: string; requiredScope?: Scope; mainAdminOnly?: boolean }> = [
+  { id: "dashboard", label: "Dashboard" },
   { id: "users", label: "Users", requiredScope: "manage_users" },
   { id: "pool", label: "AI Pool", mainAdminOnly: true },
   { id: "admins", label: "Admins", requiredScope: "manage_admins" },
   { id: "audit", label: "Audit Logs" },
 ];
+
+const PROVIDER_NAME_BY_ID = new Map<string, string>(CLOUD_PROVIDERS.map((p) => [p.id, p.name]));
+
+interface ProviderGroup {
+  baseProviderId: string;
+  name: string;
+  totalKeys: number;
+  activeKeys: number;
+  keys: PlatformProviderSummary[];
+}
+
+function groupProviders(providers: PlatformProviderSummary[]): ProviderGroup[] {
+  const byBase = new Map<string, PlatformProviderSummary[]>();
+  for (const p of providers) {
+    const base = p.baseProviderId || p.providerId.split("#")[0];
+    const list = byBase.get(base) ?? [];
+    list.push(p);
+    byBase.set(base, list);
+  }
+  return [...byBase.entries()]
+    .map(([baseProviderId, keys]) => {
+      const sorted = [...keys].sort((a, b) => (a.slot ?? 1) - (b.slot ?? 1));
+      return {
+        baseProviderId,
+        name: PROVIDER_NAME_BY_ID.get(baseProviderId) ?? baseProviderId,
+        totalKeys: sorted.length,
+        activeKeys: sorted.filter((k) => k.isEnabled).length,
+        keys: sorted,
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function formatExpiry(iso: string | null | undefined): string {
+  if (!iso) return "7-day pass";
+  const diffMs = new Date(iso).getTime() - Date.now();
+  if (diffMs <= 0) return "Expired (auto-revoking)";
+  const hours = Math.floor(diffMs / (60 * 60 * 1000));
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  if (days >= 1) return `Auto-revokes in ${days}d ${remHours}h`;
+  if (hours >= 1) return `Auto-revokes in ${hours}h`;
+  return "Auto-revokes in <1h";
+}
 
 /** Validates a URL's :tab segment — used by AdminApp.tsx's route, since the URL is attacker/typo-controlled and Tab is not a runtime type. */
 export function isAdminTab(value: string | undefined): value is Tab {
@@ -86,13 +132,13 @@ export default function AdminPanel({
   return (
     <div className="min-h-screen bg-[color:var(--surface-canvas)]">
       <header className="border-b border-[color:var(--border-subtle)]">
-        <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-5 py-4">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-5 py-4">
           <h1 className="text-base font-semibold tracking-tight text-[color:var(--text-primary)]">Admin</h1>
           <button type="button" onClick={onClose} className="rounded-[var(--radius-sm)] px-2.5 py-1.5 text-sm text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)]">
             {closeLabel}
           </button>
         </div>
-        <nav className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-5 pb-2">
+        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-5 pb-2">
           {visibleTabs.map((t) => (
             <button
               key={t.id}
@@ -108,7 +154,14 @@ export default function AdminPanel({
         </nav>
       </header>
 
-      <div className="mx-auto max-w-4xl px-5 py-6">
+      <div className="mx-auto max-w-5xl px-5 py-6">
+        {tab === "dashboard" && (
+          <DashboardTab
+            identity={identity}
+            canManageUsers={canSee("users")}
+            onOpenTab={onTabChange}
+          />
+        )}
         {tab === "users" && canSee("users") && <UsersTab />}
         {tab === "pool" && canSee("pool") && <AiPoolTab />}
         {tab === "admins" && canSee("admins") && <AdminsTab isMainAdmin={identity.isMainAdmin} />}
@@ -128,6 +181,365 @@ function ErrorNotice({ error }: { error: string | null }) {
     <p role="alert" className="mb-4 rounded-[var(--radius-md)] border border-[color:var(--accent-border)] bg-[color:var(--state-danger-subtle)] px-3 py-2 text-sm text-[color:var(--state-danger)]">
       {error}
     </p>
+  );
+}
+
+function DashboardTab({
+  identity,
+  canManageUsers,
+  onOpenTab,
+}: {
+  identity: AdminIdentity;
+  canManageUsers: boolean;
+  onOpenTab: (tab: Tab) => void;
+}) {
+  const [pool, setPool] = useState<AdminPoolState | null>(null);
+  const [users, setUsers] = useState<UserSearchResult[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [filterTier, setFilterTier] = useState<"all" | "premium" | "free" | "queued">("all");
+  const [filterText, setFilterText] = useState("");
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
+
+  function loadAll() {
+    setLoading(true);
+    setError(null);
+    const jobs: Array<Promise<void>> = [];
+    if (identity.isMainAdmin) {
+      jobs.push(
+        getAdminPool()
+          .then(setPool)
+          .catch((e) => setError((e as Error).message))
+      );
+    }
+    if (canManageUsers) {
+      jobs.push(
+        listUsers()
+          .then(setUsers)
+          .catch((e) => setError((e as Error).message))
+      );
+    }
+    Promise.all(jobs).finally(() => setLoading(false));
+  }
+
+  useEffect(loadAll, [identity.isMainAdmin, canManageUsers]);
+
+  async function mutatePremium(
+    u: UserSearchResult,
+    action: "grant" | "revoke" | "extend"
+  ) {
+    setBusyUserId(u.userId);
+    setError(null);
+    setMessage(null);
+    try {
+      const patch =
+        action === "grant"
+          ? { tier: "premium" as const }
+          : action === "extend"
+            ? { tier: "premium" as const, extendDays: 7 }
+            : { revokePremium: true };
+      const wallet = await updateUserCredits(u.userId, patch);
+      setUsers((prev) => prev.map((r) => (r.userId === u.userId ? { ...r, wallet } : r)));
+      const label = u.email ?? u.username ?? u.userId;
+      setMessage(
+        action === "revoke"
+          ? `Revoked Premium from ${label}.`
+          : action === "extend"
+            ? `Extended Premium (+7 days) for ${label}.`
+            : `Granted Premium (7 days, ${wallet.creditsBalance.toLocaleString()} Credits) to ${label}.`
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusyUserId(null);
+    }
+  }
+
+  const groups = groupProviders(pool?.providers ?? []);
+  const totalKeys = pool?.providers.length ?? 0;
+  const activeKeys = (pool?.providers ?? []).filter((p) => p.isEnabled).length;
+  const totalTokensLeft = pool
+    ? pool.tokenStats.estFreeTokensRemaining + pool.tokenStats.estPremiumTokensRemaining
+    : 0;
+  const premiumUsers = users.filter((u) => u.wallet?.tier === "premium");
+  const queuedUsers = users.filter((u) => u.wallet?.status === "queued");
+  const freeUsers = users.filter((u) => u.wallet?.tier !== "premium");
+
+  const filteredUsers = users.filter((u) => {
+    if (filterTier === "premium" && u.wallet?.tier !== "premium") return false;
+    if (filterTier === "free" && u.wallet?.tier === "premium") return false;
+    if (filterTier === "queued" && u.wallet?.status !== "queued") return false;
+    if (filterText.trim()) {
+      const needle = filterText.trim().toLowerCase();
+      const hay = `${u.email ?? ""} ${u.username ?? ""} ${u.fullName ?? ""}`.toLowerCase();
+      if (!hay.includes(needle)) return false;
+    }
+    return true;
+  });
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-[color:var(--text-primary)]">Admin Overview</h2>
+          <p className="text-xs text-[color:var(--text-muted)]">
+            Live pool token capacity, connected APIs by provider, and 7-day Premium access controls.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={loadAll}
+          disabled={loading}
+          className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-primary)] disabled:opacity-50"
+        >
+          {loading ? "Refreshing…" : "Refresh"}
+        </button>
+      </div>
+
+      <ErrorNotice error={error} />
+      {message && <p role="status" className="text-sm text-[color:var(--text-secondary)]">{message}</p>}
+
+      {pool && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Card>
+            <p className="text-xs text-[color:var(--text-muted)]">Tokens Left to Use</p>
+            <p className="mt-1 text-xl font-semibold text-[color:var(--text-primary)]">
+              {totalTokensLeft.toLocaleString()}
+            </p>
+            <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
+              Used: {pool.tokenStats.totalTokensUsed.toLocaleString()} ({pool.tokenStats.totalInputTokens.toLocaleString()} in · {pool.tokenStats.totalOutputTokens.toLocaleString()} out)
+            </p>
+          </Card>
+
+          <Card>
+            <p className="text-xs text-[color:var(--text-muted)]">Connected APIs</p>
+            <p className="mt-1 text-xl font-semibold text-[color:var(--text-primary)]">
+              {activeKeys} / {totalKeys} keys
+            </p>
+            <p className="mt-1 text-xs text-[color:var(--text-secondary)]">
+              Across {groups.length} provider{groups.length === 1 ? "" : "s"} · ${pool.tokenStats.blendedCostPer1mUsd}/1M est.
+            </p>
+          </Card>
+
+          <Card>
+            <p className="text-xs text-[color:var(--text-muted)]">Free Demo Pool</p>
+            <p className="mt-1 text-xl font-semibold text-[color:var(--text-primary)]">
+              ${pool.settings.freeSpentUsd.toFixed(3)} / ${pool.settings.freeMonthlyCapUsd.toFixed(2)}
+            </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--surface-inset)]">
+              <div
+                className="h-full bg-[color:var(--accent-solid)]"
+                style={{
+                  width: `${Math.min(100, pool.settings.freeMonthlyCapUsd > 0 ? (pool.settings.freeSpentUsd / pool.settings.freeMonthlyCapUsd) * 100 : 100)}%`,
+                }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-[color:var(--text-secondary)]">
+              ~{pool.tokenStats.estFreeTokensRemaining.toLocaleString()} tokens left · {pool.queuedCount} queued
+            </p>
+          </Card>
+
+          <Card>
+            <p className="text-xs text-[color:var(--text-muted)]">Premium Pool</p>
+            <p className="mt-1 text-xl font-semibold text-[color:var(--text-primary)]">
+              ${pool.settings.premiumSpentUsd.toFixed(3)} / ${pool.settings.premiumSeedCapUsd.toFixed(2)}
+            </p>
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--surface-inset)]">
+              <div
+                className="h-full bg-[color:var(--accent-solid)]"
+                style={{
+                  width: `${Math.min(100, pool.settings.premiumSeedCapUsd > 0 ? (pool.settings.premiumSpentUsd / pool.settings.premiumSeedCapUsd) * 100 : 100)}%`,
+                }}
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-[color:var(--text-secondary)]">
+              ~{pool.tokenStats.estPremiumTokensRemaining.toLocaleString()} tokens left · {premiumUsers.length} Premium user{premiumUsers.length === 1 ? "" : "s"}
+            </p>
+          </Card>
+        </div>
+      )}
+
+      {identity.isMainAdmin && pool && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">
+                Connected APIs by Provider ({groups.length} providers · {totalKeys} keys)
+              </h3>
+              <p className="text-xs text-[color:var(--text-muted)]">
+                Shows every connected provider and how many API keys are attached to each.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenTab("pool")}
+              className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1 text-xs font-medium text-[color:var(--text-primary)]"
+            >
+              Manage / Add API Keys
+            </button>
+          </div>
+
+          {groups.length === 0 ? (
+            <p className="mt-3 text-sm text-[color:var(--text-muted)]">
+              No API keys connected yet. Open AI Pool to import or add keys.
+            </p>
+          ) : (
+            <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+              {groups.map((g) => (
+                <div
+                  key={g.baseProviderId}
+                  className="rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] p-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-semibold text-[color:var(--text-primary)]">{g.name}</span>
+                    <span className="rounded-full bg-[color:var(--accent-subtle)] px-2 py-0.5 text-xs font-medium text-[color:var(--text-primary)]">
+                      {g.totalKeys} {g.totalKeys === 1 ? "key" : "keys"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[color:var(--text-muted)]">
+                    {g.activeKeys} active{g.activeKeys < g.totalKeys ? ` · ${g.totalKeys - g.activeKeys} disabled` : ""}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {g.keys.map((k) => (
+                      <span
+                        key={k.providerId}
+                        className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-xs ${
+                          k.isEnabled
+                            ? "border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] text-[color:var(--text-primary)]"
+                            : "border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] text-[color:var(--text-muted)] line-through"
+                        }`}
+                      >
+                        #{k.slot ?? 1} {k.maskedPreview}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {canManageUsers && (
+        <Card>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-[color:var(--text-primary)]">
+                Quick Premium Access ({users.length} users)
+              </h3>
+              <p className="text-xs text-[color:var(--text-muted)]">
+                Grant 7-day Premium (2,000,000 Credits) or revoke immediately. Premium auto-revokes after 1 week.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ["all", `All (${users.length})`],
+                  ["premium", `Premium (${premiumUsers.length})`],
+                  ["free", `Free (${freeUsers.length})`],
+                  ["queued", `Queued (${queuedUsers.length})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilterTier(key)}
+                  className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium ${
+                    filterTier === key
+                      ? "border-[color:var(--accent)] bg-[color:var(--accent-subtle)] text-[color:var(--text-primary)]"
+                      : "border-[color:var(--border-subtle)] text-[color:var(--text-secondary)]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <input
+            value={filterText}
+            onChange={(e) => setFilterText(e.target.value)}
+            placeholder="Filter users by email, username, or name…"
+            className="mt-3 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2.5 py-1.5 text-sm"
+          />
+
+          <div className="mt-3 space-y-2">
+            {filteredUsers.map((u) => {
+              const isPremium = u.wallet?.tier === "premium";
+              const isBusy = busyUserId === u.userId;
+              return (
+                <div
+                  key={u.userId}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-canvas)] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-medium text-[color:var(--text-primary)]">
+                        {u.email ?? u.username ?? u.userId}
+                      </span>
+                      {isPremium ? (
+                        <span className="rounded-full bg-[color:var(--state-success-subtle)] px-2 py-0.5 text-xs font-semibold text-[color:var(--state-success)]">
+                          Premium · {formatExpiry(u.wallet?.periodResetAt)}
+                        </span>
+                      ) : u.wallet?.status === "queued" ? (
+                        <span className="rounded-full bg-[color:var(--state-warning-subtle)] px-2 py-0.5 text-xs font-medium text-[color:var(--state-warning)]">
+                          Queued #{u.wallet.queuePosition ?? 1}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-[color:var(--surface-inset)] px-2 py-0.5 text-xs font-medium text-[color:var(--text-secondary)]">
+                          Free
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
+                      {u.wallet
+                        ? `${u.wallet.tokenBalance.toLocaleString()} tokens left (${u.wallet.creditsBalance.toLocaleString()} Credits)`
+                        : "Not initialized yet (100,000 Credits on first use)"}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap shrink-0 gap-2">
+                    {isPremium ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => mutatePremium(u, "extend")}
+                          className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)] disabled:opacity-50"
+                        >
+                          Renew +7d
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => mutatePremium(u, "revoke")}
+                          className="rounded-[var(--radius-sm)] border border-[color:var(--accent-border)] bg-[color:var(--state-danger-subtle)] px-3 py-1 text-xs font-semibold text-[color:var(--state-danger)] disabled:opacity-50"
+                        >
+                          Revoke Premium
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => mutatePremium(u, "grant")}
+                        className="rounded-[var(--radius-sm)] bg-[color:var(--accent-solid)] px-3 py-1 text-xs font-semibold text-[color:var(--text-inverse)] disabled:opacity-50"
+                      >
+                        Grant Premium (7d)
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+            {!loading && filteredUsers.length === 0 && (
+              <p className="text-sm text-[color:var(--text-muted)]">No matching users.</p>
+            )}
+          </div>
+        </Card>
+      )}
+    </div>
   );
 }
 
@@ -191,13 +603,20 @@ function UsersTab() {
     }
   }
 
-  async function adjustCredits(u: UserSearchResult, patch: { tier?: "free" | "premium"; addTokens?: number }) {
+  async function adjustCredits(
+    u: UserSearchResult,
+    patch: { tier?: "free" | "premium"; addTokens?: number; extendDays?: number; revokePremium?: boolean }
+  ) {
     setMessage(null);
     setError(null);
     try {
       const wallet = await updateUserCredits(u.userId, patch);
       setResults((rs) => rs.map((r) => (r.userId === u.userId ? { ...r, wallet } : r)));
-      setMessage(`Updated ${u.email ?? u.username ?? u.userId}: ${wallet.tier} (${wallet.creditsBalance.toLocaleString()} Credits).`);
+      setMessage(
+        patch.revokePremium
+          ? `Revoked Premium from ${u.email ?? u.username ?? u.userId}.`
+          : `Updated ${u.email ?? u.username ?? u.userId}: ${wallet.tier} (${wallet.creditsBalance.toLocaleString()} Credits).`
+      );
     } catch (e) {
       setError((e as Error).message);
     }
@@ -262,6 +681,7 @@ function UsersTab() {
                   <>
                     {" · "}
                     <span className="font-medium text-[color:var(--text-primary)]">{u.wallet.tier}</span>
+                    {u.wallet.tier === "premium" && ` (${formatExpiry(u.wallet.periodResetAt)})`}
                     {u.wallet.status === "queued"
                       ? ` (queued #${u.wallet.queuePosition ?? 1})`
                       : ` · ${u.wallet.creditsBalance.toLocaleString()} Credits (${u.wallet.tokenBalance.toLocaleString()} tokens)`}
@@ -270,15 +690,34 @@ function UsersTab() {
               </p>
             </div>
             <div className="flex flex-wrap shrink-0 gap-2">
+              {u.wallet?.tier === "premium" ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => adjustCredits(u, { tier: "premium", extendDays: 7 })}
+                    className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)]"
+                  >
+                    Renew +7d
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => adjustCredits(u, { revokePremium: true })}
+                    className="rounded-[var(--radius-sm)] border border-[color:var(--accent-border)] bg-[color:var(--state-danger-subtle)] px-2.5 py-1 text-xs font-semibold text-[color:var(--state-danger)]"
+                  >
+                    Revoke Premium
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => adjustCredits(u, { tier: "premium" })}
+                  className="rounded-[var(--radius-sm)] bg-[color:var(--accent-solid)] px-2.5 py-1 text-xs font-semibold text-[color:var(--text-inverse)]"
+                >
+                  Grant Premium (7d)
+                </button>
+              )}
               <button type="button" onClick={() => adjustCredits(u, { addTokens: 50_000 })} className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2 py-1 text-xs font-medium text-[color:var(--text-primary)]">
                 +100k Credits
-              </button>
-              <button
-                type="button"
-                onClick={() => adjustCredits(u, { tier: u.wallet?.tier === "premium" ? "free" : "premium" })}
-                className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2 py-1 text-xs font-medium text-[color:var(--text-primary)]"
-              >
-                {u.wallet?.tier === "premium" ? "Set Free" : "Set Premium"}
               </button>
               <button type="button" onClick={() => toggleStatus(u)} className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)]">
                 {u.accountStatus === "suspended" ? "Restore" : "Suspend"}
@@ -342,6 +781,7 @@ function AiPoolTab() {
   const [premiumWeekly, setPremiumWeekly] = useState("1000000");
 
   const [providerId, setProviderId] = useState<string>(CLOUD_PROVIDERS[0]?.id ?? "mistral");
+  const [slot, setSlot] = useState<number>(1);
   const [apiKey, setApiKey] = useState("");
   const [allowedModels, setAllowedModels] = useState("");
   const [inCost, setInCost] = useState("0.15");
@@ -411,6 +851,7 @@ function AiPoolTab() {
         .filter(Boolean);
       await saveAdminPoolProvider({
         providerId,
+        slot,
         apiKey: apiKey.trim() || undefined,
         allowedModels: parsedModels,
         inputCostPer1mUsd: Number(inCost) || 0.15,
@@ -418,7 +859,7 @@ function AiPoolTab() {
         priority: Number(priority) || 100,
       });
       setApiKey("");
-      setMessage(`Saved ${providerId} to AI Pool.`);
+      setMessage(`Saved ${providerId}${slot > 1 ? ` (Key #${slot})` : ""} to AI Pool.`);
       load();
     } catch (e) {
       setError((e as Error).message);
@@ -525,7 +966,7 @@ function AiPoolTab() {
 
       <Card>
         <h2 className="text-sm font-semibold text-[color:var(--text-primary)]">Add or update provider API key</h2>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <label className="text-xs text-[color:var(--text-secondary)]">
             Provider
             <select value={providerId} onChange={(e) => setProviderId(e.target.value)} className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-transparent px-2 py-1.5 text-sm">
@@ -537,10 +978,20 @@ function AiPoolTab() {
             </select>
           </label>
           <label className="text-xs text-[color:var(--text-secondary)]">
+            Key slot (add multiple keys per provider)
+            <select value={slot} onChange={(e) => setSlot(Number(e.target.value))} className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] bg-transparent px-2 py-1.5 text-sm">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <option key={n} value={n}>
+                  Key #{n}{n === 1 ? " (Primary)" : " (Backup)"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-xs text-[color:var(--text-secondary)]">
             API Key (leave blank to keep existing)
             <input type="password" value={apiKey} onChange={(e) => setApiKey(e.target.value)} placeholder="sk-..." className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
           </label>
-          <label className="text-xs text-[color:var(--text-secondary)] sm:col-span-2">
+          <label className="text-xs text-[color:var(--text-secondary)] sm:col-span-3">
             Allowed models for all users (comma-separated, blank = auto)
             <input value={allowedModels} onChange={(e) => setAllowedModels(e.target.value)} placeholder="mistral-small-latest" className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
           </label>
@@ -552,45 +1003,70 @@ function AiPoolTab() {
             Output $/1M tokens
             <input value={outCost} onChange={(e) => setOutCost(e.target.value)} className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
           </label>
+          <label className="text-xs text-[color:var(--text-secondary)]">
+            Priority (lower = first)
+            <input value={priority} onChange={(e) => setPriority(e.target.value)} className="mt-1 w-full rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
+          </label>
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <label className="text-xs text-[color:var(--text-secondary)]">
-            Priority
-            <input value={priority} onChange={(e) => setPriority(e.target.value)} className="ml-2 w-20 rounded-[var(--radius-sm)] border border-[color:var(--border-control)] px-2 py-1 text-sm" />
-          </label>
-          <button type="button" onClick={handleAddProvider} disabled={busy} className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-3 py-1.5 text-xs font-medium disabled:opacity-50">
-            Save provider
+          <button type="button" onClick={handleAddProvider} disabled={busy} className="rounded-[var(--radius-sm)] bg-[color:var(--accent-solid)] px-3 py-1.5 text-xs font-medium text-[color:var(--text-inverse)] disabled:opacity-50">
+            Save provider key
           </button>
         </div>
       </Card>
 
-      <div className="space-y-2">
-        {(pool?.providers ?? []).map((p) => (
-          <div key={p.providerId} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--surface-raised)] px-4 py-2.5">
-            <div>
-              <span className="text-sm font-medium text-[color:var(--text-primary)]">{p.providerId}</span>
-              <span className="ml-2 font-mono text-xs text-[color:var(--text-muted)]">{p.maskedPreview}</span>
-              <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
-                ${p.inputCostPer1mUsd}/1M in · ${p.outputCostPer1mUsd}/1M out · priority {p.priority} · {p.isEnabled ? "enabled" : "disabled"}
-              </p>
-            </div>
-            <div className="flex gap-2">
+      <div className="space-y-3">
+        {groupProviders(pool?.providers ?? []).map((g) => (
+          <Card key={g.baseProviderId}>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[color:var(--border-subtle)]">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-semibold text-[color:var(--text-primary)]">{g.name}</span>
+                <span className="rounded-full bg-[color:var(--accent-subtle)] px-2 py-0.5 text-xs font-medium text-[color:var(--text-primary)]">
+                  {g.totalKeys} {g.totalKeys === 1 ? "key connected" : "keys connected"}
+                </span>
+                <span className="text-xs text-[color:var(--text-muted)]">({g.activeKeys} active)</span>
+              </div>
               <button
                 type="button"
-                onClick={() => toggleAdminPoolProvider(p.providerId, !p.isEnabled).then(load).catch((e) => setError((e as Error).message))}
-                className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium"
+                onClick={() => {
+                  setProviderId(g.baseProviderId);
+                  setSlot(Math.min(5, g.totalKeys + 1));
+                }}
+                className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium text-[color:var(--text-primary)]"
               >
-                {p.isEnabled ? "Disable" : "Enable"}
-              </button>
-              <button
-                type="button"
-                onClick={() => deleteAdminPoolProvider(p.providerId).then(load).catch((e) => setError((e as Error).message))}
-                className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-[color:var(--state-danger)]"
-              >
-                Remove
+                + Add another key
               </button>
             </div>
-          </div>
+            <div className="mt-2 space-y-2">
+              {g.keys.map((p) => (
+                <div key={p.providerId} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-[color:var(--surface-canvas)] px-3 py-2">
+                  <div>
+                    <span className="text-xs font-semibold text-[color:var(--text-primary)]">Key #{p.slot ?? 1}</span>
+                    <span className="ml-2 font-mono text-xs text-[color:var(--text-muted)]">{p.maskedPreview}</span>
+                    <span className="ml-2 text-xs text-[color:var(--text-muted)]">
+                      ${p.inputCostPer1mUsd}/1M in · ${p.outputCostPer1mUsd}/1M out · priority {p.priority} · {p.isEnabled ? "enabled" : "disabled"}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleAdminPoolProvider(p.providerId, !p.isEnabled).then(load).catch((e) => setError((e as Error).message))}
+                      className="rounded-[var(--radius-sm)] border border-[color:var(--border-subtle)] px-2.5 py-1 text-xs font-medium"
+                    >
+                      {p.isEnabled ? "Disable" : "Enable"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteAdminPoolProvider(p.providerId).then(load).catch((e) => setError((e as Error).message))}
+                      className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-[color:var(--state-danger)]"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
         ))}
         {pool && pool.providers.length === 0 && (
           <p className="text-sm text-[color:var(--text-muted)]">No platform providers configured yet. Add one above or import from your AI Access keys.</p>

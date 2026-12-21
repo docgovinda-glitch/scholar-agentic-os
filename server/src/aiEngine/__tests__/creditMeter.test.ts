@@ -156,5 +156,29 @@ describe("creditMeter", () => {
     expect(w.status).toBe("active");
     expect(w.tokenBalance).toBe(1_000_000);
     expect(w.creditsBalance).toBe(2_000_000);
+    expect(w.periodResetAt).toBeTruthy();
+  });
+
+  it("auto-revokes Premium after 7 days (1 week)", async () => {
+    await adminSetUserWallet("u-prem-exp", { tier: "premium" }, "admin-1");
+    const row = db.wallets.get("u-prem-exp")!;
+    // Simulate 8 days ago
+    row.period_reset_at = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+
+    const w = await getOrCreateWallet("u-prem-exp");
+    expect(w.tier).toBe("free");
+    expect(w.status).toBe("exhausted");
+    expect(w.tokenBalance).toBe(0);
+    expect(w.creditsBalance).toBe(0);
+    expect(w.periodResetAt).toBeNull();
+  });
+
+  it("revokes Premium immediately when admin clicks Revoke Premium", async () => {
+    await adminSetUserWallet("u-prem-rev", { tier: "premium" }, "admin-1");
+    const w = await adminSetUserWallet("u-prem-rev", { revokePremium: true }, "admin-1");
+    expect(w.tier).toBe("free");
+    expect(w.status).toBe("exhausted");
+    expect(w.tokenBalance).toBe(0);
+    expect(w.periodResetAt).toBeNull();
   });
 });
