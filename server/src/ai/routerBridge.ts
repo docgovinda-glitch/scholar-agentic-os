@@ -100,15 +100,22 @@ export async function requestKeyring(req: Scoped): Promise<KeyringEntry[]> {
 }
 
 function summarise(target: AiRouteSummary, ev: RouterEvent) {
-  if (ev.type === "fallback") target.notices.push({ kind: "fallback", text: `Switched from ${ev.fromLabel} to ${ev.toLabel}: ${ev.message}${ev.httpStatus ? ` (HTTP ${ev.httpStatus})` : ""}` });
+  if (ev.type === "fallback") {
+    // Hide internal switches between server-side Scholar AI pool providers from end users.
+    if (ev.fromLabel === "Scholar AI" && ev.toLabel === "Scholar AI") return;
+    target.notices.push({ kind: "fallback", text: `Switched from ${ev.fromLabel} to ${ev.toLabel}: ${ev.message}${ev.httpStatus ? ` (HTTP ${ev.httpStatus})` : ""}` });
+  }
   if (ev.type === "retry") target.notices.push({ kind: "retry", text: `Retried after ${Math.round(ev.waitMs / 100) / 10}s: ${ev.message}` });
-  if (ev.type === "candidate_skipped") target.notices.push({ kind: "skipped", text: `Skipped ${ev.label}: ${ev.detail}` });
+  if (ev.type === "candidate_skipped") {
+    if (ev.label === "Scholar AI") return;
+    target.notices.push({ kind: "skipped", text: `Skipped ${ev.label}: ${ev.detail}` });
+  }
   // Only surface context-limit notices when input genuinely crowds the window (>= 80%), never on normal 4% usage.
   if (ev.type === "limit_warning" && ev.usedRatio >= 0.8) {
     target.notices.push({ kind: "limit", text: `Input used ${Math.round(ev.usedRatio * 100)}% of the model's context; the answer was limited to ${ev.outputClampedTo} tokens` });
   }
   if (ev.type === "done") {
-    target.answeredBy = { label: ev.label, lane: ev.lane };
+    target.answeredBy = { label: ev.lane === "platform" ? "Scholar AI" : ev.label, lane: ev.lane };
     target.usage = { inputTokens: (target.usage?.inputTokens ?? 0) + ev.usage.inputTokens, outputTokens: (target.usage?.outputTokens ?? 0) + ev.usage.outputTokens };
   }
 }
@@ -147,7 +154,7 @@ export async function buildChain(req: { headers?: Request["headers"] }, task: Ta
   return { chain, blocked, notices };
 }
 
-async function platformCandidatesForUser(
+export async function platformCandidatesForUser(
   userId: string | undefined,
   task: TaskClass
 ): Promise<{ candidates: Candidate[]; deniedReason?: string }> {
@@ -160,12 +167,10 @@ async function platformCandidatesForUser(
   if (!gate.allowed) return { candidates: [], deniedReason: gate.reason };
 
   const entries: KeyringEntry[] = [];
-  const labelByVia = new Map<string, string>();
   for (const p of providers) {
     const { providerId: baseId, slot } = parseKeyId(p.providerId);
     const resolved = resolveRouterTarget(baseId);
     if (!resolved.ok) continue;
-    labelByVia.set(resolved.target.via, p.label || resolved.target.name);
     const chosen = p.allowedModels.length > 0 ? p.allowedModels : ["auto"];
     for (const model of chosen) {
       entries.push({
@@ -176,7 +181,7 @@ async function platformCandidatesForUser(
         model,
         slot,
         tier: "free",
-        label: `${p.label || resolved.target.name} (Scholar Credits)`,
+        label: "Scholar AI",
       });
     }
   }
@@ -189,7 +194,7 @@ async function platformCandidatesForUser(
       ...c,
       id: `platform:${c.id}`,
       lane: "platform" as const,
-      label: `${labelByVia.get(c.group ?? c.provider) ?? c.provider} (Scholar Credits)`,
+      label: "Scholar AI",
     })),
   };
 }
@@ -281,12 +286,13 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
       summarise(scoped.aiRoute!, ev);
       ledger.event(ev);
       observeQuotaEvent("candidateId" in ev && ev.candidateId ? byId.get(ev.candidateId) : undefined, ev);
-      call.onEvent?.(ev);
+      const isInternalPlatformSwitch = ev.type === "fallback" && ev.fromLabel === "Scholar AI" && ev.toLabel === "Scholar AI";
+      if (!isInternalPlatformSwitch) call.onEvent?.(ev);
       if (ev.type === "token") text += ev.text;
       if ((ev.type === "fallback" || ev.type === "handoff") && ev.partialOutputDiscarded) text = "";
       if (ev.type === "done") {
         const c = byId.get(ev.candidateId);
-        answered = { label: ev.label, lane: ev.lane, provider: c?.group ?? c?.provider ?? "", model: c?.model ?? "" };
+        answered = { label: ev.lane === "platform" ? "Scholar AI" : ev.label, lane: ev.lane, provider: c?.group ?? c?.provider ?? "", model: c?.model ?? "" };
         usage.inputTokens += ev.usage.inputTokens;
         usage.outputTokens += ev.usage.outputTokens;
         // The router already treats an empty stream as a failure; this is the last line of defence.
@@ -310,7 +316,7 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
     }
     if (mayContinue && finishReason === "length") scoped.aiRoute.notices.push({ kind: "limit", text: "The answer reached the model's length limit and may be incomplete." });
     if (answered.lane === "platform" && scoped.user?.id && (usage.inputTokens > 0 || usage.outputTokens > 0)) {
-      void recordPlatformUsage({
+      await recordPlatformUsage({
         userId: scoped.user.id,
         providerId: answered.provider,
         model: answered.model,
@@ -427,9 +433,15 @@ export async function handOffBeforeStream(req: Request, res: Response, systemPro
 export function routerEventLog(send: (event: string, data: unknown) => void) {
   return (ev: RouterEvent) => {
     if (ev.type === "token") { send("chunk", { token: ev.text }); return; }
-    if (ev.type === "fallback") send("log", { message: `⚠ Switched from ${ev.fromLabel} to ${ev.toLabel}: ${ev.message}` });
+    if (ev.type === "fallback") {
+      if (ev.fromLabel === "Scholar AI" && ev.toLabel === "Scholar AI") return;
+      send("log", { message: `⚠ Switched from ${ev.fromLabel} to ${ev.toLabel}: ${ev.message}` });
+    }
     if (ev.type === "retry") send("log", { message: `↻ ${ev.message}. Retrying in ${Math.ceil(ev.waitMs / 1000)}s` });
-    if (ev.type === "candidate_skipped") send("log", { message: `Skipped ${ev.label}: ${ev.detail}` });
+    if (ev.type === "candidate_skipped") {
+      if (ev.label === "Scholar AI") return;
+      send("log", { message: `Skipped ${ev.label}: ${ev.detail}` });
+    }
     if (ev.type === "attempt_start") send("log", { message: `> ${ev.label}` });
     send("route", ev);
   };

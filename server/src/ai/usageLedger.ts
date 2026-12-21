@@ -100,7 +100,7 @@ const postgrestSink = (): UsageLedgerSink | null => {
       const weekStart = new Date(dayStart.getTime() - 6 * 86_400_000);
       const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
       const enc = encodeURIComponent;
-      const cols = "ts,tier,key_alias,provider,outcome,fallback_from,http_status,duration_ms,input_tokens,output_tokens,est_cost_usd,model";
+      const cols = "ts,tier,lane,key_alias,provider,outcome,fallback_from,http_status,duration_ms,input_tokens,output_tokens,est_cost_usd,model";
       const [todayRows, weekRows, monthRows, logRows] = await Promise.all([
         table.select(`user_id=eq.${enc(userId)}&ts=gte.${dayStart.toISOString()}&select=${cols}&order=ts.desc&limit=2000`),
         table.select(`user_id=eq.${enc(userId)}&ts=gte.${weekStart.toISOString()}&select=input_tokens,output_tokens,est_cost_usd&limit=5000`),
@@ -111,7 +111,7 @@ const postgrestSink = (): UsageLedgerSink | null => {
       const byTier: Record<string, UsageBucket> = {};
       for (const r of todayRows) {
         addInto(today, r);
-        const tier = typeof r.tier === "string" ? r.tier : "unknown";
+        const tier = r.lane === "platform" ? "scholar_ai" : typeof r.tier === "string" ? r.tier : "unknown";
         byTier[tier] ??= emptyBucket();
         addInto(byTier[tier], r);
       }
@@ -121,8 +121,11 @@ const postgrestSink = (): UsageLedgerSink | null => {
       for (const r of monthRows) addInto(month, r);
       const perConn = new Map<string, UsageConnectionSummary>();
       for (const r of todayRows) {
-        const alias = typeof r.key_alias === "string" ? r.key_alias : "unknown";
-        const c = perConn.get(alias) ?? { keyAlias: alias, provider: String(r.provider ?? ""), tier: typeof r.tier === "string" ? r.tier : undefined, ...emptyBucket(), lastUsedAt: undefined };
+        const isPlatform = r.lane === "platform";
+        const alias = isPlatform ? "Scholar AI" : typeof r.key_alias === "string" ? r.key_alias : "unknown";
+        const provider = isPlatform ? "Scholar AI" : String(r.provider ?? "");
+        const tier = isPlatform ? "scholar_ai" : typeof r.tier === "string" ? r.tier : undefined;
+        const c = perConn.get(alias) ?? { keyAlias: alias, provider, tier, ...emptyBucket(), lastUsedAt: undefined };
         addInto(c, r);
         if (typeof r.ts === "string" && (!c.lastUsedAt || r.ts > c.lastUsedAt)) c.lastUsedAt = r.ts;
         perConn.set(alias, c);
@@ -132,17 +135,20 @@ const postgrestSink = (): UsageLedgerSink | null => {
         week,
         month,
         connections: [...perConn.values()].sort((a, b) => b.requests - a.requests),
-        routeLog: logRows.map((r) => ({
-          ts: String(r.ts ?? ""),
-          provider: String(r.provider ?? ""),
-          model: String(r.model ?? ""),
-          outcome: String(r.outcome ?? ""),
-          fallbackFrom: typeof r.fallback_from === "string" ? r.fallback_from : undefined,
-          httpStatus: typeof r.http_status === "number" ? r.http_status : undefined,
-          durationMs: typeof r.duration_ms === "number" ? r.duration_ms : undefined,
-          inputTokens: typeof r.input_tokens === "number" ? r.input_tokens : undefined,
-          outputTokens: typeof r.output_tokens === "number" ? r.output_tokens : undefined,
-        })),
+        routeLog: logRows.map((r) => {
+          const isPlatform = r.lane === "platform";
+          return {
+            ts: String(r.ts ?? ""),
+            provider: isPlatform ? "Scholar AI" : String(r.provider ?? ""),
+            model: isPlatform ? "Scholar AI" : String(r.model ?? ""),
+            outcome: String(r.outcome ?? ""),
+            fallbackFrom: isPlatform ? undefined : typeof r.fallback_from === "string" ? r.fallback_from : undefined,
+            httpStatus: typeof r.http_status === "number" ? r.http_status : undefined,
+            durationMs: typeof r.duration_ms === "number" ? r.duration_ms : undefined,
+            inputTokens: typeof r.input_tokens === "number" ? r.input_tokens : undefined,
+            outputTokens: typeof r.output_tokens === "number" ? r.output_tokens : undefined,
+          };
+        }),
       };
     },
     async purge() {

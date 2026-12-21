@@ -9,6 +9,7 @@ import { LOCAL_RUNNERS } from "../../src/config/localRunnerCatalog";
 import { rateLimit } from "../src/middleware/rateLimit";
 import { deleteUserKey, listUserKeys, readUserKeysWithStats, saveUserKey, UserKeyError, vaultAvailable } from "../src/aiEngine/userKeyVault";
 import { claimReferralBonus, getOrCreateWallet } from "../src/aiEngine/creditMeter";
+import { readPlatformProvidersForRouting } from "../src/aiEngine/platformPool";
 
 /**
  * User-facing AI Access routes (Section 20). Every route reads/writes only
@@ -49,16 +50,21 @@ export function registerAiAccessRoutes(app: express.Express): void {
 
   router.get("/credits", async (req, res) => {
     try {
-      const w = await getOrCreateWallet(userId(req));
+      const [w, poolProviders] = await Promise.all([
+        getOrCreateWallet(userId(req)),
+        readPlatformProvidersForRouting().catch(() => []),
+      ]);
       const fallbackPhone = (process.env.ADMIN_CONTACT_PHONE ?? "9779851108291").trim();
       res.json({
         tier: w.tier,
         status: w.status,
         creditsBalance: w.creditsBalance,
+        creditsAllowance: w.creditsAllowance,
         weeklyCreditsLimit: w.weeklyCreditsLimit,
         queuePosition: w.queuePosition,
         periodResetAt: w.periodResetAt,
         nextPoolResetAt: w.nextPoolResetAt,
+        poolAvailable: poolProviders.length > 0,
         referralCode: userId(req),
         contact: {
           whatsapp: (process.env.ADMIN_WHATSAPP_NUMBER ?? fallbackPhone).trim(),

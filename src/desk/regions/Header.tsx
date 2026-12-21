@@ -133,15 +133,21 @@ export default function Header({
         <button
           type="button"
           onClick={() => onOpenAiAccess?.()}
-          className="flex items-center gap-1.5 rounded-full border border-[color:var(--border-default)] px-2.5 py-1 text-xs text-[color:var(--text-primary)] transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--surface-hover)] cursor-pointer max-w-[220px]"
-          title={aiConfig.isConfigured ? `AI: ${aiConfig.providerName} (${aiConfig.modelId}). Open AI Access` : "No AI connected. Open AI Access"}
+          className="flex items-center gap-1.5 rounded-full border border-[color:var(--border-default)] px-2.5 py-1 text-xs text-[color:var(--text-primary)] transition-colors duration-[var(--motion-fast)] hover:bg-[color:var(--surface-hover)] cursor-pointer max-w-[260px]"
+          title={
+            aiConfig.isPlatform
+              ? `${aiConfig.label}${aiConfig.creditsAllowance ? ` (${(aiConfig.creditsBalance ?? 0).toLocaleString("en-US")} / ${aiConfig.creditsAllowance.toLocaleString("en-US")})` : ""}. Open AI Access`
+              : aiConfig.isConfigured
+                ? `AI: ${aiConfig.providerName} (${aiConfig.modelId}). Open AI Access`
+                : "No AI connected. Open AI Access"
+          }
         >
           <span
             className={`w-1.5 h-1.5 rounded-full shrink-0 ${aiConfig.isConfigured ? "bg-[color:var(--state-success)]" : "bg-[color:var(--state-warning)]"}`}
             aria-hidden="true"
           />
-          <span className="hidden sm:inline truncate">{aiConfig.isConfigured ? aiConfig.providerName : "No AI connected"}</span>
-          <span className="sr-only sm:hidden">{aiConfig.isConfigured ? `AI: ${aiConfig.providerName}` : "No AI connected"}</span>
+          <span className="hidden sm:inline truncate">{aiConfig.label}</span>
+          <span className="sr-only sm:hidden">{aiConfig.label}</span>
         </button>
         {onToggleStudio && (
           <button

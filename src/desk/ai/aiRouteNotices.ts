@@ -25,7 +25,8 @@ export function describeAiRoute(summary: AiRouteSummary): { message: string; var
     const routine = (n: { kind: string; text: string }) => n.kind === "fallback" || (n.kind === "skipped" && /retrying in|paused|limit|busy|quota/i.test(n.text));
     const switched = notable.filter(routine).length;
     const other = notable.filter((n) => !routine(n));
-    const parts = [`Answered by ${summary.answeredBy.label}.`];
+    const answeredLabel = summary.answeredBy.lane === "platform" ? "Scholar AI" : summary.answeredBy.label;
+    const parts = [`Answered by ${answeredLabel}.`];
     if (switched) parts.push(switched === 1 ? "Another model did not answer, so it moved on." : `${switched} other models did not answer, so it moved on.`);
     for (const n of other.slice(0, 2)) parts.push(/[.!?]$/.test(n.text) ? n.text : `${n.text}.`);
     return { message: parts.join(" "), variant: other.length ? "warning" : "info" };
@@ -39,7 +40,10 @@ const recent = new Map<string, number>();
 const DEDUPE_MS = 10_000;
 
 export function reportAiRoute(summary: AiRouteSummary, now = Date.now(), show = showAppToast): void {
-  if (summary.answeredBy) lastAiAnswer.record(summary.answeredBy.label, summary.answeredBy.lane, summary.notices.some((n) => n.kind === "fallback"));
+  if (summary.answeredBy) {
+    const label = summary.answeredBy.lane === "platform" ? "Scholar AI" : summary.answeredBy.label;
+    lastAiAnswer.record(label, summary.answeredBy.lane, summary.answeredBy.lane !== "platform" && summary.notices.some((n) => n.kind === "fallback"));
+  }
   const t = describeAiRoute(summary);
   // Routine fallbacks when an answer already succeeded are recorded in lastAiAnswer; only pop-up actionable warnings.
   if (!t || t.variant !== "warning") return;

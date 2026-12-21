@@ -12,9 +12,19 @@ export type ClaimGraphMutationResult = ProjectView & {
 export interface AiOperationalStatus {
   connected: boolean;
   statusText: string;
+  tier?: "byok" | "platform" | "local" | string;
   provider?: string;
   model?: string;
   isFallback?: boolean;
+  credits?: {
+    tier: "free" | "premium";
+    status: "active" | "queued" | "exhausted";
+    creditsBalance: number;
+    creditsAllowance: number;
+    queuePosition: number | null;
+    periodResetAt: string | null;
+    poolAvailable: boolean;
+  };
   capabilities: {
     text: boolean;
     vision: boolean;

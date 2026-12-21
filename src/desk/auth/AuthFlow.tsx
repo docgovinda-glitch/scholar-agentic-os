@@ -194,6 +194,17 @@ export function SignInScreen({
   return (
     <AuthShell className={embedded ? "w-full" : undefined} maxWidth={embedded ? "w-full" : "max-w-md"}>
       <AuthHeading title="Sign in" subtitle="Reach your work." inDialog={embedded} />
+      <div
+        role="note"
+        className="mb-4 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--state-success-subtle)] px-3.5 py-2.5 text-left"
+      >
+        <p className="text-xs font-semibold text-[color:var(--state-success)]">
+          Includes 100,000 Free Scholar AI Credits
+        </p>
+        <p className="mt-0.5 text-[11px] text-[color:var(--text-secondary)]">
+          Start asking questions, verifying citations, and drafting immediately — no API key required.
+        </p>
+      </div>
       <AuthForm onSubmit={handleSubmit}>
         <Field
           id="username"
@@ -376,6 +387,17 @@ export function SignUpScreen({
         subtitle="Verify your email to get started."
         inDialog={embedded}
       />
+      <div
+        role="note"
+        className="mb-4 rounded-[var(--radius-md)] border border-[color:var(--border-subtle)] bg-[color:var(--state-success-subtle)] px-3.5 py-2.5 text-left"
+      >
+        <p className="text-xs font-semibold text-[color:var(--state-success)]">
+          Includes 100,000 Free Scholar AI Credits
+        </p>
+        <p className="mt-0.5 text-[11px] text-[color:var(--text-secondary)]">
+          Try Scholar AI right away after sign-up — upgrade to 2,000,000 Credits/week or connect your own key anytime.
+        </p>
+      </div>
       <AuthForm onSubmit={handleSubmit}>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3.5 gap-y-2.5 items-start">
           <Field

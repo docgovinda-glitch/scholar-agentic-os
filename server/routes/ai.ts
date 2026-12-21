@@ -1,6 +1,8 @@
 import { openSse, type SseStream } from "../src/utils/sse.ts";
 import express, { Request, Response } from "express";
-import { requireAuth } from "../src/middleware/auth.ts";
+import { requireAuth, verifyAccessToken } from "../src/middleware/auth.ts";
+import { canUsePlatformTokens } from "../src/aiEngine/creditMeter.ts";
+import { readPlatformProvidersForRouting } from "../src/aiEngine/platformPool.ts";
 import { brainRun } from "../src/services/scholarBrain.ts";
 import { requestKeyring } from "../src/ai/routerBridge.ts";
 import { BrowserAiRequiredError, InvalidLlmChallengeError, LocalModelUnreachableError, NoClientAiProviderError, UnusableAiResponseError, sendAiFailure } from "../src/ai/aiRouteErrors.ts";
@@ -261,33 +263,92 @@ export function registerAIRoutes(
    */
   router.get("/status", async (req: Request, res: Response) => {
     try {
+      let authUserId: string | undefined = (req as Request & { user?: { id?: string } }).user?.id;
+      if (!authUserId) {
+        const authHeader = req.headers.authorization;
+        if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+          const verified = await verifyAccessToken(authHeader.slice(7).trim()).catch(() => null);
+          if (verified?.ok && verified.user?.id) {
+            authUserId = verified.user.id;
+            (req as Request & { user?: { id: string; email: string | null } }).user = verified.user;
+          }
+        }
+      }
+
       const ring = await requestKeyring(req as never);
-      const operational = ring.length > 0;
+      const hasByok = ring.length > 0;
       const isLocal = (provider: string) => provider === "ollama" || provider === "lmstudio";
 
-      const providers = ring.map((e) => ({
-        id: e.provider,
-        name: e.label ?? e.provider,
-        model: e.model,
-        tier: isLocal(e.provider) ? "local" : "byok",
-        capabilities: e.provider === "google" ? ["text", "vision", "reasoning", "multimodal"] : ["text", "reasoning"],
-        status: "active",
-      }));
+      let platformActive = false;
+      let creditsInfo: {
+        tier: "free" | "premium";
+        status: "active" | "queued" | "exhausted";
+        creditsBalance: number;
+        creditsAllowance: number;
+        queuePosition: number | null;
+        periodResetAt: string | null;
+        poolAvailable: boolean;
+      } | null = null;
+
+      if (authUserId) {
+        const [poolProviders, gate] = await Promise.all([
+          readPlatformProvidersForRouting().catch(() => []),
+          canUsePlatformTokens(authUserId).catch(() => null),
+        ]);
+        const poolAvailable = poolProviders.length > 0;
+        if (gate) {
+          creditsInfo = {
+            tier: gate.wallet.tier,
+            status: gate.wallet.status,
+            creditsBalance: gate.wallet.creditsBalance,
+            creditsAllowance: gate.wallet.creditsAllowance,
+            queuePosition: gate.wallet.queuePosition,
+            periodResetAt: gate.wallet.periodResetAt,
+            poolAvailable,
+          };
+          platformActive = poolAvailable && gate.allowed;
+        }
+      }
+
+      const operational = hasByok || platformActive;
+
+      const providers = hasByok
+        ? ring.map((e) => ({
+            id: e.provider,
+            name: e.label ?? e.provider,
+            model: e.model,
+            tier: isLocal(e.provider) ? "local" : "byok",
+            capabilities: e.provider === "google" ? ["text", "vision", "reasoning", "multimodal"] : ["text", "reasoning"],
+            status: "active",
+          }))
+        : platformActive
+          ? [
+              {
+                id: "scholar-ai",
+                name: "Scholar AI",
+                model: "",
+                tier: "platform",
+                capabilities: ["text", "reasoning"],
+                status: "active",
+              },
+            ]
+          : [];
 
       res.json({
         ok: true,
         connected: operational,
         operational,
         serverAvailable: operational,
-        tier: "byok",
+        tier: hasByok ? "byok" : platformActive ? "platform" : "byok",
         configured: operational,
-        serverSponsoredAi: false,
+        serverSponsoredAi: !hasByok && platformActive,
         providers,
-        activeRoute: ring[0]?.provider || null,
-        activeModel: ring[0]?.model || null,
+        activeRoute: hasByok ? ring[0]?.provider || null : platformActive ? "scholar-ai" : null,
+        activeModel: hasByok ? ring[0]?.model || null : null,
+        ...(creditsInfo ? { credits: creditsInfo } : {}),
         capabilities: {
           text: operational,
-          vision: operational && ring.some((e) => e.provider === "google" || e.provider === "openai" || e.provider === "anthropic"),
+          vision: hasByok && ring.some((e) => e.provider === "google" || e.provider === "openai" || e.provider === "anthropic"),
           document: true,
           webSearch: true,
           deepResearch: operational,

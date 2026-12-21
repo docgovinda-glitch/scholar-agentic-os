@@ -13,10 +13,12 @@ vi.mock("../modelChoices", () => ({
 
 import { AiModelSwitcher } from "../AiModelSwitcher";
 import { lastAiAnswer } from "../liveAiStatus";
+import { liveCredits } from "../liveCredits";
 
 beforeEach(() => {
   connection = undefined;
   lastAiAnswer.clear();
+  liveCredits.clear();
 });
 
 afterEach(cleanup);
@@ -84,5 +86,42 @@ describe("AiModelSwitcher state", () => {
     const dot = screen.getByTestId("ai-model-state-dot");
     expect(dot.className).toContain("bg-[color:var(--text-primary)]");
     expect(screen.getByTestId("model-pill").getAttribute("title")).toContain("Backup answered Groq Llama");
+  });
+
+  it("shows Scholar AI with live credits left and hides underlying server provider/model names", () => {
+    liveCredits.set({
+      tier: "free",
+      status: "active",
+      creditsBalance: 97_420,
+      creditsAllowance: 100_000,
+      weeklyCreditsLimit: 2_000_000,
+      queuePosition: null,
+      periodResetAt: null,
+      nextPoolResetAt: "2027-01-01T00:00:00.000Z",
+      poolAvailable: true,
+    });
+    lastAiAnswer.record("Google Gemini (Scholar Credits)", "platform", false);
+    render(<AiModelSwitcher testId="model-pill" />);
+    const el = screen.getByTestId("model-pill");
+    expect(el).toHaveTextContent("Scholar AI · 97,420 credits left");
+    expect(el).not.toHaveTextContent(/Gemini|Groq/i);
+    expect(el.getAttribute("title")).toContain("97,420 / 100,000 credits left");
+  });
+
+  it("shows Scholar AI exhausted state cleanly when 0 credits remain", () => {
+    liveCredits.set({
+      tier: "free",
+      status: "exhausted",
+      creditsBalance: 0,
+      creditsAllowance: 100_000,
+      weeklyCreditsLimit: 2_000_000,
+      queuePosition: null,
+      periodResetAt: null,
+      nextPoolResetAt: "2027-01-01T00:00:00.000Z",
+      poolAvailable: true,
+    });
+    render(<AiModelSwitcher testId="model-pill" />);
+    expect(screen.getByTestId("model-pill")).toHaveTextContent("Scholar AI · 0 credits left");
+    expect(screen.getByTestId("ai-model-state-dot").className).toContain("bg-[color:var(--state-warning)]");
   });
 });

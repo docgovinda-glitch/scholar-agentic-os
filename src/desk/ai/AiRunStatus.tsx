@@ -21,9 +21,10 @@ export function AiRunStatus({ state, onCancel }: { state: AiRunState; onCancel?:
   const seconds = useCountdown(state.phase === "retrying" ? state.retryUntil : undefined);
   if (state.phase === "idle") return null;
 
-  const model = modelShortLabel(state.model?.label);
+  const isPlatform = state.model?.lane === "platform";
+  const model = isPlatform ? "Scholar AI" : modelShortLabel(state.model?.label);
   const working = ["connecting", "streaming", "retrying", "switching", "handoff"].includes(state.phase);
-  const speed = state.metrics && (state.phase === "streaming" || state.phase === "done")
+  const speed = !isPlatform && state.metrics && (state.phase === "streaming" || state.phase === "done")
     ? Math.round(state.metrics.tokensPerSecond)
     : 0;
   const latest = state.notices.at(-1);

@@ -20,7 +20,8 @@ import { route, type RouterOptions } from "@ai-router/router.ts";
 import { pipeToSse } from "@ai-router/sseBridge.ts";
 import { CircuitBreaker, MemoryBreakerStore } from "@ai-router/circuitBreaker.ts";
 import { KeyringError, keyringToCandidates, LOCAL, type KeyringEntry } from "../src/ai/keyring.ts";
-import { buildChain, requestKeyring } from "../src/ai/routerBridge.ts";
+import { buildChain, platformCandidatesForUser, requestKeyring } from "../src/ai/routerBridge.ts";
+import { recordPlatformUsage } from "../src/aiEngine/creditMeter.ts";
 import { accountKeyring } from "../src/ai/accountAi.ts";
 import { serverBreaker, serverBreakerKeys, serverOutputCaps } from "../src/ai/breaker.ts";
 import { assignBadges, curateModels, type MeasuredSpeed } from "@ai-router/modelCuration.ts";
@@ -83,9 +84,17 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
     try { keyring = await requestKeyring(req); } catch (e) { if (e instanceof KeyringError) { res.status(400).json({ error: e.message }); return; } throw e; }
 
     const body = parsed.data;
-    // The same chain every other AI route uses: this device's keys, then saved account keys, then the local model.
-    const { chain, blocked, notices } = await buildChain(req, body.task, keyring);
+    // The same chain every other AI route uses: user cloud keys, then server-side Scholar AI credits, then local model.
+    const { chain: userChain, blocked, notices } = await buildChain(req, body.task, keyring);
+    const cloudUser = userChain.filter((c) => c.lane !== "local");
+    const localUser = userChain.filter((c) => c.lane === "local");
+    const platform = await platformCandidatesForUser(userId, body.task);
+    const chain = [...cloudUser, ...platform.candidates, ...localUser];
 
+    if (chain.length === 0 && platform.deniedReason) {
+      res.status(400).json({ error: platform.deniedReason, code: "ai_quota_exceeded" });
+      return;
+    }
     if (chain.length === 0 && blocked.length) {
       res.status(400).json({ error: blocked.map((b) => `${b.label}: ${b.reason}`).join("; "), code: "ai_endpoint_blocked" });
       return;
@@ -131,7 +140,22 @@ export function registerAiRunRoutes(app: express.Express, deps: AiRunDeps = {}):
           }
           ledger.event(ev);
           observeQuotaEvent("candidateId" in ev && ev.candidateId ? byId.get(ev.candidateId) : undefined, ev);
-          yield ev;
+          if (ev.type === "done" && ev.lane === "platform" && (ev.usage.inputTokens > 0 || ev.usage.outputTokens > 0)) {
+            const c = byId.get(ev.candidateId);
+            await recordPlatformUsage({
+              userId,
+              providerId: c?.group ?? c?.provider ?? "platform",
+              model: c?.model ?? null,
+              inputTokens: ev.usage.inputTokens,
+              outputTokens: ev.usage.outputTokens,
+            }).catch(() => {});
+          }
+          if (ev.type === "fallback" && ev.fromLabel === "Scholar AI" && ev.toLabel === "Scholar AI") continue;
+          if (ev.type === "done" && ev.lane === "platform") {
+            yield { ...ev, label: "Scholar AI" };
+          } else {
+            yield ev;
+          }
         }
       } finally {
         await ledger.flush();

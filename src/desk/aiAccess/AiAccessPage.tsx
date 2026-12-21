@@ -2,6 +2,7 @@ import { ArrowLeft, Check, ChevronRight, Copy, ExternalLink, Search } from "luci
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { isUndersizedForProse } from "@ai-router/taskAffinity";
 import { claimReferralBonus, getMyCredits, requestPremiumUpgrade, routeDecision, type UserCreditsSummary } from "./aiAccessApi";
+import { creditsAllowanceFor, formatCredits, liveCredits } from "../ai/liveCredits";
 import { getSupabaseClient, isSupabaseConfigured } from "../../services/supabaseClient";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { getLocalRunner } from "../../config/localRunnerCatalog";
@@ -1200,6 +1201,7 @@ function SubscriptionSection() {
     getMyCredits()
       .then((data) => {
         setCredits(data);
+        liveCredits.set(data);
         try {
           const refBy = localStorage.getItem("scholar_ref_by");
           if (refBy && refBy !== data.referralCode) {
@@ -1208,7 +1210,12 @@ function SubscriptionSection() {
               .then((res) => {
                 if (res.claimed) {
                   setReferralNotice(`Referral bonus applied: +${res.bonusCredits.toLocaleString()} Credits added to your account!`);
-                  getMyCredits().then(setCredits).catch(() => {});
+                  getMyCredits()
+                    .then((updated) => {
+                      setCredits(updated);
+                      liveCredits.set(updated);
+                    })
+                    .catch(() => {});
                 }
               })
               .catch(() => {});
@@ -1264,34 +1271,60 @@ function SubscriptionSection() {
   return (
     <div className="space-y-4 text-left">
       <SectionHeading title="Credits & Premium" blurb="Use Scholar Credits out of the box, connect your own API key (BYOK) in Providers, or upgrade to Premium." />
-      {credits && (
-        <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
-                {credits.tier === "premium" ? "Premium Plan ($1/week)" : "Free Demo Plan"}
-              </p>
-              <p className="mt-1 text-2xl font-semibold text-[color:var(--text-primary)]">
-                {credits.creditsBalance.toLocaleString()} Credits
-              </p>
+      {credits && (() => {
+        const allowance = creditsAllowanceFor(credits);
+        const used = Math.max(0, allowance - credits.creditsBalance);
+        const pctLeft = allowance > 0 ? Math.min(100, Math.max(0, Math.round((credits.creditsBalance / allowance) * 100))) : 0;
+        const barTone =
+          credits.status !== "active" || pctLeft < 10
+            ? "bg-[color:var(--state-warning)]"
+            : "bg-[color:var(--state-success)]";
+        return (
+          <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
+                  Scholar AI · {credits.tier === "premium" ? "Premium Plan ($1/week)" : "Free Demo Plan"}
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-[color:var(--text-primary)] tabular-nums">
+                  {formatCredits(credits.creditsBalance)}{" "}
+                  <span className="text-sm font-normal text-[color:var(--text-secondary)]">
+                    / {formatCredits(allowance)} Credits left
+                  </span>
+                </p>
+              </div>
+              <span className="inline-flex items-center rounded-full border border-[color:var(--border-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-secondary)]">
+                {credits.status === "queued" ? `Queued #${credits.queuePosition ?? 1}` : credits.status}
+              </span>
             </div>
-            <span className="inline-flex items-center rounded-full border border-[color:var(--border-subtle)] px-2.5 py-0.5 text-xs font-semibold text-[color:var(--text-secondary)]">
-              {credits.status === "queued" ? `Queued #${credits.queuePosition ?? 1}` : credits.status}
-            </span>
-          </div>
-          {credits.status === "queued" && (
-            <p className="mt-3 text-sm text-[color:var(--text-secondary)]">
-              Free demo credits for this month are full. You are #{credits.queuePosition ?? 1} in the queue for the next reset on {resetDate} — or connect your own API key in Providers to start immediately.
-            </p>
-          )}
-          {credits.tier === "premium" && (
-            <p className="mt-3 text-xs text-[color:var(--text-secondary)]">
-              Weekly pass: {credits.weeklyCreditsLimit.toLocaleString()} Credits for 7 days.
-              {credits.periodResetAt ? ` Auto-expires ${new Date(credits.periodResetAt).toLocaleDateString()}.` : ""}
-            </p>
-          )}
-        </section>
-      )}
+
+            <div className="space-y-1.5">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-[color:var(--surface-inset)]">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${barTone}`}
+                  style={{ width: `${pctLeft}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[color:var(--text-muted)] tabular-nums">
+                <span>{formatCredits(used)} Credits used</span>
+                <span>{pctLeft}% remaining</span>
+              </div>
+            </div>
+
+            {credits.status === "queued" && (
+              <p className="text-sm text-[color:var(--text-secondary)]">
+                Free demo credits for this month are full. You are #{credits.queuePosition ?? 1} in the queue for the next reset on {resetDate} — or connect your own API key in Providers to start immediately.
+              </p>
+            )}
+            {credits.tier === "premium" && (
+              <p className="text-xs text-[color:var(--text-secondary)]">
+                Weekly pass: {credits.weeklyCreditsLimit.toLocaleString()} Credits for 7 days.
+                {credits.periodResetAt ? ` Auto-expires ${new Date(credits.periodResetAt).toLocaleDateString()}.` : ""}
+              </p>
+            )}
+          </section>
+        );
+      })()}
 
       <section className="rounded-[var(--radius-md)] border-0 bg-[color:var(--surface-raised)] shadow-[var(--shadow-sm)] p-5 space-y-4">
         <div>

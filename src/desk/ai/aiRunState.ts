@@ -65,7 +65,12 @@ export function reduceAiRun(state: AiRunState, ev: RouterEvent, now: number = Da
     case "route_start":
       return { ...initialAiRunState, phase: "connecting" };
     case "attempt_start":
-      return { ...state, phase: "connecting", retryUntil: undefined, model: { id: ev.candidateId, label: ev.label, lane: ev.lane } };
+      return {
+        ...state,
+        phase: "connecting",
+        retryUntil: undefined,
+        model: { id: ev.candidateId, label: ev.lane === "platform" ? "Scholar AI" : ev.label, lane: ev.lane },
+      };
     case "token":
       return { ...state, phase: "streaming", text: state.text + ev.text };
     case "metrics":
@@ -73,6 +78,9 @@ export function reduceAiRun(state: AiRunState, ev: RouterEvent, now: number = Da
     case "retry":
       return { ...state, phase: "retrying", retryUntil: now + ev.waitMs, notices: [...state.notices, { kind: "retry", at: now, text: `${state.model?.label ?? "Model"}: ${reasonText(ev.reason)}. Retrying (attempt ${ev.attempt} of ${ev.maxAttempts})…` }] };
     case "fallback":
+      if (ev.fromLabel === "Scholar AI" && ev.toLabel === "Scholar AI") {
+        return { ...state, text: ev.partialOutputDiscarded ? "" : state.text };
+      }
       return {
         ...state,
         phase: "switching",
@@ -80,6 +88,7 @@ export function reduceAiRun(state: AiRunState, ev: RouterEvent, now: number = Da
         notices: [...state.notices, { kind: "fallback", at: now, text: `Switched from ${ev.fromLabel} to ${ev.toLabel}: ${reasonText(ev.reason)}${ev.httpStatus ? ` (HTTP ${ev.httpStatus})` : ""}.${ev.partialOutputDiscarded ? " The partial answer was discarded and is being rewritten." : ""}` }],
       };
     case "candidate_skipped":
+      if (ev.label === "Scholar AI") return state;
       return { ...state, notices: [...state.notices, { kind: "skipped", at: now, text: `Skipped ${ev.label}: ${ev.detail}.` }] };
     case "limit_warning":
       return { ...state, notices: [...state.notices, { kind: "limit", at: now, text: `Input uses ${Math.round(ev.usedRatio * 100)}% of this model's context; the answer is limited to ${ev.outputClampedTo.toLocaleString("en")} tokens.` }] };
@@ -88,7 +97,13 @@ export function reduceAiRun(state: AiRunState, ev: RouterEvent, now: number = Da
     case "tool_call":
       return state;
     case "done":
-      return { ...state, phase: "done", retryUntil: undefined, usage: ev.usage, model: { id: ev.candidateId, label: ev.label, lane: ev.lane } };
+      return {
+        ...state,
+        phase: "done",
+        retryUntil: undefined,
+        usage: ev.usage,
+        model: { id: ev.candidateId, label: ev.lane === "platform" ? "Scholar AI" : ev.label, lane: ev.lane },
+      };
     case "error":
       return { ...state, phase: "error", retryUntil: undefined, error: ev.message };
     case "cancelled":

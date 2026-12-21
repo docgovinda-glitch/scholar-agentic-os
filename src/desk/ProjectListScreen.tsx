@@ -139,6 +139,7 @@ import {
   DeepResearchWorkflowCard,
 } from "./components/DeepResearchWorkflowCard";
 import { AiModelSwitcher } from "./ai/AiModelSwitcher";
+import { creditsAllowanceFor, formatCredits, liveCredits, useScholarCredits } from "./ai/liveCredits";
 import { WORKSPACE_LABEL, type WorkspaceId } from "./ai/modelChoices";
 
 import {
@@ -911,6 +912,10 @@ export default function ProjectListScreen({
   }, []);
 
   const [aiStatus, setAiStatus] = useState<AiOperationalStatus | null>(null);
+  const scholarCredits = useScholarCredits(Boolean(userEmail));
+  useEffect(() => {
+    if (!userEmail) liveCredits.clear();
+  }, [userEmail]);
   const isOnline = useOnlineStatus();
 
   // Sync AI operational status. Signed-out visitors are skipped: the checks would only
@@ -959,9 +964,18 @@ export default function ProjectListScreen({
     return () => window.clearTimeout(t);
   }, [aiStatus]);
   const aiStatusResolved = aiStatus !== null || aiCheckTimedOut;
+  const hasPersonalByok = Boolean(aiStatus?.connected && aiStatus.tier !== "platform");
+  const scholarPoolActive = Boolean(
+    !hasPersonalByok &&
+      scholarCredits &&
+      scholarCredits.poolAvailable !== false &&
+      scholarCredits.status === "active" &&
+      scholarCredits.creditsBalance > 0
+  );
+  const effectiveAiConnected = Boolean(aiStatus?.connected || scholarPoolActive);
   const aiPillLabel = !isOnline
     ? "You're offline"
-    : aiStatus?.connected
+    : hasPersonalByok && aiStatus
       ? (() => {
           const rawProvider = aiStatus.providers?.[0]?.name || aiStatus.provider || activeProviderLabel;
           const providerName = rawProvider && rawProvider.toLowerCase() !== "custom" ? rawProvider : "";
@@ -972,11 +986,19 @@ export default function ProjectListScreen({
           if (providerName) return providerName;
           return "AI Connected";
         })()
-      : aiStatus?.accountConnected
-        ? "AI on account \u00b7 add key here"
-        : aiStatusResolved
-          ? "Connect an AI"
-          : "Checking AI…";
+      : scholarPoolActive && scholarCredits
+        ? `Scholar AI · ${formatCredits(scholarCredits.creditsBalance)} credits left`
+        : aiStatus?.connected && aiStatus.tier === "platform"
+          ? "Scholar AI"
+          : scholarCredits && scholarCredits.poolAvailable !== false && scholarCredits.status === "queued"
+            ? `Scholar AI · Queued #${scholarCredits.queuePosition ?? 1}`
+            : scholarCredits && scholarCredits.poolAvailable !== false && (scholarCredits.status === "exhausted" || scholarCredits.creditsBalance <= 0)
+              ? "Scholar AI · 0 credits left"
+              : aiStatus?.accountConnected
+                ? "AI on account \u00b7 add key here"
+                : aiStatusResolved
+                  ? "Connect an AI"
+                  : "Checking AI…";
 
   async function parseFilesToAttachments(
     files: FileList | File[] | null,
@@ -2455,28 +2477,28 @@ export default function ProjectListScreen({
                     else setActiveView("ai-access");
                   }}
                   className={`${isAiSidebarOpen ? "hidden 2xl:inline-flex" : "hidden sm:inline-flex"
-                    } items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors border-0 cursor-pointer shadow-[var(--shadow-sm)] ${aiStatus?.connected
+                    } items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium transition-colors border-0 cursor-pointer shadow-[var(--shadow-sm)] ${effectiveAiConnected
                       ? "bg-[color:var(--state-success-subtle)] text-[color:var(--state-success)] hover:opacity-90"
                       : "bg-[color:var(--surface-raised)] text-[color:var(--text-secondary)] hover:bg-[color:var(--surface-hover)]"
                     }`}
-                  title="AI Access • Click to configure"
+                  title="AI Access • Click to manage credits or providers"
                   aria-label={`${aiPillLabel}, AI status`}
                   data-testid="active-ai-pill"
                 >
-                  <span className={`w-1.5 h-1.5 rounded-full ${aiStatus?.connected ? "bg-emerald-500 animate-pulse" : "bg-neutral-400"}`} />
+                  <span className={`w-1.5 h-1.5 rounded-full ${effectiveAiConnected ? "bg-[color:var(--state-success)] animate-pulse" : "bg-[color:var(--text-muted)]"}`} />
                   <span>{aiPillLabel}</span>
                 </button>
               )
             ) : (
               <button
                 type="button"
-                onClick={() => openAuth("signin", "Sign in to configure your personal AI provider.")}
+                onClick={() => openAuth("signin", "Sign in to start with 100,000 Free Scholar AI Credits.")}
                 className="inline-flex items-center gap-1.5 min-h-9 sm:min-h-0 px-3.5 sm:px-3 py-1.5 rounded-full text-xs font-medium transition-colors border-0 bg-[color:var(--surface-raised)] text-[color:var(--text-primary)] hover:bg-[color:var(--surface-hover)] cursor-pointer shadow-[var(--shadow-sm)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--focus-ring)]"
-                title="Sign in to access AI"
+                title="Sign in to claim 100,000 Free Scholar AI Credits"
               >
-                <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-slate-400" />
+                <span className="hidden sm:inline-block w-1.5 h-1.5 rounded-full bg-[color:var(--state-success)]" />
                 <span className="sm:hidden font-semibold">Sign in</span>
-                <span className="hidden sm:inline">Guest Mode (AI Off)</span>
+                <span className="hidden sm:inline">Sign in · 100k Free Credits</span>
               </button>
             )}
 
@@ -2486,7 +2508,7 @@ export default function ProjectListScreen({
               <AiModelSwitcher
                 testId="active-ai-pill"
                 fallbackLabel={aiPillLabel}
-                connectedOverride={Boolean(aiStatus?.connected)}
+                connectedOverride={effectiveAiConnected}
                 onChangeModel={openModelSettings}
               />
             )}
@@ -2931,7 +2953,7 @@ export default function ProjectListScreen({
                       compact={isPhone}
                       testId="active-ai-pill"
                       fallbackLabel={aiPillLabel}
-                      connectedOverride={Boolean(aiStatus?.connected)}
+                      connectedOverride={effectiveAiConnected}
                       onChangeModel={openModelSettings}
                     />
                   )}
@@ -3463,21 +3485,71 @@ export default function ProjectListScreen({
               {/* Pinned Floating Input Component (Module 3.4) */}
               <div className={`px-3 pt-2 sm:px-6 sm:py-3.5 ${composerBottomPad} bg-white dark:bg-ink-800 shrink-0`}>
                 <div className="w-full">
-                  {/* A notice appears only when something needs attention; a healthy connection is silent. */}
+                  {/* Live AI status / Scholar Credits line above the composer */}
                   {!isOnline ? (
-                    <p role="status" className="mb-2 flex items-center gap-1.5 px-1 text-xs font-medium text-amber-700 dark:text-amber-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+                    <p role="status" className="mb-2 flex items-center gap-1.5 px-1 text-xs font-medium text-[color:var(--state-warning)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--state-warning)]" aria-hidden="true" />
                       You're offline. Questions will send when you reconnect.
                     </p>
+                  ) : hasPersonalByok ? null : scholarPoolActive && scholarCredits ? (
+                    <p role="status" className="mb-2 flex flex-wrap items-center gap-1.5 px-1 text-xs text-[color:var(--text-secondary)]">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          scholarCredits.creditsBalance / creditsAllowanceFor(scholarCredits) < 0.1
+                            ? "bg-[color:var(--state-warning)]"
+                            : "bg-[color:var(--state-success)]"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>
+                        Scholar AI is connected ·{" "}
+                        <strong className="font-medium text-[color:var(--text-primary)] tabular-nums">
+                          {formatCredits(scholarCredits.creditsBalance)} / {formatCredits(creditsAllowanceFor(scholarCredits))} credits left
+                        </strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAiAccess?.()}
+                        className="cursor-pointer font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80"
+                      >
+                        Manage / Upgrade
+                      </button>
+                    </p>
+                  ) : scholarCredits && scholarCredits.poolAvailable !== false && scholarCredits.status === "queued" ? (
+                    <p role="status" className="mb-2 flex flex-wrap items-center gap-1.5 px-1 text-xs text-[color:var(--text-secondary)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--state-warning)]" aria-hidden="true" />
+                      <span>
+                        Free demo credits for this month are full (Queue #{scholarCredits.queuePosition ?? 1}).
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAiAccess?.()}
+                        className="cursor-pointer font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80"
+                      >
+                        Upgrade or add your own key
+                      </button>
+                    </p>
+                  ) : scholarCredits && scholarCredits.poolAvailable !== false && (scholarCredits.status === "exhausted" || scholarCredits.creditsBalance <= 0) ? (
+                    <p role="status" className="mb-2 flex flex-wrap items-center gap-1.5 px-1 text-xs text-[color:var(--text-secondary)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--state-warning)]" aria-hidden="true" />
+                      <span>0 Scholar AI credits left.</span>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAiAccess?.()}
+                        className="cursor-pointer font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80"
+                      >
+                        Upgrade to Premium ($1/week) or add your own key
+                      </button>
+                    </p>
                   ) : aiStatus && !aiStatus.connected ? (
-                    <p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-neutral-600 dark:text-neutral-400">
-                      <span className="h-1.5 w-1.5 rounded-full bg-neutral-400" aria-hidden="true" />
+                    <p className="mb-2 flex items-center gap-1.5 px-1 text-xs text-[color:var(--text-secondary)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--text-muted)]" aria-hidden="true" />
                       <span>
                         {aiStatus.accountConnected
                           ? `Your AI providers are connected to your account, but this device has no key yet.`
                           : `No AI is connected.`}
                       </span>
-                      <button type="button" onClick={() => onOpenAiAccess?.()} className="cursor-pointer font-medium text-neutral-900 underline underline-offset-2 hover:opacity-80 dark:text-neutral-100">
+                      <button type="button" onClick={() => onOpenAiAccess?.()} className="cursor-pointer font-medium text-[color:var(--text-primary)] underline underline-offset-2 hover:opacity-80">
                         {aiStatus.accountConnected ? "Set up this device" : "Set up AI Access"}
                       </button>
                     </p>

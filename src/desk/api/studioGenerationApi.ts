@@ -1,3 +1,4 @@
+import { liveCredits } from "../ai/liveCredits";
 import { getCloudProvider } from "../../config/providerCatalog";
 import { postWithBrowserHandOff } from "./browserHandOff";
 import { authedFetch, authedJsonFetch, json, UnauthenticatedError } from "./client";
@@ -167,14 +168,36 @@ export async function getAiOperationalStatus(): Promise<AiOperationalStatus> {
     if (res.ok) {
       const serverStatus = await res.json();
       const connected = Boolean(serverStatus.connected || hasClientByok);
-      const activeProvider = serverStatus.providers?.[0]?.name || (hasClientByok ? providerName(byokProviders[0]) : undefined);
-      const activeModel = serverStatus.providers?.[0]?.model;
+      const isPlatform = !hasClientByok && serverStatus.tier === "platform";
+      const activeProvider = isPlatform
+        ? "Scholar AI"
+        : serverStatus.providers?.[0]?.name || (hasClientByok ? providerName(byokProviders[0]) : undefined);
+      const activeModel = isPlatform ? undefined : serverStatus.providers?.[0]?.model;
+
+      if (serverStatus.credits && typeof serverStatus.credits.creditsBalance === "number") {
+        const prev = liveCredits.get();
+        liveCredits.set({
+          tier: serverStatus.credits.tier,
+          status: serverStatus.credits.status,
+          creditsBalance: serverStatus.credits.creditsBalance,
+          creditsAllowance: serverStatus.credits.creditsAllowance,
+          weeklyCreditsLimit: prev?.weeklyCreditsLimit ?? serverStatus.credits.creditsAllowance ?? 2_000_000,
+          queuePosition: serverStatus.credits.queuePosition ?? null,
+          periodResetAt: serverStatus.credits.periodResetAt ?? null,
+          nextPoolResetAt: prev?.nextPoolResetAt ?? "",
+          poolAvailable: serverStatus.credits.poolAvailable,
+          referralCode: prev?.referralCode,
+          contact: prev?.contact,
+        });
+      }
 
       return withAccountState({
         connected,
         statusText: connected ? "Ready" : "AI Disconnected",
+        tier: hasClientByok ? "byok" : serverStatus.tier,
         provider: activeProvider,
         model: activeModel,
+        credits: serverStatus.credits,
         capabilities: {
           text: connected,
           vision: Boolean(serverStatus.capabilities?.vision || (hasClientByok && byokProviders.includes("gemini"))),

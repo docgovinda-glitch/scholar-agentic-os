@@ -139,15 +139,23 @@ export function UsageSection() {
             <ul className="space-y-2">
               {usage.connections.map((c) => {
                 const pause = pauseByKey.get(c.keyAlias);
+                const isScholarAi = c.tier === "scholar_ai" || c.keyAlias === "Scholar AI";
                 return (
                   <li key={c.keyAlias} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[color:var(--border-subtle)] bg-[color:var(--surface-inset)] px-3 py-2 text-xs">
                     <span className="font-medium">
                       {c.keyAlias}
-                      {c.tier && <span className="ml-2 text-[11px] font-normal text-[color:var(--text-muted)]">{c.tier}</span>}
+                      {c.tier && (
+                        <span className="ml-2 text-[11px] font-normal text-[color:var(--text-muted)]">
+                          {isScholarAi ? "Scholar Credits" : c.tier}
+                        </span>
+                      )}
                     </span>
                     <span className="text-[color:var(--text-secondary)] tabular-nums">
-                      {fmtNum(c.requests)} req · {fmtNum(c.inputTokens + c.outputTokens)} tok
-                      {c.estCostUsd > 0 && ` · ${fmtCost(c.estCostUsd)}`}
+                      {fmtNum(c.requests)} req ·{" "}
+                      {isScholarAi
+                        ? `${fmtNum((c.inputTokens + c.outputTokens) * 2)} credits`
+                        : `${fmtNum(c.inputTokens + c.outputTokens)} tok`}
+                      {!isScholarAi && c.estCostUsd > 0 && ` · ${fmtCost(c.estCostUsd)}`}
                       {pause && pause.state !== "closed" && <span className="ml-2 text-[color:var(--state-warning)]">paused ({pause.reason ?? "limited"})</span>}
                     </span>
                   </li>

@@ -182,14 +182,16 @@ export interface UserCreditsSummary {
   tier: "free" | "premium";
   status: "active" | "queued" | "exhausted";
   creditsBalance: number;
+  creditsAllowance?: number;
   weeklyCreditsLimit: number;
   queuePosition: number | null;
   periodResetAt: string | null;
   nextPoolResetAt: string;
+  poolAvailable?: boolean;
   referralCode?: string;
   contact?: { whatsapp: string; viber: string };
 }
-export const getMyCredits = () => api<UserCreditsSummary>("/api/ai-access/credits");
+export const getMyCredits = () => api<UserCreditsSummary>("/api/ai-access/credits", { cache: "no-store", retries: 0 });
 export const claimReferralBonus = (referrerId: string) =>
   api<{ claimed: boolean; bonusCredits: number; reason?: string }>("/api/ai-access/claim-referral", {
     method: "POST",
@@ -298,6 +300,7 @@ export interface UserWallet {
   status: "active" | "queued" | "exhausted";
   tokenBalance: number;
   creditsBalance: number;
+  creditsAllowance?: number;
   weeklyTokenLimit: number;
   weeklyCreditsLimit: number;
   queuePosition: number | null;

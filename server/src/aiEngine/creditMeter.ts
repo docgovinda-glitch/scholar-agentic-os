@@ -71,6 +71,7 @@ export interface UserWallet {
   status: WalletStatus;
   tokenBalance: number;
   creditsBalance: number;
+  creditsAllowance: number;
   weeklyTokenLimit: number;
   weeklyCreditsLimit: number;
   queuePosition: number | null;
@@ -122,12 +123,18 @@ function toSettings(row: PoolSettingsRow): PoolSettings {
 function toWallet(row: WalletRow, settings: PoolSettings): UserWallet {
   const tokenBalance = Math.max(0, Number(row.token_balance) || 0);
   const weeklyTokenLimit = Math.max(0, Number(row.weekly_token_limit) || settings.premiumWeeklyTokens);
+  const creditsBalance = tokenBalance * settings.creditsPerToken;
+  const baseAllowance =
+    row.tier === "premium"
+      ? weeklyTokenLimit * settings.creditsPerToken
+      : settings.freeGrantTokens * settings.creditsPerToken;
   return {
     userId: row.user_id,
     tier: row.tier,
     status: row.status,
     tokenBalance,
-    creditsBalance: tokenBalance * settings.creditsPerToken,
+    creditsBalance,
+    creditsAllowance: Math.max(baseAllowance, creditsBalance),
     weeklyTokenLimit,
     weeklyCreditsLimit: weeklyTokenLimit * settings.creditsPerToken,
     queuePosition: row.queue_position,
