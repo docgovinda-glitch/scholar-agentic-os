@@ -22,6 +22,8 @@ import {
   analyzeProseSignals,
   auditPreservedTokens,
   chunkTextByParagraphs,
+  scrubResidualAiTells,
+  splitSentencesForParaphraser,
   stripParaphraserWrapper,
   stripInvisibleUnicode,
   type CitationIntegrityReport,
@@ -790,7 +792,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
     signal?: AbortSignal;
   }): Promise<{
     result: string;
-    passesUsed: 1 | 2;
+    passesUsed: 1 | 2 | 3;
     before: ProseDiagnostics;
     after: ProseDiagnostics;
     citationIntegrity: CitationIntegrityReport;
@@ -805,9 +807,46 @@ Output strict JSON only: {"title":"...","body":"..."}`;
       (req.body as { llmResult?: unknown }).llmResult !== null;
 
     const tempByStrength: Record<ParaphraserStrength, number> = {
-      light: 0.72,
-      balanced: 0.85,
-      deep: 0.94,
+      light: 0.74,
+      balanced: 0.88,
+      deep: 0.95,
+    };
+
+    const countFactViolations = (audit: CitationIntegrityReport): number => {
+      if (!options.preserveCitations) return 0;
+      return (
+        audit.missingCitations.length * 3 +
+        audit.missingNumbers.length * 2 +
+        (audit.addedNumbers?.length ?? 0) * 2 +
+        (audit.missingQuotes?.length ?? 0) * 2 +
+        (audit.missingDates?.length ?? 0) +
+        (audit.missingEntities?.length ?? 0)
+      );
+    };
+
+    const isBetterRewrite = (candText: string, baseText: string): boolean => {
+      if (candText.length < cleanInput.length * 0.55) return false;
+      const baseClean = scrubResidualAiTells(baseText, options.dialect);
+      const candClean = scrubResidualAiTells(candText, options.dialect);
+      const baseAudit = auditPreservedTokens(cleanInput, baseClean);
+      const candAudit = auditPreservedTokens(cleanInput, candClean);
+      const baseViolations = countFactViolations(baseAudit);
+      const candViolations = countFactViolations(candAudit);
+      if (candViolations !== baseViolations) {
+        return candViolations < baseViolations;
+      }
+      const baseDiag = analyzeProseSignals(baseClean);
+      const candDiag = analyzeProseSignals(candClean);
+      const baseScore =
+        (baseDiag.syntheticRiskScore ?? 50) +
+        baseDiag.clicheCount * 6 +
+        (baseDiag.hotspotSentences?.length ?? 0) * 3;
+      const candScore =
+        (candDiag.syntheticRiskScore ?? 50) +
+        candDiag.clicheCount * 6 +
+        (candDiag.hotspotSentences?.length ?? 0) * 3;
+      if (candScore !== baseScore) return candScore < baseScore;
+      return candDiag.burstinessScore >= baseDiag.burstinessScore;
     };
 
     const systemPass1 = paraphraserPrompts.buildParaphrasePass1System({
@@ -828,6 +867,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
         diagnostics: chunkDiag,
         preserveCitations: options.preserveCitations,
         styleSample: options.styleSample,
+        tone: options.tone,
       });
 
       const rawPass1 = await brainRun(req, {
@@ -835,21 +875,23 @@ Output strict JSON only: {"title":"...","body":"..."}`;
         systemPrompt: systemPass1,
         userPrompt: userPass1,
         temperature: tempByStrength[options.strength],
-        maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(chunkDiag.wordCount * 2.4))),
+        maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(chunkDiag.wordCount * 2.5))),
         oneCall: isSingleChunk,
         handOff: isSingleChunk ? "always" : false,
         signal: options.signal,
       });
 
-      rewrittenChunks.push(stripInvisibleUnicode(stripParaphraserWrapper(rawPass1)));
+      rewrittenChunks.push(
+        scrubResidualAiTells(stripParaphraserWrapper(rawPass1), options.dialect),
+      );
     }
 
     let currentText = rewrittenChunks.join("\n\n").trim();
-    let passesUsed: 1 | 2 = 1;
+    let passesUsed: 1 | 2 | 3 = 1;
 
-    // Pass 2 adversarial refinement (server-side AI only so 426 browser hand-off stays single-call)
-    const canRunPass2 = !fromBrowser && !options.signal?.aborted && chunks.length <= 3;
-    if (canRunPass2 && currentText.length > 0) {
+    // Pass 2 hotspot-guided adversarial refinement (server-side AI only so 426 browser hand-off stays single-call)
+    const canRunMultiPass = !fromBrowser && !options.signal?.aborted && chunks.length <= 4;
+    if (canRunMultiPass && currentText.length > 0) {
       const pass1Diag = analyzeProseSignals(currentText);
       const pass1Citations = options.preserveCitations
         ? auditPreservedTokens(cleanInput, currentText)
@@ -860,14 +902,21 @@ Output strict JSON only: {"title":"...","body":"..."}`;
             totalNumbers: 0,
             preservedNumbers: 0,
             missingNumbers: [],
+            addedNumbers: [],
+            missingQuotes: [],
+            missingDates: [],
+            missingEntities: [],
           };
 
       const needsRefinement =
         options.strength === "deep" ||
+        (pass1Diag.syntheticRiskScore ?? 0) > 22 ||
         pass1Diag.clicheCount > 0 ||
-        (pass1Diag.sentenceCount >= 4 && pass1Diag.burstinessScore < 0.35) ||
+        (pass1Diag.hotspotSentences?.length ?? 0) > 0 ||
+        (pass1Diag.sentenceCount >= 4 && pass1Diag.burstinessScore < 0.46) ||
         pass1Diag.repetitiveOpeners > 0 ||
-        pass1Citations.missingCitations.length > 0;
+        (pass1Diag.homoglyphWords?.length ?? 0) > 0 ||
+        countFactViolations(pass1Citations) > 0;
 
       if (needsRefinement) {
         const systemPass2 = paraphraserPrompts.buildParaphrasePass2System({
@@ -880,6 +929,12 @@ Output strict JSON only: {"title":"...","body":"..."}`;
           draftDiagnostics: pass1Diag,
           missingCitations: pass1Citations.missingCitations,
           missingNumbers: pass1Citations.missingNumbers,
+          addedNumbers: pass1Citations.addedNumbers,
+          missingQuotes: pass1Citations.missingQuotes,
+          missingDates: pass1Citations.missingDates,
+          missingEntities: pass1Citations.missingEntities,
+          styleSample: options.styleSample,
+          tone: options.tone,
         });
 
         try {
@@ -887,14 +942,24 @@ Output strict JSON only: {"title":"...","body":"..."}`;
             task: toRouterTask("drafting"),
             systemPrompt: systemPass2,
             userPrompt: userPass2,
-            temperature: Math.min(0.95, tempByStrength[options.strength] + 0.04),
-            maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(before.wordCount * 2.4))),
+            temperature: Math.min(0.96, tempByStrength[options.strength] + 0.03),
+            maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(before.wordCount * 2.5))),
             handOff: false,
             signal: options.signal,
           });
-          const candidate = stripInvisibleUnicode(stripParaphraserWrapper(rawPass2));
-          // Keep Pass 2 only if it produced substantive prose (never truncate on flaky model output)
-          if (candidate.length >= currentText.length * 0.6) {
+          const candidate = scrubResidualAiTells(
+            stripParaphraserWrapper(rawPass2),
+            options.dialect,
+          );
+          if (
+            candidate.length >= currentText.length * 0.6 &&
+            (options.strength === "deep"
+              ? countFactViolations(auditPreservedTokens(cleanInput, candidate)) <=
+                  countFactViolations(pass1Citations) &&
+                (isBetterRewrite(candidate, currentText) ||
+                  (analyzeProseSignals(candidate).syntheticRiskScore ?? 0) <= 24)
+              : isBetterRewrite(candidate, currentText))
+          ) {
             currentText = candidate;
             passesUsed = 2;
           }
@@ -902,15 +967,100 @@ Output strict JSON only: {"title":"...","body":"..."}`;
           // If Pass 2 fails (e.g. rate limit), keep the already-valid Pass 1 output.
         }
       }
+
+      // Pass 3: Surgical hotspot sentence splicer (deep mode or stubborn high-risk hotspots)
+      if (!options.signal?.aborted && options.strength === "deep") {
+        const midDiag = analyzeProseSignals(currentText);
+        const stubbornHotspots = (midDiag.hotspotSentences ?? [])
+          .slice()
+          .sort((a, b) => b.riskScore - a.riskScore)
+          .slice(0, 4);
+
+        if (stubbornHotspots.length > 0 && (midDiag.syntheticRiskScore ?? 0) > 18) {
+          const sents = splitSentencesForParaphraser(currentText);
+          const targets: paraphraserPrompts.SurgicalHotspotTarget[] = stubbornHotspots
+            .map((h) => {
+              const prev = sents[h.sentenceIndex - 1];
+              const next = sents[h.sentenceIndex + 1];
+              const neighborAvg =
+                prev && next
+                  ? (prev.wordCount + next.wordCount) / 2
+                  : prev?.wordCount ?? next?.wordCount ?? 20;
+              const targetLengthHint =
+                neighborAvg >= 18
+                  ? "Neighbors are medium/long — make this crisp and direct (6-11 words), OR split into one 6-9w punchy sentence plus one specific follow-up."
+                  : "Neighbors are short — expand into a rich 26-34 word multi-clause analytical sentence using a colon, semicolon, or subordinate contrast.";
+              return {
+                hotspot: h,
+                prevSentence: prev?.text,
+                nextSentence: next?.text,
+                targetLengthHint,
+              };
+            });
+
+          try {
+            const rawSurgical = await brainRun(req, {
+              task: toRouterTask("refinement"),
+              systemPrompt: paraphraserPrompts.buildSurgicalHotspotSystem({
+                tone: options.tone,
+                dialect: options.dialect,
+                preserveCitations: options.preserveCitations,
+              }),
+              userPrompt: paraphraserPrompts.buildSurgicalHotspotUserPrompt(targets),
+              temperature: 0.92,
+              maxOutputTokens: 1500,
+              handOff: false,
+              signal: options.signal,
+            });
+            const parsed = parseAndRepairLLMJson<{
+              replacements?: Array<{ index?: unknown; rewrite?: unknown }>;
+            } | null>(rawSurgical, null);
+            const list = Array.isArray(parsed?.replacements) ? parsed.replacements : [];
+
+            if (list.length > 0) {
+              // Apply valid per-sentence splices in reverse offset order, keeping only Pareto-improving swaps
+              const ordered = list
+                .filter(
+                  (r): r is { index: number; rewrite: string } =>
+                    typeof r?.index === "number" &&
+                    Number.isInteger(r.index) &&
+                    r.index >= 0 &&
+                    r.index < sents.length &&
+                    typeof r?.rewrite === "string" &&
+                    r.rewrite.trim().length >= 8,
+                )
+                .sort((a, b) => b.index - a.index);
+
+              let working = currentText;
+              let anySpliced = false;
+              for (const item of ordered) {
+                const span = sents[item.index];
+                if (!span || working.slice(span.start, span.end) !== span.text) continue;
+                const cleanPiece = scrubResidualAiTells(
+                  stripParaphraserWrapper(item.rewrite),
+                  options.dialect,
+                );
+                if (!cleanPiece) continue;
+                const spliced = working.slice(0, span.start) + cleanPiece + working.slice(span.end);
+                if (isBetterRewrite(spliced, working)) {
+                  working = spliced;
+                  anySpliced = true;
+                }
+              }
+              if (anySpliced) {
+                currentText = working;
+                passesUsed = 3;
+              }
+            }
+          } catch {
+            // Surgical pass is strictly best-effort enhancement; keep validated draft on error.
+          }
+        }
+      }
     }
 
-    // Final deterministic orthographic & cliché safety pass (zero invisible chars, NFC)
-    const sanitized = stripInvisibleUnicode(
-      sanitizeScholarlyText(currentText, {
-        dialect: options.dialect,
-        stripCliches: true,
-      }),
-    );
+    // Final deterministic dialect-safe tell scrubber & clean NFC Unicode pass
+    const sanitized = scrubResidualAiTells(currentText, options.dialect);
 
     const after = analyzeProseSignals(sanitized);
     const citationIntegrity = auditPreservedTokens(cleanInput, sanitized);
@@ -966,17 +1116,22 @@ Output strict JSON only: {"title":"...","body":"..."}`;
 
     const parsed = parseAndRepairLLMJson<{ alternatives?: unknown } | null>(raw, null);
     const rawList = Array.isArray(parsed?.alternatives) ? parsed.alternatives : [];
+    const origTrimmed = options.sentence.trim();
     const alternatives = rawList
       .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
       .map((item) =>
-        stripInvisibleUnicode(
-          sanitizeScholarlyText(stripParaphraserWrapper(item), {
-            dialect: options.dialect,
-            stripCliches: true,
-          }),
-        ),
+        scrubResidualAiTells(stripParaphraserWrapper(item), options.dialect),
       )
-      .filter((item, idx, arr) => item !== options.sentence.trim() && arr.indexOf(item) === idx)
+      .filter((item, idx, arr) => item.length > 0 && item !== origTrimmed && arr.indexOf(item) === idx)
+      .sort((a, b) => {
+        const da = analyzeProseSignals(a);
+        const db = analyzeProseSignals(b);
+        return (
+          da.clicheCount - db.clicheCount ||
+          (da.participialTailCount ?? 0) - (db.participialTailCount ?? 0) ||
+          (da.syntheticRiskScore ?? 0) - (db.syntheticRiskScore ?? 0)
+        );
+      })
       .slice(0, 3);
 
     return {

@@ -117,4 +117,52 @@ describe("ParaphraserWorkspace", () => {
       screen.getByDisplayValue(/Universities are reshaping instruction around AI tools/),
     ).toBeInTheDocument();
   });
+
+  it("badges residual hotspot sentences and one-click rewrites them while preserving locked facts", async () => {
+    const hotspotOutput =
+      "Furthermore, artificial intelligence plays a crucial role in modern higher education today (Smith & Patel, 2024). " +
+      "Short check. Across three longitudinal trials, adaptive algorithms lifted exam pass rates by 14.2% (p < 0.01) across large undergraduate cohorts (Chen et al., 2023).";
+
+    mockParaphraseText.mockImplementation(async (req: { text: string }) => ({
+      result: hotspotOutput,
+      passesUsed: 2,
+      before: analyzeProseSignals(req.text),
+      after: analyzeProseSignals(hotspotOutput),
+      citationIntegrity: auditPreservedTokens(req.text, hotspotOutput),
+      model: "Scholar AI",
+    }));
+
+    mockParaphraseAlternatives.mockResolvedValue({
+      alternatives: [
+        "Universities now rely heavily on AI classrooms tools (Smith & Patel, 2024).",
+      ],
+      model: "Scholar AI",
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/paraphraser"]}>
+        <ParaphraserWorkspace />
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Try Sample" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paraphrase Text" }));
+
+    expect(await screen.findByText("Synthetic Pattern Risk")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Sentences" }));
+
+    const rewriteHotspotsBtn = await screen.findByRole("button", {
+      name: /Rewrite Hotspots \(\d+\)/,
+    });
+    fireEvent.click(rewriteHotspotsBtn);
+
+    await waitFor(() => {
+      expect(mockParaphraseAlternatives).toHaveBeenCalled();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Clean" }));
+    expect(
+      screen.getByDisplayValue(/Universities now rely heavily on AI classrooms tools/),
+    ).toBeInTheDocument();
+  });
 });

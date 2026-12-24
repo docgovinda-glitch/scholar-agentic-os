@@ -31,11 +31,13 @@ import { aiAccessLink } from "../ai/aiAccessLink.ts";
 import { useDeskSession } from "../useDeskSession.ts";
 import {
   analyzeProseSignals,
+  auditPreservedTokens,
   computeWordDiff,
   splitSentencesForParaphraser,
   type ParaphraserDialect,
   type ParaphraserStrength,
   type ParaphraserTone,
+  type SentenceHotspot,
   type SentenceSpan,
 } from "../../domain/research/paraphraser.ts";
 import type { ProjectView } from "../types.ts";
@@ -51,8 +53,8 @@ const TONE_OPTIONS: Array<{ value: ParaphraserTone; label: string; hint: string 
 
 const STRENGTH_OPTIONS: Array<{ value: ParaphraserStrength; label: string; desc: string }> = [
   { value: "light", label: "Light", desc: "Fixes clichés & flow, keeps your phrasing" },
-  { value: "balanced", label: "Balanced", desc: "Rebuilds cadence & transitions naturally" },
-  { value: "deep", label: "Deep · 2-Pass", desc: "Full restructuring + adversarial polish" },
+  { value: "balanced", label: "Balanced", desc: "De-anchors cadence & transitions naturally" },
+  { value: "deep", label: "Deep · 2-Pass", desc: "Semantic de-anchoring + surgical hotspot polish" },
 ];
 
 const SAMPLE_AI_DRAFT = `In today's fast-paced digital landscape, artificial intelligence plays a crucial role in transforming modern higher education (Smith & Patel, 2024). Furthermore, automated tutoring platforms delve into individual student learning trajectories, thereby enabling tailored pedagogical interventions across large undergraduate cohorts. Moreover, it is worth noting that these multifaceted systems serve as a testament to the groundbreaking potential of adaptive algorithms, which improved exam pass rates by 14.2% (p < 0.01) across three longitudinal trials (Chen et al., 2023).
@@ -102,6 +104,7 @@ export default function ParaphraserWorkspace() {
   // Interactive sentence rewrite state
   const [activeSentenceIndex, setActiveSentenceIndex] = useState<number | null>(null);
   const [loadingAlternatives, setLoadingAlternatives] = useState(false);
+  const [rewritingHotspots, setRewritingHotspots] = useState(false);
   const [alternatives, setAlternatives] = useState<string[]>([]);
   const [alternativesError, setAlternativesError] = useState<string | null>(null);
 
@@ -125,11 +128,27 @@ export default function ParaphraserWorkspace() {
   // Instant, zero-cost client-side stylometric diagnostics on input text
   const liveInputDiagnostics = useMemo(() => analyzeProseSignals(inputText), [inputText]);
 
-  // Recompute after-metrics live if the user swaps individual sentences
+  // Recompute after-metrics and locked-fact integrity live if the user edits or swaps sentences
   const liveAfterDiagnostics = useMemo(
     () => (outputText ? analyzeProseSignals(outputText) : null),
     [outputText],
   );
+
+  const liveCitationIntegrity = useMemo(
+    () =>
+      outputText && inputText.trim()
+        ? auditPreservedTokens(inputText.trim(), outputText)
+        : response?.citationIntegrity ?? null,
+    [inputText, outputText, response?.citationIntegrity],
+  );
+
+  const hotspotBySentenceIndex = useMemo(() => {
+    const map = new Map<number, SentenceHotspot>();
+    for (const h of liveAfterDiagnostics?.hotspotSentences ?? []) {
+      map.set(h.sentenceIndex, h);
+    }
+    return map;
+  }, [liveAfterDiagnostics]);
 
   const outputSentences = useMemo(
     () => (outputText ? splitSentencesForParaphraser(outputText) : []),
@@ -299,6 +318,109 @@ export default function ParaphraserWorkspace() {
     },
     [canRunAi, navigate, activeSentenceIndex, outputText, tone, dialect, preserveCitations],
   );
+
+  const handleAutoRewriteHotspots = useCallback(async () => {
+    if (!canRunAi) {
+      navigate("/signup?redirect=%2Fparaphraser");
+      return;
+    }
+    const hotspots = (liveAfterDiagnostics?.hotspotSentences ?? [])
+      .slice()
+      .sort((a, b) => b.riskScore - a.riskScore)
+      .slice(0, 4);
+    if (hotspots.length === 0 || rewritingHotspots) return;
+
+    altAbortRef.current?.abort();
+    const controller = new AbortController();
+    altAbortRef.current = controller;
+    setRewritingHotspots(true);
+    setActiveSentenceIndex(null);
+
+    let working = outputText;
+    let updatedCount = 0;
+    try {
+      const ordered = hotspots.slice().sort((a, b) => b.sentenceIndex - a.sentenceIndex);
+      const baseViolations = preserveCitations
+        ? (() => {
+            const a = auditPreservedTokens(inputText.trim(), working);
+            return (
+              a.missingCitations.length +
+              a.missingNumbers.length +
+              (a.addedNumbers?.length ?? 0) +
+              (a.missingQuotes?.length ?? 0) +
+              (a.missingDates?.length ?? 0) +
+              (a.missingEntities?.length ?? 0)
+            );
+          })()
+        : 0;
+
+      for (const h of ordered) {
+        if (controller.signal.aborted) break;
+        const sents = splitSentencesForParaphraser(working);
+        const span = sents[h.sentenceIndex];
+        if (!span) continue;
+        const ctxStart = Math.max(0, span.start - 350);
+        const ctxEnd = Math.min(working.length, span.end + 350);
+        const res = await paraphraseSentenceAlternatives(
+          {
+            sentence: span.text,
+            surroundingContext: working.slice(ctxStart, ctxEnd),
+            tone,
+            dialect,
+            preserveCitations,
+          },
+          controller.signal,
+        );
+        for (const candidate of res.alternatives) {
+          const nextDraft = working.slice(0, span.start) + candidate + working.slice(span.end);
+          if (preserveCitations) {
+            const nextAudit = auditPreservedTokens(inputText.trim(), nextDraft);
+            const nextViolations =
+              nextAudit.missingCitations.length +
+              nextAudit.missingNumbers.length +
+              (nextAudit.addedNumbers?.length ?? 0) +
+              (nextAudit.missingQuotes?.length ?? 0) +
+              (nextAudit.missingDates?.length ?? 0) +
+              (nextAudit.missingEntities?.length ?? 0);
+            if (nextViolations > baseViolations) continue;
+          }
+          const curRisk = analyzeProseSignals(working).syntheticRiskScore ?? 50;
+          const nextRisk = analyzeProseSignals(nextDraft).syntheticRiskScore ?? 50;
+          if (nextRisk <= curRisk) {
+            working = nextDraft;
+            updatedCount++;
+            break;
+          }
+        }
+      }
+      if (updatedCount > 0) {
+        setOutputText(working);
+        showAppToast(
+          `Rebuilt ${updatedCount} flagged hotspot ${updatedCount === 1 ? "sentence" : "sentences"}.`,
+          "success",
+          2400,
+        );
+      } else {
+        showAppToast("Hotspot sentences could not be improved further automatically.", "info", 2200);
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        showAppToast("Could not finish rewriting hotspot sentences.", "warning");
+      }
+    } finally {
+      setRewritingHotspots(false);
+    }
+  }, [
+    canRunAi,
+    navigate,
+    liveAfterDiagnostics,
+    rewritingHotspots,
+    outputText,
+    preserveCitations,
+    inputText,
+    tone,
+    dialect,
+  ]);
 
   const handleApplyAlternative = useCallback(
     (sentence: SentenceSpan, replacement: string) => {
@@ -749,6 +871,20 @@ export default function ParaphraserWorkspace() {
               {liveInputDiagnostics.wordCount > 0 && (
                 <div className="mt-3 pt-3 border-t border-[color:var(--border-subtle)] flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[color:var(--text-muted)] tabular-nums">
                   <span>
+                    Synthetic risk:{" "}
+                    <strong
+                      className={`font-semibold ${
+                        (liveInputDiagnostics.syntheticRiskScore ?? 0) <= 24
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : (liveInputDiagnostics.syntheticRiskScore ?? 0) <= 45
+                            ? "text-[color:var(--text-secondary)]"
+                            : "text-amber-700 dark:text-amber-400"
+                      }`}
+                    >
+                      {liveInputDiagnostics.syntheticRiskScore ?? 0}/100
+                    </strong>
+                  </span>
+                  <span>
                     Burstiness:{" "}
                     <strong className="font-semibold text-[color:var(--text-secondary)]">
                       {liveInputDiagnostics.burstinessScore.toFixed(2)}
@@ -939,12 +1075,34 @@ export default function ParaphraserWorkspace() {
                 </div>
               ) : (
                 <div className="flex-1 min-h-[18rem] space-y-3 overflow-y-auto">
-                  <p className="text-[11px] text-[color:var(--text-muted)]">
-                    Click any sentence to generate 3 distinct rewrites and swap in one click.
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[11px] text-[color:var(--text-muted)]">
+                      Click any sentence to generate 3 distinct rewrites and swap in one click.
+                    </p>
+                    {hotspotBySentenceIndex.size > 0 && (
+                      <button
+                        type="button"
+                        disabled={rewritingHotspots}
+                        onClick={() => void handleAutoRewriteHotspots()}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 px-3 py-1 text-[11px] font-semibold disabled:opacity-50 cursor-pointer transition-colors"
+                      >
+                        {rewritingHotspots ? (
+                          <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" />
+                        ) : (
+                          <Sparkles className="w-3 h-3" aria-hidden="true" />
+                        )}
+                        <span>
+                          {rewritingHotspots
+                            ? "Rewriting hotspots…"
+                            : `Rewrite Hotspots (${hotspotBySentenceIndex.size})`}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                   <div className="space-y-1.5">
                     {outputSentences.map((sent) => {
                       const isSelected = activeSentenceIndex === sent.index;
+                      const hotspot = hotspotBySentenceIndex.get(sent.index);
                       return (
                         <div key={`${sent.index}-${sent.start}`} className="space-y-2">
                           <button
@@ -953,13 +1111,20 @@ export default function ParaphraserWorkspace() {
                             className={`w-full text-left rounded-xl px-3 py-2 text-sm leading-6 transition-colors cursor-pointer ${
                               isSelected
                                 ? "bg-emerald-500/10 ring-1 ring-emerald-500/40 text-[color:var(--text-primary)]"
-                                : "hover:bg-[color:var(--surface-subtle)] text-[color:var(--text-primary)]"
+                                : hotspot
+                                  ? "bg-amber-500/10 ring-1 ring-amber-500/30 hover:bg-amber-500/15 text-[color:var(--text-primary)]"
+                                  : "hover:bg-[color:var(--surface-subtle)] text-[color:var(--text-primary)]"
                             }`}
                           >
                             <span>{sent.text}</span>
                             <span className="ml-2 text-[10px] text-[color:var(--text-muted)] tabular-nums">
                               ({sent.wordCount}w)
                             </span>
+                            {hotspot && (
+                              <span className="ml-2 inline-flex items-center rounded-full bg-amber-500/20 text-amber-800 dark:text-amber-300 px-2 py-0.5 text-[10px] font-medium">
+                                {hotspot.reasons[0]}
+                              </span>
+                            )}
                           </button>
 
                           {isSelected && (
@@ -1070,11 +1235,11 @@ export default function ParaphraserWorkspace() {
         </div>
 
         {/* Measured Before/After Stylometric Comparison */}
-        {response && liveAfterDiagnostics && (
+        {response && liveAfterDiagnostics && liveCitationIntegrity && (
           <ParaphraserMetricsBar
             before={response.before}
             after={liveAfterDiagnostics}
-            citationIntegrity={response.citationIntegrity}
+            citationIntegrity={liveCitationIntegrity}
             passesUsed={response.passesUsed}
             model={response.model}
           />

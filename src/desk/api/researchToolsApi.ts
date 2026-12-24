@@ -298,7 +298,7 @@ export interface ParaphraseTextRequest {
 
 export interface ParaphraseTextResponse {
   result: string;
-  passesUsed: 1 | 2;
+  passesUsed: 1 | 2 | 3;
   before: ProseDiagnostics;
   after: ProseDiagnostics;
   citationIntegrity: CitationIntegrityReport;
