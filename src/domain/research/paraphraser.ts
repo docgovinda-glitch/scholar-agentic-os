@@ -85,6 +85,8 @@ export interface CitationIntegrityReport {
   totalCitations: number;
   preservedCitations: number;
   missingCitations: string[];
+  /** Citations introduced in the rewrite that did not appear in the original (hallucinated citations). */
+  addedCitations?: string[];
   totalNumbers: number;
   preservedNumbers: number;
   missingNumbers: string[];
@@ -96,6 +98,8 @@ export interface CitationIntegrityReport {
   totalDates?: number;
   preservedDates?: number;
   missingDates?: string[];
+  /** Years/dates introduced in the rewrite that did not appear in the original. */
+  addedDates?: string[];
   totalEntities?: number;
   preservedEntities?: number;
   missingEntities?: string[];
@@ -469,17 +473,23 @@ export function auditPreservedTokens(original: string, rewritten: string): Citat
     return !normRewrittenNumeric.includes(normalizeNumericKey(num));
   });
 
+  const origCitKeys = new Set(orig.citations.map((c) => c.replace(/\s+/g, " ").toLowerCase()));
+  const addedCitations = rewr.citations.filter((c) => !origCitKeys.has(c.replace(/\s+/g, " ").toLowerCase()));
+
   const origNumKeys = new Set(orig.numbers.map(normalizeNumericKey));
   const addedNumbers = rewr.numbers.filter((num) => !origNumKeys.has(normalizeNumericKey(num)));
 
   const missingQuotes = orig.quotes.filter((q) => !normRewrittenFact.includes(normalizeFactKey(q)));
   const missingDates = orig.dates.filter((d) => !normRewrittenFact.includes(normalizeFactKey(d)));
+  const origDateKeys = new Set(orig.dates.map(normalizeFactKey));
+  const addedDates = rewr.dates.filter((d) => !origDateKeys.has(normalizeFactKey(d)));
   const missingEntities = orig.entities.filter((e) => !normRewrittenFact.includes(normalizeFactKey(e)));
 
   return {
     totalCitations: orig.citations.length,
     preservedCitations: orig.citations.length - missingCitations.length,
     missingCitations,
+    addedCitations,
     totalNumbers: orig.numbers.length,
     preservedNumbers: orig.numbers.length - missingNumbers.length,
     missingNumbers,
@@ -490,6 +500,7 @@ export function auditPreservedTokens(original: string, rewritten: string): Citat
     totalDates: orig.dates.length,
     preservedDates: orig.dates.length - missingDates.length,
     missingDates,
+    addedDates,
     totalEntities: orig.entities.length,
     preservedEntities: orig.entities.length - missingEntities.length,
     missingEntities,

@@ -479,14 +479,18 @@ export function StructureHeadingCard({ expandedBlueprintHeadings, expandedBluepr
                             </div>
                           </div>
 
-                        {/* Focus Arguments & Evidence */}
-                        <div className="pt-2 border-t border-[color:var(--border-subtle)] space-y-1.5">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs font-semibold text-[color:var(--text-secondary)] flex items-center gap-1.5">
-                              <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                        {/* Focus Arguments & Evidence — collapsed by default when empty to keep Understand lightweight */}
+                        <details
+                          open={Boolean(sub.keyPoints && sub.keyPoints.length > 0)}
+                          className="pt-2 border-t border-[color:var(--border-subtle)] space-y-1.5"
+                        >
+                          <summary className="list-none cursor-pointer flex items-center justify-between text-xs text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]">
+                            <span className="font-medium flex items-center gap-1.5">
+                              <span className="w-1.5 h-1.5 rounded-full bg-blue-500/70" />
                               <span>Focus Arguments &amp; Evidence ({(sub.keyPoints || []).length})</span>
                             </span>
-                          </div>
+                            <span className="text-[11px]">{sub.keyPoints && sub.keyPoints.length > 0 ? "Optional" : "+ Add optional points"}</span>
+                          </summary>
 
                           {sub.keyPoints && sub.keyPoints.length > 0 && (
                             <div className="space-y-1 pl-2 border-l-2 border-blue-500/20">
@@ -537,7 +541,7 @@ export function StructureHeadingCard({ expandedBlueprintHeadings, expandedBluepr
                               className="text-xs py-1 px-2.5 rounded-md bg-white/70 dark:bg-white/5 border border-dashed border-[color:var(--border-default)] text-[color:var(--text-primary)] placeholder-neutral-400 focus:outline-none focus:border-blue-500 w-full"
                             />
                           </div>
-                        </div>
+                        </details>
 
                         {/* Collapsible / Editable Notes & Guidance Box */}
                         {(isNotesOpen || sub.notes) && (

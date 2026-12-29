@@ -90,8 +90,8 @@ export function buildParaphrasePass1System(options: {
       : "Use American English spelling consistently (analyze, behavior, center, organization, modeling, program, rigor).";
 
   const lockRule = options.preserveCitations
-    ? "- LOCKED FACTS (NON-NEGOTIABLE): Keep every in-text citation (e.g., (Author, 2024), [1]), DOI, URL, percentage, p-value, sample size (n = ...), unit quantity, date/year, quoted phrase, and named entity/acronym verbatim. Never drop, round, alter, or invent any citation, quote, or statistic."
-    : "- Preserve all factual meaning and never invent statistics, dates, quotes, studies, or citations.";
+    ? "- LOCKED FACTS (NON-NEGOTIABLE): Keep every existing in-text citation, DOI, URL, percentage, p-value, sample size, unit quantity, date/year, quoted phrase, and named entity/acronym verbatim. NEVER invent, fabricate, or add any citation, author-year reference, publication year, study, quote, or statistic that was not explicitly present in the original draft."
+    : "- Preserve all factual meaning. NEVER invent, fabricate, or add any citation, author-year reference, publication year, study, quote, or statistic that was not explicitly present in the original draft.";
 
   const styleSampleRule = options.hasStyleSample
     ? "- PERSONAL VOICE MATCH: Mirror the sentence-length distribution, lexical register, punctuation habits, and rhetorical cadence of the user's writing sample — without copying its topic or facts."
@@ -118,7 +118,7 @@ AUTHENTIC HUMAN DISCOURSE MECHANICS (FOLLOW STRICTLY):
 3. STRICT FACTUAL FIDELITY & CLEAN UNICODE:
    ${lockRule}
    - ${dialectRule}
-   - Keep the exact paragraph breaks (blank lines between paragraphs) and roughly comparable overall word count (unless Concise mode is selected).
+   - Keep the exact paragraph breaks (blank lines between paragraphs), preserve the author's intended meaning without inventing new claims, and keep a roughly comparable overall word count and sentence count (do NOT collapse multiple distinct points into one continuous run-on sentence).
    - Never inject invisible characters, homoglyphs, or artificial grammar/spelling errors.
    ${styleSampleRule}
 

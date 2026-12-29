@@ -18,7 +18,7 @@ import { abortOnClose } from "../src/utils/abortOnClose.ts";
 import { scholarBrain } from "../src/services/scholarBrain.ts";
 import * as prompts from "../src/services/prompts/researchToolsPrompts.ts";
 import { retrieveSources } from "../src/retrieval/retrievalService.ts";
-import { searchCrossref, searchSemanticScholar, type ProviderOptions } from "../../src/shared/retrieval/providers.ts";
+import { scoreRelevance, searchCrossref, searchOpenAlex, searchSemanticScholar, type ProviderOptions } from "../../src/shared/retrieval/providers.ts";
 import {
   buildAcademicQueryPlan,
   filterVerifiedSources,
@@ -51,7 +51,7 @@ const paraphraseLimiter = rateLimit({ prefix: "research-tools-paraphrase", windo
 const previewLimiter = rateLimit({ prefix: "research-tools-preview", windowMs: 60_000, max: 10, limitBy: "ip" });
 
 const MAX_AUDIT_CHARS = 60_000;
-const MAX_AUDIT_CITATIONS = 12;
+const MAX_AUDIT_CITATIONS = 24;
 const PREVIEW_AUDIT_CHARS = 15_000;
 const PREVIEW_AUDIT_CITATIONS = 5;
 const PREVIEW_SOURCE_LIMIT = 5;
@@ -340,10 +340,17 @@ async function executeFindSources(params: {
       else providers.push({ provider: String(report.provider), count: report.count, error: report.error });
     }
     for (const record of item.value.response.results) {
+      // Re-score every candidate against the overall research title so unanchored or tangential hits cannot outrank core literature.
+      const titleRel = scoreRelevance(title, record.title || "", record.snippet || "", {
+        citedByCount: record.citedByCount,
+        year: typeof record.year === "number" ? record.year : Number(record.year) || undefined,
+      });
+      if (titleRel.keywordCount >= 2 && titleRel.ratio < 0.34) continue;
+      const combinedRelevance = Math.round(titleRel.score * 0.75 + Math.min(100, record.relevance) * 0.25);
       const verified = toVerifiedSource(
         record as VerifiedSourceRecordInput,
         String(record.provider),
-        record.relevance,
+        combinedRelevance,
         item.value.plan.origin.label,
       );
       if (verified) collected.push(verified);
@@ -362,6 +369,7 @@ async function executeFindSources(params: {
 
 async function lookupCandidatesForSpan(
   span: ReturnType<typeof findCitationSpans>[number],
+  sentenceContext = "",
 ): Promise<{ candidates?: VerifiedSource[]; earlyFinding?: CitationFinding }> {
   const surname = span.authors[0] ?? "";
   if (!surname) {
@@ -377,12 +385,26 @@ async function lookupCandidatesForSpan(
     }
     return { earlyFinding: { span, status: "flagged", issue: "not_found", note: "The citation's author could not be read." } };
   }
-  const lookup = `${surname} ${span.year ?? ""}`.trim();
-  const [crossref, semantic] = await Promise.allSettled([
-    withTimeout(searchCrossref(lookup, 10, 1, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Crossref lookup"),
-    withTimeout(searchSemanticScholar(lookup, 10, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Semantic Scholar lookup"),
+  const contextKeywords = sentenceContext
+    .replace(span.raw, " ")
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length > 4 && !/^(?:these|those|their|there|which|where|about|after|before|between|through|during|because|however|could|would|should|being|other|first|second|third|using|based|study|paper|notes|argues|found|shows|states|points|according)$/.test(w))
+    .slice(0, 3)
+    .join(" ");
+  const lookup = `${surname} ${span.year ?? ""} ${contextKeywords}`.trim();
+  const shortLookup = `${surname} ${span.year ?? ""}`.trim();
+  const [crossref, openalex, semantic] = await Promise.allSettled([
+    withTimeout(
+      searchCrossref(lookup, 10, 1, { ...providerOptions(), extraParams: { "query.author": surname } }),
+      PROVIDER_LOOKUP_TIMEOUT_MS,
+      "Crossref lookup",
+    ),
+    withTimeout(searchOpenAlex(shortLookup, 10, 1, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "OpenAlex lookup"),
+    withTimeout(searchSemanticScholar(shortLookup, 10, providerOptions()), PROVIDER_LOOKUP_TIMEOUT_MS, "Semantic Scholar lookup"),
   ]);
-  if (crossref.status === "rejected" && semantic.status === "rejected") {
+  if (crossref.status === "rejected" && openalex.status === "rejected" && semantic.status === "rejected") {
     return {
       earlyFinding: {
         span,
@@ -393,7 +415,7 @@ async function lookupCandidatesForSpan(
     };
   }
   const records: Array<{ record: VerifiedSourceRecordInput; provider: string }> = [];
-  for (const settled of [crossref, semantic]) {
+  for (const settled of [crossref, openalex, semantic]) {
     if (settled.status === "fulfilled") {
       for (const item of settled.value.items) records.push({ record: item, provider: settled.value.provider });
     }
@@ -403,7 +425,14 @@ async function lookupCandidatesForSpan(
       .map((r) => toVerifiedSource(r.record, r.provider, 50))
       .filter((v): v is VerifiedSource => v !== null),
   )
-    .sort((a, b) => surnameSimilarity(a, surname) - surnameSimilarity(b, surname) || b.citationCount - a.citationCount)
+    .sort((a, b) => {
+      const sDiff = surnameSimilarity(a, surname) - surnameSimilarity(b, surname);
+      if (sDiff !== 0) return sDiff;
+      const yA = span.year && a.year === span.year ? 0 : 1;
+      const yB = span.year && b.year === span.year ? 0 : 1;
+      if (yA !== yB) return yA - yB;
+      return b.citationCount - a.citationCount;
+    })
     .slice(0, 6);
 
   if (candidates.length === 0) {
@@ -441,12 +470,15 @@ function verifySpanDeterministic(
   if (matched) {
     return { span, status: "verified", replacement: matched };
   }
+  const plausibleReplacement = candidates.find(
+    (c) => !c.isRetracted && isPlausibleReplacement(c, surname, span.year, ""),
+  );
   return {
     span,
     status: "flagged",
     issue: "not_found",
-    note: "No exact author/year match found in Crossref or Semantic Scholar.",
-    replacement: candidates.find((c) => !c.isRetracted),
+    note: "No exact author/year match found in Crossref, OpenAlex, or Semantic Scholar.",
+    ...(plausibleReplacement ? { replacement: plausibleReplacement } : {}),
   };
 }
 
@@ -807,9 +839,9 @@ export function registerResearchToolsRoutes(app: express.Application) {
 
     const verifyOne = async (span: (typeof allCitations)[number]): Promise<CitationFinding> => {
       try {
-        const { candidates, earlyFinding } = await lookupCandidatesForSpan(span);
-        if (earlyFinding || !candidates) return earlyFinding!;
         const sentence = sentences.find((s) => span.start >= s.start && span.end <= s.end)?.text ?? "";
+        const { candidates, earlyFinding } = await lookupCandidatesForSpan(span, sentence);
+        if (earlyFinding || !candidates) return earlyFinding!;
         const match = await brainJsonWithNotice(
           req,
           "classification",
@@ -831,6 +863,13 @@ export function registerResearchToolsRoutes(app: express.Application) {
           : matched
             ? "claim_not_supported"
             : "not_found";
+        const surname = span.authors[0] ?? "";
+        const plausibleReplacement = candidates.find(
+          (c) =>
+            c.id !== matched?.id &&
+            !c.isRetracted &&
+            isPlausibleReplacement(c, surname, span.year, sentence),
+        );
         return {
           span,
           status: "flagged",
@@ -841,7 +880,7 @@ export function registerResearchToolsRoutes(app: express.Application) {
               : issue === "claim_not_supported"
                 ? "The work exists, but its abstract does not support the sentence it is attached to."
                 : (typeof (match ?? {}).issue === "string" ? String((match as { issue?: unknown }).issue) : "No scholarly record matches this citation."),
-          replacement: candidates.find((c) => c.id !== matched?.id && !c.isRetracted),
+          ...(plausibleReplacement ? { replacement: plausibleReplacement } : {}),
         };
       } catch {
         // A failed lookup for one citation must not fail the whole audit:
@@ -992,9 +1031,32 @@ export function registerResearchToolsRoutes(app: express.Application) {
   app.use("/api/research-tools", router);
 }
 
-/** Rank helper: how well a candidate's authors contain the cited surname. */
+/** Rank helper: how well a candidate's authors contain the cited surname as a real author name (not an affiliation). */
 function surnameSimilarity(source: VerifiedSource, surname: string): number {
-  const target = surname.toLowerCase();
-  const hit = source.authors.some((a) => a.toLowerCase().includes(target)) ? 0 : 1;
-  return hit;
+  const clean = surname.replace(/['’]s$/i, "").trim().toLowerCase();
+  if (!clean) return 1;
+  const escaped = clean.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const wordRe = new RegExp(`(?:^|[^a-z])${escaped}(?:$|[^a-z])`, "i");
+  const hit = source.authors.some((a) => {
+    if (/\b(?:university|school of|department of|faculty of|institute of|college of)\b/i.test(a)) return false;
+    return wordRe.test(a);
+  });
+  return hit ? 0 : 1;
+}
+
+/** Only suggest a replacement when the candidate actually matches the cited surname AND either the year (±2) or sentence topic. */
+function isPlausibleReplacement(
+  candidate: VerifiedSource,
+  surname: string,
+  year: string | undefined,
+  sentence: string,
+): boolean {
+  if (surnameSimilarity(candidate, surname) !== 0) return false;
+  if (year && candidate.year) {
+    const diff = Math.abs(Number(year) - Number(candidate.year));
+    if (Number.isFinite(diff) && diff <= 2) return true;
+  }
+  if (!sentence.trim()) return false;
+  const rel = scoreRelevance(sentence, candidate.title, candidate.abstract);
+  return rel.titleMatches >= 1 || rel.ratio >= 0.3;
 }

@@ -78,6 +78,9 @@ const PAUSE_TEXT: Partial<Record<Failure["kind"], string>> = {
 async function* guarded(src: AsyncIterable<AdapterChunk>, firstMs: number, idleMs: number, ctl: AbortController): AsyncGenerator<AdapterChunk> {
   const it = src[Symbol.asyncIterator]();
   let first = true;
+  const startedAt = Date.now();
+  /** Even while actively emitting thinking tokens, a model must emit visible output within 3× firstMs (at least 60s). */
+  const maxThinkingMs = Math.max(60_000, firstMs * 3);
   try {
     while (true) {
       const limit = first ? firstMs : idleMs;
@@ -96,6 +99,14 @@ async function* guarded(src: AsyncIterable<AdapterChunk>, firstMs: number, idleM
         clearTimeout(timer);
       }
       if (step.done) return;
+      if (step.value.type === "thinking") {
+        if (first && Date.now() - startedAt > maxThinkingMs) {
+          const e = new TimeoutError("first_token", maxThinkingMs);
+          ctl.abort(e);
+          throw e;
+        }
+        continue;
+      }
       if (step.value.type === "text" || step.value.type === "tool_call") first = false;
       yield step.value;
     }
@@ -231,7 +242,7 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
             yield { type: "tool_call", id: ch.id, name: ch.name, argumentsJson: ch.argumentsJson };
           } else if (ch.type === "usage") {
             usage = { inputTokens: ch.inputTokens, outputTokens: ch.outputTokens, source: "provider" };
-          } else {
+          } else if (ch.type === "finish") {
             finishReason = ch.reason;
           }
           const t = now();

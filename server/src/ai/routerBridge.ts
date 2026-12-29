@@ -125,6 +125,8 @@ export interface RoutedCall {
   systemPrompt?: string;
   userPrompt: string;
   maxOutputTokens?: number;
+  /** Cap total wall-clock time spent across the candidate chain (ms). */
+  maxTotalMs?: number;
   /** Ask the model to continue when cut off at its output limit. Default: yes when no `maxOutputTokens` was given. */
   continueOnLength?: boolean;
   temperature?: number;
@@ -282,7 +284,7 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
       temperature: call.temperature,
     };
     let text = "";
-    for await (const ev of route(request, chain, call.signal ?? new AbortController().signal, { site: "server", adapters: deps.adapters, breaker: deps.breaker, breakerKeys: serverBreakerKeys, outputCaps: serverOutputCaps, onCandidateFailure: (c, f) => { learnFromFailure(c, f); observeQuotaFailure(c, f); } })) {
+    for await (const ev of route(request, chain, call.signal ?? new AbortController().signal, { site: "server", adapters: deps.adapters, breaker: deps.breaker, breakerKeys: serverBreakerKeys, outputCaps: serverOutputCaps, ...(call.maxTotalMs !== undefined ? { maxTotalMs: call.maxTotalMs } : {}), onCandidateFailure: (c, f) => { learnFromFailure(c, f); observeQuotaFailure(c, f); } })) {
       summarise(scoped.aiRoute!, ev);
       ledger.event(ev);
       observeQuotaEvent("candidateId" in ev && ev.candidateId ? byId.get(ev.candidateId) : undefined, ev);
@@ -311,7 +313,8 @@ export async function routedResult(req: Request, call: RoutedCall): Promise<Rout
     for (let i = 0; mayContinue && i < MAX_CONTINUATIONS && finishReason === "length"; i++) {
       const next = await once([...base, { role: "assistant", content: text }, { role: "user", content: CONTINUE_PROMPT }]).catch(() => undefined);
       if (!next) break; // keep what was written rather than lose it
-      text += next.text;
+      const needsSpace = text.length > 0 && next.text.length > 0 && /\S$/.test(text) && /^[A-Za-z0-9]/.test(next.text);
+      text += (needsSpace ? " " : "") + next.text;
       finishReason = next.finishReason;
     }
     if (mayContinue && finishReason === "length") scoped.aiRoute.notices.push({ kind: "limit", text: "The answer reached the model's length limit and may be incomplete." });

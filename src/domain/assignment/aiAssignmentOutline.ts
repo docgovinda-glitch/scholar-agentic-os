@@ -10,6 +10,7 @@
  * dropped by a revision. Pure; no I/O.
  */
 import { z } from "zod";
+import { parseAndRepairLLMJson } from "../../shared/llmJsonParser";
 import { requestedTotal } from "../journal/aiOutline";
 import { groupBriefQuestions, parseBriefQuestions } from "../../utils/briefQuestions";
 import { fitAiOutline, renumberOutline } from "./aiOutlineFit";
@@ -84,16 +85,9 @@ function thesisOptionsOf(ai: AiOutline): AiThesisOption[] {
 }
 
 function jsonIn(text: string): unknown {
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const body = fence ? fence[1] : text;
-  const start = body.indexOf("{");
-  const end = body.lastIndexOf("}");
-  if (start < 0 || end <= start) return undefined;
-  try {
-    return JSON.parse(body.slice(start, end + 1));
-  } catch {
-    return undefined;
-  }
+  if (!text || typeof text !== "string") return undefined;
+  const parsed = parseAndRepairLLMJson<unknown>(text, null);
+  return parsed ?? undefined;
 }
 
 const norm = (t: string) =>
@@ -159,7 +153,13 @@ export function structureFromAi(
     };
   };
 
-  const headings: AssignmentMainHeading[] = ai.sections.map((s, hIdx) => {
+  // Strip Reference List / References / Bibliography sections — compiled automatically outside the word budget.
+  const isReferenceSectionTitle = (t: string) =>
+    /^(?:\d+(?:\.\d+)*\.?\s*)?(?:references|reference\s+list|bibliography|works\s+cited)\s*$/i.test(t.trim());
+  const proseSections = ai.sections.filter((s) => !isReferenceSectionTitle(s.title));
+  const effectiveSections = proseSections.length > 0 ? proseSections : ai.sections;
+
+  const headings: AssignmentMainHeading[] = effectiveSections.map((s, hIdx) => {
     const headingId = `heading-${hIdx + 1}`;
     const subheadings: AssignmentSubheading[] = [];
     if (s.subsections.length === 0) {

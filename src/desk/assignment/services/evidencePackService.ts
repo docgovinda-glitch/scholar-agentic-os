@@ -392,7 +392,7 @@ export function serializeEvidencePackForPrompt(pack: EvidencePack): string {
   lines.push("═══════════════════════════════════════════════════════");
   lines.push("CRITICAL RULES:");
   lines.push("• Cite ONLY the bound sources listed above — do NOT fabricate external sources");
-  lines.push("• Use the exact citation text provided for each source");
+  lines.push("• Cite bound sources ONLY using their bracket tokens ([1], [2], or [token-id]) — never write (Author, Year) directly");
   lines.push("• If evidence passages are provided, integrate them as direct evidence");
   lines.push("• Maintain analytical continuity with prior sections if context is provided");
   lines.push("═══════════════════════════════════════════════════════");

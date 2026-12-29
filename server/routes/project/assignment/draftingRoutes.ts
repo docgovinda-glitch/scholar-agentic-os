@@ -145,7 +145,8 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
       project.answers["assignment_brief"],
       assignmentTopic,
     ].filter(Boolean).join(" ");
-    const isShortQA = isTutorialOrShortQABrief(briefRaw, targetWordCount) || targetWordCount <= 200;
+    const isIntro = /^\s*(?:\d+(?:\.\d+)*\.?\s*)?(?:introduction|intro|overview|background)\b/i.test(String(sectionTitle ?? ""));
+    const isShortQA = !isIntro && (isTutorialOrShortQABrief(briefRaw, targetWordCount) || targetWordCount <= 200);
 
     const frameworkGuidelines = scholarBrain.courseworkPrompts.streamSectionFrameworkGuidelines({ isShortQA, mappedSources, citationStyle, sectionTitle });
 
@@ -216,6 +217,9 @@ router.post("/stream-section", async (req: express.Request<{ id: string }>, res)
               task: "drafting",
               systemPrompt: call.systemPrompt ?? "",
               userPrompt: call.userPrompt,
+              maxOutputTokens: Math.min(4_096, Math.max(512, targetWordCount * 3)),
+              maxTotalMs: 90_000,
+              continueOnLength: false,
               oneCall: true,
               handOff: "always", // the stream is open: the prompt goes back as an event below
               onToken: call.onToken,

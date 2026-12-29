@@ -237,6 +237,8 @@ export async function writeOutlineForProject(
 
   const aiText = await brainRun(req, { signal: abortOnClose(req),
     task: "drafting",
+    maxOutputTokens: 4_096,
+    maxTotalMs: 90_000,
     systemPrompt: scholarBrain.courseworkPrompts.assignmentOutlinePrompt(),
     userPrompt: scholarBrain.courseworkPrompts.assignmentOutlineUserPrompt({
       brief: briefText,

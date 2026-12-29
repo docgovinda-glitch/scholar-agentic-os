@@ -70,8 +70,10 @@ export function partialTextOf(err: unknown): string {
   return typeof t === "string" ? t : "";
 }
 
-/** How long a section stream may stay silent (before first token or between chunks) before aborting so Drafting never hangs forever. */
-export const SECTION_STALL_MS = 45_000;
+/** How long a section stream may stay silent (without real tokens/events) before aborting so Drafting never hangs forever. */
+export const SECTION_STALL_MS = 60_000;
+/** Hard wall-clock ceiling for a single section draft, even if keep-alive heartbeats arrive. */
+export const SECTION_MAX_MS = 150_000;
 
 /** The draft was stopped by the student; what had arrived is in `partialText`. */
 export class SectionDraftStoppedError extends Error {
@@ -124,6 +126,7 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
     const stallController = new AbortController();
     let stalled = false;
     let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    let maxTimer: ReturnType<typeof setTimeout> | undefined;
     const armStall = () => {
       if (stallTimer) clearTimeout(stallTimer);
       stallTimer = setTimeout(() => {
@@ -135,6 +138,10 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
     if (signal?.aborted) stallController.abort();
     else signal?.addEventListener("abort", onCallerAbort, { once: true });
     armStall();
+    maxTimer = setTimeout(() => {
+      stalled = true;
+      stallController.abort();
+    }, SECTION_MAX_MS);
 
     let aggregatedText = "";
     shownSoFar = "";
@@ -214,7 +221,7 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
           aggregatedText = parsed.fullText;
           finalFromServer = true;
         }
-      }, { onActivity: armStall });
+      }, { onHeartbeat: () => {} });
     } catch (readErr) {
       if (signal?.aborted) throw new SectionDraftStoppedError(aggregatedText);
       if (stalled) {
@@ -225,6 +232,7 @@ export async function streamSectionGeneration(options: StreamSectionOptions): Pr
       throw readErr;
     } finally {
       if (stallTimer) clearTimeout(stallTimer);
+      if (maxTimer) clearTimeout(maxTimer);
       signal?.removeEventListener("abort", onCallerAbort);
     }
 

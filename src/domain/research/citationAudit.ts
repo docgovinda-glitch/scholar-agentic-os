@@ -47,11 +47,15 @@ function isAuthorYearSegment(segment: string): boolean {
   return new RegExp(`^${SEGMENT}$`, "u").test(segment.trim());
 }
 
+function stripPossessive(name: string): string {
+  return name.replace(/['’]s$/i, "").replace(/s['’]$/i, "s").trim();
+}
+
 function surnameFromSegment(segment: string): string[] {
   const authorPart = segment.replace(new RegExp(String.raw`,?\s*${YEAR}$`), "");
   return authorPart
     .split(/,|&|;| and /)
-    .map((a) => a.replace(/\bet\s+al\.?/i, "").trim())
+    .map((a) => stripPossessive(a.replace(/\bet\s+al\.?/i, "").trim()))
     .filter((a) => /^[^\s]/.test(a) && /[\p{Lu}]/u.test(a));
 }
 
@@ -119,7 +123,7 @@ export function findCitationSpans(text: string, citationStyle?: string): Citatio
   }
   for (const match of text.matchAll(NARRATIVE)) {
     const raw = match[0];
-    const authors = [raw.replace(new RegExp(String.raw`\s*\(${YEAR}\)$`, "u"), "").trim()].filter((a) => /[\p{Lu}]/u.test(a));
+    const authors = [stripPossessive(raw.replace(new RegExp(String.raw`\s*\(${YEAR}\)$`, "u"), "").replace(/\bet\s+al\.?/i, "").trim())].filter((a) => /[\p{Lu}]/u.test(a));
     const yearMatch = new RegExp(YEAR).exec(raw);
     spans.push({ start: match.index, end: match.index + raw.length, raw, authors, year: yearMatch ? yearMatch[0] : undefined });
   }

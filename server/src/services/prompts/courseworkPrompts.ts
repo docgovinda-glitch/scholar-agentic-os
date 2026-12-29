@@ -112,6 +112,10 @@ export function isTitlePageSection(sectionTitle: unknown): boolean {
   return /\b(?:title\s*page|cover\s*(?:page|sheet|letter)|front\s*matter|abstract)\b/i.test(String(sectionTitle ?? ""));
 }
 
+export function isIntroductionSection(sectionTitle: unknown): boolean {
+  return /^\s*(?:\d+(?:\.\d+)*\.?\s*)?(?:introduction|intro|overview|background(?:\s+and\s+context)?)\b/i.test(String(sectionTitle ?? ""));
+}
+
 export function streamSectionFrameworkGuidelines({ isShortQA, mappedSources, citationStyle, sectionTitle }: { isShortQA: unknown; mappedSources: ReadonlyArray<{ id?: unknown }>; citationStyle: unknown; sectionTitle?: unknown }): string {
   if (isTitlePageSection(sectionTitle)) {
     return `TITLE PAGE & ABSTRACT GUIDELINES:
@@ -122,6 +126,12 @@ export function streamSectionFrameworkGuidelines({ isShortQA, mappedSources, cit
     mappedSources.length > 0
       ? `\n- MANDATORY CITATION GROUNDING: Support the section with at least ${Math.min(2, mappedSources.length)} bracket citation tokens ([1], [2], or token IDs like [${mappedSources[0]?.id || "ev-uuid"}]) drawn ONLY from the BOUND EVIDENCE list. Never fabricate a source or cite (Author, Year) directly.`
       : "";
+  if (isIntroductionSection(sectionTitle)) {
+    return `INTRODUCTION GUIDELINES:
+- Write a cohesive, flowing academic introduction in 1-2 well-connected paragraphs: frame the core topic/theory, state the central thesis clearly, and smoothly signpost how the ensuing sections address the assignment questions.
+- Connect sentences naturally so they lead directly into the first analytical section (no disconnected bullet-style fragments).
+- STRICT CITATION CONVENTION: Do NOT format author-year in-text citations or include a "References" section. Use ONLY bracket tokens like [1], [2], or token IDs like [${mappedSources[0]?.id || "ev-uuid"}].${citationRequirement}`;
+  }
   return isShortQA
       ? `TUTORIAL & CASE STUDY Q&A GUIDELINES:
 - Directly answer the question in concise, conversational, and analytically grounded prose (~100-150 words).
@@ -340,6 +350,7 @@ export function assignmentOutlinePrompt(): string {
     "You decide the word budget of every unit; together they must add up to the target total. Weigh them by what each part must achieve: use the marks the brief gives each question and the marking criteria as a guide (a question worth 40% of the marks usually deserves about 40% of the words), and say in a unit's purpose if you depart from that and why.",
     "For every section and unit give its purpose: one sentence on its academic role (what it must establish for the argument). Where a section builds on an earlier one, list the earlier titles in dependsOn. For a section that answers a question of the brief, set questionRef to that question's label (for example Q2).",
     "Propose three distinct working theses: defensible one-sentence answers to the assignment's central question, each taking a different angle, phrased as claims to test. Put the strongest first.",
+    "Do NOT include a 'References', 'Reference List', or 'Bibliography' section in sections[] — the reference list is compiled automatically from approved sources outside the word count.",
     "Do not state findings, figures, sources or quotations that are not in the brief.",
     "When the student asks for a change, apply it to the current outline and keep everything else, especially sections that already have text. If they ask for a new total length, set totalWords to it.",
     'Respond with ONLY JSON: {"totalWords": <number, only if the student asked for a new total>, "thesisOptions": [{"statement": "...", "angle": "<2-4 words>"}], "sections": [{"title": "...", "purpose": "...", "questionRef": "<Q label or omit>", "dependsOn": ["<earlier title>"], "words": <number, only if the section has no sub-sections>, "subsections": [{"title": "...", "words": <number>, "purpose": "...", "guidance": "<one sentence on what it must do>", "dependsOn": [], "subsections": [{"title": "...", "words": <number>, "purpose": "...", "guidance": "..."}]}]}]}',
@@ -403,6 +414,7 @@ export function outlineSectionPrompt(): string {
     "You rewrite ONE section of a student's coursework outline. The rest of the outline stays as it is.",
     "Keep the section's role in the outline unless the student asks otherwise; improve its heading, its H2 (and, only where the argument needs it, H3) sub-sections, their purposes and their share of the section's words. Name headings after what the assignment is about, not generic labels.",
     "The section's word budget is fixed: the sub-section words must add up to it.",
+    "Do NOT include a 'References', 'Reference List', or 'Bibliography' section in sections[] — the reference list is compiled automatically from approved sources outside the word count.",
     "Do not state findings, figures, sources or quotations that are not in the brief.",
     'Respond with ONLY JSON: {"section": {"title": "...", "purpose": "...", "questionRef": "<Q label or omit>", "dependsOn": [], "subsections": [{"title": "...", "words": <number>, "purpose": "...", "guidance": "...", "subsections": [{"title": "...", "words": <number>, "purpose": "...", "guidance": "..."}]}]}}',
   ].join("\n");

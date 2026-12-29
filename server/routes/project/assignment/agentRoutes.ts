@@ -66,7 +66,14 @@ export async function extractStep(req: Req, project: Project, clarificationsRaw?
   if (!brief || brief.trim().length < 10) throw new StepNotReadyError("missing_brief", "Paste or upload your assignment brief first.");
   const clarifications = typeof clarificationsRaw === "string" ? clarificationsRaw.trim().slice(0, 2000) : String(a["assignment_clarifications"] ?? "");
   const input = { brief, materials: materialsOf(a), clarifications };
-  const text = await brainRun(req, { signal: abortOnClose(req), task: "reasoning", systemPrompt: scholarBrain.courseworkPrompts.extractPrompt(), userPrompt: scholarBrain.courseworkPrompts.extractUserPrompt(input) });
+  const text = await brainRun(req, {
+    signal: abortOnClose(req),
+    task: "reasoning",
+    maxOutputTokens: 4_096,
+    maxTotalMs: 90_000,
+    systemPrompt: scholarBrain.courseworkPrompts.extractPrompt(),
+    userPrompt: scholarBrain.courseworkPrompts.extractUserPrompt(input),
+  });
   const extraction = parseExtraction(text ?? "", input);
   if (!extraction) throw new UnusableAiResponseError("brief extraction");
   project.answers.assignment_extraction = JSON.stringify({ ...extraction, at: now() });
@@ -96,6 +103,8 @@ export async function understandStep(
   const text = await brainRun(req, {
     signal: abortOnClose(req),
     task: "reasoning",
+    maxOutputTokens: 3_072,
+    maxTotalMs: 90_000,
     systemPrompt: scholarBrain.courseworkPrompts.understandPrompt(),
     userPrompt: scholarBrain.courseworkPrompts.understandUserPrompt(extraction, briefOf(a), {
       level: String(a["academic_level"] || ""),

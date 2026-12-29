@@ -98,13 +98,13 @@ export function isPeerReviewedSourceType(sourceType: string | undefined, credibi
  * term, so both ends of the literature appear.
  */
 export function authorityScore(source: Omit<VerifiedSource, "authorityScore">): number {
-  const relevance = Math.max(0, Math.min(100, source.relevance)) * 0.45;
-  const venue = source.isPeerReviewed ? 18 : source.isPreprint ? 6 : 10;
-  const citations = Math.min(20, Math.log10(1 + source.citationCount) * 10);
+  const relevance = Math.max(0, Math.min(100, source.relevance)) * 0.65;
+  const venue = source.isPeerReviewed ? 12 : source.isPreprint ? 4 : 7;
+  const citations = Math.min(12, Math.log10(1 + source.citationCount) * 6);
   const year = source.year ? Number(source.year) : NaN;
   const now = new Date().getFullYear();
-  const recency = Number.isFinite(year) && year <= now ? Math.max(0, Math.min(10, 10 - (now - year) * 0.5)) : 0;
-  const abstract = source.abstract.trim().length > 80 ? 7 : 0;
+  const recency = Number.isFinite(year) && year <= now ? Math.max(0, Math.min(6, 6 - (now - year) * 0.3)) : 0;
+  const abstract = source.abstract.trim().length > 80 ? 5 : 0;
   return Math.round(Math.min(100, relevance + venue + citations + recency + abstract));
 }
 
@@ -218,11 +218,19 @@ export function buildAcademicQueryPlan(
     }
   };
   push(title, { kind: "topic", index: 0, label: "Topic" });
+  // Anchor objective/question sub-queries with the title's core domain words so searches never drift off-topic.
+  const anchorWords = salientPhrases(title)[0]?.split(/\s+/).slice(0, 3) ?? [];
+  const anchorQuery = (phrase: string): string => {
+    if (anchorWords.length === 0) return phrase;
+    const lower = phrase.toLowerCase();
+    const missing = anchorWords.filter((w) => !lower.includes(w.slice(0, Math.max(4, w.length - 1))));
+    return missing.length > 0 ? `${missing.join(" ")} ${phrase}` : phrase;
+  };
   objectives.forEach((o, i) => {
-    for (const phrase of salientPhrases(o)) push(phrase, { kind: "objective", index: i, label: `Objective ${i + 1}` });
+    for (const phrase of salientPhrases(o)) push(anchorQuery(phrase), { kind: "objective", index: i, label: `Objective ${i + 1}` });
   });
   questions.forEach((q, i) => {
-    for (const phrase of salientPhrases(q)) push(phrase, { kind: "question", index: i, label: `RQ ${i + 1}` });
+    for (const phrase of salientPhrases(q)) push(anchorQuery(phrase), { kind: "question", index: i, label: `RQ ${i + 1}` });
   });
   return plans.slice(0, maxQueries);
 }

@@ -112,7 +112,7 @@ export function FullDraftReview({
               <h2 className="text-base sm:text-lg font-semibold tracking-tight text-[color:var(--text-primary)] mb-1">
                 {section.title}
               </h2>
-              <p className="text-xs text-[color:var(--text-muted)] mb-3 tabular-nums">
+              <p className="text-xs text-[color:var(--text-muted)] mb-3 tabular-nums select-none print:hidden">
                 {countProseWords(text).toLocaleString()} words
                 {section.targetWordCount ? ` of about ${section.targetWordCount.toLocaleString()}` : ""}
               </p>

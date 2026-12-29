@@ -14,6 +14,7 @@
  * dropped, so nothing invented reaches the student. Pure; no I/O.
  */
 import { z } from "zod";
+import { parseAndRepairLLMJson } from "../../shared/llmJsonParser";
 
 /* ----------------------------- shared helpers ---------------------------- */
 
@@ -38,16 +39,9 @@ export function quotedIn(quote: string | undefined, text: string): boolean {
 }
 
 export function jsonIn(text: string): unknown {
-  const fence = (text ?? "").match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const body = fence ? fence[1] : text ?? "";
-  const start = body.indexOf("{");
-  const end = body.lastIndexOf("}");
-  if (start < 0 || end <= start) return undefined;
-  try {
-    return JSON.parse(body.slice(start, end + 1));
-  } catch {
-    return undefined;
-  }
+  if (!text || typeof text !== "string") return undefined;
+  const parsed = parseAndRepairLLMJson<unknown>(text, null);
+  return parsed ?? undefined;
 }
 
 const str = (max: number) => z.string().trim().max(max);

@@ -205,7 +205,7 @@ export function buildContextContinuity(
   const runningThemes = extractRunningThemes(completedSections);
 
   return {
-    claimsSoFar: allClaims.slice(0, 8), // Cap at 8 to control context window
+    claimsSoFar: allClaims.slice(-8), // Keep the 8 most recent claims for tight continuity
     sourcesCitedSoFar: [...new Set(allCitedSources)].slice(0, 15),
     lastSectionLink: lastLink,
     runningThemes: runningThemes.slice(0, 5),

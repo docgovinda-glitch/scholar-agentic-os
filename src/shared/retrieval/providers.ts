@@ -103,19 +103,33 @@ const FRAMING_WORDS = new Set([
   "role", "using", "based", "among", "within", "across", "outcomes", "processes",
 ]);
 
-/** Topical relevance 0..n: keyword coverage over subject words (ignoring generic framing words when real topic words exist). */
+/** Normalizes common UK/US spelling differences so "organisational" matches "organizational", "behaviour" matches "behavior", etc. */
+function normalizeSpellingForMatch(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\b([a-z]{3,})is(e|ed|es|ing|ation|ational|ations|er|ers)\b/g, "$1iz$2")
+    .replace(/\b(behavi|col|fav|hon|lab|neighb|rig|tum|val|vig)our(s|al|ed|ing)?\b/g, "$1or$2")
+    .replace(/\b(cent|fib|lit|met|theat)re(s)?\b/g, "$1er$2")
+    .replace(/\bmodell(ed|ing)\b/g, "model$1")
+    .replace(/\bprogramm(es?)\b/g, "program$1")
+    .replace(/\banalys(e|ed|es|ing)\b/g, "analyz$1")
+    .replace(/\bdefenc(e|es)\b/g, "defens$1")
+    .replace(/\bartefact(s)?\b/g, "artifact$1");
+}
+
+/** Topical relevance 0..100: keyword coverage over subject words (ignoring generic framing words when real topic words exist). */
 export function scoreRelevance(
   query: string,
   title: string,
   snippet: string,
   options: { citedByCount?: number; year?: number } = {}
 ): { score: number; titleMatches: number; ratio: number; keywordCount: number } {
-  const allKeywords = extractQueryKeywords(query);
+  const allKeywords = extractQueryKeywords(normalizeSpellingForMatch(query));
   if (allKeywords.length === 0) return { score: 50, titleMatches: 0, ratio: 1, keywordCount: 0 };
   const topical = allKeywords.filter((w) => !FRAMING_WORDS.has(w));
   const keywords = topical.length > 0 ? topical : allKeywords;
-  const lowerTitle = (title || "").toLowerCase();
-  const lowerAll = `${lowerTitle} ${(snippet || "").toLowerCase()}`;
+  const lowerTitle = normalizeSpellingForMatch(title || "");
+  const lowerAll = `${lowerTitle} ${normalizeSpellingForMatch(snippet || "")}`;
   let titleMatches = 0;
   let totalMatches = 0;
   for (const kw of keywords) {
@@ -126,13 +140,16 @@ export function scoreRelevance(
     if (wordStartRe.test(lowerAll)) totalMatches++;
   }
   const ratio = totalMatches / keywords.length;
+  const titleRatio = titleMatches / keywords.length;
   const cited = options.citedByCount ?? 0;
-  const citationBoost = cited > 0 ? Math.min(20, Math.round(Math.log10(cited + 1) * 6)) : 0;
+  const citationBoost = cited > 0 ? Math.min(8, Math.round(Math.log10(cited + 1) * 2.5)) : 0;
   const nowYear = new Date().getFullYear();
   const y = options.year;
-  const recencyBoost = y && y >= nowYear - 4 ? 8 : y && y >= nowYear - 10 ? 4 : 0;
+  const recencyBoost = y && y >= nowYear - 4 ? 4 : y && y >= nowYear - 10 ? 2 : 0;
+  // Normalized 0..100 so partial matches cannot saturate the cap and tie exact topical matches.
+  const score = Math.min(100, Math.round(ratio * 58 + titleRatio * 30 + citationBoost + recencyBoost));
   return {
-    score: Math.round(ratio * 100) + titleMatches * 18 + citationBoost + recencyBoost,
+    score,
     titleMatches,
     ratio,
     keywordCount: keywords.length,
@@ -330,7 +347,16 @@ function mapCrossrefItem(item: CrossrefItem): RawSourceInput {
     year: dateParts?.[0],
     publicationDate: Array.isArray(dateParts) && dateParts.length > 0 ? dateParts.join("-") : undefined,
     authors: (item.author ?? [])
-      .map((a) => (a.family && a.given ? `${a.family}, ${a.given}` : a.name || a.family || ""))
+      .map((a) => {
+        if (a.family && a.given) return `${a.family}, ${a.given}`;
+        if (a.family) return a.family;
+        const org = (a.name || "").trim();
+        // Reject malformed Crossref records where an institutional affiliation/address sits in author[].name
+        if (!org || org.split(/\s+/).length > 6 || /\b(?:university|school of|department of|faculty of|institute of|college of|jalan|street|road|avenue|campus)\b/i.test(org) || /\b\d{4,6}\b/.test(org)) {
+          return "";
+        }
+        return org;
+      })
       .filter(Boolean),
     venue,
     journal: venue,

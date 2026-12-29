@@ -128,11 +128,12 @@ export function openAiCompatibleAdapter(fetchImpl: FetchImpl = fetch): ProviderA
       for await (const { data } of sseEvents(res.body!)) {
         if (data === "[DONE]") break;
         const j = JSON.parse(data) as {
-          choices?: Array<{ delta?: { content?: string | null; tool_calls?: Array<{ index: number; id?: string; function?: { name?: string; arguments?: string } }> }; finish_reason?: string | null }>;
+          choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null; reasoning_content?: string | null; tool_calls?: Array<{ index: number; id?: string; function?: { name?: string; arguments?: string } }> }; finish_reason?: string | null }>;
           usage?: { prompt_tokens: number; completion_tokens: number } | null;
         };
         const choice = j.choices?.[0];
         if (choice?.delta?.content) yield { type: "text", text: choice.delta.content };
+        else if (choice?.delta?.reasoning || choice?.delta?.reasoning_content) yield { type: "thinking" };
         for (const tc of choice?.delta?.tool_calls ?? []) {
           const cur = calls.get(tc.index) ?? { id: tc.id ?? `call_${tc.index}`, name: "", args: "" };
           if (tc.function?.name) cur.name += tc.function.name;
@@ -195,6 +196,7 @@ export function anthropicAdapter(fetchImpl: FetchImpl = fetch): ProviderAdapter 
         if (j.type === "message_start") input = j.message?.usage?.input_tokens ?? 0;
         if (j.type === "content_block_start" && j.content_block?.type === "tool_use" && j.index !== undefined) blocks.set(j.index, { id: j.content_block.id ?? `tool_${j.index}`, name: j.content_block.name ?? "", args: "" });
         if (j.type === "content_block_delta" && j.delta?.type === "text_delta" && j.delta.text) yield { type: "text", text: j.delta.text };
+        if (j.type === "content_block_delta" && j.delta?.type === "thinking_delta") yield { type: "thinking" };
         if (j.type === "content_block_delta" && j.delta?.type === "input_json_delta" && j.index !== undefined) {
           const b = blocks.get(j.index);
           if (b) b.args += j.delta.partial_json ?? "";

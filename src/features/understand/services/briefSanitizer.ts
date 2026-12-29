@@ -87,6 +87,11 @@ export function repairHyphenatedAndSoftLineBreaks(rawText: string): string {
     if (!buffer) {
       buffer = rawLine;
     } else {
+      // Skip duplicate consecutive header/title lines (e.g., repeated slide titles)
+      if (rawLine.toLowerCase() === buffer.toLowerCase()) {
+        continue;
+      }
+
       // Check if buffer ends with terminal sentence punctuation
       const endsWithPunct = /[.?!:]\s*["'”’]?$/.test(buffer);
       // Or if rawLine starts with a numbered question, bullet, or heading

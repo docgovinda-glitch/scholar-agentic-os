@@ -68,6 +68,7 @@ export type TaskClass = "reasoning" | "drafting" | "coding" | "fast" | "long-con
 /** What an adapter yields while streaming. */
 export type AdapterChunk =
   | { type: "text"; text: string }
+  | { type: "thinking" }
   | { type: "tool_call"; id: string; name: string; argumentsJson: string }
   | { type: "usage"; inputTokens: number; outputTokens: number }
   | { type: "finish"; reason: "stop" | "length" | "tool_calls" | "content_filter" };

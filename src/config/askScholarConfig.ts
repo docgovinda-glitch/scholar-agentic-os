@@ -408,7 +408,7 @@ export function classifyResearchPrompt(
     ) {
       discipline = "education";
     } else if (
-      /\b(?:supply chain|corporate governance|firm performance|marketing|entrepreneurship|stakeholder|business model|fintech|merger|acquisition|leadership|organizational|human resource|return on equity|management|strategy)\b/i.test(
+      /\b(?:supply chain|corporate governance|firm performance|marketing|entrepreneurship|stakeholder|business model|fintech|merger|acquisition|leadership|organi[sz]ational|human resource|return on equity|management|strategy|workplace culture|corporate culture)\b/i.test(
         lower
       )
     ) {

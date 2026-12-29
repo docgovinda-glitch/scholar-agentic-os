@@ -84,7 +84,16 @@ function cleanTitleCandidate(raw: string): string {
   const firstClause = s.split(/[.;]/)[0].trim();
   if (firstClause.length >= 6) s = firstClause;
 
-  const words = s.split(/\s+/).filter(Boolean);
+  let words = s.split(/\s+/).filter(Boolean);
+  // Deduplicate repeated title halves (e.g. "Schein's Organizational Culture Model Schein's Organizational Culture Model")
+  if (words.length >= 4 && words.length % 2 === 0) {
+    const half = words.length / 2;
+    const firstHalf = words.slice(0, half).join(" ").toLowerCase();
+    const secondHalf = words.slice(half).join(" ").toLowerCase();
+    if (firstHalf === secondHalf) {
+      words = words.slice(0, half);
+    }
+  }
   if (words.length <= 2) {
     if (words.length === 0) return "";
     return capitalizeTitleWords(words.join(" "));

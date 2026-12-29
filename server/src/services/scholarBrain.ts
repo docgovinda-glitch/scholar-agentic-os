@@ -807,14 +807,18 @@ Output strict JSON only: {"title":"...","body":"..."}`;
       (req.body as { llmResult?: unknown }).llmResult !== null;
 
     const tempByStrength: Record<ParaphraserStrength, number> = {
-      light: 0.74,
-      balanced: 0.88,
-      deep: 0.95,
+      light: 0.4,
+      balanced: 0.55,
+      deep: 0.72,
     };
 
     const countFactViolations = (audit: CitationIntegrityReport): number => {
-      if (!options.preserveCitations) return 0;
+      // Never allow fabricated citations or dates even when preserveCitations is unchecked.
+      const hallucinationPenalty =
+        (audit.addedCitations?.length ?? 0) * 5 + (audit.addedDates?.length ?? 0) * 2;
+      if (!options.preserveCitations) return hallucinationPenalty;
       return (
+        hallucinationPenalty +
         audit.missingCitations.length * 3 +
         audit.missingNumbers.length * 2 +
         (audit.addedNumbers?.length ?? 0) * 2 +
@@ -942,7 +946,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
             task: toRouterTask("drafting"),
             systemPrompt: systemPass2,
             userPrompt: userPass2,
-            temperature: Math.min(0.96, tempByStrength[options.strength] + 0.03),
+            temperature: Math.min(0.75, tempByStrength[options.strength] + 0.03),
             maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(before.wordCount * 2.5))),
             handOff: false,
             signal: options.signal,
