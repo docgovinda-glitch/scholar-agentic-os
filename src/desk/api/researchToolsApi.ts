@@ -60,6 +60,9 @@ async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): P
     res = await authedJsonFetch(`/api/research-tools${path}`, "POST", body, { signal });
   } catch (err) {
     if (signal?.aborted) throw err;
+    if (err instanceof Error && !(err instanceof TypeError) && err.message.trim()) {
+      throw err;
+    }
     throw new Error(
       "Could not reach the server. Check your connection (and that you are still signed in), then try again.",
     );

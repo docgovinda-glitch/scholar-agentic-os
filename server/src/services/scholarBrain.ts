@@ -861,6 +861,12 @@ Output strict JSON only: {"title":"...","body":"..."}`;
       hasStyleSample: Boolean(options.styleSample?.trim()),
     });
 
+    const paraphraseStartedAt = Date.now();
+    // Stay well under Cloudflare/load-balancer ~100s synchronous HTTP read timeouts across all passes.
+    const PARAPHRASE_TOTAL_BUDGET_MS = 70_000;
+    const remainingBudgetMs = () =>
+      Math.max(0, PARAPHRASE_TOTAL_BUDGET_MS - (Date.now() - paraphraseStartedAt));
+
     const isSingleChunk = chunks.length === 1;
     const rewrittenChunks: string[] = [];
 
@@ -880,6 +886,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
         userPrompt: userPass1,
         temperature: tempByStrength[options.strength],
         maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(chunkDiag.wordCount * 2.5))),
+        maxTotalMs: Math.min(45_000, Math.max(15_000, remainingBudgetMs())),
         oneCall: isSingleChunk,
         handOff: isSingleChunk ? "always" : false,
         signal: options.signal,
@@ -922,7 +929,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
         (pass1Diag.homoglyphWords?.length ?? 0) > 0 ||
         countFactViolations(pass1Citations) > 0;
 
-      if (needsRefinement) {
+      if (needsRefinement && remainingBudgetMs() >= 18_000) {
         const systemPass2 = paraphraserPrompts.buildParaphrasePass2System({
           tone: options.tone,
           dialect: options.dialect,
@@ -948,6 +955,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
             userPrompt: userPass2,
             temperature: Math.min(0.75, tempByStrength[options.strength] + 0.03),
             maxOutputTokens: Math.min(8192, Math.max(1200, Math.ceil(before.wordCount * 2.5))),
+            maxTotalMs: Math.min(30_000, remainingBudgetMs()),
             handOff: false,
             signal: options.signal,
           });
@@ -973,7 +981,7 @@ Output strict JSON only: {"title":"...","body":"..."}`;
       }
 
       // Pass 3: Surgical hotspot sentence splicer (deep mode or stubborn high-risk hotspots)
-      if (!options.signal?.aborted && options.strength === "deep") {
+      if (!options.signal?.aborted && options.strength === "deep" && remainingBudgetMs() >= 15_000) {
         const midDiag = analyzeProseSignals(currentText);
         const stubbornHotspots = (midDiag.hotspotSentences ?? [])
           .slice()
@@ -1011,8 +1019,9 @@ Output strict JSON only: {"title":"...","body":"..."}`;
                 preserveCitations: options.preserveCitations,
               }),
               userPrompt: paraphraserPrompts.buildSurgicalHotspotUserPrompt(targets),
-              temperature: 0.92,
+              temperature: 0.72,
               maxOutputTokens: 1500,
+              maxTotalMs: Math.min(20_000, remainingBudgetMs()),
               handOff: false,
               signal: options.signal,
             });
