@@ -23,11 +23,17 @@ vi.mock("../../src/retrieval/retrievalService.ts", () => ({
 }));
 
 const searchCrossrefMock = vi.fn();
+const searchOpenAlexMock = vi.fn();
 const searchSemanticScholarMock = vi.fn();
-vi.mock("../../../src/shared/retrieval/providers.ts", () => ({
-  searchCrossref: (...args: unknown[]) => searchCrossrefMock(...args),
-  searchSemanticScholar: (...args: unknown[]) => searchSemanticScholarMock(...args),
-}));
+vi.mock("../../../src/shared/retrieval/providers.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../src/shared/retrieval/providers.ts")>();
+  return {
+    ...actual,
+    searchCrossref: (...args: unknown[]) => searchCrossrefMock(...args),
+    searchOpenAlex: (...args: unknown[]) => searchOpenAlexMock(...args),
+    searchSemanticScholar: (...args: unknown[]) => searchSemanticScholarMock(...args),
+  };
+});
 
 const completeMock = vi.fn();
 const streamMock = vi.fn();
@@ -45,6 +51,7 @@ import { __resetRateLimitStore } from "../../src/middleware/rateLimit.ts";
 
 beforeEach(() => {
   __resetRateLimitStore();
+  searchOpenAlexMock.mockResolvedValue({ provider: "openalex", items: [] });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -226,7 +233,7 @@ describe("POST /api/research-tools/audit-citations", () => {
     completeMock.mockResolvedValue({ parsedJson: { claims: [] } });
     const longDraft =
       "Filler paragraph text that is long enough to pass the minimum length check without any trouble at all. ".repeat(4) +
-      Array.from({ length: 15 }, (_, i) => `Claim number ${i} is cited (Author, ${2001 + i}).`).join(" ");
+      Array.from({ length: 26 }, (_, i) => `Claim number ${i} is cited (Author, ${1998 + i}).`).join(" ");
     const res = await request(app)
       .post("/api/research-tools/audit-citations")
       .send({ text: longDraft, citationStyle: "APA" });
@@ -333,6 +340,7 @@ describe("POST /api/research-tools/literature-review", () => {
 describe("citation audit resilience", () => {
   it("keeps the audit running when a provider lookup hangs, flagging the citation as retryable", async () => {
     searchCrossrefMock.mockRejectedValue(new Error("network down"));
+    searchOpenAlexMock.mockRejectedValue(new Error("network down"));
     searchSemanticScholarMock.mockRejectedValue(new Error("network down"));
     completeMock.mockResolvedValue({
       parsedJson: { claims: [] },
