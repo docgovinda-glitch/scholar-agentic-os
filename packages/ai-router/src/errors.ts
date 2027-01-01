@@ -58,7 +58,7 @@ const f = (kind: FailureKind, message: string, retryable: boolean, fallbackWorth
 
 export function classify(err: unknown, signal: AbortSignal): Failure {
   if (signal.aborted) return f("aborted", "Cancelled", false, false);
-  if (err instanceof TimeoutError) return f(err.phase === "first_token" ? "timeout_first_token" : "timeout_idle", err.message, err.phase === "first_token", true);
+  if (err instanceof TimeoutError) return f(err.phase === "first_token" ? "timeout_first_token" : "timeout_idle", err.message, false, true);
   if (err instanceof EmptyOutputError) return f("empty_output", err.message, false, true);
   if (err instanceof ProviderHttpError) {
     const s = err.status;

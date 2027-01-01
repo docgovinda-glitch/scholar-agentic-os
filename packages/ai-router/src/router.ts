@@ -123,7 +123,6 @@ async function* guarded(src: AsyncIterable<AdapterChunk>, firstMs: number, idleM
  */
 export async function* route(req: RouteRequest, chain: Candidate[], signal: AbortSignal, opts: RouterOptions): AsyncGenerator<RouterEvent> {
   const retry = opts.retry ?? DEFAULT_RETRY;
-  const timeouts = opts.timeouts ?? DEFAULT_TIMEOUTS;
   const count = opts.countTokens ?? estimateTokens;
   const sleep = opts.sleep ?? abortableSleep;
   const now = opts.now ?? Date.now;
@@ -131,6 +130,13 @@ export async function* route(req: RouteRequest, chain: Candidate[], signal: Abor
   const trace: AttemptTrace[] = [];
   const startedAtAll = now();
   const maxTotal = opts.maxTotalMs ?? Math.min(MAX_TOTAL_MS, Math.max(DEFAULT_MAX_TOTAL_MS, chain.length * PER_CANDIDATE_BUDGET_MS));
+  // When a caller sets a tight total wall-clock budget without explicit timeouts,
+  // cap first-token patience to a third of maxTotal so one silent provider cannot
+  // starve the fallback connections behind it.
+  const timeouts = opts.timeouts ?? {
+    firstTokenMs: Math.max(8_000, Math.min(DEFAULT_TIMEOUTS.firstTokenMs, Math.floor(maxTotal / 3))),
+    idleMs: DEFAULT_TIMEOUTS.idleMs,
+  };
   const deadGroups = new Set<string>();
   /** Output ceilings a connection said its balance can afford, so its other models (and later requests) start there instead of failing first. */
   const caps = opts.outputCaps ?? new TtlOutputCaps();

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { route } from "../router";
 import { CircuitBreaker, MemoryBreakerStore } from "../circuitBreaker";
-import { ProviderHttpError } from "../errors";
+import { ProviderHttpError, TimeoutError } from "../errors";
 import type { AdapterChunk, Candidate, ProviderAdapter, RouteRequest, RouterEvent } from "../types";
 
 const cand = (id: string, extra: Partial<Candidate> = {}): Candidate => ({
@@ -43,11 +43,62 @@ describe("router", () => {
     expect(ev.find((e) => e.type === "fallback")).toMatchObject({ from: "a", to: "b", reason: "server", httpStatus: 500 });
   });
 
-  it("times out a silent provider, aborts it and falls back", async () => {
+  it("times out a silent provider, aborts it and falls back without retrying the hung candidate", async () => {
     const ev = await collect(route(req(), [cand("a"), cand("b")], new AbortController().signal,
-      { site: "server", adapters: { openai: scripted({ a: ["hang", "hang"] }) }, breaker: new CircuitBreaker(new MemoryBreakerStore()), sleep: noSleep, timeouts: { firstTokenMs: 30, idleMs: 30 } }));
+      { site: "server", adapters: { openai: scripted({ a: ["hang"] }) }, breaker: new CircuitBreaker(new MemoryBreakerStore()), sleep: noSleep, timeouts: { firstTokenMs: 30, idleMs: 30 } }));
+    expect(ev.filter((e) => e.type === "attempt_start" && e.candidateId === "a")).toHaveLength(1);
     expect(ev.find((e) => e.type === "fallback")).toMatchObject({ reason: "timeout_first_token" });
     expect(ev.at(-1)).toMatchObject({ type: "done", candidateId: "b" });
+  });
+
+  it("caps first-token patience inside a tight maxTotalMs so fallback providers are reached", async () => {
+    const clock = { t: 0 };
+    const calls: string[] = [];
+    const adapter: ProviderAdapter = {
+      async *stream(c) {
+        calls.push(c.id);
+        if (c.id !== "c") {
+          clock.t += 15_000;
+          throw new TimeoutError("first_token", 15_000);
+        }
+        yield { type: "text", text: "ok" };
+        yield { type: "finish", reason: "stop" };
+      },
+    };
+    const ev = await collect(route(req(), [cand("a"), cand("b"), cand("c")], new AbortController().signal, {
+      site: "server",
+      adapters: { openai: adapter },
+      breaker: new CircuitBreaker(new MemoryBreakerStore()),
+      sleep: noSleep,
+      now: () => clock.t,
+      maxTotalMs: 45_000,
+    }));
+    expect(calls).toEqual(["a", "b", "c"]);
+    expect(ev.at(-1)).toMatchObject({ type: "done", candidateId: "c" });
+  });
+
+  it("aborts a hung provider at the scaled first-token cap when maxTotalMs is tight", async () => {
+    const { vi } = await import("vitest");
+    vi.useFakeTimers();
+    try {
+      const evPromise = collect(route(req(), [cand("a"), cand("b")], new AbortController().signal, {
+        site: "server",
+        adapters: { openai: scripted({ a: ["hang"] }) },
+        breaker: new CircuitBreaker(new MemoryBreakerStore()),
+        sleep: noSleep,
+        maxTotalMs: 45_000,
+      }));
+      await vi.advanceTimersByTimeAsync(15_001);
+      const ev = await evPromise;
+      expect(ev.filter((e) => e.type === "attempt_start" && e.candidateId === "a")).toHaveLength(1);
+      expect(ev.find((e) => e.type === "fallback")).toMatchObject({
+        reason: "timeout_first_token",
+        message: "No first token for 15s",
+      });
+      expect(ev.at(-1)).toMatchObject({ type: "done", candidateId: "b" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("skips a model whose context is too small before sending anything, and warns near the limit", async () => {
