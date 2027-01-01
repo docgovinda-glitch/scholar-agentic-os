@@ -73,7 +73,9 @@ describe("Perplexity-Grade Research Engine & Citation Authenticity", () => {
       const queries = generateMultiVectorQueries("What is the inflation rate of Nepal?");
       expect(queries.length).toBeGreaterThanOrEqual(2);
       expect(queries[0]).toBe("What is the inflation rate of Nepal");
-      expect(queries.some((q) => /202[56]/.test(q))).toBe(true);
+      const currentYear = new Date().getFullYear();
+      const temporalPattern = new RegExp(`\\b(?:${currentYear}|${currentYear - 1})\\b`);
+      expect(queries.some((q) => temporalPattern.test(q))).toBe(true);
       expect(queries.some((q) => q.includes("official report"))).toBe(true);
     });
   });
